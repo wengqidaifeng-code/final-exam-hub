@@ -1,0 +1,51 @@
+name: 题目 / 答案 / 公式勘误
+description: 反馈某道题目的题干错字、答案有误、解析不清或 KaTeX 公式渲染异常
+title: "[勘误] "
+labels: ["content-fix"]
+body:
+  - type: dropdown
+    id: subject
+    attributes:
+      label: 所属科目
+      options:
+        - 毛概（maogai）
+        - 大学英语（翻译）（english-translation）
+        - 概率论（probability）
+        - 模拟电子技术（analog-electronics）
+        - 其他科目
+    validations:
+      required: true
+
+  - type: input
+    id: question_ref
+    attributes:
+      label: 题目 ID / 章节与题号
+      description: 可填写题目 ID（如 c0-s4、prob-f2）、闪卡 ID（如 fc3）或章节 + 题号
+      placeholder: 例如：c1-s12 / 第2章 单选题 #3
+    validations:
+      required: true
+
+  - type: dropdown
+    id: error_type
+    attributes:
+      label: 问题类型
+      options:
+        - 标准答案有误
+        - 题干/选项存在错别字或漏字
+        - 解析不准确或需要补充
+        - KaTeX 公式 / 划线词 / 题图显示异常
+        - 填空题缺少等价答案别名（aliases）
+    validations:
+      required: true
+
+  - type: textarea
+    id: detail
+    attributes:
+      label: 问题描述与修改建议
+      description: 请说明当前显示内容，并给出正确的修改建议或参考依据（请勿直接上传受版权保护的教材 PDF 原件）
+      placeholder: |
+        当前内容：...
+        建议修改为：...
+        依据说明：...
+    validations:
+      required: true

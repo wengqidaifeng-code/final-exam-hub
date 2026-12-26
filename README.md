@@ -31,8 +31,13 @@
 ```bash
 npm install
 npm run dev
+npm run validate
 npm run build
 ```
+
+## 参与协作
+
+欢迎通过 Issue 反馈错题或认领题库，也欢迎通过 Pull Request 贡献新题目、题解与功能优化。提交前请阅读 [协作规范（CONTRIBUTING.md）](./CONTRIBUTING.md)，并确保 `npm run validate` 与 `npm run build` 通过。
 
 ## 资料合规说明
 

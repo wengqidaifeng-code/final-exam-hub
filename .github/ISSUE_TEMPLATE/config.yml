@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: 在线访问期末自习室（GitHub Pages）
+    url: https://wengqidaifeng-code.github.io/final-exam-hub/
+    about: 打开线上版本核对题号、公式渲染与功能表现
+  - name: 阅读协作规范（CONTRIBUTING.md）
+    url: https://github.com/wengqidaifeng-code/final-exam-hub/blob/main/CONTRIBUTING.md
+    about: 查看分支规范、题库 JSON Schema、ID 红线与提交流程

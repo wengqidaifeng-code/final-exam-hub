@@ -1,0 +1,290 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { execSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { SUBJECTS } from '../src/subjects/registry.js';
+import { getMode } from '../src/core/judge.js';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const ROOT = path.resolve(__dirname, '..');
+const PUBLIC_DIR = path.join(ROOT, 'public');
+const SUBJECTS_DIR = path.join(PUBLIC_DIR, 'data', 'subjects');
+
+const CARD_ID_RE = /^(fc|c)\d+$/;
+const SUBJECT_ID_RE = /^[a-z0-9-]+$/;
+const BANNED_EXT_RE = /\.(pdf|docx?|pptx?|zip|rar|mp4)$/i;
+
+const errors = [];
+const warnings = [];
+
+function fail(scope, msg) {
+  errors.push(`[${scope}] ${msg}`);
+}
+
+function warn(scope, msg) {
+  warnings.push(`[${scope}] ${msg}`);
+}
+
+function letterToIndex(letter) {
+  if (typeof letter !== 'string' || !/^[A-Z]$/.test(letter)) return -1;
+  return letter.charCodeAt(0) - 65;
+}
+
+// 1. Validate git tracked files do not include banned raw materials
+try {
+  const tracked = execSync('git ls-files', { cwd: ROOT, encoding: 'utf8' })
+    .split(/\r?\n/)
+    .filter(Boolean);
+  for (const file of tracked) {
+    if (file.startsWith('raw-materials/') || BANNED_EXT_RE.test(file)) {
+      fail('compliance', `检测到禁止提交的原始资料文件：${file}`);
+    }
+  }
+} catch {
+  warn('compliance', '跳过 git ls-files 原始资料检查（当前目录非 git 环境）');
+}
+
+// 2. Validate registry & each subject JSON
+const seenSubjectIds = new Set();
+const seenStorageKeys = new Set();
+const registeredFiles = new Set();
+
+for (const meta of SUBJECTS) {
+  const scope = meta.id || 'unknown-subject';
+  if (!SUBJECT_ID_RE.test(meta.id || '')) {
+    fail(scope, `科目 id "${meta.id}" 仅允许小写字母、数字和连字符`);
+  }
+  if (seenSubjectIds.has(meta.id)) {
+    fail(scope, `registry.js 中存在重复的科目 id：${meta.id}`);
+  }
+  seenSubjectIds.add(meta.id);
+
+  if (!meta.storageKey) {
+    fail(scope, 'registry.js 缺少 storageKey');
+  } else if (seenStorageKeys.has(meta.storageKey)) {
+    fail(scope, `registry.js 中存在重复的 storageKey：${meta.storageKey}`);
+  } else {
+    seenStorageKeys.add(meta.storageKey);
+  }
+
+  const relData = String(meta.dataUrl || '').replace(/^\.\//, '');
+  const dataPath = path.join(PUBLIC_DIR, relData);
+  registeredFiles.add(path.resolve(dataPath));
+
+  if (!fs.existsSync(dataPath)) {
+    fail(scope, `数据文件不存在：${meta.dataUrl}`);
+    continue;
+  }
+
+  let data;
+  try {
+    data = JSON.parse(fs.readFileSync(dataPath, 'utf8'));
+  } catch (err) {
+    fail(scope, `JSON 解析失败：${err.message}`);
+    continue;
+  }
+
+  if (data.id !== meta.id) {
+    fail(scope, `JSON 顶层 id ("${data.id}") 与 registry.js ("${meta.id}") 不一致`);
+  }
+  if (data.version !== 1) {
+    fail(scope, `JSON 顶层 version 必须为 1，当前为 ${data.version}`);
+  }
+
+  const chapters = Array.isArray(data.chapters) ? data.chapters : [];
+  const questions = Array.isArray(data.questions) ? data.questions : [];
+  const examples = Array.isArray(data.examples) ? data.examples : [];
+  const cards = Array.isArray(data.cards) ? data.cards : [];
+  const types = Array.isArray(data.meta?.types) ? data.meta.types : [];
+
+  if (!types.length) {
+    fail(scope, 'meta.types 不能为空');
+  }
+
+  // Sync check with registry.js statsHint
+  if (meta.statsHint) {
+    if (meta.statsHint.questions !== questions.length) {
+      fail(
+        scope,
+        `registry.js statsHint.questions (${meta.statsHint.questions}) 与实际题目数 (${questions.length}) 不一致`
+      );
+    }
+    if (meta.statsHint.chapters !== chapters.length) {
+      fail(
+        scope,
+        `registry.js statsHint.chapters (${meta.statsHint.chapters}) 与实际章节数 (${chapters.length}) 不一致`
+      );
+    }
+    if (meta.statsHint.cards !== cards.length) {
+      fail(
+        scope,
+        `registry.js statsHint.cards (${meta.statsHint.cards}) 与实际闪卡数 (${cards.length}) 不一致`
+      );
+    }
+  }
+
+  // Chapters
+  const chapterSet = new Set();
+  chapters.forEach((c, idx) => {
+    if (c.ch !== idx) {
+      fail(scope, `chapters[${idx}].ch 应为连续索引 ${idx}，实际为 ${c.ch}`);
+    }
+    chapterSet.add(c.ch);
+    if (!c.code || !c.title) {
+      fail(scope, `chapters[${idx}] 缺少 code 或 title`);
+    }
+  });
+
+  // Questions
+  const qIds = new Set();
+  for (const q of questions) {
+    const qScope = `${scope}:${q.id || 'missing-id'}`;
+    if (!q.id || typeof q.id !== 'string') {
+      fail(qScope, '题目缺少字符串类型的 id');
+      continue;
+    }
+    if (qIds.has(q.id)) {
+      fail(qScope, `题目 id 重复：${q.id}`);
+    }
+    qIds.add(q.id);
+
+    if (CARD_ID_RE.test(q.id)) {
+      fail(qScope, `题目 id "${q.id}" 匹配闪卡正则 /^(fc|c)\\d+$/，会导致大厅进度统计忽略该题`);
+    }
+    if (!chapterSet.has(q.ch)) {
+      fail(qScope, `章节索引 ch=${q.ch} 不存在于 chapters 中`);
+    }
+    if (!types.includes(q.t)) {
+      fail(qScope, `题型 t="${q.t}" 未在 meta.types 中声明`);
+    }
+    if (!q.q || !String(q.q).trim()) {
+      fail(qScope, '题干 q 不能为空');
+    }
+    if (!q.ans || !String(q.ans).trim()) {
+      fail(qScope, '解析/参考答案 ans 不能为空');
+    }
+
+    const mode = getMode(q);
+    const opts = Array.isArray(q.o) ? q.o : [];
+    const ans = Array.isArray(q.a) ? q.a : [];
+
+    if (mode === 'single' || mode === 'multi') {
+      if (opts.length < 2) {
+        fail(qScope, `${mode} 题选项 o 至少需要 2 项`);
+      }
+      if (mode === 'single' && ans.length !== 1) {
+        fail(qScope, `单选题答案 a 必须恰好有 1 项，当前为 ${JSON.stringify(ans)}`);
+      }
+      if (mode === 'multi' && ans.length < 1) {
+        fail(qScope, '多选题答案 a 不能为空');
+      }
+      const seenLetters = new Set();
+      for (const letter of ans) {
+        const idx = letterToIndex(letter);
+        if (idx < 0 || idx >= opts.length) {
+          fail(qScope, `答案项 "${letter}" 超出选项范围（共 ${opts.length} 项）`);
+        }
+        if (seenLetters.has(letter)) {
+          fail(qScope, `答案项 "${letter}" 重复`);
+        }
+        seenLetters.add(letter);
+      }
+    } else if (mode === 'judge') {
+      if (ans.length !== 1 || !['对', '错'].includes(ans[0])) {
+        fail(qScope, `判断题答案 a 只能为 ["对"] 或 ["错"]，当前为 ${JSON.stringify(ans)}`);
+      }
+    } else if (mode === 'fill') {
+      if (!ans.length || ans.some((v) => !String(v).trim())) {
+        fail(qScope, '填空题答案 a 必须包含非空答案项');
+      }
+    }
+
+    if (Array.isArray(q.img)) {
+      for (const imgPath of q.img) {
+        if (typeof imgPath === 'string' && imgPath.startsWith('./')) {
+          const fullImg = path.join(PUBLIC_DIR, imgPath.slice(2));
+          if (!fs.existsSync(fullImg)) {
+            fail(qScope, `引用的本地题图不存在：${imgPath}`);
+          }
+        }
+      }
+    }
+  }
+
+  // Examples
+  const exIds = new Set();
+  for (const ex of examples) {
+    const exScope = `${scope}:example:${ex.id || 'missing-id'}`;
+    if (!ex.id) fail(exScope, '例题缺少 id');
+    else if (exIds.has(ex.id)) fail(exScope, `例题 id 重复：${ex.id}`);
+    else exIds.add(ex.id);
+
+    if (ex.linkId && !qIds.has(ex.linkId)) {
+      fail(exScope, `linkId "${ex.linkId}" 在 questions 中不存在`);
+    }
+  }
+
+  // Cards
+  const cardIds = new Set();
+  for (const card of cards) {
+    const cScope = `${scope}:card:${card.id || 'missing-id'}`;
+    if (!card.id || typeof card.id !== 'string') {
+      fail(cScope, '闪卡缺少字符串类型的 id');
+      continue;
+    }
+    if (cardIds.has(card.id)) {
+      fail(cScope, `闪卡 id 重复：${card.id}`);
+    }
+    cardIds.add(card.id);
+
+    if (!CARD_ID_RE.test(card.id)) {
+      fail(cScope, `闪卡 id "${card.id}" 必须匹配 /^(fc|c)\\d+$/（如 fc1），以匹配 storage.js 统计规则`);
+    }
+    if (!card.ask || !card.back) {
+      fail(cScope, '闪卡缺少 ask 或 back');
+    }
+  }
+
+  // Exam templates
+  for (const tpl of data.meta?.examTemplates || []) {
+    for (const rule of tpl.rules || []) {
+      if (rule.type && !types.includes(rule.type)) {
+        fail(scope, `模考模板 "${tpl.id}" 引用了未声明题型 "${rule.type}"`);
+      }
+      if (Array.isArray(rule.types)) {
+        for (const rt of rule.types) {
+          if (!types.includes(rt)) {
+            fail(scope, `模考模板 "${tpl.id}" 引用了未声明题型 "${rt}"`);
+          }
+        }
+      }
+    }
+  }
+}
+
+// 3. Warn about unregistered JSON files in public/data/subjects
+if (fs.existsSync(SUBJECTS_DIR)) {
+  for (const file of fs.readdirSync(SUBJECTS_DIR)) {
+    if (!file.endsWith('.json')) continue;
+    const abs = path.resolve(SUBJECTS_DIR, file);
+    if (!registeredFiles.has(abs)) {
+      warn('registry', `发现未在 src/subjects/registry.js 中注册的数据文件：public/data/subjects/${file}`);
+    }
+  }
+}
+
+for (const w of warnings) {
+  console.warn(`WARN  ${w}`);
+}
+
+if (errors.length) {
+  console.error(`\n校验失败，共发现 ${errors.length} 处问题：\n`);
+  for (const e of errors) {
+    console.error(`ERROR ${e}`);
+  }
+  process.exit(1);
+}
+
+console.log(
+  `校验通过：共检查 ${SUBJECTS.length} 个科目模块（无 Schema、ID 冲突、答案异常或合规问题）。`
+);

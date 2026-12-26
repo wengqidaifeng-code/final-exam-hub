@@ -1,0 +1,42 @@
+name: 题库扩充 / 新科目提案
+description: 认领某科目的题库录入任务，或提议接入新的期末复习科目
+title: "[题库] "
+labels: ["content"]
+body:
+  - type: dropdown
+    id: scope
+    attributes:
+      label: 贡献类型
+      options:
+        - 扩充现有科目题库 / 闪卡 / 例题
+        - 提议新增科目模块
+    validations:
+      required: true
+
+  - type: input
+    id: subject_name
+    attributes:
+      label: 科目名称与模块 ID
+      placeholder: 例如：大学英语（翻译）(english-translation) 或 线性代数 (linear-algebra)
+    validations:
+      required: true
+
+  - type: textarea
+    id: plan
+    attributes:
+      label: 计划范围与题型结构
+      description: 说明拟录入的章节/单元、题型及大致题量，便于多人分工避免 JSON 冲突
+      placeholder: |
+        - 章节范围：Unit 1–5 热身练习
+        - 涉及题型：单选题、英译汉
+        - 预计提交方式：通过 PR 提交
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: compliance
+    attributes:
+      label: 合规确认
+      options:
+        - label: 我已阅读 CONTRIBUTING.md，确认仅提交结构化复习数据与脱敏示意图，不提交原始 PDF/PPT/教材原件。
+          required: true
