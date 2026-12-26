@@ -1,5 +1,8 @@
 """
-Extract structured JSON for Maogai (2023) from the existing self-study HTML module.
+Extract structured JSON for Maogai (2023) from a local self-study HTML module.
+Usage:
+    python scripts/extract_maogai.py <path-to-source.html>
+    # or set MAOGAI_SRC_HTML environment variable
 Outputs: public/data/subjects/maogai.json
 """
 import json
@@ -7,7 +10,6 @@ import os
 import re
 import sys
 
-SRC_HTML = r"e:\xwechat_files\wxid_g2fo2d7bwalg22_c667\msg\file\2026-12\毛概2023期末自习室(1).html"
 OUT_JSON = os.path.join(os.path.dirname(__file__), "..", "public", "data", "subjects", "maogai.json")
 
 
@@ -19,7 +21,15 @@ def extract_const(text: str, name: str):
 
 
 def main():
-    src = sys.argv[1] if len(sys.argv) > 1 else SRC_HTML
+    src = sys.argv[1] if len(sys.argv) > 1 else os.environ.get("MAOGAI_SRC_HTML", "")
+    if not src:
+        sys.exit(
+            "Error: missing source HTML path.\n"
+            "Usage: python scripts/extract_maogai.py <path-to-source.html>\n"
+            "   or: set MAOGAI_SRC_HTML=<path-to-source.html>"
+        )
+    if not os.path.isfile(src):
+        sys.exit(f"Error: source HTML file not found: {src}")
     with open(src, "r", encoding="utf-8") as f:
         html = f.read()
 

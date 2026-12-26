@@ -18,7 +18,7 @@
     "examOverview": [
       { "type": "单选题", "countText": "样题 4", "exam": "考试：35题 · 35分" },
       { "type": "判断题", "countText": "样题 3", "exam": "考试：20题 · 20分" },
-      { "type": "英译汉", "countText": "样题 2", "exam": "考试：2篇 · 25分" },
+      { "type": "英译汉", "countText": "样题 1", "exam": "考试：2篇 · 25分" },
       { "type": "汉译英", "countText": "样题 1", "exam": "考试：1篇 · 20分" }
     ],
     "sourceFilters": [
