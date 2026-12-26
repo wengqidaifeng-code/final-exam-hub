@@ -1473,13 +1473,17 @@ export function createSubjectController({
       if (!tpl) return;
       title = tpl.title;
       cardMin = tpl.cardMin || 50;
+      const pickedIds = new Set();
       for (const rule of tpl.rules || []) {
-        let pool = Q;
+        let pool = Q.filter((x) => !pickedIds.has(x.id));
         if (rule.types) pool = pool.filter((x) => rule.types.includes(x.t));
         else if (rule.type) pool = pool.filter((x) => x.t === rule.type);
         if (rule.onlyKaoyan) pool = pool.filter((x) => x.ky);
+        if (rule.onlyHighlight) pool = pool.filter((x) => Boolean(x.ex));
+        if (rule.excludeHighlight) pool = pool.filter((x) => !x.ex);
         const picked = rule.count ? shuffle(pool).slice(0, rule.count) : shuffle(pool);
         for (const x of picked) {
+          pickedIds.add(x.id);
           qs.push(x);
           if (rule.weight != null) weights[x.id] = rule.weight;
         }
