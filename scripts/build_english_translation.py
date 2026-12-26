@@ -1382,6 +1382,17 @@ def main():
                 "chapters": "11单元要点"
             }
         },
+        "wiki": {
+            "teacher": "",
+            "major": "",
+            "studyDuration": "",
+            "difficulty": "",
+            "examFormat": "闭卷机读卡考试，禁止携带任何词典（含电子词典与纸质词典）。单选 35 题（35分，100% 课内）+ 判断 20 题（20分，对选A/错选B，约 10 分课外）+ 英译汉 2 篇（25分，第 56 题 15 分必考教材 Unit 1–5 热身练习）+ 汉译英 1 篇（20分，课外 140–160 字）。",
+            "scopeSummary": "60% 来自课内教材《大学英语实用翻译（第四版）》Unit 1–5、Unit 10–15 的“翻译热身练习”与“思考与练习”，40% 来自课外。",
+            "tips": [],
+            "contributors": [],
+            "updatedAt": "2026-12-26"
+        },
         "chapters": CHAPTERS,
         "questions": questions,
         "examples": EXAMPLES,

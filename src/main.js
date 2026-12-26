@@ -47,7 +47,7 @@ async function fetchSubjectData(meta) {
 function parseRoute() {
   const hash = location.hash || '#/';
   const m = hash.match(/^#\/subject\/([a-z0-9-]+)(?:\/([a-z0-9-]+))?/i);
-  if (m) return { view: 'subject', subjectId: m[1], tab: m[2] || 'home' };
+  if (m) return { view: 'subject', subjectId: m[1], tab: m[2] || 'overview' };
   return { view: 'lobby' };
 }
 
@@ -65,8 +65,8 @@ async function renderRoute() {
     brandIcon.textContent = '研';
     brandTitle.textContent = '期末自习室';
     renderLobby(root, {
-      onOpenSubject: (id) => {
-        location.hash = `#/subject/${id}`;
+      onOpenSubject: (id, tab = 'overview') => {
+        location.hash = tab && tab !== 'overview' ? `#/subject/${id}/${tab}` : `#/subject/${id}`;
       },
       onOpenSync: () => openSync(),
       onNotify: notify

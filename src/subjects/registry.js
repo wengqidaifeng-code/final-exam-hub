@@ -1,4 +1,19 @@
 /**
+ * Repository & Community Configuration (Discussions / Giscus / Admin Review)
+ */
+export const REPO_CONFIG = {
+  owner: 'wengqidaifeng-code',
+  name: 'final-exam-hub',
+  url: 'https://github.com/wengqidaifeng-code/final-exam-hub',
+  giscus: {
+    repo: 'wengqidaifeng-code/final-exam-hub',
+    repoId: 'R_kgDOWighDw',
+    category: 'General',
+    categoryId: 'DIC_kwDOWighD84DObH0'
+  }
+};
+
+/**
  * Pluggable Subject Registry
  * To add a new subject module later:
  * 1. Place its data file at `public/data/subjects/<id>.json`
@@ -17,6 +32,12 @@ export const SUBJECTS = [
     storageKey: 'maogai-2023-final-v1',
     defaultExamDate: '',
     statsHint: { questions: 355, chapters: 10, cards: 48 },
+    wikiPreview: {
+      teacher: '',
+      major: '',
+      studyDuration: '',
+      examTag: '闭卷 · 客观题全出自学习指导'
+    },
     theme: {
       bg: '#f7f4ef',
       bgGlow: '#f0e7df',
@@ -46,6 +67,12 @@ export const SUBJECTS = [
     storageKey: 'feh-subject-english-translation-v1',
     defaultExamDate: '',
     statsHint: { questions: 120, chapters: 11, cards: 34 },
+    wikiPreview: {
+      teacher: '',
+      major: '',
+      studyDuration: '',
+      examTag: '闭卷无词典 · 60% 课内原题'
+    },
     theme: {
       bg: '#f3f6fa',
       bgGlow: '#e3ecf7',
@@ -75,6 +102,12 @@ export const SUBJECTS = [
     storageKey: 'feh-subject-probability-v1',
     defaultExamDate: '',
     statsHint: { questions: 8, chapters: 5, cards: 10 },
+    wikiPreview: {
+      teacher: '',
+      major: '',
+      studyDuration: '',
+      examTag: '真题计算 + 公式推导'
+    },
     theme: {
       bg: '#f4f6f2',
       bgGlow: '#e6f0e8',
@@ -104,6 +137,12 @@ export const SUBJECTS = [
     storageKey: 'feh-subject-analog-electronics-v1',
     defaultExamDate: '',
     statsHint: { questions: 8, chapters: 8, cards: 10 },
+    wikiPreview: {
+      teacher: '',
+      major: '',
+      studyDuration: '',
+      examTag: '电路分析 + 放大/运放计算'
+    },
     theme: {
       bg: '#f7f5f0',
       bgGlow: '#efe7d8',
