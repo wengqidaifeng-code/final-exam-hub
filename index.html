@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#103b35" id="themeColorMeta">
+  <meta name="description" content="期末自习室｜多科目模块化期末复习、题库刷题、间隔记忆与仿真模考平台">
+  <title>期末自习室 · Final Exam Hub</title>
+  <link rel="icon" type="image/svg+xml" href="./icon.svg">
+  <link rel="manifest" href="./manifest.webmanifest">
+</head>
+<body>
+  <header id="appHeader">
+    <div class="headerLeft">
+      <button id="backHubBtn" class="hubBackBtn" hidden aria-label="返回科目大厅">‹ 大厅</button>
+      <a href="#/" class="brandLink" id="brandLink">
+        <i id="brandIcon">研</i>
+        <strong id="brandTitle">期末自习室</strong>
+      </a>
+    </div>
+    <div class="headerRight">
+      <button id="syncBtn" class="syncChip" title="跨设备合并学习进度">↻ 同步进度</button>
+      <span id="netStatus">本地学习</span>
+    </div>
+  </header>
+  <nav id="nav" hidden aria-label="科目学习导航"></nav>
+  <main id="root">
+    <section class="loadingCard">正在加载期末自习室…</section>
+  </main>
+  <div id="notice" role="status" aria-live="polite"></div>
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>

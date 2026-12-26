@@ -1,0 +1,18 @@
+{
+  "name": "final-exam-hub",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "期末自习室｜多科目模块化期末复习与刷题平台",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "katex": "^0.16.21"
+  },
+  "devDependencies": {
+    "vite": "^6.2.0"
+  }
+}
