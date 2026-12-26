@@ -30,6 +30,7 @@ export const SUBJECTS = [
     statusLabel: '完整题库已上线',
     dataUrl: './data/subjects/maogai.json',
     storageKey: 'maogai-2023-final-v1',
+    commentIssue: 5,
     defaultExamDate: '',
     statsHint: { questions: 355, chapters: 10, cards: 48 },
     wikiPreview: {
@@ -65,6 +66,7 @@ export const SUBJECTS = [
     statusLabel: '完整题库已上线',
     dataUrl: './data/subjects/english-translation.json',
     storageKey: 'feh-subject-english-translation-v1',
+    commentIssue: 6,
     defaultExamDate: '',
     statsHint: { questions: 120, chapters: 11, cards: 34 },
     wikiPreview: {
@@ -100,6 +102,7 @@ export const SUBJECTS = [
     statusLabel: '完整题库已上线',
     dataUrl: './data/subjects/probability.json',
     storageKey: 'feh-subject-probability-v1',
+    commentIssue: 7,
     defaultExamDate: '',
     statsHint: { questions: 114, chapters: 5, cards: 40 },
     wikiPreview: {
@@ -130,18 +133,19 @@ export const SUBJECTS = [
     name: '模拟电子技术',
     shortName: '模电',
     badge: '模电',
-    tagline: '1–8 章课件与历年真题 · 支持公式推导与电路图缩放题解',
-    status: 'building',
-    statusLabel: '考纲框架 + 电路题解',
+    tagline: '1–8 章蓝圈作业与历年真题 108 题 · 58 张高清纯电路图 + 36 张口诀卡',
+    status: 'ready',
+    statusLabel: '完整题库已上线',
     dataUrl: './data/subjects/analog-electronics.json',
     storageKey: 'feh-subject-analog-electronics-v1',
+    commentIssue: 8,
     defaultExamDate: '',
-    statsHint: { questions: 8, chapters: 8, cards: 10 },
+    statsHint: { questions: 108, chapters: 8, cards: 36 },
     wikiPreview: {
       teacher: '',
       major: '',
       studyDuration: '',
-      examTag: '电路分析 + 放大/运放计算'
+      examTag: '闭卷 120 分钟 · 58 张电路图详解'
     },
     theme: {
       bg: '#f7f5f0',
@@ -163,20 +167,20 @@ export const SUBJECTS = [
 ];
 
 export const HUB_THEME = {
-  bg: '#f5f6f1',
-  bgGlow: '#e9f2e9',
-  ink: '#173b37',
-  muted: '#58716a',
-  brand: '#116553',
-  brandDark: '#0d4c3e',
-  brandSoft: '#e8f4ee',
-  brandBorder: '#84bfa9',
-  heroGrad: 'linear-gradient(115deg,#103b35 0%,#175b4d 62%,#227563 100%)',
-  accent: '#cbef92',
-  accentInk: '#163d32',
-  ringBg: '#10443b',
-  line: '#dce6df',
-  shadowBadge: '#99bda4'
+  bg: '#f5f6f9',
+  bgGlow: '#eef2f7',
+  ink: '#151b26',
+  muted: '#5c667a',
+  brand: '#17594a',
+  brandDark: '#0f3f34',
+  brandSoft: '#ebf5f1',
+  brandBorder: '#97c7b7',
+  heroGrad: 'linear-gradient(120deg,#12352f 0%,#17594a 62%,#22715f 100%)',
+  accent: '#d6f2a3',
+  accentInk: '#12382e',
+  ringBg: '#124237',
+  line: '#e4e8f0',
+  shadowBadge: '#a5c5b8'
 };
 
 export function getSubjectMeta(id) {

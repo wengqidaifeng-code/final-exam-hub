@@ -1,5 +1,5 @@
 import { esc, renderRich, renderRichBlock, renderRichHtml, renderImageGallery } from '../core/render.js';
-import { mountGiscus } from '../core/giscus.js';
+import { mountCourseComments } from '../core/comments.js';
 import { REPO_CONFIG } from '../subjects/registry.js';
 import {
   mergeWikiWithDraft,
@@ -329,19 +329,16 @@ export function createSubjectController({
       </section>
 
       <section class="commentsSection">
-        <div class="between" style="margin-bottom:12px">
+        <div class="between" style="margin-bottom:14px">
           <div>
-            <h2>课程讨论区（点赞与回复）</h2>
-            <small>由 GitHub Discussions 驱动 · 支持点赞（Reactions）、楼中楼回复、Markdown 与管理员置顶管理</small>
+            <h2>课程讨论区（评论 · 点赞 · 回复）</h2>
+            <small>分享授课老师风格、复习时长、真题答疑与避坑经验 · 自动拉取全站公开讨论并支持一键同步</small>
           </div>
-          <a class="extLinkBtn" href="${esc(discussionUrl)}" target="_blank" rel="noopener noreferrer">在 GitHub Discussions 查看 ↗</a>
+          <a class="extLinkBtn" href="${esc(
+            meta.commentIssue ? `${REPO_CONFIG.url}/issues/${meta.commentIssue}` : discussionUrl
+          )}" target="_blank" rel="noopener noreferrer">全站讨论帖 ${meta.commentIssue ? `#${meta.commentIssue} ` : ''}↗</a>
         </div>
-        <div id="giscusMount" class="giscusHost"></div>
-        <p class="muted" style="margin-top:12px;font-size:13px">
-          提示：首次发表评论或点赞需登录 GitHub 账号；若页面内暂未显示输入框，请管理员前往
-          <a href="https://github.com/apps/giscus" target="_blank" rel="noopener noreferrer">github.com/apps/giscus</a>
-          为本仓库授权一次即可永久启用页内评论与点赞。
-        </p>
+        <div id="courseCommentsMount" class="commentsHost"></div>
       </section>
     `);
 
@@ -371,9 +368,9 @@ export function createSubjectController({
       b.addEventListener('click', () => go(b.dataset.jumpTab));
     });
 
-    mountGiscus(root.querySelector('#giscusMount'), {
-      term: `subject:${meta.id}`,
-      theme: 'light'
+    mountCourseComments(root.querySelector('#courseCommentsMount'), {
+      meta,
+      onNotify
     });
   }
 
@@ -740,7 +737,7 @@ export function createSubjectController({
         <div>
           <small>分题型全量汇总 · 既可直接阅读/打印背诵，也可遮住答案自测或进入交互刷题</small>
           <h1>${s.allTypes ? `全库总汇（共 ${Q.length} 题）` : `${esc(s.t)}总汇（共 ${byType(s.t).length} 题）`}</h1>
-          <p>${esc(tMeta.exam)}${tMeta.desc ? `　|　${esc(tMeta.desc)}` : ''}</p>
+          <p>${renderRich(tMeta.exam)}${tMeta.desc ? `　|　${renderRich(tMeta.desc)}` : ''}</p>
         </div>
       </div>
       ${tabsHtml}
