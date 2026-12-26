@@ -95,18 +95,18 @@ export const SUBJECTS = [
     name: '概率论',
     shortName: '概率',
     badge: 'P(A)',
-    tagline: '2021–2026 往年真题框架 · 内置 KaTeX 公式与分布速记卡',
-    status: 'building',
-    statusLabel: '考纲框架 + 公式引擎',
+    tagline: '2021–2026 六套历年真题 + 精讲 114 题 · 原生 KaTeX 公式与 40 张速记卡',
+    status: 'ready',
+    statusLabel: '完整题库已上线',
     dataUrl: './data/subjects/probability.json',
     storageKey: 'feh-subject-probability-v1',
     defaultExamDate: '',
-    statsHint: { questions: 8, chapters: 5, cards: 10 },
+    statsHint: { questions: 114, chapters: 5, cards: 40 },
     wikiPreview: {
       teacher: '',
       major: '',
       studyDuration: '',
-      examTag: '真题计算 + 公式推导'
+      examTag: '闭卷 120 分钟 · 6 套历年原卷模考'
     },
     theme: {
       bg: '#f4f6f2',

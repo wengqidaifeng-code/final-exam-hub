@@ -75,6 +75,17 @@ export function renderRichBlock(text, images = [], cls = 'txt') {
   return `<div class="${cls}">${renderRich(text, images)}</div>`;
 }
 
+/**
+ * Render KaTeX math inside trusted static HTML config strings (examNotice / examStrategyHtml)
+ */
+export function renderRichHtml(html) {
+  const raw = String(html ?? '');
+  if (!raw) return '';
+  let s = raw.replace(/\$\$([\s\S]+?)\$\$/g, (_, tex) => `<span class="mathBlock">${renderTex(tex, true)}</span>`);
+  s = s.replace(/(?<!\\)\$(?!\s)([^$\n]+?)(?<!\s)\$/g, (_, tex) => `<span class="mathInline">${renderTex(tex, false)}</span>`);
+  return s;
+}
+
 export function renderImageGallery(images = [], text = '') {
   if (!images || !images.length) return '';
   // If all images were already referenced inline via 【图n】, skip duplicate gallery

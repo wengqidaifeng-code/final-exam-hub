@@ -1,4 +1,4 @@
-import { esc, renderRich, renderRichBlock, renderImageGallery } from '../core/render.js';
+import { esc, renderRich, renderRichBlock, renderRichHtml, renderImageGallery } from '../core/render.js';
 import { mountGiscus } from '../core/giscus.js';
 import { REPO_CONFIG } from '../subjects/registry.js';
 import {
@@ -477,7 +477,7 @@ export function createSubjectController({
         <div class="ring" style="--p:${pct}%"><div>${pct}%<small>总进度</small></div></div>
       </div>
 
-      ${cfg.examNotice ? `<div class="examBanner">${cfg.examNotice}</div>` : ''}
+      ${cfg.examNotice ? `<div class="examBanner">${renderRichHtml(cfg.examNotice)}</div>` : ''}
 
       ${
         db.exam
@@ -592,11 +592,14 @@ export function createSubjectController({
       if (s.src === 'kaoyan' && !x.ky) return false;
       if (s.src === 'example' && !x.ex) return false;
       if (s.src === 'wrong' && !wrong(x)) return false;
+      if (s.src.startsWith('paper:') && x.paper !== s.src.slice(6)) return false;
       if (!kw) return true;
       const hay = [
         x.id,
         x.chCode,
         x.t,
+        x.paper,
+        x.paperLabel,
         x.pg ? `p${x.pg}` : '',
         x.q,
         x.mat,
@@ -640,6 +643,7 @@ export function createSubjectController({
           <div class="row">
             <span class="pill">${seq} · ${esc(typeState.allTypes ? `${x.t} · ` : '')}${esc(x.chCode)}</span>
             ${x.pg ? `<small>P${esc(x.pg)}</small>` : ''}
+            ${x.paperLabel ? `<span class="pill blue">${esc(x.paperLabel)}</span>` : ''}
             ${x.ky ? `<span class="pill blue">考研真题 · ${esc(x.kyTag)}</span>` : ''}
             ${x.ex ? `<span class="pill gold">★ ${esc(x.ex)}</span>` : ''}
             ${x.warn ? `<span class="pill warn">⚠ 勘误提示</span>` : ''}
@@ -849,7 +853,7 @@ export function createSubjectController({
         cfg.examStrategyHtml
           ? `<section>
               <h2>一、考试题型与备考策略</h2>
-              <div class="examBanner">${cfg.examStrategyHtml}</div>
+              <div class="examBanner">${renderRichHtml(cfg.examStrategyHtml)}</div>
               ${
                 templates.length
                   ? `<div class="row">${templates
@@ -1669,14 +1673,17 @@ export function createSubjectController({
         let pool = Q.filter((x) => !pickedIds.has(x.id));
         if (rule.types) pool = pool.filter((x) => rule.types.includes(x.t));
         else if (rule.type) pool = pool.filter((x) => x.t === rule.type);
+        if (rule.paper) pool = pool.filter((x) => x.paper === rule.paper);
         if (rule.onlyKaoyan) pool = pool.filter((x) => x.ky);
         if (rule.onlyHighlight) pool = pool.filter((x) => Boolean(x.ex));
         if (rule.excludeHighlight) pool = pool.filter((x) => !x.ex);
-        const picked = rule.count ? shuffle(pool).slice(0, rule.count) : shuffle(pool);
+        const ordered = rule.keepOrder ? pool : shuffle(pool);
+        const picked = rule.count ? ordered.slice(0, rule.count) : ordered;
         for (const x of picked) {
           pickedIds.add(x.id);
           qs.push(x);
           if (rule.weight != null) weights[x.id] = rule.weight;
+          else if (x.w != null) weights[x.id] = x.w;
         }
       }
     }
