@@ -1,0 +1,22 @@
+# Dependencies & build outputs
+node_modules/
+dist/
+.vite/
+
+# Local raw study materials (never commit raw textbooks/PDFs/archives)
+raw-materials/
+*.pdf
+*.doc
+*.docx
+*.ppt
+*.pptx
+*.zip
+*.rar
+*.mp4
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.log
