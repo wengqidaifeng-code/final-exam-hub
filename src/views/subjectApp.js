@@ -1,4 +1,11 @@
-import { esc, renderRich, renderRichBlock, renderImageGallery } from '../core/render.js';
+import { esc, renderRich, renderRichBlock, renderRichHtml, renderImageGallery } from '../core/render.js';
+import { mountGiscus } from '../core/giscus.js';
+import { REPO_CONFIG } from '../subjects/registry.js';
+import {
+  mergeWikiWithDraft,
+  saveWikiDraft,
+  openWikiEditorModal
+} from './wikiEditorModal.js';
 import {
   getMode,
   isSubjective,
@@ -45,7 +52,7 @@ export function createSubjectController({
   navEl,
   meta,
   data,
-  initialTab = 'home',
+  initialTab = 'overview',
   onNotify,
   onOpenSync
 }) {
@@ -67,7 +74,8 @@ export function createSubjectController({
   const SUB_TYPES = TYPES.filter((t) => byType(t).some(isSubjective));
 
   const TABS = [
-    { id: 'home', label: '总览' },
+    { id: 'overview', label: '课程主页' },
+    { id: 'home', label: '刷题总览' },
     { id: 'types', label: cfg.tabLabels?.types || '分题型汇总' },
     { id: 'examples', label: cfg.tabLabels?.examples || '重点例题' },
     { id: 'subjective', label: cfg.tabLabels?.subjective || '大题默写' },
@@ -79,7 +87,7 @@ export function createSubjectController({
   ];
 
   let db = loadSubjectDB(meta.id);
-  let tab = TABS.some((t) => t.id === initialTab) ? initialTab : 'home';
+  let tab = TABS.some((t) => t.id === initialTab) ? initialTab : 'overview';
   let inPractice = false;
   let queue = [];
   let idx = 0;
@@ -173,6 +181,7 @@ export function createSubjectController({
     inPractice = false;
     cardMode = false;
     const renderers = {
+      overview: renderOverview,
       home: renderHome,
       types: renderTypes,
       examples: renderExamples,
@@ -183,7 +192,189 @@ export function createSubjectController({
       exams: renderExams,
       backup: renderBackup
     };
-    (renderers[id] || renderHome)();
+    (renderers[id] || renderOverview)();
+  }
+
+  /* ================= COURSE OVERVIEW (课程主页 · 百科与讨论区) ================= */
+  function renderOverview() {
+    const n = countDone(Q);
+    const m = countMastered(Q);
+    const pct = Q.length ? Math.round((n / Q.length) * 100) : 0;
+    const examDate = getExamDate(meta.id);
+    const days = daysUntil(examDate);
+    const dayText =
+      days === null ? '未设定考试日' : days > 0 ? `距考试 ${days} 天` : days === 0 ? '今日考试' : '自主复习';
+
+    const { wiki, hasDraft } = mergeWikiWithDraft(data.wiki, meta.id);
+
+    const profileFields = [
+      { label: '授课教师', value: wiki.teacher, icon: '👨‍🏫', empty: '暂未填写，欢迎补充' },
+      { label: '适用专业 / 年级', value: wiki.major, icon: '🎓', empty: '暂未填写，欢迎补充' },
+      { label: '建议认真复习时长', value: wiki.studyDuration, icon: '⏱️', empty: '暂未填写，欢迎学长学姐估算' },
+      { label: '难度体感 / 挂科预警', value: wiki.difficulty, icon: '🧭', empty: '暂未填写，欢迎补充真实体感' },
+      { label: '考核方式与题库依赖', value: wiki.examFormat, icon: '📝', empty: '暂未填写（如是否只考题库、闭卷规则等）', wide: true },
+      { label: '考纲范围与重点提醒', value: wiki.scopeSummary, icon: '📚', empty: '暂未填写，欢迎补充考纲范围', wide: true }
+    ];
+
+    const tips = Array.isArray(wiki.tips) ? wiki.tips : [];
+    const contributors = Array.isArray(wiki.contributors) ? wiki.contributors : [];
+    const discussionUrl = `${REPO_CONFIG.url}/discussions`;
+
+    view(`
+      <div class="hero coursePortalHero">
+        <div>
+          <div class="row" style="margin-bottom:6px">
+            <span class="portalBadge">${esc(meta.statusLabel)}</span>
+            <span class="portalBadge subtle">${esc(dayText)}</span>
+          </div>
+          <h1>${esc(meta.name)}</h1>
+          <p class="portalDesc">${esc(cfg.subtitle || meta.tagline)}</p>
+          <div class="portalStatStrip">
+            <span><b>${Q.length}</b> 题库总量</span>
+            <span><b>${CHAPTERS.length}</b> 章节要点</span>
+            <span><b>${CARDS.length}</b> 速记闪卡</span>
+            <span><b>${m}</b> 已掌握</span>
+          </div>
+          <div class="row" style="margin-top:16px">
+            <button type="button" class="cta" id="btnPortalStudy">${n > 0 ? '继续刷题复习 →' : '进入刷题自习室 →'}</button>
+            <button type="button" class="ghost" id="btnPortalExam">进入仿真模考</button>
+            <button type="button" class="ghost" id="btnPortalEditWiki">✏️ 编辑 / 补充课程百科</button>
+          </div>
+        </div>
+        <div class="ring" style="--p:${pct}%"><div>${pct}%<small>刷题进度</small></div></div>
+      </div>
+
+      ${
+        hasDraft
+          ? `<div class="examBanner">
+              <div class="between">
+                <div><b>本地百科草稿预览中：</b>你当前的编辑仅在本机可见，提交管理员审核通过后才会对所有同学公开。</div>
+                <div class="row">
+                  <button type="button" class="primary miniBtn" id="btnReopenEditor">继续编辑 / 提交审核</button>
+                  <button type="button" class="miniBtn" id="btnDiscardDraft">恢复官方版</button>
+                </div>
+              </div>
+            </div>`
+          : ''
+      }
+
+      <section class="wikiSection">
+        <div class="between wikiSectionHead">
+          <div>
+            <h2>课程档案与考情百科</h2>
+            <small>由同学们与学长学姐共同维护 · 未知信息默认留空 · 所有编辑经管理员审核通过后生效</small>
+          </div>
+          <button type="button" class="primary miniBtn" id="btnEditWikiCard">✏️ 编辑 / 补充信息</button>
+        </div>
+
+        <div class="wikiProfileGrid">
+          ${profileFields
+            .map(
+              (f) => `
+              <div class="wikiFieldCard ${f.wide ? 'wide' : ''} ${!f.value ? 'isEmpty' : ''}" data-open-wiki-editor="1" title="点击补充或修改该项">
+                <div class="wikiFieldLabel"><span>${f.icon}</span> ${esc(f.label)}</div>
+                <div class="wikiFieldVal">${f.value ? renderRich(f.value) : `<span class="emptyHint">${esc(f.empty)}</span>`}</div>
+              </div>`
+            )
+            .join('')}
+        </div>
+
+        <div class="wikiTipsWrap">
+          <div class="between" style="margin-bottom:10px">
+            <h3 style="margin:0">学长学姐复习攻略与避坑指南（${tips.length}）</h3>
+            ${wiki.updatedAt ? `<small>最近审核更新：${esc(wiki.updatedAt)}</small>` : ''}
+          </div>
+          ${
+            tips.length
+              ? `<div class="wikiTipList">${tips
+                  .map(
+                    (tip) => `
+                  <article class="wikiTipCard">
+                    <div class="between">
+                      <strong>${esc(tip.title || '复习经验')}</strong>
+                      <span class="pill">${esc(tip.tag || '学长学姐经验')}</span>
+                    </div>
+                    <div class="txt">${renderRich(tip.content)}</div>
+                    <small>贡献者：${esc(tip.author || '匿名同学')}${tip.date ? ` · ${esc(tip.date)}` : ''}</small>
+                  </article>`
+                  )
+                  .join('')}</div>`
+              : `<div class="wikiEmptyBox">
+                  <p><b>目前还没有学长学姐写下本科复习攻略</b></p>
+                  <p class="muted">考完或复习完这门课的同学，欢迎点击下方按钮分享“只刷题库够不够”“大概需要认真学几天”“哪几章最容易挂科”等实用经验，管理员审核通过后将永久留在这里帮助下一届！</p>
+                  <button type="button" id="btnWriteFirstTip">✏️ 我来写第一条百科经验（提交审核）</button>
+                </div>`
+          }
+          ${
+            contributors.length
+              ? `<div class="contributorRow"><small>本课百科贡献者致谢：</small>${contributors
+                  .map((c) => `<span class="pill ok">${esc(c)}</span>`)
+                  .join('')}</div>`
+              : ''
+          }
+        </div>
+      </section>
+
+      <section class="portalQuickModules">
+        <div class="between">
+          <h2>本课复习模块快捷入口</h2>
+          <small>点击直达对应刷题或背诵工具</small>
+        </div>
+        <div class="portalModuleGrid">
+          <button type="button" class="portalModBtn" data-jump-tab="home"><strong>📊 刷题总览</strong><small>进度环、到期复习与分章进度</small></button>
+          <button type="button" class="portalModBtn" data-jump-tab="types"><strong>📖 ${esc(cfg.tabLabels?.types || '分题型汇总')}</strong><small>全库 ${Q.length} 题 · 支持遮罩自测与打印</small></button>
+          <button type="button" class="portalModBtn" data-jump-tab="cards"><strong>⚡ ${esc(cfg.tabLabels?.cards || '速记闪卡')}</strong><small>${CARDS.length} 张高频卡片间隔记忆</small></button>
+          <button type="button" class="portalModBtn" data-jump-tab="exams"><strong>⏱️ 仿真模考</strong><small>按真实考卷结构限时自测</small></button>
+        </div>
+      </section>
+
+      <section class="commentsSection">
+        <div class="between" style="margin-bottom:12px">
+          <div>
+            <h2>课程讨论区（点赞与回复）</h2>
+            <small>由 GitHub Discussions 驱动 · 支持点赞（Reactions）、楼中楼回复、Markdown 与管理员置顶管理</small>
+          </div>
+          <a class="extLinkBtn" href="${esc(discussionUrl)}" target="_blank" rel="noopener noreferrer">在 GitHub Discussions 查看 ↗</a>
+        </div>
+        <div id="giscusMount" class="giscusHost"></div>
+        <p class="muted" style="margin-top:12px;font-size:13px">
+          提示：首次发表评论或点赞需登录 GitHub 账号；若页面内暂未显示输入框，请管理员前往
+          <a href="https://github.com/apps/giscus" target="_blank" rel="noopener noreferrer">github.com/apps/giscus</a>
+          为本仓库授权一次即可永久启用页内评论与点赞。
+        </p>
+      </section>
+    `);
+
+    const openEditor = () =>
+      openWikiEditorModal({
+        meta,
+        officialWiki: data.wiki,
+        onDraftChanged: () => renderOverview(),
+        onNotify
+      });
+
+    root.querySelector('#btnPortalStudy')?.addEventListener('click', () => go('home'));
+    root.querySelector('#btnPortalExam')?.addEventListener('click', () => go('exams'));
+    root.querySelector('#btnPortalEditWiki')?.addEventListener('click', openEditor);
+    root.querySelector('#btnEditWikiCard')?.addEventListener('click', openEditor);
+    root.querySelector('#btnWriteFirstTip')?.addEventListener('click', openEditor);
+    root.querySelector('#btnReopenEditor')?.addEventListener('click', openEditor);
+    root.querySelector('#btnDiscardDraft')?.addEventListener('click', () => {
+      saveWikiDraft(meta.id, null);
+      onNotify('已恢复官方审核版课程百科');
+      renderOverview();
+    });
+    root.querySelectorAll('[data-open-wiki-editor]').forEach((el) => {
+      el.addEventListener('click', openEditor);
+    });
+    root.querySelectorAll('[data-jump-tab]').forEach((b) => {
+      b.addEventListener('click', () => go(b.dataset.jumpTab));
+    });
+
+    mountGiscus(root.querySelector('#giscusMount'), {
+      term: `subject:${meta.id}`,
+      theme: 'light'
+    });
   }
 
   function start(qIds, i = 0) {
@@ -286,7 +477,7 @@ export function createSubjectController({
         <div class="ring" style="--p:${pct}%"><div>${pct}%<small>总进度</small></div></div>
       </div>
 
-      ${cfg.examNotice ? `<div class="examBanner">${cfg.examNotice}</div>` : ''}
+      ${cfg.examNotice ? `<div class="examBanner">${renderRichHtml(cfg.examNotice)}</div>` : ''}
 
       ${
         db.exam
@@ -401,11 +592,14 @@ export function createSubjectController({
       if (s.src === 'kaoyan' && !x.ky) return false;
       if (s.src === 'example' && !x.ex) return false;
       if (s.src === 'wrong' && !wrong(x)) return false;
+      if (s.src.startsWith('paper:') && x.paper !== s.src.slice(6)) return false;
       if (!kw) return true;
       const hay = [
         x.id,
         x.chCode,
         x.t,
+        x.paper,
+        x.paperLabel,
         x.pg ? `p${x.pg}` : '',
         x.q,
         x.mat,
@@ -449,6 +643,7 @@ export function createSubjectController({
           <div class="row">
             <span class="pill">${seq} · ${esc(typeState.allTypes ? `${x.t} · ` : '')}${esc(x.chCode)}</span>
             ${x.pg ? `<small>P${esc(x.pg)}</small>` : ''}
+            ${x.paperLabel ? `<span class="pill blue">${esc(x.paperLabel)}</span>` : ''}
             ${x.ky ? `<span class="pill blue">考研真题 · ${esc(x.kyTag)}</span>` : ''}
             ${x.ex ? `<span class="pill gold">★ ${esc(x.ex)}</span>` : ''}
             ${x.warn ? `<span class="pill warn">⚠ 勘误提示</span>` : ''}
@@ -658,7 +853,7 @@ export function createSubjectController({
         cfg.examStrategyHtml
           ? `<section>
               <h2>一、考试题型与备考策略</h2>
-              <div class="examBanner">${cfg.examStrategyHtml}</div>
+              <div class="examBanner">${renderRichHtml(cfg.examStrategyHtml)}</div>
               ${
                 templates.length
                   ? `<div class="row">${templates
@@ -1478,14 +1673,17 @@ export function createSubjectController({
         let pool = Q.filter((x) => !pickedIds.has(x.id));
         if (rule.types) pool = pool.filter((x) => rule.types.includes(x.t));
         else if (rule.type) pool = pool.filter((x) => x.t === rule.type);
+        if (rule.paper) pool = pool.filter((x) => x.paper === rule.paper);
         if (rule.onlyKaoyan) pool = pool.filter((x) => x.ky);
         if (rule.onlyHighlight) pool = pool.filter((x) => Boolean(x.ex));
         if (rule.excludeHighlight) pool = pool.filter((x) => !x.ex);
-        const picked = rule.count ? shuffle(pool).slice(0, rule.count) : shuffle(pool);
+        const ordered = rule.keepOrder ? pool : shuffle(pool);
+        const picked = rule.count ? ordered.slice(0, rule.count) : ordered;
         for (const x of picked) {
           pickedIds.add(x.id);
           qs.push(x);
           if (rule.weight != null) weights[x.id] = rule.weight;
+          else if (x.w != null) weights[x.id] = x.w;
         }
       }
     }

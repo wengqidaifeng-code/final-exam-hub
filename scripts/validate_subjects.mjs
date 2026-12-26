@@ -245,6 +245,25 @@ for (const meta of SUBJECTS) {
     }
   }
 
+  // Wiki metadata (optional, crowdsourced & admin-reviewed)
+  if (data.wiki !== undefined) {
+    if (!data.wiki || typeof data.wiki !== 'object' || Array.isArray(data.wiki)) {
+      fail(scope, 'wiki 必须为对象');
+    } else {
+      for (const field of ['teacher', 'major', 'examFormat', 'studyDuration', 'difficulty', 'scopeSummary', 'updatedAt']) {
+        if (data.wiki[field] !== undefined && typeof data.wiki[field] !== 'string') {
+          fail(scope, `wiki.${field} 必须为字符串`);
+        }
+      }
+      if (data.wiki.tips !== undefined && !Array.isArray(data.wiki.tips)) {
+        fail(scope, 'wiki.tips 必须为数组');
+      }
+      if (data.wiki.contributors !== undefined && !Array.isArray(data.wiki.contributors)) {
+        fail(scope, 'wiki.contributors 必须为数组');
+      }
+    }
+  }
+
   // Exam templates
   for (const tpl of data.meta?.examTemplates || []) {
     for (const rule of tpl.rules || []) {

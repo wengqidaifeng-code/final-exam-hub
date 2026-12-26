@@ -1,4 +1,19 @@
 /**
+ * Repository & Community Configuration (Discussions / Giscus / Admin Review)
+ */
+export const REPO_CONFIG = {
+  owner: 'wengqidaifeng-code',
+  name: 'final-exam-hub',
+  url: 'https://github.com/wengqidaifeng-code/final-exam-hub',
+  giscus: {
+    repo: 'wengqidaifeng-code/final-exam-hub',
+    repoId: 'R_kgDOWighDw',
+    category: 'General',
+    categoryId: 'DIC_kwDOWighD84DObH0'
+  }
+};
+
+/**
  * Pluggable Subject Registry
  * To add a new subject module later:
  * 1. Place its data file at `public/data/subjects/<id>.json`
@@ -17,6 +32,12 @@ export const SUBJECTS = [
     storageKey: 'maogai-2023-final-v1',
     defaultExamDate: '',
     statsHint: { questions: 355, chapters: 10, cards: 48 },
+    wikiPreview: {
+      teacher: '',
+      major: '',
+      studyDuration: '',
+      examTag: '闭卷 · 客观题全出自学习指导'
+    },
     theme: {
       bg: '#f7f4ef',
       bgGlow: '#f0e7df',
@@ -46,6 +67,12 @@ export const SUBJECTS = [
     storageKey: 'feh-subject-english-translation-v1',
     defaultExamDate: '',
     statsHint: { questions: 120, chapters: 11, cards: 34 },
+    wikiPreview: {
+      teacher: '',
+      major: '',
+      studyDuration: '',
+      examTag: '闭卷无词典 · 60% 课内原题'
+    },
     theme: {
       bg: '#f3f6fa',
       bgGlow: '#e3ecf7',
@@ -68,13 +95,19 @@ export const SUBJECTS = [
     name: '概率论',
     shortName: '概率',
     badge: 'P(A)',
-    tagline: '2021–2026 往年真题框架 · 内置 KaTeX 公式与分布速记卡',
-    status: 'building',
-    statusLabel: '考纲框架 + 公式引擎',
+    tagline: '2021–2026 六套历年真题 + 精讲 114 题 · 原生 KaTeX 公式与 40 张速记卡',
+    status: 'ready',
+    statusLabel: '完整题库已上线',
     dataUrl: './data/subjects/probability.json',
     storageKey: 'feh-subject-probability-v1',
     defaultExamDate: '',
-    statsHint: { questions: 8, chapters: 5, cards: 10 },
+    statsHint: { questions: 114, chapters: 5, cards: 40 },
+    wikiPreview: {
+      teacher: '',
+      major: '',
+      studyDuration: '',
+      examTag: '闭卷 120 分钟 · 6 套历年原卷模考'
+    },
     theme: {
       bg: '#f4f6f2',
       bgGlow: '#e6f0e8',
@@ -104,6 +137,12 @@ export const SUBJECTS = [
     storageKey: 'feh-subject-analog-electronics-v1',
     defaultExamDate: '',
     statsHint: { questions: 8, chapters: 8, cards: 10 },
+    wikiPreview: {
+      teacher: '',
+      major: '',
+      studyDuration: '',
+      examTag: '电路分析 + 放大/运放计算'
+    },
     theme: {
       bg: '#f7f5f0',
       bgGlow: '#efe7d8',
