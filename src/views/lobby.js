@@ -50,199 +50,190 @@ export function renderLobby(root, { onOpenSubject, onOpenSync, onNotify }) {
   });
 
   root.innerHTML = `
-    <div class="hero hubHero">
-      <div class="hubHeroMain">
-        <div class="hubEyebrow">FINAL EXAM HUB · 期末自习室与课程百科</div>
-        <h1>多科目期末复习大厅</h1>
-        <p class="hubLead">集课程百科、学长学姐避坑经验、互动讨论区与离线题库刷题于一体。点开任意科目先看考情与评价，再一键开刷。</p>
-
-        <div class="hubKpiGrid">
-          <div class="hubKpi">
-            <strong>${totalQ}</strong>
-            <span>全站收录题目</span>
-          </div>
-          <div class="hubKpi">
-            <strong>${totalDone}</strong>
-            <span>已练习题目</span>
-          </div>
-          <div class="hubKpi">
-            <strong>${totalMastered}</strong>
-            <span>已掌握题数</span>
-          </div>
-          <div class="hubKpi">
-            <strong>${readyCount} / ${SUBJECTS.length}</strong>
-            <span>完整上线科目</span>
-          </div>
+    <section class="lobbyMasthead">
+      <div class="lobbyMastMain">
+        <div class="lobbyTitleRow">
+          <h1>期末自习室</h1>
+          <span class="lobbyVerPill">${readyCount} / ${SUBJECTS.length} 科已上线</span>
         </div>
-
-        <div class="row" style="margin-top:18px">
-          <button type="button" class="cta" data-enter="maogai" data-tab="overview">进入毛概课程主页 →</button>
-          <button type="button" class="ghost" data-enter="english-translation" data-tab="overview">大学英语（翻译）120题</button>
-          <button type="button" class="ghost" id="lobbySyncBtn">↻ 跨设备同步进度</button>
-        </div>
-      </div>
-
-      <div class="hubHeroSide">
-        <div class="ring" style="--p:${overallPct}%">
-          <div>${overallPct}%<small>总复习进度</small></div>
-        </div>
-        <div class="hubCountdownPill">
+        <p class="lobbySubtitle">按学科组织的期末题库、公式闪卡、课程百科与同学讨论区。选一门课进入主页看考情，或直接开刷。</p>
+        <div class="lobbyMetrics">
+          <div class="metricItem"><strong>${totalQ}</strong><span>全站题库</span></div>
+          <div class="metricDivider"></div>
+          <div class="metricItem"><strong>${totalDone}</strong><span>已练习</span></div>
+          <div class="metricDivider"></div>
+          <div class="metricItem"><strong>${totalMastered}</strong><span>已掌握</span></div>
           ${
             upcoming
-              ? `📅 最近考试：<b>${esc(upcoming.meta.shortName)}</b> · ${
-                  upcoming.days === 0 ? '就在今天' : `还剩 ${upcoming.days} 天`
-                }`
-              : '📅 可在下方科目卡设定考试日'
+              ? `<div class="metricDivider"></div>
+                 <div class="metricItem accent"><strong>${
+                   upcoming.days === 0 ? '今天' : `${upcoming.days} 天`
+                 }</strong><span>距 ${esc(upcoming.meta.shortName)} 考试</span></div>`
+              : ''
           }
         </div>
       </div>
-    </div>
+
+      <div class="lobbyMastSide">
+        <div class="miniRing" style="--p:${overallPct}%" aria-label="全站总复习进度 ${overallPct}%">
+          <div>
+            <strong>${overallPct}%</strong>
+            <span>总进度</span>
+          </div>
+        </div>
+        <button type="button" class="lobbySyncBtn" id="lobbySyncBtn">↻ 跨设备同步进度</button>
+      </div>
+    </section>
 
     ${
       totalDue || totalWrong
-        ? `<section class="quickStrip">
-            <div class="between">
-              <div>
-                <strong>今日复习提醒</strong>
-                <small style="display:block">全站当前有 <b>${totalDue}</b> 道到期复习题、<b>${totalWrong}</b> 道待巩固错题</small>
-              </div>
-              <div class="row">
-                ${summaries
-                  .filter((x) => x.prog.due > 0 || x.prog.wrong > 0)
-                  .map(
-                    (x) =>
-                      `<button type="button" class="miniBtn" data-enter="${esc(x.meta.id)}" data-tab="home">${esc(
-                        x.meta.shortName
-                      )} · ${x.prog.due ? `到期 ${x.prog.due}` : `错题 ${x.prog.wrong}`}</button>`
-                  )
-                  .join('')}
-              </div>
+        ? `<div class="reviewNoticeStrip">
+            <div class="reviewNoticeLeft">
+              <span class="reviewDot"></span>
+              <span>待处理复习：<b>${totalDue}</b> 道到期题 · <b>${totalWrong}</b> 道错题</span>
             </div>
-          </section>`
+            <div class="row">
+              ${summaries
+                .filter((x) => x.prog.due > 0 || x.prog.wrong > 0)
+                .map(
+                  (x) =>
+                    `<button type="button" class="miniBtn" data-enter="${esc(x.meta.id)}" data-tab="home">${esc(
+                      x.meta.shortName
+                    )} (${x.prog.due ? `到期 ${x.prog.due}` : `错题 ${x.prog.wrong}`})</button>`
+                )
+                .join('')}
+            </div>
+          </div>`
         : ''
     }
 
-    <div class="lobbyToolbar between">
-      <div class="row">
-        <h2 style="margin:0">全部科目模块</h2>
-        <div class="segTabs" role="tablist" aria-label="科目状态筛选">
-          <button type="button" class="${lobbyFilter === 'all' ? 'on' : ''}" data-filter="all">全部 (${
-            SUBJECTS.length
-          })</button>
-          <button type="button" class="${lobbyFilter === 'ready' ? 'on' : ''}" data-filter="ready">完整题库 (${readyCount})</button>
-          <button type="button" class="${lobbyFilter === 'building' ? 'on' : ''}" data-filter="building">建设中 (${
-            SUBJECTS.length - readyCount
-          })</button>
-        </div>
+    <div class="lobbyControls">
+      <div class="segTabs" role="tablist" aria-label="科目筛选">
+        <button type="button" class="${lobbyFilter === 'all' ? 'on' : ''}" data-filter="all">全部课程 (${
+          SUBJECTS.length
+        })</button>
+        <button type="button" class="${lobbyFilter === 'ready' ? 'on' : ''}" data-filter="ready">完整题库 (${readyCount})</button>
+        ${
+          SUBJECTS.length - readyCount > 0
+            ? `<button type="button" class="${lobbyFilter === 'building' ? 'on' : ''}" data-filter="building">建设中 (${
+                SUBJECTS.length - readyCount
+              })</button>`
+            : ''
+        }
       </div>
-      <div class="lobbySearchWrap">
-        <input type="search" id="lobbySearchInput" placeholder="搜索科目、授课教师、专业..." value="${esc(lobbyQuery)}">
+      <div class="lobbySearchBox">
+        <span class="searchIcon" aria-hidden="true">⌕</span>
+        <input type="search" id="lobbySearchInput" placeholder="搜索科目、题型、授课教师或专业..." value="${esc(
+          lobbyQuery
+        )}">
       </div>
     </div>
 
-    <div class="subjectGrid">
+    <div class="courseGrid">
       ${
         visible.length
           ? visible
               .map(({ meta, prog, examDate, days, wikiInfo }) => {
                 const isReady = meta.status === 'ready';
-                const dayBadge =
+                const dayText =
                   days === null
-                    ? '未设考试日'
+                    ? '设考试日'
                     : days > 0
                       ? `距考 ${days} 天`
                       : days === 0
                         ? '今日考试'
-                        : '已过考试日';
+                        : '已考完';
+                const filledTags = [
+                  wikiInfo.teacher ? `授课：${wikiInfo.teacher}` : '',
+                  wikiInfo.major ? `专业：${wikiInfo.major}` : '',
+                  wikiInfo.studyDuration ? `建议：${wikiInfo.studyDuration}` : ''
+                ].filter(Boolean);
+
                 return `
-                  <article class="subjectCard" style="--card-brand:${meta.theme.brand};--card-soft:${meta.theme.brandSoft};--card-dark:${meta.theme.brandDark}">
-                    <div class="subjectAccentBar"></div>
-                    <div class="subjectCardBody">
-                      <div class="between subjectCardTop">
-                        <div class="row subjectIdentity" data-enter="${esc(meta.id)}" data-tab="overview" role="button" tabindex="0">
-                          <span class="subjectIcon">${esc(meta.badge)}</span>
-                          <div>
-                            <h3 class="subjectName">${esc(meta.name)}</h3>
-                            <span class="statusPill ${isReady ? 'ready' : 'building'}">${esc(meta.statusLabel)}</span>
+                  <article class="courseCard" style="--c-brand:${meta.theme.brand};--c-dark:${meta.theme.brandDark};--c-soft:${meta.theme.brandSoft};--c-border:${meta.theme.brandBorder}">
+                    <div class="courseCardHead">
+                      <div class="courseIdent" data-enter="${esc(meta.id)}" data-tab="overview" role="button" tabindex="0">
+                        <div class="courseBadge">${esc(meta.badge)}</div>
+                        <div class="courseTitleWrap">
+                          <h3>${esc(meta.name)}</h3>
+                          <div class="courseSubRow">
+                            <span class="liveDot ${isReady ? 'ready' : 'building'}"></span>
+                            <span class="courseStatusText">${esc(meta.statusLabel)}</span>
+                            ${
+                              wikiInfo.examTag
+                                ? `<span class="courseExamHint">${esc(wikiInfo.examTag)}</span>`
+                                : ''
+                            }
                           </div>
                         </div>
-                        <span class="dayTag ${days !== null && days >= 0 && days <= 5 ? 'urgent' : ''}">${esc(
-                          dayBadge
-                        )}</span>
                       </div>
 
-                      <p class="subjectTagline">${esc(meta.tagline)}</p>
+                      <label class="datePillBtn ${days !== null && days >= 0 && days <= 5 ? 'urgent' : ''} ${
+                        examDate ? 'hasDate' : ''
+                      }" title="点击设定或修改本科考试日期">
+                        <span>📅 ${esc(dayText)}</span>
+                        <input type="date" class="srDateInput" data-date-subject="${esc(meta.id)}" value="${esc(
+                          examDate
+                        )}" aria-label="设定${esc(meta.name)}考试日期">
+                      </label>
+                    </div>
 
-                      <div class="wikiChipRow">
-                        <span class="wikiChip ${wikiInfo.teacher ? 'filled' : ''}">👨‍🏫 教师：${esc(
-                          wikiInfo.teacher || '待补充'
-                        )}</span>
-                        <span class="wikiChip ${wikiInfo.major ? 'filled' : ''}">🎓 专业：${esc(
-                          wikiInfo.major || '待补充'
-                        )}</span>
-                        <span class="wikiChip ${wikiInfo.studyDuration ? 'filled' : ''}">⏱️ 复习：${esc(
-                          wikiInfo.studyDuration || '待补充'
-                        )}</span>
+                    <div class="courseCardBody" data-enter="${esc(meta.id)}" data-tab="overview" role="button" tabindex="0">
+                      <p class="courseDesc">${esc(meta.tagline)}</p>
+
+                      ${
+                        filledTags.length
+                          ? `<div class="courseWikiTags">${filledTags
+                              .map((t) => `<span class="courseWikiTag">${esc(t)}</span>`)
+                              .join('')}</div>`
+                          : ''
+                      }
+
+                      <div class="courseStatBar">
+                        <span><b>${prog.total}</b> 题</span>
+                        <span class="statSep"></span>
+                        <span><b>${meta.statsHint.chapters}</b> 章</span>
+                        <span class="statSep"></span>
+                        <span><b>${meta.statsHint.cards}</b> 张闪卡</span>
+                        ${
+                          prog.wrong > 0
+                            ? `<span class="statSep"></span><span class="statWrong"><b>${prog.wrong}</b> 错题</span>`
+                            : ''
+                        }
                       </div>
 
-                      <div class="subjectMetaRow">
-                        <div><b>${prog.total}</b><span>题库</span></div>
-                        <div><b>${meta.statsHint.chapters}</b><span>章节</span></div>
-                        <div><b>${meta.statsHint.cards}</b><span>闪卡</span></div>
-                        <div><b>${prog.exams}</b><span>模考</span></div>
-                      </div>
-
-                      <div class="progressLine">
-                        <div class="between">
-                          <small>已练 ${prog.done} / ${prog.total} 题 · 掌握 ${prog.mastered}</small>
-                          <small><b>${prog.pct}%</b></small>
+                      <div class="courseProgWrap">
+                        <div class="courseProgTrack">
+                          <div class="courseProgFill" style="width:${prog.pct}%"></div>
                         </div>
-                        <div class="bar"><div style="width:${prog.pct}%;background:var(--card-brand)"></div></div>
+                        <span class="courseProgNum">${prog.pct}%</span>
                       </div>
+                    </div>
 
-                      <div class="between subjectActions">
-                        <label class="datePickLabel" title="设定本科考试日期">
-                          <span>考试日</span>
-                          <input type="date" class="dateInput" data-date-subject="${esc(meta.id)}" value="${esc(
-                            examDate
-                          )}">
-                        </label>
-                        <div class="row">
-                          <button type="button" class="miniBtn" data-enter="${esc(meta.id)}" data-tab="overview">课程百科</button>
-                          <button type="button" class="primary subjectEnterBtn" data-enter="${esc(
-                            meta.id
-                          )}" data-tab="home">${prog.done > 0 ? '继续刷题 →' : '开始刷题 →'}</button>
-                        </div>
-                      </div>
+                    <div class="courseCardFoot">
+                      <button type="button" class="courseSecBtn" data-enter="${esc(meta.id)}" data-tab="overview">
+                        课程主页 & 评论
+                      </button>
+                      <button type="button" class="coursePriBtn" data-enter="${esc(meta.id)}" data-tab="home">
+                        ${prog.done > 0 ? '继续刷题' : '开始刷题'}
+                      </button>
                     </div>
                   </article>
                 `;
               })
               .join('')
-          : `<section style="grid-column:1/-1;text-align:center"><p class="muted">没有找到匹配的科目，试试清空搜索词。</p></section>`
+          : `<div class="lobbyEmpty">没有找到匹配的课程，请尝试清空搜索关键词。</div>`
       }
     </div>
 
-    <section class="hubFooterCard">
-      <div class="between" style="margin-bottom:14px">
-        <h2 style="margin:0">自习室特色与共建说明</h2>
-        <a class="extLinkBtn" href="${esc(REPO_CONFIG.url)}" target="_blank" rel="noopener noreferrer">访问 GitHub 仓库 ↗</a>
+    <footer class="lobbyFooter">
+      <div class="lobbyFooterItems">
+        <div><strong>课程百科共建</strong><span>每门课均支持补充教师、专业与避坑攻略，审核后全站生效</span></div>
+        <div><strong>独立互动评论区</strong><span>支持发布经验、点赞、楼中楼回复并与 GitHub 全站同步</span></div>
+        <div><strong>离线 PWA · 多端同步</strong><span>纯本地存储，通过压缩进度码在手机与电脑间无冲突合并</span></div>
       </div>
-      <div class="guideGrid3">
-        <div class="infoTile">
-          <h3>📚 课程百科共建</h3>
-          <p>每门课点开先进入「课程主页」，支持补充授课老师、适用专业、是否只考题库与复习时长，提交后由管理员审核通过自动生效。</p>
-        </div>
-        <div class="infoTile">
-          <h3>💬 科目独立讨论区</h3>
-          <p>每科内置基于 GitHub Discussions 的互动评论区，支持点赞与楼中楼回复，方便交流真题勘误、老师画重点与考前答疑。</p>
-        </div>
-        <div class="infoTile">
-          <h3>📱 离线 PWA + 跨设备同步</h3>
-          <p>支持添加到手机/平板主屏幕离线刷题。右上角 <b>↻ 同步进度</b> 可生成压缩进度码，在多台设备间无冲突双向合并刷题记录。</p>
-        </div>
-      </div>
-    </section>
+      <a class="lobbyRepoLink" href="${esc(REPO_CONFIG.url)}" target="_blank" rel="noopener noreferrer">GitHub 仓库 ↗</a>
+    </footer>
   `;
 
   root.querySelectorAll('[data-enter]').forEach((el) => {
@@ -281,6 +272,7 @@ export function renderLobby(root, { onOpenSubject, onOpenSync, onNotify }) {
   root.querySelector('#lobbySyncBtn')?.addEventListener('click', () => onOpenSync(null));
 
   root.querySelectorAll('[data-date-subject]').forEach((input) => {
+    input.addEventListener('click', (e) => e.stopPropagation());
     input.addEventListener('change', () => {
       setExamDate(input.dataset.dateSubject, input.value);
       onNotify(input.value ? `已设定考试日期：${input.value}` : '已清除考试日期');
