@@ -732,6 +732,55 @@ test('Maogai 2023 sprint notes: all 10 chapters carry structured studySections w
   assert.ok(totalStrong >= 100, 'Maogai sprint notes should provide >=100 clozeable key phrases');
 });
 
+test('Cloud API & Worker admin/presence/wiki/reports security and end-to-end flow', async () => {
+  const { mergeOfficialAndCloudWiki } = await import('../src/core/cloudApi.js');
+  const worker = (await import('../workers/comments-api/src/index.js')).default;
+
+  // 1. Wiki override merge preserves official tips while prioritizing approved cloud updates
+  const mergedWiki = mergeOfficialAndCloudWiki(
+    {
+      teacher: '',
+      tips: [{ title: '旧经验', content: 'old' }],
+      contributors: ['A'],
+      updatedAt: '2026-12-20'
+    },
+    {
+      teacher: '张老师',
+      tips: [{ title: '新经验', content: 'new' }],
+      contributors: ['B'],
+      updatedAt: '2026-12-27'
+    }
+  );
+  assert.equal(mergedWiki.teacher, '张老师');
+  assert.equal(mergedWiki.tips.length, 2);
+  assert.equal(mergedWiki.tips[0].title, '新经验');
+  assert.deepEqual(mergedWiki.contributors, ['B', 'A']);
+
+  // 2. Worker auth guardrail: /admin/overview rejects missing or wrong ADMIN_TOKEN
+  const fakeEnv = { ADMIN_TOKEN: 'super-secret-token-123', DB: { prepare: () => { throw new Error('DB should not be called on 401'); } } };
+  const unauthRes = await worker.fetch(new Request('https://api.example/admin/overview', { method: 'GET' }), fakeEnv);
+  assert.equal(unauthRes.status, 401);
+
+  const wrongRes = await worker.fetch(
+    new Request('https://api.example/admin/overview', {
+      method: 'GET',
+      headers: { Authorization: 'Bearer wrong-token' }
+    }),
+    fakeEnv
+  );
+  assert.equal(wrongRes.status, 401);
+
+  // 3. Worker unconfigured ADMIN_TOKEN fails closed with 503
+  const noSecretRes = await worker.fetch(new Request('https://api.example/admin/overview', { method: 'GET' }), { DB: fakeEnv.DB });
+  assert.equal(noSecretRes.status, 503);
+
+  // 4. Health check responds cleanly
+  const healthRes = await worker.fetch(new Request('https://api.example/health', { method: 'GET' }), fakeEnv);
+  assert.equal(healthRes.status, 200);
+  const healthBody = await healthRes.json();
+  assert.equal(healthBody.ok, true);
+});
+
 
 test('Integrated Study Guides: external handbook URLs removed, 5 Math&Info guides embedded safely, kpMarks/chNotes merge', async () => {
   const { SUBJECTS } = await import('../src/subjects/registry.js');

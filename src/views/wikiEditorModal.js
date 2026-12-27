@@ -1,5 +1,6 @@
 import { esc } from '../core/render.js';
 import { REPO_CONFIG } from '../subjects/registry.js';
+import { submitWikiProposal, hasCloudApi } from '../core/cloudApi.js';
 
 const WIKI_DRAFT_PREFIX = 'feh-wiki-draft-v1:';
 
@@ -188,12 +189,19 @@ export function openWikiEditorModal({ meta, officialWiki, onDraftChanged, onNoti
       </label>
 
       <div class="row" style="margin-top:16px">
-        <button type="submit" class="primary">一键提交管理员审核（GitHub）→</button>
+        <button type="submit" class="primary" id="btnDirectSubmitWiki">${
+          hasCloudApi() ? '🚀 免登录一键提交管理员审核 →' : '一键提交管理员审核（GitHub）→'
+        }</button>
         <button type="button" id="btnPreviewDraft">保存本地草稿预览</button>
         <button type="button" id="btnCopyWikiJson">复制 JSON / 去提 PR</button>
+        ${hasCloudApi() ? '<button type="button" id="btnGithubWikiFallback">改用 GitHub Issue 投稿</button>' : ''}
         ${hasDraft ? '<button type="button" class="bad" id="btnClearDraft">清除本地草稿</button>' : ''}
       </div>
-      <p class="hint" id="wikiEditorHint" role="status">说明：点击“一键提交管理员审核”将跳转至 GitHub 自动填好的审核投稿单；若你想直接发起 Pull Request，可点“复制 JSON / 去提 PR”。</p>
+      <p class="hint" id="wikiEditorHint" role="status">${
+        hasCloudApi()
+          ? '说明：无需 GitHub 账号，点击提交后将直达站内管理员审核队列，审核通过后即全站实时生效！'
+          : '说明：点击“一键提交管理员审核”将跳转至 GitHub 自动填好的审核投稿单；若你想直接发起 Pull Request，可点“复制 JSON / 去提 PR”。'
+      }</p>
     </form>
   `;
 
@@ -245,13 +253,78 @@ export function openWikiEditorModal({ meta, officialWiki, onDraftChanged, onNoti
     };
   }
 
-  form.addEventListener('submit', (e) => {
+  form.addEventListener('submit', async (e) => {
     e.preventDefault();
     const data = readForm();
-    const url = buildIssueUrl(meta, data);
+    if (!hasCloudApi()) {
+      const url = buildIssueUrl(meta, data);
+      window.open(url, '_blank', 'noopener,noreferrer');
+      hint.textContent = '已在新标签页打开 GitHub 百科审核单，点击 Submit new issue 即可等待管理员审核通过！';
+      if (onNotify) onNotify('已生成 GitHub 审核投稿单');
+      return;
+    }
+
+    const patch = {
+      teacher: data.teacher,
+      major: data.major,
+      studyDuration: data.studyDuration,
+      difficulty: data.difficulty,
+      examFormat: data.examFormat,
+      scopeSummary: data.scopeSummary,
+      ...(data.newTipBody
+        ? {
+            newTip: {
+              title: data.newTipTitle || '复习经验分享',
+              tag: data.newTipTag || '学长学姐经验',
+              content: data.newTipBody,
+              author: data.author || '匿名同学',
+              date: new Date().toISOString().slice(0, 10)
+            }
+          }
+        : {})
+    };
+
+    const hasContent =
+      patch.teacher ||
+      patch.major ||
+      patch.studyDuration ||
+      patch.difficulty ||
+      patch.examFormat ||
+      patch.scopeSummary ||
+      patch.newTip?.content;
+    if (!hasContent) {
+      hint.textContent = '请至少填写一项课程百科信息或经验内容后再提交。';
+      return;
+    }
+
+    const btn = dlg.querySelector('#btnDirectSubmitWiki');
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = '提交中…';
+    }
+    const res = await submitWikiProposal({
+      subjectId: meta.id,
+      author: data.author || '匿名同学',
+      patch
+    });
+    if (btn) {
+      btn.disabled = false;
+      btn.textContent = '🚀 免登录一键提交管理员审核 →';
+    }
+
+    if (!res.ok) {
+      hint.textContent = `直投失败：${res.error}（可点击「改用 GitHub Issue 投稿」或先保存本地草稿）`;
+      return;
+    }
+
+    if (onNotify) onNotify('✓ 课程百科投稿已直达管理员审核队列，通过后将全站生效！');
+    dlg.close();
+  });
+
+  dlg.querySelector('#btnGithubWikiFallback')?.addEventListener('click', () => {
+    const url = buildIssueUrl(meta, readForm());
     window.open(url, '_blank', 'noopener,noreferrer');
-    hint.textContent = '已在新标签页打开 GitHub 百科审核单，点击 Submit new issue 即可等待管理员审核通过！';
-    if (onNotify) onNotify('已生成 GitHub 审核投稿单');
+    hint.textContent = '已在新标签页打开 GitHub 百科审核单。';
   });
 
   dlg.querySelector('#btnPreviewDraft').addEventListener('click', () => {
