@@ -14,14 +14,15 @@ const TAGS = [
 function loadLocalStore(subjectId) {
   try {
     const raw = localStorage.getItem(STORAGE_PREFIX + subjectId);
-    if (!raw) return { posts: [], likes: {} };
+    if (!raw) return { posts: [], likes: {}, tokens: {} };
     const parsed = JSON.parse(raw);
     return {
       posts: Array.isArray(parsed.posts) ? parsed.posts : [],
-      likes: parsed.likes && typeof parsed.likes === 'object' ? parsed.likes : {}
+      likes: parsed.likes && typeof parsed.likes === 'object' ? parsed.likes : {},
+      tokens: parsed.tokens && typeof parsed.tokens === 'object' ? parsed.tokens : {}
     };
   } catch {
-    return { posts: [], likes: {} };
+    return { posts: [], likes: {}, tokens: {} };
   }
 }
 
@@ -37,8 +38,8 @@ function hasCloudBackend() {
   return Boolean(COMMENTS_CONFIG?.endpoint && COMMENTS_CONFIG.provider !== 'local');
 }
 
-function buildCloudHeaders() {
-  const headers = { 'Content-Type': 'application/json' };
+function buildCloudHeaders(extra = {}) {
+  const headers = { 'Content-Type': 'application/json', ...extra };
   if (COMMENTS_CONFIG?.provider === 'supabase' && COMMENTS_CONFIG.anonKey) {
     headers.apikey = COMMENTS_CONFIG.anonKey;
     headers.Authorization = `Bearer ${COMMENTS_CONFIG.anonKey}`;
@@ -61,7 +62,7 @@ async function fetchCloudComments(subjectId) {
       id: String(r.id),
       parentId: r.parent_id ? String(r.parent_id) : null,
       replyTo: r.reply_to || '',
-      author: r.author || '自习室同学',
+      author: r.author || '匿名同学',
       tag: r.tag || '经验分享',
       body: String(r.body || ''),
       createdAt: r.created_at || new Date().toISOString(),
@@ -80,8 +81,7 @@ async function createCloudComment(subjectId, post) {
   try {
     const isSupabase = COMMENTS_CONFIG.provider === 'supabase';
     const url = isSupabase ? `${base}/rest/v1/course_comments` : `${base}/comments`;
-    const headers = buildCloudHeaders();
-    if (isSupabase) headers.Prefer = 'return=representation';
+    const headers = buildCloudHeaders(isSupabase ? { Prefer: 'return=representation' } : {});
     const res = await fetch(url, {
       method: 'POST',
       headers,
@@ -94,20 +94,26 @@ async function createCloudComment(subjectId, post) {
         body: post.body
       })
     });
-    if (!res.ok) return null;
+    if (!res.ok) {
+      const errData = await res.json().catch(() => ({}));
+      return { error: errData.error || `发布失败（HTTP ${res.status}）` };
+    }
     const data = await res.json();
     const row = Array.isArray(data) ? data[0] : data;
     if (!row?.id) return null;
     return {
-      id: String(row.id),
-      parentId: row.parent_id ? String(row.parent_id) : null,
-      replyTo: row.reply_to || '',
-      author: row.author || post.author,
-      tag: row.tag || post.tag,
-      body: String(row.body || post.body),
-      createdAt: row.created_at || post.createdAt,
-      baseLikes: Number(row.likes || 0),
-      source: 'cloud'
+      item: {
+        id: String(row.id),
+        parentId: row.parent_id ? String(row.parent_id) : null,
+        replyTo: row.reply_to || '',
+        author: row.author || post.author,
+        tag: row.tag || post.tag,
+        body: String(row.body || post.body),
+        createdAt: row.created_at || post.createdAt,
+        baseLikes: Number(row.likes || 0),
+        source: 'cloud'
+      },
+      deleteToken: row.delete_token || ''
     };
   } catch {
     return null;
@@ -115,20 +121,36 @@ async function createCloudComment(subjectId, post) {
 }
 
 async function toggleCloudLike(commentId, delta) {
-  if (!hasCloudBackend()) return;
+  if (!hasCloudBackend()) return null;
   const base = COMMENTS_CONFIG.endpoint.replace(/\/+$/, '');
   try {
     const isSupabase = COMMENTS_CONFIG.provider === 'supabase';
     const url = isSupabase
       ? `${base}/rest/v1/rpc/increment_comment_like`
       : `${base}/comments/${encodeURIComponent(commentId)}/like`;
-    await fetch(url, {
+    const res = await fetch(url, {
       method: 'POST',
       headers: buildCloudHeaders(),
       body: JSON.stringify(isSupabase ? { comment_id: commentId, step: delta } : { delta })
     });
+    if (!res.ok) return null;
+    return await res.json().catch(() => null);
   } catch {
-    // fallback silently; local like state is already saved
+    return null;
+  }
+}
+
+async function deleteCloudComment(commentId, deleteToken) {
+  if (!hasCloudBackend() || !deleteToken) return false;
+  const base = COMMENTS_CONFIG.endpoint.replace(/\/+$/, '');
+  try {
+    const res = await fetch(`${base}/comments/${encodeURIComponent(commentId)}`, {
+      method: 'DELETE',
+      headers: buildCloudHeaders({ 'X-Delete-Token': deleteToken })
+    });
+    return res.ok;
+  } catch {
+    return false;
   }
 }
 
@@ -150,8 +172,8 @@ function initials(name) {
 
 /**
  * Mount a pure in-page course discussion board (zero GitHub account / zero external redirects).
- * Supports immediate posting, topic tags, likes, threaded replies, hot/latest sort,
- * and optional zero-login cloud persistence when `COMMENTS_CONFIG.endpoint` is configured.
+ * Backed by Cloudflare Workers + D1 when `COMMENTS_CONFIG.endpoint` is set,
+ * with seamless offline local fallback.
  */
 export function mountCourseComments(container, { meta, onNotify }) {
   if (!container || !meta) return;
@@ -163,6 +185,7 @@ export function mountCourseComments(container, { meta, onNotify }) {
   let replyingTarget = null; // { rootId, author }
   let cloudItems = [];
   let backendStatus = hasCloudBackend() ? 'loading' : 'local';
+  let submitting = false;
 
   function getMergedTree() {
     const store = loadLocalStore(subjectId);
@@ -172,8 +195,13 @@ export function mountCourseComments(container, { meta, onNotify }) {
       .map((p) => ({ ...p, source: 'local', baseLikes: p.baseLikes || 0 }));
     const all = [...cloudItems, ...localOnly];
 
-    const likeCount = (item) => Math.max(0, (item.baseLikes || 0) + (store.likes[item.id] ? 1 : 0));
+    // Cloud items already include synced likes on refresh; for local optimistic toggle, compute count cleanly
+    const likeCount = (item) => {
+      if (item.source === 'cloud') return Math.max(0, Number(item.baseLikes || 0));
+      return Math.max(0, Number(item.baseLikes || 0) + (store.likes[item.id] ? 1 : 0));
+    };
     const isLiked = (item) => Boolean(store.likes[item.id]);
+    const canDelete = (item) => item.source === 'local' || Boolean(store.tokens[item.id]);
 
     const roots = [];
     const replyMap = new Map();
@@ -200,19 +228,21 @@ export function mountCourseComments(container, { meta, onNotify }) {
       return new Date(b.createdAt) - new Date(a.createdAt);
     });
 
-    return { roots: filtered, totalCount: all.length, replyMap, likeCount, isLiked };
+    return { roots: filtered, totalCount: all.length, replyMap, likeCount, isLiked, canDelete };
   }
 
   function render() {
     const savedNick = localStorage.getItem(NICK_KEY) || '';
-    const { roots, totalCount, replyMap, likeCount, isLiked } = getMergedTree();
+    const { roots, totalCount, replyMap, likeCount, isLiked, canDelete } = getMergedTree();
 
     const statusBadge =
       backendStatus === 'cloud'
-        ? `<span class="cmtSyncBadge ok">☁ 全站实时互通 · 免登录发言</span>`
+        ? `<span class="cmtSyncBadge ok">☁ 全站实时互通 · 免登录直发</span>`
         : backendStatus === 'loading'
-          ? `<span class="cmtSyncBadge">正在加载评论...</span>`
-          : `<span class="cmtSyncBadge">免登录页内直发 · 本机已保存</span>`;
+          ? `<span class="cmtSyncBadge">正在连接全站讨论区…</span>`
+          : backendStatus === 'offline'
+            ? `<span class="cmtSyncBadge warn">当前离线 · 评论暂存本机</span>`
+            : `<span class="cmtSyncBadge">免登录页内直发</span>`;
 
     const renderReplyItem = (r, rootId) => `
       <div class="cmtReplyItem">
@@ -232,7 +262,7 @@ export function mountCourseComments(container, { meta, onNotify }) {
               回复
             </button>
             ${
-              r.source === 'local'
+              canDelete(r)
                 ? `<button type="button" class="cmtActBtn danger" data-del-post="${esc(r.id)}">删除</button>`
                 : ''
             }
@@ -267,7 +297,7 @@ export function mountCourseComments(container, { meta, onNotify }) {
                 💬 回复${replies.length ? ` (${replies.length})` : ''}
               </button>
               ${
-                p.source === 'local'
+                canDelete(p)
                   ? `<button type="button" class="cmtActBtn danger" data-del-post="${esc(p.id)}">删除</button>`
                   : ''
               }
@@ -283,7 +313,9 @@ export function mountCourseComments(container, { meta, onNotify }) {
                       <small>无需注册登录 · Ctrl+Enter 快捷发送</small>
                       <div class="row">
                         <button type="button" class="miniBtn" data-reply-cancel="1">取消</button>
-                        <button type="button" class="miniBtn primary" data-reply-submit="${esc(p.id)}">发送回复</button>
+                        <button type="button" class="miniBtn primary" data-reply-submit="${esc(p.id)}" ${
+                          submitting ? 'disabled' : ''
+                        }>发送回复</button>
                       </div>
                     </div>
                   </div>`
@@ -323,7 +355,9 @@ export function mountCourseComments(container, { meta, onNotify }) {
             <button type="button" class="cmtPromptChip" data-prompt="【考前避坑】这门课复习大约需要___天，最容易丢分的章节是___">考前避坑</button>
             <button type="button" class="cmtPromptChip" data-prompt="【题目答疑】请教一下___这题的思路：">题目答疑</button>
           </div>
-          <button type="button" class="primary cmtSubmitBtn" id="btnPostComment">发布评论</button>
+          <button type="button" class="primary cmtSubmitBtn" id="btnPostComment" ${submitting ? 'disabled' : ''}>${
+            submitting ? '发布中…' : '发布评论'
+          }</button>
         </div>
       </div>
 
@@ -344,7 +378,7 @@ export function mountCourseComments(container, { meta, onNotify }) {
           ${statusBadge}
           ${
             hasCloudBackend()
-              ? `<button type="button" class="miniBtn" id="btnRefreshComments" title="刷新最新评论">↻ 刷新</button>`
+              ? `<button type="button" class="miniBtn" id="btnRefreshComments" title="刷新全站最新评论">↻ 刷新</button>`
               : ''
           }
         </div>
@@ -356,7 +390,7 @@ export function mountCourseComments(container, { meta, onNotify }) {
             ? roots.map(renderPostCard).join('')
             : `<div class="cmtEmpty">
                 <p><strong>还没有同学在这里留言</strong></p>
-                <p class="muted">无需注册账号，直接在上方输入你的「${esc(meta.shortName)}」复习心得、老师评价或问题，即可页内发布、点赞与盖楼回复。</p>
+                <p class="muted">无需注册账号，直接在上方写下你的「${esc(meta.shortName)}」复习心得、老师评价或提问，全站同学都可以实时看到并点赞回复！</p>
               </div>`
         }
       </div>
@@ -381,6 +415,7 @@ export function mountCourseComments(container, { meta, onNotify }) {
     });
 
     const submitNewComment = async () => {
+      if (submitting) return;
       const ta = container.querySelector('#cmtBodyInput');
       const nickInput = container.querySelector('#cmtNickInput');
       const body = (ta?.value || '').trim();
@@ -406,20 +441,34 @@ export function mountCourseComments(container, { meta, onNotify }) {
       };
 
       if (hasCloudBackend()) {
-        const created = await createCloudComment(subjectId, draftPost);
-        if (created) {
-          cloudItems.unshift(created);
-          backendStatus = 'cloud';
-          onNotify?.('评论已发布！');
+        submitting = true;
+        render();
+        const res = await createCloudComment(subjectId, draftPost);
+        submitting = false;
+        if (res?.error) {
+          onNotify?.(res.error);
           render();
           return;
         }
+        if (res?.item) {
+          cloudItems.unshift(res.item);
+          if (res.deleteToken) {
+            const store = loadLocalStore(subjectId);
+            store.tokens[res.item.id] = res.deleteToken;
+            saveLocalStore(subjectId, store);
+          }
+          backendStatus = 'cloud';
+          onNotify?.('评论已发布到全站！');
+          render();
+          return;
+        }
+        backendStatus = 'offline';
       }
 
       const store = loadLocalStore(subjectId);
       store.posts.unshift(draftPost);
       saveLocalStore(subjectId, store);
-      onNotify?.('评论已发布！');
+      onNotify?.(hasCloudBackend() ? '当前离线，已暂存至本机' : '评论已发布！');
       render();
     };
 
@@ -449,21 +498,31 @@ export function mountCourseComments(container, { meta, onNotify }) {
       const res = await fetchCloudComments(subjectId);
       cloudItems = res.items;
       backendStatus = res.status;
-      onNotify?.(res.status === 'cloud' ? `已刷新，共 ${res.items.length} 条评论` : '网络暂不可用，已展示本地评论');
+      onNotify?.(res.status === 'cloud' ? `已刷新，共 ${res.items.length} 条全站评论` : '网络暂不可用，已展示本地评论');
       render();
     });
 
     // Like buttons
     container.querySelectorAll('[data-like]').forEach((b) => {
-      b.addEventListener('click', () => {
+      b.addEventListener('click', async () => {
         const id = b.dataset.like;
         const store = loadLocalStore(subjectId);
         const willLike = !store.likes[id];
+        const delta = willLike ? 1 : -1;
         if (willLike) store.likes[id] = true;
         else delete store.likes[id];
         saveLocalStore(subjectId, store);
-        if (cloudItems.some((x) => x.id === id)) {
-          toggleCloudLike(id, willLike ? 1 : -1);
+
+        const cloudTarget = cloudItems.find((x) => x.id === id);
+        if (cloudTarget) {
+          cloudTarget.baseLikes = Math.max(0, Number(cloudTarget.baseLikes || 0) + delta);
+          render();
+          const updated = await toggleCloudLike(id, delta);
+          if (updated && typeof updated.likes === 'number') {
+            cloudTarget.baseLikes = updated.likes;
+            render();
+          }
+          return;
         }
         render();
       });
@@ -494,6 +553,7 @@ export function mountCourseComments(container, { meta, onNotify }) {
     });
 
     const handleReplySubmit = async (rootId) => {
+      if (submitting) return;
       const ta = container.querySelector(`#replyInput-${CSS.escape(rootId)}`);
       const body = (ta?.value || '').trim();
       if (!body) {
@@ -516,12 +576,26 @@ export function mountCourseComments(container, { meta, onNotify }) {
         baseLikes: 0
       };
 
-      if (hasCloudBackend()) {
-        const created = await createCloudComment(subjectId, draftReply);
-        if (created) {
-          cloudItems.push(created);
+      const parentIsCloud = cloudItems.some((x) => x.id === rootId);
+      if (hasCloudBackend() && parentIsCloud) {
+        submitting = true;
+        render();
+        const res = await createCloudComment(subjectId, draftReply);
+        submitting = false;
+        if (res?.error) {
+          onNotify?.(res.error);
+          render();
+          return;
+        }
+        if (res?.item) {
+          cloudItems.push(res.item);
+          if (res.deleteToken) {
+            const store = loadLocalStore(subjectId);
+            store.tokens[res.item.id] = res.deleteToken;
+            saveLocalStore(subjectId, store);
+          }
           replyingTarget = null;
-          onNotify?.('回复已发送！');
+          onNotify?.('回复已发布到全站！');
           render();
           return;
         }
@@ -548,12 +622,31 @@ export function mountCourseComments(container, { meta, onNotify }) {
       });
     }
 
-    // Delete local post
+    // Delete post (cloud via delete_token or local)
     container.querySelectorAll('[data-del-post]').forEach((b) => {
-      b.addEventListener('click', () => {
+      b.addEventListener('click', async () => {
         const id = b.dataset.delPost;
         const store = loadLocalStore(subjectId);
+        const token = store.tokens[id];
+        const isCloud = cloudItems.some((x) => x.id === id);
+
+        if (isCloud && token) {
+          const ok = await deleteCloudComment(id, token);
+          if (!ok) {
+            onNotify?.('删除失败，请稍后重试');
+            return;
+          }
+          cloudItems = cloudItems.filter((x) => x.id !== id && x.parentId !== id);
+          delete store.tokens[id];
+          delete store.likes[id];
+          saveLocalStore(subjectId, store);
+          onNotify?.('已从全站删除该条评论');
+          render();
+          return;
+        }
+
         store.posts = store.posts.filter((x) => x.id !== id && x.parentId !== id);
+        delete store.likes[id];
         saveLocalStore(subjectId, store);
         onNotify?.('已删除该条评论');
         render();
