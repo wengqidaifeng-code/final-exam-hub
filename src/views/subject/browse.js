@@ -6,6 +6,8 @@ import {
   renderClozeAnswerHtml,
   bindClozeInteractions
 } from '../../core/studyTools.js';
+import { hasVariantGenerator } from '../../core/variantEngine.js';
+import { renderVideoBannerHtml } from './specialAnalog.js';
 
 export function renderWalkthrough(walk, fold) {
   if (!walk || !walk.lines?.length) return '';
@@ -45,6 +47,11 @@ export function renderSummaryCard(ctx, x, seq) {
           ${done(x) ? `<span class="pill ${wrong(x) ? 'warn' : 'ok'}">${level(x)}</span>` : ''}
         </div>
         <div class="row noPrint">
+          ${
+            hasVariantGenerator(ctx.meta.id, x.id)
+              ? `<button type="button" class="miniBtn" data-var-q="${esc(x.id)}">🎲 改数</button>`
+              : ''
+          }
           <button type="button" class="miniBtn starBtn ${starred ? 'starred' : ''}" data-star-q="${esc(x.id)}" title="收藏考前必看">${
             starred ? '★ 已收藏' : '☆ 收藏'
           }</button>
@@ -76,6 +83,7 @@ export function renderSummaryCard(ctx, x, seq) {
             : `<div><b>参考答案</b></div>`
         }
         ${x.ans ? `<div class="ansText">${renderRich(x.ans, x.img)}</div>` : ''}
+        ${renderVideoBannerHtml(x.video)}
         ${renderWalkthrough(x.walk, fold)}
         ${x.key ? `<div class="keyTag">速记：${renderRich(x.key)}</div>` : ''}
       </div>
@@ -88,6 +96,12 @@ export function bindSummaryInteractions(ctx, container) {
   if (!container) return;
   container.querySelectorAll('[data-solo]').forEach((b) => {
     b.addEventListener('click', () => ctx.start([b.dataset.solo]));
+  });
+  container.querySelectorAll('[data-var-q]').forEach((b) => {
+    b.addEventListener('click', () => {
+      const q = ctx.get(b.dataset.varQ);
+      if (q) ctx.openVariant(q);
+    });
   });
   container.querySelectorAll('[data-peek]').forEach((b) => {
     b.addEventListener('click', () => b.parentNode.classList.add('peek'));

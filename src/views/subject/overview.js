@@ -46,6 +46,11 @@ export function renderOverviewView(ctx) {
         </div>
         <div class="row" style="margin-top:16px">
           <button type="button" class="cta" id="btnPortalStudy">${n > 0 ? '继续刷题复习 →' : '进入刷题自习室 →'}</button>
+          ${
+            ctx.specialMeta
+              ? `<button type="button" class="ghost" id="btnPortalSpecial">${esc(ctx.specialMeta.cta)}</button>`
+              : ''
+          }
           <button type="button" class="ghost" id="btnPortalExam">进入仿真模考</button>
           <button type="button" class="ghost" id="btnPortalCheat">📐 考场速查表</button>
           <button type="button" class="ghost" id="btnPortalEditWiki">✏️ 编辑 / 补充课程百科</button>
@@ -161,6 +166,7 @@ export function renderOverviewView(ctx) {
     });
 
   root.querySelector('#btnPortalStudy')?.addEventListener('click', () => go('home'));
+  root.querySelector('#btnPortalSpecial')?.addEventListener('click', () => go('special'));
   root.querySelector('#btnPortalExam')?.addEventListener('click', () => go('exams'));
   root.querySelector('#btnPortalCheat')?.addEventListener('click', () => ctx.openCheatsheet());
   root.querySelector('#btnPortalEditWiki')?.addEventListener('click', openEditor);

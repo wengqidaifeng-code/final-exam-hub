@@ -9,6 +9,7 @@ import {
 } from '../core/storage.js';
 import { openCheatsheetModal } from './cheatsheetModal.js';
 import { openCramPrintModal } from './cramPrintModal.js';
+import { openVariantModal } from './variantModal.js';
 import { renderOverviewView } from './subject/overview.js';
 import { renderHomeView } from './subject/home.js';
 import {
@@ -21,6 +22,17 @@ import { createPracticeHandlers } from './subject/practice.js';
 import { renderCardsView, renderErrorsView } from './subject/cardsAndErrors.js';
 import { createExamHandlers } from './subject/exams.js';
 import { renderBackupView } from './subject/backup.js';
+import { renderAnalogSpecialView } from './subject/specialAnalog.js';
+import { renderEnglishSpecialView } from './subject/specialEnglish.js';
+import { renderMaogaiSpecialView } from './subject/specialMaogai.js';
+import { renderProbabilitySpecialView } from './subject/specialProbability.js';
+
+const SPECIAL_TABS = {
+  'analog-electronics': { label: '🎯 蓝圈母题', cta: '🎯 蓝圈 35 题 + 姬清影', render: renderAnalogSpecialView },
+  'english-translation': { label: '🎓 Unit导师', cta: '🎓 逐 Unit 互动导师', render: renderEnglishSpecialView },
+  maogai: { label: '📝 大题模板', cta: '📝 大题模板 & 50min 冲刺', render: renderMaogaiSpecialView },
+  probability: { label: '🔥 6年母题', cta: '🔥 6 年真题母题聚类', render: renderProbabilitySpecialView }
+};
 
 function unique(a) {
   return [...new Set(a)];
@@ -70,9 +82,12 @@ export function createSubjectController({
   const byCh = (c) => Q.filter((x) => x.ch === c);
   const SUB_TYPES = TYPES.filter((t) => byType(t).some(isSubjective));
 
+  const specialMeta = SPECIAL_TABS[meta.id] || null;
+
   const TABS = [
     { id: 'overview', label: '课程主页' },
     { id: 'home', label: '刷题总览' },
+    ...(specialMeta ? [{ id: 'special', label: specialMeta.label }] : []),
     { id: 'types', label: cfg.tabLabels?.types || '分题型汇总' },
     { id: 'examples', label: cfg.tabLabels?.examples || '重点例题' },
     { id: 'subjective', label: cfg.tabLabels?.subjective || '大题默写' },
@@ -86,6 +101,7 @@ export function createSubjectController({
   let db = loadSubjectDB(meta.id);
   let tab = TABS.some((t) => t.id === initialTab) ? initialTab : 'overview';
   let examTimer = null;
+  let paceTimer = null;
 
   const pState = {
     inPractice: false,
@@ -98,7 +114,9 @@ export function createSubjectController({
     lastStatSnap: null,
     cooledDownHint: false,
     clozeMode: false,
-    bilingualMode: false
+    bilingualMode: false,
+    paceSec: 0,
+    paceLeft: 0
   };
 
   const typeState = {
@@ -113,6 +131,7 @@ export function createSubjectController({
   const subState = { t: 'all', ch: -1, q: '', conceal: false, onlyMark: '', studyMode: 'normal' };
   const chState = { ch: 0 };
   const errState = { filter: 'all' };
+  const specialState = {};
 
   function save() {
     if (!saveSubjectDB(meta.id, db)) {
@@ -124,6 +143,10 @@ export function createSubjectController({
     if (examTimer) {
       clearInterval(examTimer);
       examTimer = null;
+    }
+    if (paceTimer) {
+      clearInterval(paceTimer);
+      paceTimer = null;
     }
   }
 
@@ -227,6 +250,7 @@ export function createSubjectController({
     const renderers = {
       overview: () => renderOverviewView(ctx),
       home: () => renderHomeView(ctx),
+      special: () => (specialMeta ? specialMeta.render(ctx) : renderHomeView(ctx)),
       types: () => renderTypesView(ctx),
       examples: () => renderExamplesView(ctx),
       subjective: () => renderSubjectiveView(ctx),
@@ -239,7 +263,7 @@ export function createSubjectController({
     (renderers[id] || renderers.overview)();
   }
 
-  function start(qIds, i = 0) {
+  function start(qIds, i = 0, opts = {}) {
     if (!qIds || !qIds.length) {
       onNotify('当前没有可练的题目');
       return;
@@ -248,13 +272,38 @@ export function createSubjectController({
     pState.inPractice = true;
     pState.queue = [...qIds];
     pState.cardMode = !get(pState.queue[0]);
+    pState.paceSec = Number(opts.paceSec || 0);
     move(Math.max(0, Math.min(i, pState.queue.length - 1)));
   }
 
+  function startPaceCountdown() {
+    if (paceTimer) {
+      clearInterval(paceTimer);
+      paceTimer = null;
+    }
+    if (!pState.paceSec || pState.shown) return;
+    pState.paceLeft = pState.paceSec;
+    paceTimer = setInterval(() => {
+      if (!pState.inPractice || pState.shown) {
+        clearInterval(paceTimer);
+        paceTimer = null;
+        return;
+      }
+      pState.paceLeft = Math.max(0, pState.paceLeft - 1);
+      const el = root.querySelector('#paceClock');
+      if (el) {
+        el.textContent = pState.paceLeft > 0 ? `⏱ 本题建议 ${pState.paceLeft}s` : '⚠ 已超建议用时';
+        el.classList.toggle('urgent', pState.paceLeft <= 10);
+      }
+    }, 1000);
+  }
+
   function move(i) {
+    stopTimer();
     pState.idx = i;
     if (pState.idx >= pState.queue.length) {
       pState.inPractice = false;
+      pState.paceSec = 0;
       onNotify(`本轮完成（共 ${pState.queue.length} 题）`);
       go(tab);
       return;
@@ -266,12 +315,14 @@ export function createSubjectController({
     pState.cooledDownHint = false;
     pState.clozeMode = false;
     pState.bilingualMode = false;
+    pState.paceLeft = pState.paceSec;
     const cur = byId(pState.queue[pState.idx]);
     if (!pState.cardMode && cur) {
       db.last = cur.id;
       save();
     }
     practiceApi.renderPracticeView(true);
+    startPaceCountdown();
   }
 
   const ctx = {
@@ -330,10 +381,13 @@ export function createSubjectController({
     subState,
     chState,
     errState,
+    specialState,
+    specialMeta,
     onNotify,
     onOpenSync,
     openCheatsheet: () => openCheatsheetModal({ meta, data }),
     openCramPrint: () => openCramPrintModal({ meta, data, db, isWrong: wrong, onNotify }),
+    openVariant: (q) => openVariantModal({ subjectId: meta.id, variantKey: q.id, img: q.img || [], onNotify }),
     beginExamTemplate: (...args) => examApi.beginExamTemplate(...args)
   };
 

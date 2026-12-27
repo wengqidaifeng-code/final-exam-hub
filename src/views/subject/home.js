@@ -73,7 +73,12 @@ export function renderHomeView(ctx) {
           hasKaoyan ? `（含 ${Q.filter((x) => x.ky).length} 道考研真题）` : ''
         } · 已练 ${n} 题 · 已掌握 ${m} 题${starredQs.length ? ` · 收藏 ${starredQs.length} 题` : ''}</p>
         <div class="row">
-          <button type="button" class="cta" id="btnGoTypes">按题型浏览汇总 →</button>
+          ${
+            ctx.specialMeta
+              ? `<button type="button" class="cta" id="btnGoSpecial">${esc(ctx.specialMeta.cta)} →</button>`
+              : ''
+          }
+          <button type="button" class="${ctx.specialMeta ? 'ghost' : 'cta'}" id="btnGoTypes">按题型浏览汇总 →</button>
           <button type="button" class="ghost" id="btnOpenCheat">📐 考场速查表</button>
           <button type="button" class="ghost" id="btnOpenCram">🖨️ 考前急救打印</button>
           ${
@@ -207,6 +212,7 @@ export function renderHomeView(ctx) {
     </section>
   `);
 
+  root.querySelector('#btnGoSpecial')?.addEventListener('click', () => go('special'));
   root.querySelector('#btnGoTypes')?.addEventListener('click', () => go('types'));
   root.querySelector('#btnOpenCheat')?.addEventListener('click', () => ctx.openCheatsheet());
   root.querySelector('#btnOpenCram')?.addEventListener('click', () => ctx.openCramPrint());
