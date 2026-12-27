@@ -7,18 +7,34 @@
  */
 import { esc } from '../core/render.js';
 import { getSubjectMeta } from '../subjects/registry.js';
+import { loadUserProfile, getScopedSubjectsForCollege } from '../core/userProfile.js';
 import { buildHeatmapCalendar } from '../core/learningAnalytics.js';
 import { evaluateAchievements } from '../core/achievements.js';
 import { loadPlannerConfig } from '../core/studyPlanner.js';
+import { loadDailySummaries, getScopedDailySummaries } from '../core/studyEvents.js';
+import {
+  loadDisciplineState,
+  build7DayProcrastinationTrend,
+  buildWeeklyDisciplineReview,
+  saveWeeklyReviewReflection
+} from '../core/disciplineChallenge.js';
+import { openDisciplineConfigModal } from './disciplineModal.js';
 import { formatDurationCompact, getLocalDateKey } from '../core/dateUtils.js';
 
-export function renderAchievementsView(root, { subjectDataMap = {} } = {}) {
+export function renderAchievementsView(root, { college = null, profile = loadUserProfile(), subjectDataMap = {} } = {}) {
   const cfg = loadPlannerConfig();
-  const cal = buildHeatmapCalendar({ daysCount: 112, dailyBudgetMin: cfg.dailyMinutes });
+  const scopedSubjects = college ? getScopedSubjectsForCollege(college.id, profile) : null;
+  const scopedSummaries = scopedSubjects
+    ? getScopedDailySummaries(scopedSubjects.map((s) => s.id))
+    : loadDailySummaries();
+  const cal = buildHeatmapCalendar({ summaries: scopedSummaries, daysCount: 112, dailyBudgetMin: cfg.dailyMinutes });
   const ach = evaluateAchievements(subjectDataMap);
   let selectedDateKey = cal.todayKey;
 
   function draw() {
+    const discState = loadDisciplineState();
+    const trend7 = build7DayProcrastinationTrend(discState, scopedSummaries, cal.todayKey);
+    const weeklyRev = buildWeeklyDisciplineReview(discState, scopedSummaries, new Date());
     const selectedCell = cal.cells.find((c) => c.dateKey === selectedDateKey) || cal.cells[cal.cells.length - 1];
     const subBreakdown = Object.entries(selectedCell?.subjectSec || {})
       .filter(([, sec]) => sec > 0)
@@ -40,6 +56,92 @@ export function renderAchievementsView(root, { subjectDataMap = {} } = {}) {
             <div class="streakBadge"><strong>${cal.streaks.currentStreak}</strong><span>当前连续(天)</span></div>
             <div class="streakBadge"><strong>${cal.streaks.longestStreak}</strong><span>历史最长(天)</span></div>
             <div class="streakBadge"><strong>${ach.unlockedCount}/${ach.totalCount}</strong><span>已解锁成就</span></div>
+          </div>
+        </div>
+      </section>
+
+      <section>
+        <div class="between" style="margin-bottom:10px;flex-wrap:wrap;gap:8px">
+          <div>
+            <div class="row" style="margin-bottom:4px">
+              <span class="pill ${discState.config.enabled ? 'ok' : 'blue'}">${
+                discState.config.enabled ? '🛡️ 自律挑战模式已开启' : '🛡️ 自律挑战模式（自愿开启）'
+              }</span>
+              <span class="pill ${esc(trend7.trendTone)}">${esc(trend7.trendLabel)}</span>
+            </div>
+            <h2 style="margin:0">计划执行率、近 7 天拖延趋势与每周复盘</h2>
+          </div>
+          <button type="button" class="miniBtn primary" id="btnAchDiscConfig">⚙ ${
+            discState.config.enabled ? '调整自律规则' : '开启自律挑战模式'
+          }</button>
+        </div>
+
+        <div class="summaryKpiGrid" style="margin-bottom:12px">
+          <div class="summaryKpi">
+            <small>近 7 天计划执行率</small>
+            <strong>${trend7.executionRate !== null ? `${trend7.executionRate}%` : '暂无数据'}</strong>
+            <span>统计 ${trend7.plannedDays} 个计划日</span>
+          </div>
+          <div class="summaryKpi">
+            <small>最低目标达标天数</small>
+            <strong>${trend7.minGoalMetDays} / 7 天</strong>
+            <span>底线 ${discState.config.minDailyMinutes}分 或 ${discState.config.minDailyAnswered}题</span>
+          </div>
+          <div class="summaryKpi">
+            <small>近 7 天任务改期</small>
+            <strong>${trend7.totalDeferrals} 次</strong>
+            <span>涉及 ${trend7.deferredDays} 天（上限 ${discState.config.maxDeferralsPerDay}次/天）</span>
+          </div>
+          <div class="summaryKpi">
+            <small>低状态最小任务日</small>
+            <strong>${trend7.minimalDayCount} 天</strong>
+            <span>防积压弃坑保护机制</span>
+          </div>
+        </div>
+
+        <div class="discTrendGrid">
+          ${trend7.days
+            .map(
+              (d) => `
+            <div class="discDayCard ${d.isToday ? 'isToday' : ''} ${d.deferrals > 0 ? 'hasDefer' : ''} ${d.metMinimum ? 'metMin' : ''}">
+              <small>${esc(d.shortDate)}${d.isToday ? '·今' : ''}</small>
+              <strong>${d.execRate !== null ? `${d.execRate}%` : d.answered > 0 ? `${d.answered}题` : '—'}</strong>
+              <div class="discDayMeta">
+                ${d.metMinimum ? '<span class="pill ok">✓达标</span>' : '<span class="muted">未达标</span>'}
+                ${d.deferrals > 0 ? `<span class="pill warn">改期${d.deferrals}</span>` : ''}
+                ${d.isMinimal ? '<span class="pill blue">🌙最小日</span>' : ''}
+              </div>
+            </div>`
+            )
+            .join('')}
+        </div>
+
+        <div class="dayDetailPanel" style="margin-top:12px">
+          <div class="between" style="margin-bottom:6px;flex-wrap:wrap;gap:6px">
+            <b>📝 本周未完成原因复盘（${esc(weeklyRev.weekKey)}）</b>
+            <span class="pill ${weeklyRev.weekDeferralsCount > 0 ? 'warn' : 'ok'}">本周改期 ${weeklyRev.weekDeferralsCount} 次 · 未达底线 ${weeklyRev.missedMinDaysCount} 天</span>
+          </div>
+          ${
+            weeklyRev.topReasons.length
+              ? `<div class="row" style="margin-bottom:8px;flex-wrap:wrap;gap:6px">
+                  <small class="muted">主要拖延/未完成原因：</small>
+                  ${weeklyRev.topReasons
+                    .map((r) => `<span class="pill warn">${esc(r.label)} (${r.count}次)</span>`)
+                    .join('')}
+                </div>
+                <p class="muted" style="margin:0 0 8px;font-size:13.5px">💡 针对最高频原因建议：${esc(weeklyRev.topReasons[0].suggestion)}</p>`
+              : '<p class="muted" style="margin:0 0 8px;font-size:13.5px">本周暂无改期记录，保持当前学习预算与节奏即可，也可以写下一条下周微调计划。</p>'
+          }
+          <div class="planCfgRow">
+            <label style="flex:1">本周复盘（是什么打断了计划？）
+              <input type="text" id="weeklyDiscReflect" value="${esc(weeklyRev.savedReview?.reflection || '')}" placeholder="如：周三晚实验课后精力不足，硬扛 45 分钟导致改期">
+            </label>
+            <label style="flex:1">下周具体调整动作
+              <input type="text" id="weeklyDiscAction" value="${esc(weeklyRev.savedReview?.nextAction || '')}" placeholder="如：有晚课的日子提前切最小任务日，白天完成核心复测">
+            </label>
+          </div>
+          <div class="row" style="justify-content:flex-end;margin-top:8px">
+            <button type="button" class="miniBtn primary" id="btnSaveWeeklyReview">保存本周复盘记录</button>
           </div>
         </div>
       </section>
@@ -135,6 +237,15 @@ export function renderAchievementsView(root, { subjectDataMap = {} } = {}) {
       </section>
     `;
 
+    root.querySelector('#btnAchDiscConfig')?.addEventListener('click', () => {
+      openDisciplineConfigModal({ onSaved: () => draw() });
+    });
+    root.querySelector('#btnSaveWeeklyReview')?.addEventListener('click', () => {
+      const reflection = root.querySelector('#weeklyDiscReflect')?.value || '';
+      const nextAction = root.querySelector('#weeklyDiscAction')?.value || '';
+      saveWeeklyReviewReflection(weeklyRev.weekKey, { reflection, nextAction });
+      draw();
+    });
     root.querySelectorAll('[data-hm-date]').forEach((b) => {
       b.addEventListener('click', () => {
         selectedDateKey = b.dataset.hmDate;

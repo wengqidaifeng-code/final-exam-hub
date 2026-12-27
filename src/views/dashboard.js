@@ -32,10 +32,21 @@ import {
   getOrCreateTodayPlan,
   loadPlannerConfig,
   reorderPlanTask,
-  deferRemainingTasksToTomorrow
+  deferRemainingTasksToTomorrow,
+  activateLowEnergyMinimalDay
 } from '../core/studyPlanner.js';
+import {
+  loadDisciplineState,
+  canDeferToday,
+  recordDeferralLog,
+  recordDailyPlanSnapshot,
+  markMinimalDayActivated,
+  evaluateTodayMinimumStatus,
+  build7DayProcrastinationTrend
+} from '../core/disciplineChallenge.js';
 import { loadActiveSession } from '../core/studySession.js';
 import { getFocusManager, openFocusConfigModal } from './focusMode.js';
+import { openDisciplineConfigModal, openDeferReasonModal } from './disciplineModal.js';
 import { renderDailyPlanEditor } from './dailyPlan.js';
 
 export function renderDashboardView(
@@ -85,11 +96,16 @@ export function renderDashboardView(
     const todayKey = getLocalDateKey();
     const cfg = loadPlannerConfig();
     const plan = getOrCreateTodayPlan({ subjectDataMap, scopeId });
+    recordDailyPlanSnapshot(plan, todayKey);
     const scopedSubjectIds = scopedSubjects.map((s) => s.id);
     const todaySum = college ? getTodaySummaryForSubjects(scopedSubjectIds, todayKey) : getTodaySummary(todayKey);
     const globalTodaySum = getTodaySummary(todayKey);
     const scopedSummaries = college ? getScopedDailySummaries(scopedSubjectIds) : loadDailySummaries();
     const streaks = computeStreaks(scopedSummaries, todayKey);
+    const discState = loadDisciplineState();
+    const minStatus = evaluateTodayMinimumStatus(discState, todaySum, todayKey);
+    const deferAllowance = canDeferToday(discState, todayKey);
+    const trend7 = build7DayProcrastinationTrend(discState, scopedSummaries, todayKey);
     const activeSessionRaw = loadActiveSession();
     const activeSession =
       activeSessionRaw && (!college || scopedSubjects.some((s) => s.id === activeSessionRaw.subjectId))
@@ -232,6 +248,41 @@ export function renderDashboardView(
           </button>
         </div>
       </section>
+
+      <div class="discStrip ${discState.config.enabled ? 'isEnabled' : ''}">
+        <div class="row" style="flex-wrap:wrap;gap:8px">
+          <span class="pill ${discState.config.enabled ? (minStatus.met ? 'ok' : 'gold') : 'blue'}">
+            ${
+              discState.config.enabled
+                ? minStatus.met
+                  ? '🛡️ 自律挑战 · 今日底线已达标'
+                  : `🛡️ 自律挑战 · 今日底线 ${minStatus.effMin}/${minStatus.targetMin}分 或 ${minStatus.answered}/${minStatus.targetAns}题`
+                : '🛡️ 自律挑战模式（未开启）'
+            }
+          </span>
+          ${
+            trend7.executionRate !== null
+              ? `<span class="pill blue">近7天计划执行率 ${trend7.executionRate}%</span>`
+              : ''
+          }
+          ${
+            discState.config.enabled
+              ? `<span class="pill ${deferAllowance.allowed ? '' : 'warn'}">今日可改期 ${deferAllowance.remaining}/${deferAllowance.maxPerDay} 次</span>`
+              : '<small class="muted">自愿开启：每日最低有效下限、改期原因记录、7 天拖延趋势与防弃坑最小任务日</small>'
+          }
+          ${plan.minimalDay ? '<span class="pill ok">🌙 今日已切为低状态最小任务日</span>' : ''}
+        </div>
+        <div class="row">
+          ${
+            pendingTasks.length && !plan.minimalDay
+              ? '<button type="button" class="miniBtn" id="btnSwitchMinimalDay" title="状态不好时缩减为今日最小任务，保住节奏且不积压明日任务">🌙 低状态最小任务日</button>'
+              : ''
+          }
+          <button type="button" class="miniBtn ${discState.config.enabled ? '' : 'primary'}" id="btnOpenDiscConfig">${
+            discState.config.enabled ? '⚙ 自律规则' : '开启自律挑战'
+          }</button>
+        </div>
+      </div>
 
       ${
         focusSnap.active
@@ -470,9 +521,68 @@ export function renderDashboardView(
       onNotify?.('专注计时已结束并计入今日有效时长');
       draw();
     });
+    const triggerMinimalDay = () => {
+      if (!confirm(`状态不好没关系！将今日剩余任务温和缩减为「低状态最小任务日」（最多 ${discState.config.minimalDayItems} 题 / ${discState.config.minimalDayMinutes} 分钟，不积压至明日），确定切换吗？`)) {
+        return;
+      }
+      const res = activateLowEnergyMinimalDay({
+        now: new Date(),
+        scopeId,
+        maxMinutes: discState.config.minimalDayMinutes,
+        maxItems: discState.config.minimalDayItems
+      });
+      if (res) {
+        markMinimalDayActivated(todayKey, { scopeId, shrunkFrom: res.shrunkFrom, keptCount: res.keptCount });
+        recordDailyPlanSnapshot(res.plan, todayKey);
+        onNotify?.(`🌙 已切换为低状态最小任务日（保留 ${res.keptCount} 题，无积压压力）`);
+        draw();
+      }
+    };
+
+    root.querySelector('#btnOpenDiscConfig')?.addEventListener('click', () => {
+      openDisciplineConfigModal({ onSaved: () => draw(), onNotify });
+    });
+    root.querySelector('#btnSwitchMinimalDay')?.addEventListener('click', triggerMinimalDay);
+
     root.querySelector('#btnDeferRemaining')?.addEventListener('click', () => {
+      if (discState.config.enabled) {
+        openDeferReasonModal({
+          remainingItemCount: activeRemainingCount,
+          deferAllowance,
+          onSwitchMinimalDay: triggerMinimalDay,
+          onConfirmDefer: ({ reasonId, note }) => {
+            const res = deferRemainingTasksToTomorrow(new Date(), scopeId);
+            if (res) {
+              recordDeferralLog({
+                dateKey: todayKey,
+                scopeId,
+                reasonId,
+                note,
+                deferredItemCount: activeRemainingCount,
+                deferredTaskCount: res.deferredCount
+              });
+              recordDailyPlanSnapshot(res.plan, todayKey);
+              onNotify?.(`已记录改期原因，并将 ${res.deferredCount} 项剩余任务改期至明日（${res.tomorrowKey}）`);
+              draw();
+            }
+          },
+          onNotify
+        });
+        return;
+      }
       if (!confirm('将今日尚未完成的剩余任务改期到明日计划吗？')) return;
       const res = deferRemainingTasksToTomorrow(new Date(), scopeId);
+      if (res) {
+        recordDeferralLog({
+          dateKey: todayKey,
+          scopeId,
+          reasonId: 'other',
+          note: '',
+          deferredItemCount: activeRemainingCount,
+          deferredTaskCount: res.deferredCount
+        });
+        recordDailyPlanSnapshot(res.plan, todayKey);
+      }
       onNotify?.(`已将 ${res?.deferredCount || 0} 项剩余任务改期至明日（${res?.tomorrowKey || ''}）`);
       draw();
     });
