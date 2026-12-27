@@ -180,19 +180,19 @@ export const SUBJECTS = [
     name: '模拟电子技术',
     shortName: '模电',
     badge: '模电',
-    tagline: '1–8 章蓝圈作业与历年真题 108 题 · 58 张高清纯电路图 + 36 张口诀卡',
+    tagline: '1–8 章蓝圈全覆盖 49 题 + 复习手册变式 + 真题 122 题 · 69 张纯电路图与 42 张口诀卡',
     status: 'ready',
     statusLabel: '完整题库已上线',
     dataUrl: './data/subjects/analog-electronics.json',
     storageKey: 'feh-subject-analog-electronics-v1',
     commentIssue: 8,
     defaultExamDate: '',
-    statsHint: { questions: 108, chapters: 8, cards: 36 },
+    statsHint: { questions: 122, chapters: 8, cards: 42 },
     wikiPreview: {
       teacher: '',
       major: '',
       studyDuration: '',
-      examTag: '闭卷 120 分钟 · 58 张电路图详解'
+      examTag: '闭卷 120 分钟 · 49 蓝圈全覆盖 + 69 张电路图'
     },
     theme: {
       bg: '#f7f5f0',

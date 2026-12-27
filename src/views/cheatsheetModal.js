@@ -65,13 +65,13 @@ function buildAnalogSheet() {
     <h3>① BJT 三种基本组态对比</h3>
     <div class="cheatTableWrap">
       <table class="cheatTable">
-        <thead><tr><th>组态</th><th>相位</th><th>增益特点</th><th>$R_i$</th><th>$R_o$</th><th>典型用途</th></tr></thead>
+        <thead><tr><th>组态</th><th>相位</th><th>增益特点</th><th>${renderRich('$R_i$')}</th><th>${renderRich('$R_o$')}</th><th>典型用途</th></tr></thead>
         <tbody>
           ${bjtRows.map((r) => `<tr>${r.map((c) => `<td>${renderRich(c)}</td>`).join('')}</tr>`).join('')}
         </tbody>
       </table>
     </div>
-    <h3>② 负反馈八字口诀：串增并减 $R_i$，压降流升 $R_o$</h3>
+    <h3>${renderRich('② 负反馈八字口诀：串增并减 $R_i$，压降流升 $R_o$')}</h3>
     <div class="cheatTableWrap">
       <table class="cheatTable">
         <thead><tr><th>组态</th><th>稳定量</th><th>输入电阻</th><th>输出电阻</th><th>深度负反馈</th></tr></thead>
@@ -83,9 +83,31 @@ function buildAnalogSheet() {
     <h3>③ 必背高频公式速查</h3>
     <ul class="cheatList">
       <li>${renderRich('微变输入电阻：$r_{be}\\approx r_{bb\'}+(1+\\beta)\\frac{26\\text{mV}}{I_{EQ}}$（硅管 $U_{BEQ}\\approx 0.7\\text{V}$；NPN 共射：截顶饱底）')}</li>
-      <li>${renderRich('理想运放线性区：虚短 $u_+=u_-$、虚断 $i_+=i_-=0$；反相 $u_o=-\\frac{R_f}{R_1}u_i$，同相 $u_o=\\left(1+\\frac{R_f}{R_1}\\right)u_i$')}</li>
-      <li>${renderRich('正弦振荡：$|\\dot{A}\\dot{F}|=1,\\;\\varphi_A+\\varphi_F=2n\\pi$；RC 文氏桥 $f_0=\\frac{1}{2\\pi RC}$，$A_u>3$')}</li>
+      <li>${renderRich('共射相位与 $-3\\text{dB}$ 点：中频 $-180^\\circ$，$f_L$ 处 $-135^\\circ$，$f_H$ 处 $-225^\\circ$，幅值均降为 $0.707$ 倍')}</li>
+      <li>${renderRich('理想运放线性区：虚短 $u_+=u_-$、虚断 $i_+=i_-=0$；反相 $u_o=-\\frac{R_f}{R_1}u_i$，同相 $u_o=\\left(1+\\frac{R_f}{R_1}\\right)u_i$，积分 $u_o=-\\frac{1}{RC}\\int u_i\\,\\mathrm{d}t$')}</li>
+      <li>${renderRich('正弦振荡与波形：$|\\dot{A}\\dot{F}|=1,\\;\\varphi_A+\\varphi_F=2n\\pi$；RC 文氏桥 $f_0=\\frac{1}{2\\pi RC}$，$A_u>3$；7.17 矩形波 $T=(R_1+R_2)C\\ln 3$；全波整流 $u_o=|u_i|$')}</li>
       <li>${renderRich('OCL 功放：$P_{om}=\\frac{V_{CC}^2}{2R_L}$（含饱和压降用 $(V_{CC}-U_{CES})^2$），$\\eta_{\\max}=78.5\\%$，$P_{T1\\max}\\approx 0.2P_{om}$，$U_{(BR)CEO}>2V_{CC}$')}</li>
+    </ul>
+    <h3>④ 复习手册 · 经典作业原题标准结果速查</h3>
+    <div class="cheatTableWrap">
+      <table class="cheatTable">
+        <thead><tr><th>原题</th><th>标准参考结果（考前速核）</th><th>原题</th><th>标准参考结果（考前速核）</th></tr></thead>
+        <tbody>
+          <tr><td><b>1.4</b></td><td>${renderRich('$I_D=2.6\\text{mA},\\; r_d=10\\Omega,\\; I_{ac}=1\\text{mA}$')}</td><td><b>5.10</b></td><td>${renderRich('$u_o=11\\text{V}$；故障 $1/14/14/1\\text{V}$')}</td></tr>
+          <tr><td><b>1.6</b></td><td>${renderRich('$U_o=3.33\\text{V},\\; 5\\text{V},\\; 6\\text{V}$')}</td><td><b>5.11</b></td><td>${renderRich('$F=0.05,\\; A=2000$')}</td></tr>
+          <tr><td><b>2.4</b></td><td>${renderRich('$U_{om}\\approx 3.75\\text{V}\\;(R_L=\\infty),\\; 1.63\\text{V}\\;(3\\text{k}\\Omega)$')}</td><td><b>6.11</b></td><td>${renderRich('$u_o=\\pm 2.5\\text{V}$ 三角波')}</td></tr>
+          <tr><td><b>2.7</b></td><td>${renderRich('$A_u\\approx -308,\\; -115$；$R_i\\approx 1.3\\text{k}\\Omega$')}</td><td><b>7.17</b></td><td>${renderRich('$T=3.3\\text{ms},\\; T_1=1.1\\text{ms}\\;(\\ln 3)$')}</td></tr>
+          <tr><td><b>3.6</b></td><td>${renderRich('$A_d=-175,\\; \\Delta u_o=-1.75\\text{V}$')}</td><td><b>T1.5</b></td><td>${renderRich('$U_o=2\\text{V}$；临界饱和 $R_b\\approx 45.5\\text{k}\\Omega$')}</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <h3>⑤ 十大高频扣分避坑清单</h3>
+    <ul class="cheatList">
+      <li><b>不算 ${renderRich('$U_{CE}$')} 直接写放大</b>：${renderRich('三极管必做三连——假设放大 → 算 $I_C, U_{CE}$ → $U_{CE}\\le U_{CES}$ 即饱和。')}</li>
+      <li><b>稳压管不算 ${renderRich('$I_Z$')}</b>：${renderRich('$I_Z<I_{Z\\min}$ 时未击穿，按开路分压计算。')}</li>
+      <li><b>2.4 / 2.7 把直接耦合 ${renderRich('$R_L$')} 当隔直</b>：${renderRich('无隔直电容时 $R_L$ 会改变 $Q$ 点，必须先做戴维南等效！')}</li>
+      <li><b>差分单端输出漏分母 2</b>：${renderRich('$A_d=-\\frac{\\beta R_c}{2r_{be}}$；积分器忘负号：$u_i>0\\Rightarrow u_o$ 下降；7.17 勿把 $\\ln 3$ 写成 $\\ln 2$。')}</li>
+      <li><b>5.10 / 6.2 故障与限幅</b>：${renderRich('电阻开/短路先查负反馈是否还在；算完理论值务必按 $\\pm U_{OM}$ 限幅，波形图必标幅值与单位。')}</li>
     </ul>
   `;
 }
@@ -187,7 +209,7 @@ export function openCheatsheetModal({ meta, data }) {
   dlg.innerHTML = `
     <div class="between" style="margin-bottom:8px">
       <div>
-        <span class="pill gold">考场速查抽屉 · 快捷键 C</span>
+        <span class="pill gold">考场速查抽屉 · 快捷键 Shift+C</span>
         <h2 style="margin:4px 0 0">${esc(meta.name)} · 公式与核心速查表</h2>
       </div>
       <button type="button" id="closeCheatBtn">关闭</button>
