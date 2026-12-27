@@ -14,14 +14,48 @@ export const REPO_CONFIG = {
 };
 
 /**
+ * Pluggable College Registry
+ * Top-level entry groups subjects by college/school.
+ */
+export const COLLEGES = [
+  {
+    id: 'ai-low-altitude',
+    name: '人工智能与低空技术学院',
+    shortName: '人工智能与低空技术',
+    badge: '智空',
+    tagline: '涵盖毛概、大学英语（翻译）、概率论与模拟电子技术 4 科完整题库、闪卡与仿真模考',
+    theme: {
+      brand: '#17594a',
+      brandDark: '#0f3f34',
+      brandSoft: '#ebf5f1',
+      brandBorder: '#97c7b7'
+    }
+  },
+  {
+    id: 'math-info',
+    name: '数学与信息学院',
+    shortName: '数学与信息',
+    badge: '数信',
+    tagline: '面向数学与信息学院各专业期末复习，题库框架已就绪，欢迎学长学姐提交科目与真题共建',
+    theme: {
+      brand: '#254e8c',
+      brandDark: '#163462',
+      brandSoft: '#ecf3fc',
+      brandBorder: '#95b4e2'
+    }
+  }
+];
+
+/**
  * Pluggable Subject Registry
  * To add a new subject module later:
  * 1. Place its data file at `public/data/subjects/<id>.json`
- * 2. Append one metadata object to `SUBJECTS` below.
+ * 2. Append one metadata object to `SUBJECTS` below (with its `collegeId`).
  */
 export const SUBJECTS = [
   {
     id: 'maogai',
+    collegeId: 'ai-low-altitude',
     name: '毛概（2023版）',
     shortName: '毛概',
     badge: '毛概',
@@ -58,6 +92,7 @@ export const SUBJECTS = [
   },
   {
     id: 'english-translation',
+    collegeId: 'ai-low-altitude',
     name: '大学英语（翻译）',
     shortName: '英译',
     badge: '英译',
@@ -94,6 +129,7 @@ export const SUBJECTS = [
   },
   {
     id: 'probability',
+    collegeId: 'ai-low-altitude',
     name: '概率论',
     shortName: '概率',
     badge: 'P(A)',
@@ -130,6 +166,7 @@ export const SUBJECTS = [
   },
   {
     id: 'analog-electronics',
+    collegeId: 'ai-low-altitude',
     name: '模拟电子技术',
     shortName: '模电',
     badge: '模电',
@@ -182,6 +219,14 @@ export const HUB_THEME = {
   line: '#e4e8f0',
   shadowBadge: '#a5c5b8'
 };
+
+export function getCollegeMeta(id) {
+  return COLLEGES.find((c) => c.id === id) || null;
+}
+
+export function getSubjectsByCollege(collegeId) {
+  return SUBJECTS.filter((s) => s.collegeId === collegeId);
+}
 
 export function getSubjectMeta(id) {
   return SUBJECTS.find((s) => s.id === id) || null;
