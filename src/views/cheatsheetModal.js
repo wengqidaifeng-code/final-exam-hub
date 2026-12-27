@@ -22,7 +22,7 @@ function buildProbabilitySheet() {
     <h3>① 六大常用分布速查表</h3>
     <div class="cheatTableWrap">
       <table class="cheatTable">
-        <thead><tr><th>分布</th><th>分布律 / 密度</th><th>$E(X)$</th><th>$D(X)$</th></tr></thead>
+        <thead><tr><th>分布</th><th>分布律 / 密度</th><th>${renderRich('$E(X)$')}</th><th>${renderRich('$D(X)$')}</th></tr></thead>
         <tbody>
           ${distRows
             .map((r) => `<tr>${r.map((c) => `<td>${renderRich(c)}</td>`).join('')}</tr>`)
@@ -30,10 +30,10 @@ function buildProbabilitySheet() {
         </tbody>
       </table>
     </div>
-    <h3>② 标准正态分布常用分位值 $\\Phi(x)$（$\\Phi(-x)=1-\\Phi(x)$）</h3>
+    <h3>${renderRich('② 标准正态分布常用分位值 $\\Phi(x)$（$\\Phi(-x)=1-\\Phi(x)$）')}</h3>
     <div class="cheatTableWrap">
       <table class="cheatTable">
-        <thead><tr><th>$x$</th><th>$\\Phi(x)$</th><th>$x$</th><th>$\\Phi(x)$</th><th>$x$</th><th>$\\Phi(x)$</th></tr></thead>
+        <thead><tr><th>${renderRich('$x$')}</th><th>${renderRich('$\\Phi(x)$')}</th><th>${renderRich('$x$')}</th><th>${renderRich('$\\Phi(x)$')}</th><th>${renderRich('$x$')}</th><th>${renderRich('$\\Phi(x)$')}</th></tr></thead>
         <tbody>
           ${phiRows.map((r) => `<tr>${r.map((c) => `<td>${esc(c)}</td>`).join('')}</tr>`).join('')}
         </tbody>

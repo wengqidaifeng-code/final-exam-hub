@@ -3218,3 +3218,742 @@ summary {
     width: 100%;
   }
 }
+
+
+/* ================= V3.0 SMART STUDY, FOCUS, SUMMARY & DISCIPLINE SYSTEM ================= */
+
+html, body {
+  overflow-x: clip;
+}
+
+/* Dashboard Hero */
+.dashHero {
+  background: var(--hero-grad);
+  color: #fff;
+  border-radius: 20px;
+  padding: 24px 26px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  margin-bottom: 18px;
+  border: 0;
+}
+
+.dashHeroMain {
+  flex: 1;
+  min-width: 0;
+}
+
+.dashHero h1 {
+  color: #fff;
+  font-size: 24px;
+  line-height: 1.3;
+}
+
+.dashHeroDesc {
+  margin: 0 0 14px;
+  color: rgba(255, 255, 255, 0.88);
+  font-size: 14.5px;
+  line-height: 1.65;
+}
+
+.dashKpiRow {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.dashKpi {
+  background: rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 12px;
+  padding: 9px 12px;
+}
+
+.dashKpi strong {
+  display: block;
+  font-size: 17px;
+  color: #fff;
+  line-height: 1.3;
+}
+
+.dashKpi span {
+  display: block;
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.8);
+}
+
+.dashHeroSide {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  flex: none;
+}
+
+.quick5Btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 10px 16px;
+  min-width: 156px;
+  border-radius: 14px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.18);
+  transition: transform 0.15s ease;
+}
+
+.quick5Btn:hover:enabled {
+  transform: translateY(-2px);
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+.quick5Btn b {
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.quick5Btn span {
+  font-size: 15px;
+  font-weight: 800;
+}
+
+/* Resume Banner */
+.resumeBanner {
+  border-left: 4px solid var(--gold);
+  background: var(--gold-soft);
+}
+
+/* Plan Task List */
+.planTaskList {
+  display: grid;
+  gap: 10px;
+}
+
+.planTaskCard {
+  padding: 14px 16px;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: var(--paper);
+}
+
+.planTaskCard.isDone {
+  border-color: var(--ok);
+  background: color-mix(in srgb, var(--ok-soft) 55%, var(--paper));
+  opacity: 0.9;
+}
+
+.planTaskCard.isDeferred {
+  opacity: 0.72;
+  border-style: dashed;
+}
+
+.planTaskReason {
+  margin-top: 6px;
+  font-size: 13.5px;
+  color: var(--muted);
+}
+
+.excludedStrip {
+  margin-top: 12px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: var(--bg);
+}
+
+/* Dashboard Subject Cards */
+.dashSubjectGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.dashSubCard {
+  padding: 14px 16px;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: var(--paper);
+}
+
+.courseBadge.sm {
+  width: 34px;
+  height: 34px;
+  font-size: 12px;
+  border-radius: 10px;
+}
+
+.dashSubStats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 8px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.dashSubStats b {
+  color: var(--ink);
+}
+
+/* Plan Config & Presets */
+.presetGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(135px, 1fr));
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.presetChip {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  text-align: left;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--paper);
+}
+
+.presetChip small {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.presetChip.on {
+  background: var(--brand-soft);
+  border-color: var(--brand);
+  color: var(--brand-dark);
+}
+
+.planSubCfgCard {
+  padding: 14px 16px;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: var(--paper);
+}
+
+.planCfgRow {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.planCfgRow label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12.5px;
+  color: var(--muted);
+  margin: 0;
+}
+
+.inlineCheck {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+  margin: 0;
+  cursor: pointer;
+}
+
+.inlineCheck input {
+  width: auto;
+  min-height: auto;
+  margin: 0;
+}
+
+/* Focus Mode & Strict Mode */
+.focusMiniPrompt {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 10px 14px;
+  margin-bottom: 12px;
+  border-radius: 14px;
+  background: var(--paper);
+  border: 1px solid var(--line);
+}
+
+.focusActiveBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 10px 16px;
+  margin-bottom: 14px;
+  border-radius: 14px;
+  background: var(--brand-soft);
+  border: 1.5px solid var(--brand-border);
+  position: sticky;
+  top: 8px;
+  z-index: 30;
+}
+
+.focusActiveBar.isBreak {
+  background: var(--ok-soft);
+  border-color: var(--ok);
+}
+
+.focusBarLeft {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.focusClockNum {
+  font-size: 22px;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.04em;
+  color: var(--brand-dark);
+}
+
+.focusOptList {
+  display: grid;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.checkCard {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--paper);
+  cursor: pointer;
+  margin: 0;
+}
+
+.checkCard input {
+  width: auto;
+  min-height: auto;
+  margin-top: 4px;
+}
+
+.checkCard small {
+  display: block;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+/* Strict Focus Mode hides distracting chrome */
+body.focus-mode-strict header,
+body.focus-mode-strict nav {
+  display: none !important;
+}
+
+body.focus-mode-strict main {
+  max-width: 860px;
+  padding-top: 16px;
+}
+
+/* Outcome Banner & Quick Mistake Box */
+.outcomeBanner {
+  padding: 10px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  width: 100%;
+}
+
+.outcomeBanner.warn {
+  background: var(--warn-soft);
+  border-color: var(--gold);
+  color: var(--ink);
+}
+
+.mistakeQuickBox {
+  margin-top: 12px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+}
+
+.mistakeChipRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.mistakeChip.on {
+  background: var(--brand);
+  color: #fff;
+  border-color: var(--brand);
+}
+
+.mistakeReflectRow {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.mistakeReflectRow input {
+  flex: 1;
+  min-height: 38px;
+}
+
+.mistakeRecBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--blue-soft);
+  font-size: 13.5px;
+}
+
+/* Study Summary Screen */
+.summaryHero {
+  border-left: 4px solid var(--brand);
+}
+
+.summaryKpiGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.summaryKpi {
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+}
+
+.summaryKpi small {
+  display: block;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+
+.summaryKpi strong {
+  display: block;
+  font-size: 21px;
+  margin: 2px 0;
+  color: var(--ink);
+}
+
+.summaryKpi span {
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+.summaryBreakdownStrip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 12px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: var(--brand-soft);
+  font-size: 13.5px;
+}
+
+.summaryAchBanner {
+  background: var(--gold-soft);
+  border-color: var(--gold);
+}
+
+.achUnlockChip {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: var(--paper);
+  border: 1px solid var(--gold);
+}
+
+/* Knowledge Map & Mistake Cards */
+.kmCard, .mistakeDriveCard, .achCard {
+  padding: 14px 16px;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: var(--paper);
+}
+
+.kmMetaGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px 12px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.kmMetaGrid b {
+  color: var(--ink);
+}
+
+/* Probability Paper Drilldown */
+.paperDrilldown {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+}
+
+.paperRow {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 5px 0;
+  border-bottom: 1px dashed var(--line);
+}
+
+.paperRow:last-child {
+  border-bottom: 0;
+}
+
+/* English Vocab Flip Wrap */
+.termFlipWrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+/* Maogai Timeline */
+.timelineList {
+  display: grid;
+  gap: 8px;
+}
+
+.timelineRow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--paper);
+  cursor: pointer;
+}
+
+.timelineRow:hover {
+  border-color: var(--brand-border);
+}
+
+/* Heatmap Calendar */
+.streakBadge {
+  padding: 8px 14px;
+  border-radius: 12px;
+  background: var(--brand-soft);
+  border: 1px solid var(--brand-border);
+  text-align: center;
+  min-width: 88px;
+}
+
+.streakBadge strong {
+  display: block;
+  font-size: 20px;
+  color: var(--brand-dark);
+  line-height: 1.2;
+}
+
+.streakBadge span {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.heatmapLegend {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.heatmapScroll {
+  overflow-x: auto;
+  padding-bottom: 6px;
+}
+
+.heatmapGrid {
+  display: grid;
+  grid-template-rows: repeat(7, 15px);
+  grid-auto-flow: column;
+  grid-auto-columns: 15px;
+  gap: 4px;
+  width: max-content;
+}
+
+.hmCell {
+  width: 15px;
+  height: 15px;
+  min-height: 15px;
+  padding: 0;
+  border-radius: 4px;
+  border: 1px solid rgba(0, 0, 0, 0.06);
+  background: #ebedf0;
+  cursor: pointer;
+}
+
+.hmCell.lv1 { background: #c6e4c9; }
+.hmCell.lv2 { background: #7bc98a; }
+.hmCell.lv3 { background: #2e9a5d; }
+.hmCell.lv4 { background: #14633a; }
+
+.hmCell.selected {
+  outline: 2px solid var(--gold);
+  outline-offset: 1px;
+}
+
+.hmCell.today {
+  border-color: var(--brand-dark);
+}
+
+.dayDetailPanel {
+  margin-top: 14px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+}
+
+.achCard.unlocked {
+  border-color: var(--gold);
+  background: color-mix(in srgb, var(--gold-soft) 50%, var(--paper));
+}
+
+/* 14-day Trend Chart */
+.trendChart14 {
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+  height: 140px;
+  padding-top: 16px;
+}
+
+.trendCol14 {
+  flex: 1;
+  min-width: 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  height: 100%;
+}
+
+.trendBarFill.empty {
+  opacity: 0.25;
+}
+
+/* Dark Mode Overrides for v3.0 */
+:root[data-color-mode="dark"] .planTaskCard,
+:root[data-color-mode="dark"] .dashSubCard,
+:root[data-color-mode="dark"] .planSubCfgCard,
+:root[data-color-mode="dark"] .presetChip,
+:root[data-color-mode="dark"] .checkCard,
+:root[data-color-mode="dark"] .kmCard,
+:root[data-color-mode="dark"] .mistakeDriveCard,
+:root[data-color-mode="dark"] .achCard,
+:root[data-color-mode="dark"] .timelineRow,
+:root[data-color-mode="dark"] .focusMiniPrompt {
+  background: var(--paper);
+  border-color: var(--line);
+}
+
+:root[data-color-mode="dark"] .summaryKpi,
+:root[data-color-mode="dark"] .mistakeQuickBox,
+:root[data-color-mode="dark"] .paperDrilldown,
+:root[data-color-mode="dark"] .dayDetailPanel,
+:root[data-color-mode="dark"] .excludedStrip {
+  background: #141b23;
+  border-color: var(--line);
+}
+
+:root[data-color-mode="dark"] .hmCell { background: #1e2630; border-color: #2b3644; }
+:root[data-color-mode="dark"] .hmCell.lv1 { background: #1c4a32; }
+:root[data-color-mode="dark"] .hmCell.lv2 { background: #266c47; }
+:root[data-color-mode="dark"] .hmCell.lv3 { background: #339962; }
+:root[data-color-mode="dark"] .hmCell.lv4 { background: #4bd187; }
+
+:root[data-color-mode="dark"] .focusClockNum,
+:root[data-color-mode="dark"] .streakBadge strong {
+  color: var(--accent);
+}
+
+:root[data-color-mode="dark"] .outcomeBanner.warn,
+:root[data-color-mode="dark"] .resumeBanner,
+:root[data-color-mode="dark"] .summaryAchBanner {
+  background: #2b2416;
+  border-color: #8a6b28;
+  color: var(--ink);
+}
+
+:root[data-color-mode="dark"] .mistakeRecBar {
+  background: #17273b;
+}
+
+/* Mobile Responsive Polishing (768px / 390px / 360px) */
+@media (max-width: 780px) {
+  .dashHero {
+    flex-direction: column;
+    align-items: stretch;
+    padding: 18px 16px;
+  }
+  .dashKpiRow {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .dashHeroSide {
+    flex-direction: row;
+    justify-content: space-between;
+  }
+  .dashSubjectGrid {
+    grid-template-columns: 1fr;
+  }
+  .planCfgRow {
+    grid-template-columns: 1fr;
+  }
+  .kmMetaGrid {
+    grid-template-columns: 1fr;
+  }
+  .focusActiveBar {
+    position: static;
+  }
+  .mistakeReflectRow {
+    flex-direction: column;
+  }
+  .variantRow {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}
+
+@media (max-width: 420px) {
+  header, nav, main {
+    padding-left: 12px;
+    padding-right: 12px;
+  }
+  .dashHero h1 {
+    font-size: 20px;
+  }
+  .dashHeroSide {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .quick5Btn {
+    width: 100%;
+  }
+  .practiceActions {
+    gap: 8px;
+  }
+  .practiceActions button {
+    flex: 1 1 auto;
+  }
+}

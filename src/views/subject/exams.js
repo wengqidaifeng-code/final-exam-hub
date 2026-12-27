@@ -7,6 +7,7 @@ import {
   formatCorrectAnswer,
   isAnswered
 } from '../../core/judge.js';
+import { OUTCOMES } from '../../core/mastery.js';
 
 export function createExamHandlers(ctx) {
   const { root, cfg, Q, CHAPTERS, TYPES, get, byCh, ids, shuffle, bar, fold, getDb, save, stopTimer, setExamTimer, qLabel, logAttempt, view, go, start, onNotify } = ctx;
@@ -201,8 +202,12 @@ export function createExamHandlers(ctx) {
     root.querySelector('#btnBackExams')?.addEventListener('click', () => go('exams'));
     root.querySelector('#btnRetryLost')?.addEventListener('click', () => start(ids(lost)));
     root.querySelector('#btnStarLost')?.addEventListener('click', () => {
+      const now = Date.now();
+      db.starred = db.starred || {};
+      db.starredMeta = db.starredMeta || {};
       lost.forEach((x) => {
         db.starred[x.id] = true;
+        db.starredMeta[x.id] = { val: true, updatedAt: now };
       });
       save();
       onNotify(`已将本场 ${lost.length} 道失分题加入 ★ 收藏夹`);
@@ -381,9 +386,25 @@ export function createExamHandlers(ctx) {
       root.querySelector('#finishBtn')?.addEventListener('click', () => {
         if (a.some((t) => db.exam.marks[t.id] == null)) return;
         db.exam.end = Date.now();
+        // Defect #9 Fix: Distribute real elapsed exam time across genuinely answered questions;
+        // blank unanswered questions NEVER inflate effectiveSec or answered counts!
+        const answeredQs = a.filter((t) => isAnswered(t, db.exam.a[t.id]) || (isSubjective(t) && (db.exam.marks[t.id] || 0) > 0));
+        const realElapsedSec = Math.max(0, Math.min(7200, Math.round((db.exam.end - (db.exam.time || db.exam.end)) / 1000)));
+        const perAnsweredSec = answeredQs.length ? Math.max(0, Math.min(300, Math.round(realElapsedSec / answeredQs.length))) : 0;
+
         for (const t of a) {
           const w = examWeight(db.exam, t);
-          logAttempt(t, db.exam.marks[t.id] >= w * (isSubjective(t) ? 0.7 : 1));
+          const got = db.exam.marks[t.id] || 0;
+          const passed = got >= w * (isSubjective(t) ? 0.7 : 1);
+          const didAnswer = isAnswered(t, db.exam.a[t.id]) || (isSubjective(t) && got > 0);
+          if (!didAnswer) {
+            logAttempt(t, OUTCOMES.SKIPPED, { durationSec: 0 });
+          } else {
+            const outcome = isSubjective(t)
+              ? passed ? OUTCOMES.SUBJECTIVE_CORRECT : OUTCOMES.SUBJECTIVE_WRONG
+              : passed ? OUTCOMES.INDEPENDENT_CORRECT : OUTCOMES.INDEPENDENT_WRONG;
+            logAttempt(t, outcome, { durationSec: perAnsweredSec });
+          }
         }
         db.history.unshift(db.exam);
         db.exam = null;

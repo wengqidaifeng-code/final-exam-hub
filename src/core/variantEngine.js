@@ -335,7 +335,7 @@ const ANALOG_VARIANTS = {
   }
 };
 
-/* ==================== PROBABILITY (6 HIGH-FREQ MOTIFS) ==================== */
+/* ==================== PROBABILITY (7 HIGH-FREQ MOTIFS, ALIGNED WITH probabilityMotifs.js) ==================== */
 
 const PROB_VARIANTS = {
   'bayes': () => {
@@ -358,6 +358,60 @@ const PROB_VARIANTS = {
     };
   },
 
+  'density-const': () => {
+    const k = pick([1, 2, 3]);
+    const b = pick([1, 2]);
+    const c = (k + 1) / b ** (k + 1);
+    const ex = ((k + 1) / (k + 2)) * b;
+    return {
+      title: '母题 2 · 连续型密度定常数 c 与期望（换数快算）',
+      prompt: `设连续型随机变量 $X$ 密度为 $f(x)=cx^${k}\\;(0<x<${b})$，其余处为 $0$。求：(1) 常数 $c$；(2) 数学期望 $E(X)$（支持分数或保留 2 位小数）。`,
+      blanks: [
+        { label: '$c$', answer: `${k + 1}/${b ** (k + 1)}`, aliases: makeNumericAliases(c, '', 3) },
+        { label: '$E(X)$', answer: `${(k + 1) * b}/${k + 2}`, aliases: makeNumericAliases(ex, '', 2) }
+      ],
+      solution: `(1) 由 $\\int_0^{${b}} cx^${k}\\,\\mathrm{d}x = c\\frac{${b}^{${k + 1}}}{${k + 1}} = 1$ 得 $c = \\frac{${k + 1}}{${b ** (k + 1)}} = ${fmt(c, 3)}$。\n(2) $E(X)=\\int_0^{${b}} cx^{${k + 1}}\\,\\mathrm{d}x = \\frac{${k + 1}}{${k + 2}}\\times ${b} \\approx ${fmt(ex, 2)}$。`
+    };
+  },
+
+  'func-dist': () => {
+    const a = pick([2, 3, 4]);
+    const b = pick([1, 2, 3]);
+    const uLow = 0;
+    const uHigh = pick([2, 4]);
+    // X ~ U(0, uHigh), Y = aX + b -> Y ~ U(b, a*uHigh + b)
+    const yMin = b;
+    const yMax = a * uHigh + b;
+    const fy = 1 / (yMax - yMin);
+    const midY = (yMin + yMax) / 2;
+    const pLess = 0.5;
+    return {
+      title: '母题 3 · 随机变量函数分布 Y=aX+b（换数快算）',
+      prompt: `设随机变量 $X\\sim U(${uLow},\\;${uHigh})$，令 $Y=${a}X+${b}$。\n利用分布函数法求：(1) $Y$ 的有效取值上界 $y_{\\max}$；(2) $Y$ 在区间 $(${yMin},\\;y_{\\max})$ 内的概率密度常数值 $f_Y(y)$；(3) $P(Y\\le ${midY})$。`,
+      blanks: [
+        { label: '$y_{\\max}$', answer: String(yMax), aliases: [String(yMax)] },
+        { label: '$f_Y(y)$', answer: `1/${yMax - yMin}`, aliases: makeNumericAliases(fy, '', 4) },
+        { label: `$P(Y\\le ${midY})$`, answer: '0.5', aliases: ['1/2', '0.5'] }
+      ],
+      solution: `(1) 当 $0<x<${uHigh}$ 时，${yMin} < y = ${a}x+${b} < ${yMax}$，故 $y_{\\max}=${yMax}$。\n(2) 分布函数法：$F_Y(y)=P(${a}X+${b}\\le y)=P\\left(X\\le \\frac{y-${b}}{${a}}\\right)=F_X\\left(\\frac{y-${b}}{${a}}\\right)$。求导得 $f_Y(y)=\\frac{1}{${a}}f_X\\left(\\frac{y-${b}}{${a}}\\right)=\\frac{1}{${a}}\\cdot\\frac{1}{${uHigh}}=\\frac{1}{${yMax - yMin}}\\approx ${fmt(fy, 4)}$（${yMin}<y<${yMax}$）。\n(3) $Y$ 在 $(${yMin},${yMax})$ 上服从均匀分布，中点处 $P(Y\\le ${midY})=${pLess}$。`
+    };
+  },
+
+  '2d-uniform': () => {
+    const a = pick([2, 3, 4]);
+    const area = (a * a) / 2;
+    const c = 1 / area;
+    return {
+      title: '母题 4 · 二维三角形区域均匀分布（换数快算）',
+      prompt: `设 $(X,Y)$ 在三角形区域 $D=\\{(x,y)\\mid 0<y<x<${a}\\}$ 上服从均匀分布。求：(1) 联合密度常数值 $f(x,y)$；(2) $P(X<${a / 2})$。`,
+      blanks: [
+        { label: '$f(x,y)$', answer: `1/${area}`, aliases: makeNumericAliases(c, '', 3) },
+        { label: `$P(X<${a / 2})$`, answer: '0.25', aliases: ['1/4', '0.25'] }
+      ],
+      solution: `(1) 区域面积 $S_D=\\frac{1}{2}\\times ${a}\\times ${a}=${area}$，故区域内 $f(x,y)=\\frac{1}{${area}}\\approx ${fmt(c, 3)}$。\n(2) 相似三角形边长比为 $1:2$，面积比为 $1:4$，故 $P(X<${a / 2})=\\frac{1}{4}=0.25$。`
+    };
+  },
+
   'binomial': () => {
     const n = pick([10, 20, 25, 50]);
     const p = pick([0.2, 0.3, 0.4, 0.6]);
@@ -365,7 +419,7 @@ const PROB_VARIANTS = {
     const dx = n * p * (1 - p);
     const ex2 = dx + ex * ex;
     return {
-      title: '母题 2 · 二项分布期望、方差与 E(X²)（换数快算）',
+      title: '母题 5 · 二项分布期望、方差与 E(X²)（换数快算）',
       prompt: `设随机变量 $X\\sim B(${n},\\;${p})$，求 $E(X)$、$D(X)$ 与 $E(X^2)$。`,
       blanks: [
         { label: '$E(X)$', answer: fmt(ex, 2), aliases: makeNumericAliases(ex, '', 1) },
@@ -380,45 +434,13 @@ const PROB_VARIANTS = {
     const k = pick([2, 3, 4, 5]);
     const lam = k;
     return {
-      title: '母题 3 · 泊松分布参数反求（换数快算）',
+      title: '母题 6 · 泊松分布参数反求与 E(X²)（换数快算）',
       prompt: `设 $X\\sim P(\\lambda)$（$\\lambda>0$），已知 $P(X=${k - 1})=P(X=${k})$，求参数 $\\lambda$ 及 $E(X^2)$。`,
       blanks: [
         { label: '$\\lambda$', answer: String(lam), aliases: [String(lam)] },
         { label: '$E(X^2)$', answer: String(lam + lam * lam), aliases: [String(lam + lam * lam)] }
       ],
       solution: `由相邻项比值 $\\frac{P(X=${k})}{P(X=${k - 1})}=\\frac{\\lambda}{${k}}=1$ 得 $\\lambda=${lam}$；泊松分布 $E(X)=D(X)=\\lambda=${lam}$，故 $E(X^2)=\\lambda+\\lambda^2=${lam + lam * lam}$。`
-    };
-  },
-
-  'density-const': () => {
-    const k = pick([1, 2, 3]);
-    const b = pick([1, 2]);
-    const c = (k + 1) / b ** (k + 1);
-    const ex = ((k + 1) / (k + 2)) * b;
-    return {
-      title: '母题 4 · 连续型密度定常数 c 与期望（换数快算）',
-      prompt: `设连续型随机变量 $X$ 密度为 $f(x)=cx^${k}\\;(0<x<${b})$，其余处为 $0$。求：(1) 常数 $c$；(2) 数学期望 $E(X)$（支持分数或保留 2 位小数）。`,
-      blanks: [
-        { label: '$c$', answer: `${k + 1}/${b ** (k + 1)}`, aliases: makeNumericAliases(c, '', 3) },
-        { label: '$E(X)$', answer: `${(k + 1) * b}/${k + 2}`, aliases: makeNumericAliases(ex, '', 2) }
-      ],
-      solution: `(1) 由 $\\int_0^{${b}} cx^${k}\\,\\mathrm{d}x = c\\frac{${b}^{${k + 1}}}{${k + 1}} = 1$ 得 $c = \\frac{${k + 1}}{${b ** (k + 1)}} = ${fmt(c, 3)}$。\n(2) $E(X)=\\int_0^{${b}} cx^{${k + 1}}\\,\\mathrm{d}x = \\frac{${k + 1}}{${k + 2}}\\times ${b} \\approx ${fmt(ex, 2)}$。`
-    };
-  },
-
-  '2d-uniform': () => {
-    const a = pick([2, 3, 4]);
-    const area = (a * a) / 2;
-    const c = 1 / area;
-    const halfProb = 0.25;
-    return {
-      title: '母题 5 · 二维三角形区域均匀分布（换数快算）',
-      prompt: `设 $(X,Y)$ 在三角形区域 $D=\\{(x,y)\\mid 0<y<x<${a}\\}$ 上服从均匀分布。求：(1) 联合密度常数值 $f(x,y)$；(2) $P(X<${a / 2})$。`,
-      blanks: [
-        { label: '$f(x,y)$', answer: `1/${area}`, aliases: makeNumericAliases(c, '', 3) },
-        { label: `$P(X<${a / 2})$`, answer: '0.25', aliases: ['1/4', '0.25'] }
-      ],
-      solution: `(1) 区域面积 $S_D=\\frac{1}{2}\\times ${a}\\times ${a}=${area}$，故区域内 $f(x,y)=\\frac{1}{${area}}\\approx ${fmt(c, 3)}$。\n(2) 相似三角形边长比为 $1:2$，面积比为 $1:4$，故 $P(X<${a / 2})=\\frac{1}{4}=0.25$。`
     };
   },
 
@@ -430,7 +452,7 @@ const PROB_VARIANTS = {
     const bound = mu * n + zVal * Math.sqrt(n) * sigma;
     const phi = zVal === 1 ? 0.8413 : 0.9772;
     return {
-      title: '母题 6 · 中心极限定理正态近似（换数快算）',
+      title: '母题 7 · 中心极限定理正态近似（换数快算）',
       prompt: `设独立同分布 $X_1,\\dots,X_{${n}}$ 的均值 $\\mu=${mu}$、标准差 $\\sigma=${sigma}$，记 $S_{${n}}=\\sum_{i=1}^{${n}}X_i$。\n利用中心极限定理求 $P(S_{${n}}\\le ${bound})$（已知 $\\Phi(1)=0.8413,\\;\\Phi(2)=0.9772$）。`,
       blanks: [
         { label: '标准化 $z$ 值', answer: String(zVal), aliases: [String(zVal)] },

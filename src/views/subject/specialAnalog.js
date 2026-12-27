@@ -423,7 +423,7 @@ export function renderAnalogSpecialView(ctx) {
       subTab === 'formulas'
         ? `<section>
             <h2>📐 模电关键公式闭卷默写 & 单位避坑核对</h2>
-            <p class="muted">先在草稿纸上写出公式并核对单位换算（$\\mu\\text{A}/\\text{mA}$、$\\Omega/\\text{k}\\Omega$、负号），再点击卡片展开验证。</p>
+            <p class="muted">${renderRich('先在草稿纸上写出公式并核对单位换算（$\\mu\\text{A}/\\text{mA}$、$\\Omega/\\text{k}\\Omega$、负号），再点击卡片展开验证。')}</p>
             <div class="grid">
               ${KEY_FORMULAS.map((f, i) => {
                 const open = Boolean(formulaReveal[i]);

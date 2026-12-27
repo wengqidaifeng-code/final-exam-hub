@@ -146,23 +146,29 @@ export function openTransferModal({ subjectId = null, onMerged = null } = {}) {
 
   async function handleIncoming(rawObj) {
     const bundle = normalizeIncomingPayload(rawObj, subjectId || 'maogai');
-    const { changes, mergedMap } = previewAndMergeBundle(bundle);
-    const hasDiff = changes.some((c) => c.changed);
+    const { changes, mergedMap, mergedV3, eventsChanged } = previewAndMergeBundle(bundle);
+    const hasDiff = changes.some((c) => c.changed) || eventsChanged;
     if (!hasDiff) {
       statusEl.textContent = '当前已是最新进度，未产生重复记录。';
       return;
     }
-    const summaryText = changes
+    const lines = changes
       .filter((c) => c.changed)
-      .map((c) => `• ${c.name}：练习 ${c.beforeT} → ${c.afterT} 次，模考 ${c.beforeH} → ${c.afterH} 场`)
-      .join('\n');
-    if (!confirm(`检测到以下学习进度更新：\n${summaryText}\n\n本机未交卷草稿将保留，确认合并？`)) {
+      .map((c) => `• ${c.name}：练习 ${c.beforeT} → ${c.afterT} 次，模考 ${c.beforeH} → ${c.afterH} 场`);
+    if (eventsChanged) {
+      lines.push('• 学习事件、每日计划与自律统计将按唯一 ID 去重合并');
+    }
+    if (!confirm(`检测到以下学习进度更新：\n${lines.join('\n')}\n\n本机未交卷草稿将保留，确认合并？`)) {
       statusEl.textContent = '已取消合并，本地数据未改动。';
       return;
     }
-    commitMergedBundle(bundle, mergedMap);
+    const commitRes = commitMergedBundle(bundle, mergedMap, mergedV3);
+    if (!commitRes.ok) {
+      statusEl.textContent = `❌ 合并写入失败：${commitRes.error || '存储空间不足'}。请先导出备份或清理浏览器存储空间后重试。`;
+      return;
+    }
     codeField.value = '';
-    statusEl.textContent = '合并成功！本地进度已同步更新。';
+    statusEl.textContent = '✓ 合并成功！本地进度与学习事件已去重同步更新。';
     if (typeof onMerged === 'function') onMerged();
   }
 
