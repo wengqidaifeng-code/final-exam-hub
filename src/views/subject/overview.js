@@ -2,9 +2,10 @@ import { esc, renderRich } from '../../core/render.js';
 import { getGradeMeta, getCollegeMeta } from '../../subjects/registry.js';
 import { getExamDate, daysUntil } from '../../core/storage.js';
 import { mountCourseComments } from '../../core/comments.js';
+import { fetchCloudWikiOverride, mergeOfficialAndCloudWiki } from '../../core/cloudApi.js';
 import { openWikiEditorModal, mergeWikiWithDraft, saveWikiDraft } from '../wikiEditorModal.js';
 
-export function renderOverviewView(ctx) {
+export function renderOverviewView(ctx, cloudWikiOverride = undefined) {
   const { root, meta, data, cfg, Q, CHAPTERS, CARDS, countDone, countMastered, view, go, onNotify } = ctx;
   const n = countDone(Q);
   const m = countMastered(Q);
@@ -14,7 +15,8 @@ export function renderOverviewView(ctx) {
   const dayText =
     days === null ? '未设定考试日' : days > 0 ? `距考试 ${days} 天` : days === 0 ? '今日考试' : '自主复习';
 
-  const { wiki, hasDraft } = mergeWikiWithDraft(data.wiki, meta.id);
+  const effectiveOfficialWiki = mergeOfficialAndCloudWiki(data.wiki, cloudWikiOverride || null);
+  const { wiki, hasDraft } = mergeWikiWithDraft(effectiveOfficialWiki, meta.id);
   const grade = getGradeMeta(meta.gradeId);
   const college = getCollegeMeta(meta.collegeId);
 
@@ -164,8 +166,8 @@ export function renderOverviewView(ctx) {
   const openEditor = () =>
     openWikiEditorModal({
       meta,
-      officialWiki: data.wiki,
-      onDraftChanged: () => renderOverviewView(ctx),
+      officialWiki: effectiveOfficialWiki,
+      onDraftChanged: () => renderOverviewView(ctx, cloudWikiOverride),
       onNotify
     });
 
@@ -188,4 +190,13 @@ export function renderOverviewView(ctx) {
   root.querySelectorAll('[data-jump-tab]').forEach((b) => b.addEventListener('click', () => go(b.dataset.jumpTab)));
 
   mountCourseComments(root.querySelector('#courseCommentsMount'), { meta, onNotify });
+
+  // Fetch approved cloud wiki overrides once per overview render and refresh if updates exist
+  if (cloudWikiOverride === undefined) {
+    fetchCloudWikiOverride(meta.id).then((cloudWiki) => {
+      if (cloudWiki && ctx.getTab() === 'overview' && !ctx.pState.inPractice) {
+        renderOverviewView(ctx, cloudWiki);
+      }
+    });
+  }
 }

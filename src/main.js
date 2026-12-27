@@ -27,9 +27,11 @@ import { renderReviewCenterView } from './views/retentionReview.js';
 import { renderLearningStatsView } from './views/learningStats.js';
 import { renderAchievementsView } from './views/achievements.js';
 import { renderSettingsHubView } from './views/settingsHub.js';
+import { renderAdminDashboard } from './views/adminDashboard.js';
 import { createSubjectController } from './views/subjectApp.js';
 import { openTransferModal } from './views/transferModal.js';
 import { getFocusManager, clearBodyClasses } from './views/focusMode.js';
+import { startPresenceHeartbeat } from './core/cloudApi.js';
 
 // Run idempotent v1/v2 -> v3 storage migration before any view reads localStorage
 migrateAllStorageIfNeeded();
@@ -62,6 +64,7 @@ const brandTitle = document.getElementById('brandTitle');
 const identityBtn = document.getElementById('identityBtn');
 const themeToggleBtn = document.getElementById('themeToggleBtn');
 const syncBtn = document.getElementById('syncBtn');
+const onlineBadge = document.getElementById('onlineBadge');
 const netStatus = document.getElementById('netStatus');
 const noticeEl = document.getElementById('notice');
 
@@ -209,6 +212,8 @@ function parseRoute() {
   const [pathPart, queryPart = ''] = hash.split('?');
   const params = new URLSearchParams(queryPart);
 
+  if (/^#\/admin(\/|$)/i.test(pathPart)) return { view: 'admin', params };
+
   const subMatch = pathPart.match(/^#\/subject\/([a-z0-9-]+)(?:\/([a-z0-9-]+))?/i);
   if (subMatch) return { view: 'subject', subjectId: subMatch[1], tab: subMatch[2] || 'overview', params };
 
@@ -293,6 +298,23 @@ function launchPlanTaskFlow(task) {
 async function renderRoute() {
   const route = parseRoute();
   cleanupController();
+
+  if (route.view === 'admin') {
+    activeSubjectId = null;
+    applyTheme(HUB_THEME);
+    document.title = '管理员审查后台 · 期末自习室';
+    backHubBtn.hidden = false;
+    backHubBtn.textContent = '‹ 学院大厅';
+    navEl.hidden = true;
+    brandIcon.textContent = '管';
+    brandTitle.textContent = '管理员后台 · 期末自习室';
+    renderAdminDashboard(root, {
+      onNotify: notify,
+      onPresenceSettingChanged: updateOnlineBadge
+    });
+    window.scrollTo(0, 0);
+    return;
+  }
 
   if (route.view === 'legacy-hub') {
     const fallbackCollege = loadLastCollegeId() || COLLEGES[0]?.id;
@@ -531,7 +553,31 @@ backHubBtn.addEventListener('click', () => {
 
 syncBtn.addEventListener('click', () => openSync(activeSubjectId));
 
-window.addEventListener('hashchange', renderRoute);
+function updateOnlineBadge({ showPublicOnline, onlineCount } = {}) {
+  if (!onlineBadge) return;
+  if (showPublicOnline && typeof onlineCount === 'number' && onlineCount > 0) {
+    onlineBadge.textContent = `${onlineCount} 人在线`;
+    onlineBadge.hidden = false;
+  } else {
+    onlineBadge.hidden = true;
+  }
+}
+
+const presenceHandle = startPresenceHeartbeat({
+  getContext: () => {
+    const r = parseRoute();
+    return {
+      subjectId: r.view === 'subject' ? r.subjectId : '',
+      page: r.view === 'subject' ? r.tab : r.view
+    };
+  },
+  onUpdate: updateOnlineBadge
+});
+
+window.addEventListener('hashchange', () => {
+  renderRoute();
+  presenceHandle.pingNow(false);
+});
 
 function initOfflineIndicator() {
   if (location.protocol === 'file:') {

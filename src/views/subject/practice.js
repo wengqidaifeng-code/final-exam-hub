@@ -24,6 +24,7 @@ import {
 import { hasVariantGenerator } from '../../core/variantEngine.js';
 import { getFocusManager, renderFocusBarHtml, bindFocusBarControls } from '../focusMode.js';
 import { renderWalkthrough } from './browse.js';
+import { openReportModal } from '../reportModal.js';
 import { renderVideoBannerHtml } from './specialAnalog.js';
 
 export function createPracticeHandlers(ctx) {
@@ -485,7 +486,8 @@ export function createPracticeHandlers(ctx) {
               !pState.cardMode
                 ? `<button type="button" class="miniBtn starBtn ${starred ? 'starred' : ''}" id="btnPracticeStar" title="快捷键 S">${
                     starred ? '★ 已收藏' : '☆ 收藏'
-                  }</button>`
+                  }</button>
+                  <button type="button" class="miniBtn" id="btnPracticeReport" title="发现答案、解析或公式有误？一键反馈给管理员">🚩 报勘误</button>`
                 : ''
             }
             <small>第 ${pState.idx + 1} / ${pState.queue.length} 题 · ${done(x) ? level(x) : '首次'}</small>
@@ -536,6 +538,14 @@ export function createPracticeHandlers(ctx) {
         btn.classList.toggle('starred', nowStar);
         btn.textContent = nowStar ? '★ 已收藏' : '☆ 收藏';
       }
+    });
+    root.querySelector('#btnPracticeReport')?.addEventListener('click', () => {
+      openReportModal({
+        subjectMeta: meta,
+        question: x,
+        questionLabel: qLabel(x),
+        onNotify
+      });
     });
     root.querySelector('#btnUseHint')?.addEventListener('click', () => {
       pState.usedHint = true;
