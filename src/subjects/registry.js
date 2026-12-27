@@ -15,13 +15,11 @@ export const REPO_CONFIG = {
 
 /**
  * Zero-GitHub In-Page Comments Configuration
- * - provider: 'local' (default, pure in-page) | 'supabase' | 'rest'
- * - To enable cross-device shared comments without requiring GitHub login,
- *   point `endpoint` (and optional `anonKey` for Supabase) to a cloud API.
+ * Backed by Cloudflare Workers + D1 (free tier, APAC region, zero GitHub login).
  */
 export const COMMENTS_CONFIG = {
-  provider: 'local',
-  endpoint: '',
+  provider: 'rest',
+  endpoint: 'https://final-exam-hub-comments.1563811800-d71.workers.dev',
   anonKey: ''
 };
 
