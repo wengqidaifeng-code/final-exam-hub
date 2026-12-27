@@ -12,6 +12,13 @@
  */
 import { esc } from '../core/render.js';
 import { COLLEGES, SUBJECTS, getGradeMeta, getMajorMeta, getSubjectsByCollege } from '../subjects/registry.js';
+import {
+  loadUserProfile,
+  hasUserProfile,
+  formatProfileShort,
+  getScopedSubjectsForCollege,
+  getPlanScopeId
+} from '../core/userProfile.js';
 import { getExamDate, daysUntil, getSubjectProgressSummary } from '../core/storage.js';
 import { formatExamCountdown, formatDurationCompact, getLocalDateKey } from '../core/dateUtils.js';
 import { getTodaySummary, loadDailySummaries } from '../core/studyEvents.js';
@@ -30,6 +37,7 @@ export function renderDashboardView(
   root,
   {
     college = null,
+    profile = loadUserProfile(),
     subjectDataMap = {},
     initialSubMode = 'today', // 'today' | 'config' | 'tomorrow'
     onLaunchTask,
@@ -39,18 +47,21 @@ export function renderDashboardView(
     onOpenCourses,
     onSwitchCollege,
     onBackColleges,
+    onOpenIdentity,
     onNotify,
     onRefresh
   }
 ) {
   let subMode = initialSubMode;
-  const scopeId = college?.id || null;
-  const scopedSubjects = college ? getSubjectsByCollege(college.id) : SUBJECTS;
+  const scopeId = getPlanScopeId(college?.id || null, profile);
+  const scopedSubjects = college ? getScopedSubjectsForCollege(college.id, profile) : SUBJECTS;
+  const isProfileMatched = Boolean(college && hasUserProfile(profile) && profile.collegeId === college.id);
 
   function draw() {
     if (subMode === 'config' || subMode === 'tomorrow') {
       renderDailyPlanEditor(root, {
         college,
+        profile,
         subjectDataMap,
         initialTab: subMode,
         onBack: () => {
@@ -112,6 +123,9 @@ export function renderDashboardView(
                   )}">${esc(c.name)} <span>(${cnt})</span></button>`;
                 }).join('')}
               </div>
+              <button type="button" class="miniBtn" id="btnDashIdentity">
+                ${isProfileMatched ? `🎓 ${esc(formatProfileShort(profile))} · 切换` : '🎓 设置年级/专业'}
+              </button>
             </div>`
           : ''
       }
@@ -372,6 +386,7 @@ export function renderDashboardView(
     `;
 
     root.querySelector('#btnDashAllColleges')?.addEventListener('click', () => onBackColleges?.());
+    root.querySelector('#btnDashIdentity')?.addEventListener('click', () => onOpenIdentity?.());
     root.querySelectorAll('[data-dash-switch-college]').forEach((b) => {
       b.addEventListener('click', () => {
         if (b.dataset.dashSwitchCollege !== college?.id) onSwitchCollege?.(b.dataset.dashSwitchCollege);

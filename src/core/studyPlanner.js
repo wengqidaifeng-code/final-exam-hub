@@ -12,6 +12,7 @@
  * 6. Supports task reordering, pausing a subject, deferring tasks, tomorrow preview, and 5-min Quick Start.
  */
 import { SUBJECTS, getSubjectMeta } from '../subjects/registry.js';
+import { loadUserProfile, getPlanScopeId } from './userProfile.js';
 import { getLocalDateKey, shiftLocalDateKey, daysUntil, diffDateKeys } from './dateUtils.js';
 import { safeGetItem, safeSetItem, safeParseJson } from './dataMigration.js';
 import { loadSubjectDB, getExamDate, getSubjectProgressSummary } from './storage.js';
@@ -690,8 +691,10 @@ function applyTaskProgressToPlan(plan, { taskId, subjectId, itemId, isCard, toda
  */
 export function markPlanTaskProgress({ taskId = null, subjectId = null, itemId = null, isCard = false, now = new Date(), scopeId = null } = {}) {
   const todayKey = getLocalDateKey(now);
-  const inferredScope = scopeId || (subjectId ? getSubjectMeta(subjectId)?.collegeId || null : null);
-  const scopes = [...new Set([null, inferredScope])];
+  const collegeId = subjectId ? getSubjectMeta(subjectId)?.collegeId || null : null;
+  const profileScope = collegeId ? getPlanScopeId(collegeId, loadUserProfile()) : null;
+  const inferredScope = scopeId || profileScope || collegeId;
+  const scopes = [...new Set([null, collegeId, profileScope, inferredScope])];
   let primaryResult = null;
   for (const sc of scopes) {
     const plan = loadSavedDailyPlan(sc);

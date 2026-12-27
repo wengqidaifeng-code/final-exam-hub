@@ -4,7 +4,8 @@
  * mistake distribution, and automated weekly report.
  */
 import { esc } from '../core/render.js';
-import { SUBJECTS, getSubjectsByCollege } from '../subjects/registry.js';
+import { SUBJECTS } from '../subjects/registry.js';
+import { loadUserProfile, getScopedSubjectsForCollege } from '../core/userProfile.js';
 import { getSubjectProgressSummary } from '../core/storage.js';
 import { loadDailySummaries, loadStudyEvents } from '../core/studyEvents.js';
 import { computeRetentionStats } from '../core/reviewScheduler.js';
@@ -12,8 +13,8 @@ import { getMistakeReasonMeta } from '../core/mistakeAnalysis.js';
 import { formatDurationCompact, getDayRangeKeys } from '../core/dateUtils.js';
 import { renderWeeklyReportHtml } from './weeklyReport.js';
 
-export function renderLearningStatsView(root, { college = null, subjectDataMap = {}, onOpenSubject }) {
-  const scopedSubjects = college ? getSubjectsByCollege(college.id) : SUBJECTS;
+export function renderLearningStatsView(root, { college = null, profile = loadUserProfile(), subjectDataMap = {}, onOpenSubject }) {
+  const scopedSubjects = college ? getScopedSubjectsForCollege(college.id, profile) : SUBJECTS;
   const summaries = loadDailySummaries();
   const events = loadStudyEvents();
   const retStats = computeRetentionStats(events);

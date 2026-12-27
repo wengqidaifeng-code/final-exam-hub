@@ -6,6 +6,7 @@ import {
   getMajorMeta,
   getSubjectsByCollege
 } from '../subjects/registry.js';
+import { loadUserProfile, hasUserProfile, formatProfileShort } from '../core/userProfile.js';
 import {
   getSubjectProgressSummary,
   getExamDate,
@@ -128,13 +129,20 @@ function renderCourseCard({ meta, prog, examDate, days, wikiInfo, gradeMeta, maj
 
 export function renderLobby(
   root,
-  { college, onOpenSubject, onSwitchCollege, onBackColleges, onOpenSync, onNotify }
+  { college, profile = loadUserProfile(), onOpenSubject, onSwitchCollege, onBackColleges, onOpenIdentity, onOpenSync, onNotify }
 ) {
+  const isMyCollegeWithMajor = Boolean(
+    hasUserProfile(profile) && profile.collegeId === college.id && profile.majorId
+  );
+
   if (college?.id !== lastCollegeId) {
-    lobbyGrade = 'all';
-    lobbyMajor = 'all';
+    lobbyGrade = hasUserProfile(profile) && profile.collegeId === college.id && profile.gradeId ? profile.gradeId : 'all';
+    lobbyMajor = isMyCollegeWithMajor ? 'mine' : 'all';
     lobbyQuery = '';
     lastCollegeId = college?.id || null;
+  }
+  if (lobbyMajor === 'mine' && !isMyCollegeWithMajor) {
+    lobbyMajor = 'all';
   }
 
   const collegeSubjects = getSubjectsByCollege(college.id);
@@ -158,7 +166,12 @@ export function renderLobby(
   });
 
   const gradeScoped = lobbyGrade === 'all' ? summaries : summaries.filter((x) => x.meta.gradeId === lobbyGrade);
-  const scoped = lobbyMajor === 'all' ? gradeScoped : gradeScoped.filter((x) => x.meta.majorId === lobbyMajor);
+  const scoped =
+    lobbyMajor === 'all'
+      ? gradeScoped
+      : lobbyMajor === 'mine'
+        ? gradeScoped.filter((x) => x.meta.majorId === profile.majorId || x.meta.majorId === 'general')
+        : gradeScoped.filter((x) => x.meta.majorId === lobbyMajor);
 
   const totalQ = scoped.reduce((n, x) => n + x.prog.total, 0);
   const totalDone = scoped.reduce((n, x) => n + x.prog.done, 0);
@@ -193,12 +206,12 @@ export function renderLobby(
   });
 
   const rerender = () =>
-    renderLobby(root, { college, onOpenSubject, onSwitchCollege, onBackColleges, onOpenSync, onNotify });
+    renderLobby(root, { college, profile, onOpenSubject, onSwitchCollege, onBackColleges, onOpenIdentity, onOpenSync, onNotify });
 
   let coursesBodyHtml = '';
   if (!visible.length) {
     coursesBodyHtml = `<div class="lobbyEmpty">没有找到匹配的课程，请尝试切换筛选条件或清空搜索关键词。</div>`;
-  } else if (availableMajors.length > 0 && lobbyMajor === 'all') {
+  } else if (availableMajors.length > 0 && (lobbyMajor === 'all' || lobbyMajor === 'mine')) {
     const subGroups = availableMajors
       .map((m) => ({
         major: m,
@@ -245,6 +258,9 @@ export function renderLobby(
           )}">${esc(c.name)} <span>(${cnt})</span></button>`;
         }).join('')}
       </div>
+      <button type="button" class="miniBtn" id="btnLobbyIdentity">
+        ${hasUserProfile(profile) ? `🎓 ${esc(formatProfileShort(profile))} · 修改` : '🎓 选择年级/专业'}
+      </button>
     </div>
 
     <section class="lobbyMasthead" style="--c-brand:${college.theme.brand};--c-dark:${college.theme.brandDark}">
@@ -326,6 +342,13 @@ export function renderLobby(
             ? `<div class="lobbyFilterGroup">
                 <span class="lobbyFilterLabel">专业</span>
                 <div class="segTabs collegeFilterTabs" role="tablist" aria-label="按专业筛选">
+                  ${
+                    isMyCollegeWithMajor
+                      ? `<button type="button" class="${lobbyMajor === 'mine' ? 'on' : ''}" data-major="mine">🎯 我的专业含通用 (${
+                          gradeScoped.filter((x) => x.meta.majorId === profile.majorId || x.meta.majorId === 'general').length
+                        })</button>`
+                      : ''
+                  }
                   <button type="button" class="${lobbyMajor === 'all' ? 'on' : ''}" data-major="all">全部 (${gradeScoped.length})</button>
                   ${availableMajors
                     .map((m) => {
@@ -362,6 +385,7 @@ export function renderLobby(
   `;
 
   root.querySelector('#btnAllColleges')?.addEventListener('click', () => onBackColleges?.());
+  root.querySelector('#btnLobbyIdentity')?.addEventListener('click', () => onOpenIdentity?.());
   root.querySelectorAll('[data-switch-college]').forEach((btn) => {
     btn.addEventListener('click', () => {
       if (btn.dataset.switchCollege !== college.id) onSwitchCollege?.(btn.dataset.switchCollege);
