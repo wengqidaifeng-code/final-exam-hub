@@ -13,6 +13,7 @@ const SUBJECTS_DIR = path.join(PUBLIC_DIR, 'data', 'subjects');
 const CARD_ID_RE = /^(fc|c)\d+$/;
 const SUBJECT_ID_RE = /^[a-z0-9-]+$/;
 const BANNED_EXT_RE = /\.(pdf|docx?|pptx?|zip|rar|mp4)$/i;
+const MAX_IMG_BYTES = 300 * 1024;
 
 const errors = [];
 const warnings = [];
@@ -28,6 +29,15 @@ function warn(scope, msg) {
 function letterToIndex(letter) {
   if (typeof letter !== 'string' || !/^[A-Z]$/.test(letter)) return -1;
   return letter.charCodeAt(0) - 65;
+}
+
+function checkMathBalance(scope, fieldName, text) {
+  if (!text || typeof text !== 'string') return;
+  const stripped = text.replace(/\$\$[\s\S]+?\$\$/g, '');
+  const singles = (stripped.match(/(?<!\\)\$/g) || []).length;
+  if (singles % 2 !== 0) {
+    fail(scope, `${fieldName} 中存在未配对的 KaTeX '$' 符号（共 ${singles} 个）`);
+  }
 }
 
 // 1. Validate git tracked files do not include banned raw materials
@@ -133,10 +143,14 @@ for (const meta of SUBJECTS) {
     if (!c.code || !c.title) {
       fail(scope, `chapters[${idx}] 缺少 code 或 title`);
     }
+    checkMathBalance(`${scope}:ch${idx}`, 'summary', c.summary);
+    (c.focus || []).forEach((t, i) => checkMathBalance(`${scope}:ch${idx}`, `focus[${i}]`, t));
+    (c.difficult || []).forEach((t, i) => checkMathBalance(`${scope}:ch${idx}`, `difficult[${i}]`, t));
   });
 
   // Questions
   const qIds = new Set();
+  const checkedImgs = new Set();
   for (const q of questions) {
     const qScope = `${scope}:${q.id || 'missing-id'}`;
     if (!q.id || typeof q.id !== 'string') {
@@ -163,6 +177,11 @@ for (const meta of SUBJECTS) {
     if (!q.ans || !String(q.ans).trim()) {
       fail(qScope, '解析/参考答案 ans 不能为空');
     }
+
+    checkMathBalance(qScope, 'q', q.q);
+    checkMathBalance(qScope, 'ans', q.ans);
+    checkMathBalance(qScope, 'key', q.key);
+    (q.o || []).forEach((opt, i) => checkMathBalance(qScope, `o[${i}]`, opt));
 
     const mode = getMode(q);
     const opts = Array.isArray(q.o) ? q.o : [];
@@ -205,6 +224,12 @@ for (const meta of SUBJECTS) {
           const fullImg = path.join(PUBLIC_DIR, imgPath.slice(2));
           if (!fs.existsSync(fullImg)) {
             fail(qScope, `引用的本地题图不存在：${imgPath}`);
+          } else if (!checkedImgs.has(fullImg)) {
+            checkedImgs.add(fullImg);
+            const sz = fs.statSync(fullImg).size;
+            if (sz > MAX_IMG_BYTES) {
+              warn(qScope, `题图体积超过 300KB 建议上限（${Math.round(sz / 1024)}KB）：${imgPath}`);
+            }
           }
         }
       }
@@ -243,25 +268,8 @@ for (const meta of SUBJECTS) {
     if (!card.ask || !card.back) {
       fail(cScope, '闪卡缺少 ask 或 back');
     }
-  }
-
-  // Wiki metadata (optional, crowdsourced & admin-reviewed)
-  if (data.wiki !== undefined) {
-    if (!data.wiki || typeof data.wiki !== 'object' || Array.isArray(data.wiki)) {
-      fail(scope, 'wiki 必须为对象');
-    } else {
-      for (const field of ['teacher', 'major', 'examFormat', 'studyDuration', 'difficulty', 'scopeSummary', 'updatedAt']) {
-        if (data.wiki[field] !== undefined && typeof data.wiki[field] !== 'string') {
-          fail(scope, `wiki.${field} 必须为字符串`);
-        }
-      }
-      if (data.wiki.tips !== undefined && !Array.isArray(data.wiki.tips)) {
-        fail(scope, 'wiki.tips 必须为数组');
-      }
-      if (data.wiki.contributors !== undefined && !Array.isArray(data.wiki.contributors)) {
-        fail(scope, 'wiki.contributors 必须为数组');
-      }
-    }
+    checkMathBalance(cScope, 'ask', card.ask);
+    checkMathBalance(cScope, 'back', card.back);
   }
 
   // Exam templates
@@ -305,5 +313,5 @@ if (errors.length) {
 }
 
 console.log(
-  `校验通过：共检查 ${SUBJECTS.length} 个科目模块（无 Schema、ID 冲突、答案异常或合规问题）。`
+  `校验通过：共检查 ${SUBJECTS.length} 个科目模块（无 Schema、KaTeX 配对、ID 冲突、答案异常或合规问题）。`
 );

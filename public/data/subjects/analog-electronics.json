@@ -364,7 +364,7 @@
       "ans": "（1）判断二极管 $\\text{D}$ 的工作状态（理想模型：导通压降 $V_D = 0\\ \\text{V}$、正向电阻 $r_D = 0$，反向截止相当于开路）：\n先假设二极管 $\\text{D}$ 断开，计算其阳极电位 $V_+$ 和阴极电位 $V_-$：\n$$V_+ = v_i, \\quad V_- = 5\\ \\text{V}$$\n（因 $\\text{D}$ 断开时电阻 $R$ 中无电流，阴极直接经 $R$ 连至 $5\\ \\text{V}$ 电源正端）。\n- 当 $v_i > 5\\ \\text{V}$ 时，$V_+ > V_-$，二极管 $\\text{D}$ 正向偏置而**导通**（等效短路），输出电压直接跟随输入电压：\n$$v_o = v_i$$\n- 当 $v_i \\le 5\\ \\text{V}$ 时，$V_+ \\le V_-$，二极管 $\\text{D}$ 反向偏置而**截止**（等效开路），电阻 $R$ 上无压降，输出电压被直流源钳位在 $5\\ \\text{V}$：\n$$v_o = 5\\ \\text{V}$$\n\n（2）$v_o$ 波形绘制要点（与 $v_i = 12\\sin\\omega t\\ \\text{V}$ 上下对齐）：\n- 令 $12\\sin\\omega t = 5$，得临界导通角 $\\theta_1 = \\arcsin\\left(\\frac{5}{12}\\right) \\approx 24.6^\\circ$，截止角 $\\theta_2 = 180^\\circ - \\theta_1 \\approx 155.4^\\circ$。\n- 在 $\\omega t \\in (\\theta_1, \\theta_2)$（每个周期正半周顶部高于 $5\\ \\text{V}$ 的区间），$v_o$ 沿正弦波 $v_i$ 变化，最高达到 $+12\\ \\text{V}$。\n- 在每个周期其余全部时间（包括正半周低于 $5\\ \\text{V}$ 部分及整个负半周），$v_o$ 均保持水平直线 $5\\ \\text{V}$。\n- 结论：该电路为**下限幅电路**，将正弦波低于 $5\\ \\text{V}$ 的部分全部削去并钳位在 $5\\ \\text{V}$。",
       "key": "二极管限幅先“断开求两端电位”：$v_i > 5\\ \\text{V}$ 导通跟随 $v_o = v_i$，$v_i \\le 5\\ \\text{V}$ 截止钳位 $v_o = 5\\ \\text{V}$。",
       "img": [
-        "./images/analog-electronics/ae_r22_1.png"
+        "./images/analog-electronics/ae_r22_1.webp"
       ],
       "ex": "必考母题 · 二极管限幅与导通判断"
     },
@@ -384,7 +384,7 @@
       "ans": "该电路为 T 形反馈网络反相比例运算电路。运放为理想运放，在存在深度负反馈的线性区满足虚短 $v_n = v_p = 0$ 与虚断 $i_n = i_p = 0$。\n\n（1）$R_2$ 短路时：\n$R_2 = 0$，T 形中点直接与反相端 $v_n$ 相连，因 $v_n = v_p = 0$（虚地），电阻 $R_4$ 两端电压为 $0$，流过 $R_4$ 的电流 $i_{R4} = 0$，输入电流 $i_1 = \\frac{v_i}{R_1}$ 全部经 $R_3$ 流向输出端，故：\n$$v_o = -\\frac{R_3}{R_1} v_i = -\\frac{100\\ \\text{k}\\Omega}{50\\ \\text{k}\\Omega} \\times 2\\ \\text{V} = -4\\ \\text{V}$$\n\n（2）$R_3$ 短路时：\n$R_3 = 0$，T 形中点直接与输出端 $v_o$ 相连，$R_4$ 并联在输出端与地之间，不影响理想运放输出电压；反馈支路仅剩 $R_2$ 接于 $v_n$ 与 $v_o$ 之间，故：\n$$v_o = -\\frac{R_2}{R_1} v_i = -\\frac{100\\ \\text{k}\\Omega}{50\\ \\text{k}\\Omega} \\times 2\\ \\text{V} = -4\\ \\text{V}$$\n\n（3）$R_4$ 短路时：\nT 形中点直接接地，输出端经 $R_3$ 也被直接短路到地，反馈通路完全断开，运放失去负反馈而工作在**开环比较器状态**（$A_{vo} \\to \\infty$）。此时：\n$$v_p = 0, \\quad v_n = \\frac{R_2}{R_1 + R_2} v_i = \\frac{100}{50 + 100} \\times 2 = \\frac{4}{3}\\ \\text{V} > 0$$\n因为 $v_p - v_n = -\\frac{4}{3}\\ \\text{V} < 0$，输出负向饱和：\n$$v_o = -14\\ \\text{V}$$\n\n（4）$R_4$ 开路时：\n$R_2$ 与 $R_3$ 直接串联作为总反馈电阻 $R_f = R_2 + R_3 = 200\\ \\text{k}\\Omega$，构成标准反相比例放大电路：\n$$v_o = -\\frac{R_2 + R_3}{R_1} v_i = -\\frac{100 + 100}{50} \\times 2\\ \\text{V} = -8\\ \\text{V}$$",
       "key": "T 形网络故障先判负反馈是否仍在：$R_2$ 或 $R_3$ 短路退化为单电阻反相比例，$R_4$ 短路断反馈进饱和，$R_4$ 开路电阻串联。",
       "img": [
-        "./images/analog-electronics/ae_r22_2.png"
+        "./images/analog-electronics/ae_r22_2.webp"
       ],
       "ex": "必考母题 · 多级运放虚短虚断计算"
     },
@@ -404,7 +404,7 @@
       "ans": "（1）静态工作点（按分压式偏置近似估算）：\n$$V_{BQ} \\approx \\frac{R_{b2}}{R_{b1} + R_{b2}} V_{CC} = \\frac{20}{40 + 20} \\times 12\\ \\text{V} = 4\\ \\text{V}$$\n$$I_{EQ} = \\frac{V_{BQ} - V_{BEQ}}{R_e} = \\frac{4 - 0.6}{2\\ \\text{k}\\Omega} = 1.7\\ \\text{mA}$$\n$$I_{CQ} \\approx I_{EQ} = 1.7\\ \\text{mA}, \\quad I_{BQ} = \\frac{I_{CQ}}{\\beta} = \\frac{1.7\\ \\text{mA}}{40} = 42.5\\ \\mu\\text{A}$$\n$$V_{CEQ} = V_{CC} - I_{CQ}(R_c + R_e) = 12 - 1.7 \\times (3 + 2) = 3.5\\ \\text{V}$$\n因 $V_{CEQ} = 3.5\\ \\text{V} > 0.3\\ \\text{V}$，BJT 处于正常放大状态。\n\n（2）小信号等效电路及 $r_{be}$ 计算：\n取 $r_{bb'} = 200\\ \\Omega$，$V_T = 26\\ \\text{mV}$，则：\n$$r_{be} = r_{bb'} + (1 + \\beta)\\frac{V_T}{I_{EQ}} = 200 + 41 \\times \\frac{26}{1.7} \\approx 827\\ \\Omega \\approx 0.83\\ \\text{k}\\Omega$$\n小信号等效电路画法：耦合电容 $C_{b1}$、输出耦合电容视为短路，直流电源 $V_{CC}$ 交流接地；输入端 $v_i$ 接偏置电阻 $R_{b1} \\parallel R_{b2}$ 至地并接入基极 $\\text{b}$；$\\text{b}$、$\\text{e}$ 间为电阻 $r_{be}$（电流 $i_b$）；注意发射极**无旁路电容**，故 $\\text{e}$ 与地之间保留未旁路电阻 $R_e$（流过 $(1+\\beta)i_b$）；$\\text{c}$、$\\text{e}$ 间为受控电流源 $\\beta i_b$（方向由 $\\text{c}$ 指向 $\\text{e}$）；集电极 $\\text{c}$ 接 $R_c \\parallel R_L$ 至地并输出 $v_o$。\n\n（3）电压增益 $A_v = v_o / v_i$（不计信号源内阻 $R_s$）：\n交流集电极等效负载 $R_L' = R_c \\parallel R_L = 3\\ \\text{k}\\Omega \\parallel 3\\ \\text{k}\\Omega = 1.5\\ \\text{k}\\Omega$。\n$$A_v = \\frac{v_o}{v_i} = -\\frac{\\beta (R_c \\parallel R_L)}{r_{be} + (1 + \\beta) R_e} = -\\frac{40 \\times 1.5}{0.827 + 41 \\times 2} = -\\frac{60}{82.827} \\approx -0.72$$\n（注：若求源电压增益 $A_{vs} = v_o / v_s$，则需乘以分压系数 $\\frac{R_i}{R_i + R_s}$。）\n\n（4）输入电阻 $R_i$ 和输出电阻 $R_o$：\n$$R_{b1} \\parallel R_{b2} = 40 \\parallel 20 = 13.33\\ \\text{k}\\Omega, \\quad r_{be} + (1 + \\beta)R_e = 0.827 + 82 = 82.83\\ \\text{k}\\Omega$$\n$$R_i = R_{b1} \\parallel R_{b2} \\parallel [r_{be} + (1 + \\beta)R_e] = 13.33 \\parallel 82.83 \\approx 11.48\\ \\text{k}\\Omega$$\n忽略 $r_{ce}$ 时，输出电阻（从集电极看入，不含 $R_L$）：\n$$R_o = R_c = 3\\ \\text{k}\\Omega$$",
       "key": "发射极电阻 $R_e$ 无旁路电容时，小信号等效电路中 $R_e$ 必须保留，使分母增加 $(1+\\beta)R_e$、$|A_v|$ 大幅下降而 $R_i$ 提高。",
       "img": [
-        "./images/analog-electronics/ae_r22_3.png"
+        "./images/analog-electronics/ae_r22_3.webp"
       ],
       "ex": "必考母题 · 分压偏置共射全指标"
     },
@@ -440,7 +440,7 @@
       "ans": "（1）单端输出的差模电压增益 $A_{vd1} = \\frac{v_{o1}}{v_{id}}$：\n差模输入时，$R_{e1}$ 与 $R_{e2}$ 公共端为交流地，单侧半电路输入为 $\\frac{v_{id}}{2}$，故单端输出差模增益为双端输出的一半：\n$$A_{vd1} = -\\frac{\\beta R_{c1}}{2[r_{be} + (1 + \\beta) R_{e1}]} = -\\frac{100 \\times 5.6\\ \\text{k}\\Omega}{2 \\times (2.83\\ \\text{k}\\Omega + 101 \\times 0.1\\ \\text{k}\\Omega)} = -\\frac{560}{2 \\times 12.93} = -\\frac{560}{25.86} \\approx -21.66$$\n\n（2）单端输出的共模电压增益 $A_{vc1} = \\frac{v_{o1}}{v_{ic}}$：\n共模输入时，恒流源动态内阻 $r_o$ 折算到半电路发射极支路中为 $2 r_o = 200\\ \\text{k}\\Omega$，故：\n$$A_{vc1} = -\\frac{\\beta R_{c1}}{r_{be} + (1 + \\beta)(R_{e1} + 2 r_o)} = -\\frac{100 \\times 5.6\\ \\text{k}\\Omega}{2.83\\ \\text{k}\\Omega + 101 \\times (0.1 + 200)\\ \\text{k}\\Omega} = -\\frac{560}{20212.93} \\approx -0.0277$$\n\n（3）共模抑制比 $K_{CMR1}$：\n$$K_{CMR1} = \\left|\\frac{A_{vd1}}{A_{vc1}}\\right| = \\frac{21.655}{0.027705} \\approx 781.6$$\n用分贝表示：\n$$K_{CMR1}(\\text{dB}) = 20\\lg 781.6 \\approx 57.9\\ \\text{dB}$$",
       "key": "差分单端输出 $A_{vd1}$ 除以 2（半电路交流接地），共模增益 $A_{vc1}$ 中尾电阻加倍为 $2r_o$，$K_{CMR} = |A_{vd1}/A_{vc1}|$。",
       "img": [
-        "./images/analog-electronics/ae_r22_4.png"
+        "./images/analog-electronics/ae_r22_4.webp"
       ],
       "ex": "高频母题 · 差分放大差模与共模"
     },
@@ -460,7 +460,7 @@
       "ans": "（1）判断级间交流反馈组态：\n- **反馈通路**：输出端 $v_o$ 经电阻 $R_f$、$R_{b2}$ 组成的分压网络反馈至差分对 $T_2$ 的基极（$v_f$）。\n- **取样方式（电压/电流）**：令输出电压 $v_o = 0$（输出对地交流短路），则反馈信号 $v_f = 0$，故为**电压反馈**。\n- **比较方式（串联/并联）**：输入信号 $v_i$ 加在 $T_1$ 基极，反馈信号 $v_f$ 加在 $T_2$ 基极，二者加在差分输入级的不同端点，净输入电压为 $v_{id} = v_i - v_f$，故为**串联反馈**。\n- **反馈极性（瞬时极性法）**：设 $v_i$ 瞬时极性为 $(+)$，即 $v_{b1}(+)$ $\\Rightarrow$ 差分级 $v_{c1}(-)$、$v_{c2}(+)$ $\\Rightarrow$ 运放 $A$ 同相端接 $c_2(+)$、反相端接 $c_1(-)$，故运放输出为 $(+)$ $\\Rightarrow$ 射极跟随器 $T_3$ 输出 $v_o(+)$ $\\Rightarrow$ 经 $R_f$、$R_{b2}$ 分压得 $v_f = v_{b2}(+)$，使净输入 $v_{id} = v_{b1} - v_{b2}$ 减小，故为**负反馈**。\n- **结论**：级间交流反馈为**电压串联负反馈**。\n\n（2）深度负反馈下的反馈系数与闭环电压增益：\n反馈系数（反馈网络分压比）：\n$$F_v = \\frac{v_f}{v_o} = \\frac{R_{b2}}{R_f + R_{b2}}$$\n闭环电压增益近似为：\n$$A_{vf} = \\frac{v_o}{v_i} \\approx \\frac{1}{F_v} = 1 + \\frac{R_f}{R_{b2}}$$\n\n（3）输入电阻与输出电阻定性分析：\n- **串联负反馈**显著增大输入电阻：$R_{if} = (1 + A_v F_v) R_i$，理想深度负反馈下 $R_{if} \\to \\infty$。\n- **电压负反馈**显著减小输出电阻：$R_{of} = \\frac{R_o}{1 + A_v F_v}$，理想深度负反馈下 $R_{of} \\to 0$。",
       "key": "电压反馈看输出短路归零、串联反馈看异端相减；电压串联负反馈有 $A_{vf} \\approx 1 + R_f/R_{b2}$，且高阻输入、低阻输出。",
       "img": [
-        "./images/analog-electronics/ae_r22_5.png"
+        "./images/analog-electronics/ae_r22_5.webp"
       ],
       "ex": "必考母题 · 负反馈判别与深度估算"
     },
@@ -480,7 +480,7 @@
       "ans": "（1）求恒流 $I_O$ 的变化范围：\n由于 LM317 调整端电流 $I_{adj} \\approx 0$，流过基准电阻 $R$ 的电流 $I_R$ 全部流入负载 $R_L$，即：\n$$I_O = I_R = \\frac{V_{\\text{REF}}}{R}$$\n当 $R_{\\min} = 1\\ \\Omega$ 时，输出电流最大：\n$$I_{O\\max} = \\frac{1.2\\ \\text{V}}{1\\ \\Omega} = 1.2\\ \\text{A}$$\n当 $R_{\\max} = 120\\ \\Omega$ 时，输出电流最小：\n$$I_{O\\min} = \\frac{1.2\\ \\text{V}}{120\\ \\Omega} = 0.01\\ \\text{A} = 10\\ \\text{mA}$$\n因此，恒流 $I_O$ 的变化范围为 $0.01\\ \\text{A} \\sim 1.2\\ \\text{A}$（即 $10\\ \\text{mA} \\sim 1.2\\ \\text{A}$）。\n\n（2）求 $R_L$ 值：\n当以 $I_O = 80\\ \\text{mA} = 0.08\\ \\text{A}$ 恒流充电且电池两端电压 $V_E = 2\\ \\text{V}$ 时，对应的等效负载电阻为：\n$$R_L = \\frac{V_E}{I_O} = \\frac{2\\ \\text{V}}{0.08\\ \\text{A}} = 25\\ \\Omega$$\n（附：为设定 $80\\ \\text{mA}$ 恒流，可调电阻需调至 $R = \\frac{V_{\\text{REF}}}{I_O} = \\frac{1.2}{0.08} = 15\\ \\Omega$。）",
       "key": "LM317 恒流源利用 $I_{adj} \\approx 0$ 与恒定基准压差 $V_{\\text{REF}}$，有 $I_O = V_{\\text{REF}}/R$。",
       "img": [
-        "./images/analog-electronics/ae_r22_6.png"
+        "./images/analog-electronics/ae_r22_6.webp"
       ],
       "ex": "高频应用 · LM317 三端稳压恒流源"
     },
@@ -532,7 +532,7 @@
       "ans": "（1）小信号等效电路与 $r_{be}$ 计算：\n在中频段，耦合电容 $C_1, C_2$ 与旁路电容 $C_3$ 均视为短路，直流电源 $V_{CC}$ 交流接地。由于 $C_3$ 与 $R_{e1}$ 并联，$R_{e1}$ 被交流短路，而未旁路电阻 $R_{e2} = 200\\ \\Omega$ 保留在发射极交流回路中；输出端开路（无外接负载 $R_L$）。\n计算基射动态电阻 $r_{be}$（取常温 $V_T = 26\\ \\text{mV}$）：\n$$r_{be} = r_{bb'} + (1 + \\beta)\\frac{V_T}{I_{EQ}} = 200 + 51 \\times \\frac{26}{1.5} = 200 + 884 = 1084\\ \\Omega = 1.084\\ \\text{k}\\Omega$$\n小信号等效电路画法：输入 $v_i$ 经 $R_{b1} \\parallel R_{b2}$ 接地并接至基极 $\\text{b}$；$\\text{b}$、$\\text{e}$ 间为 $r_{be}$（流过 $i_b$）；$\\text{e}$ 经未旁路电阻 $R_{e2}$ 接地（流过 $(1+\\beta)i_b$）；$\\text{c}$、$\\text{e}$ 间为受控电流源 $\\beta i_b$（由 $\\text{c}$ 指向 $\\text{e}$）；$\\text{c}$ 经 $R_c$ 接地并引出输出电压 $v_o$。\n\n（2）求 $A_v$、$R_i$、$R_o$：\n- **电压增益 $A_v$**：\n$$A_v = \\frac{v_o}{v_i} = -\\frac{\\beta R_c}{r_{be} + (1 + \\beta) R_{e2}} = -\\frac{50 \\times 6\\ \\text{k}\\Omega}{1.084\\ \\text{k}\\Omega + 51 \\times 0.2\\ \\text{k}\\Omega} = -\\frac{300}{1.084 + 10.2} = -\\frac{300}{11.284} \\approx -26.59$$\n- **输入电阻 $R_i$**：\n$$R_{b1} \\parallel R_{b2} = 40 \\parallel 20 = 13.33\\ \\text{k}\\Omega, \\quad r_{be} + (1 + \\beta)R_{e2} = 11.284\\ \\text{k}\\Omega$$\n$$R_i = R_{b1} \\parallel R_{b2} \\parallel [r_{be} + (1 + \\beta)R_{e2}] = 13.333 \\parallel 11.284 \\approx 6.11\\ \\text{k}\\Omega$$\n- **输出电阻 $R_o$**（忽略 $r_{ce}$）：\n$$R_o = R_c = 6\\ \\text{k}\\Omega$$",
       "key": "部分旁路发射极电阻时，被 $C_3$ 并联的 $R_{e1}$ 交流短路，仅保留未旁路的 $R_{e2}$ 进入小信号模型。",
       "img": [
-        "./images/analog-electronics/ae_p17_1.png"
+        "./images/analog-electronics/ae_p17_1.webp"
       ]
     },
     {
@@ -551,7 +551,7 @@
       "ans": "（1）静态工作点（Q 点）表达式：\n直流通路中电容 $C_1, C_2$ 视为开路，负载 $R_L$ 与集电极断开：\n$$I_{BQ} = \\frac{V_{CC} - V_{BEQ}}{R_b}$$\n$$I_{CQ} = \\beta I_{BQ} = \\beta \\frac{V_{CC} - V_{BEQ}}{R_b}$$\n$$V_{CEQ} = V_{CC} - I_{CQ} R_c = V_{CC} - \\beta \\frac{V_{CC} - V_{BEQ}}{R_b} R_c$$\n\n（2）消除饱和失真的参数调整方法：\n饱和失真（NPN 管共射放大电路中表现为输出 $v_o$ 负半周削底）是由于静态工作点 $Q$ 设置**过高**（$I_{CQ}$ 过大、$V_{CEQ}$ 过小），靠近饱和区所致。应使 $Q$ 点下移（减小 $I_{CQ}$ 或增大 $V_{CEQ}$）：\n1. **增大基极偏置电阻 $R_b$**（最直接、最常用）：使 $I_{BQ}$ 减小 $\\Rightarrow I_{CQ}$ 减小 $\\Rightarrow V_{CEQ}$ 增大，$Q$ 点沿直流负载线向下移离饱和区。\n2. **减小集电极电阻 $R_c$**：可增大 $V_{CEQ} = V_{CC} - I_{CQ} R_c$，并使直流负载线斜率变陡，远离饱和区。\n3. **更换电流放大系数 $\\beta$ 较小的晶体管**：在相同 $I_{BQ}$ 下减小 $I_{CQ}$、增大 $V_{CEQ}$。\n4. **适当减小输入信号幅值**（或条件允许时适当提高 $V_{CC}$）：避免动态摆幅触及饱和区。",
       "key": "饱和失真是 Q 点过高（$I_{CQ}$ 过大、$V_{CEQ}$ 过小），核心调法是增大 $R_b$ 或减小 $R_c$ 使 Q 点下移。",
       "img": [
-        "./images/analog-electronics/ae_p17_2.png"
+        "./images/analog-electronics/ae_p17_2.webp"
       ]
     },
     {
@@ -570,7 +570,7 @@
       "ans": "电路对称，双端输入 $v_{id} = v_{i1} - v_{i2}$，双端输出 $v_o = v_{c1} - v_{c2}$（图中 $+$ 在 $c_1$ 端、$-$ 在 $c_2$ 端）。\n\n（1）双端输出差模电压增益 $A_{vd}$：\n差模输入时，两管发射极公共节点为交流地（尾电流源动态内阻 $r_o$ 被交流短路，不影响差模指标），电路中无发射极串联电阻 $R_e$，故：\n$$A_{vd} = \\frac{v_{c1} - v_{c2}}{v_{i1} - v_{i2}} = -\\frac{\\beta R_{c1}}{r_{be}} = -\\frac{200 \\times 10\\ \\text{k}\\Omega}{10.65\\ \\text{k}\\Omega} = -\\frac{2000}{10.65} \\approx -187.8$$\n\n（2）差模输入电阻 $R_{id}$：\n从两基极之间看入，两管输入电阻串联：\n$$R_{id} = 2 r_{be} = 2 \\times 10.65\\ \\text{k}\\Omega = 21.3\\ \\text{k}\\Omega$$\n\n（3）双端输出电阻 $R_o$：\n从两集电极之间看入（忽略 $r_{ce}$），两管集电极电阻串联：\n$$R_o = R_{c1} + R_{c2} = 2 R_{c1} = 2 \\times 10\\ \\text{k}\\Omega = 20\\ \\text{k}\\Omega$$",
       "key": "双端输出差分放大电路中 $r_o$ 不影响差模指标：$A_{vd} = -\\beta R_c / r_{be}$，$R_{id} = 2r_{be}$，$R_o = 2R_c$。",
       "img": [
-        "./images/analog-electronics/ae_p17_3.png"
+        "./images/analog-electronics/ae_p17_3.webp"
       ]
     },
     {
@@ -589,7 +589,7 @@
       "ans": "两级运放均引入深度电压负反馈，按理想运放“虚短、虚断”逐级求解：\n\n（1）第一级 $A_1$（反相求和运算电路）：\n同相端经平衡电阻 $R$ 接地，故 $v_{n1} = v_{p1} = 0$。由反相端节点电流方程（注意图中 $v_{i1}$ 接 $R_2$，$v_{i2}$ 接 $R_1$）：\n$$\\frac{v_{i1}}{R_2} + \\frac{v_{i2}}{R_1} + \\frac{v_{o1}}{R_3} = 0$$\n解得第一级输出电压：\n$$v_{o1} = -\\left(\\frac{R_3}{R_2} v_{i1} + \\frac{R_3}{R_1} v_{i2}\\right) = -\\left(\\frac{100}{20} \\times 0.5 + \\frac{100}{50} \\times (-2)\\right) = -(2.5 - 4) = 1.5\\ \\text{V}$$\n\n（2）第二级 $A_2$（减法/差动比例运算电路）：\n由虚断，同相端电压为 $v_{i3}$ 经 $R_5$、$R_6$ 分压：\n$$v_{p2} = \\frac{R_6}{R_5 + R_6} v_{i3} = \\frac{39}{39 + 39} \\times 1\\ \\text{V} = 0.5\\ \\text{V}$$\n由虚短得 $v_{n2} = v_{p2} = 0.5\\ \\text{V}$。对 $A_2$ 反相端列节点电流方程：\n$$\\frac{v_{o1} - v_{n2}}{R_4} = \\frac{v_{n2} - v_o}{R_7}$$\n整理得：\n$$v_o = \\left(1 + \\frac{R_7}{R_4}\\right) v_{p2} - \\frac{R_7}{R_4} v_{o1}$$\n代入数值 $\\frac{R_7}{R_4} = \\frac{60}{30} = 2$：\n$$v_o = (1 + 2) \\times 0.5 - 2 \\times 1.5 = 1.5 - 3 = -1.5\\ \\text{V}$$",
       "key": "多级运放逐级拆解：前级反相求和先算 $v_{o1}$，后级利用 $v_{p2}=v_{n2}$ 叠加/节点方程求 $v_o$，务必核对电阻下标对应关系。",
       "img": [
-        "./images/analog-electronics/ae_p17_4.png"
+        "./images/analog-electronics/ae_p17_4.webp"
       ],
       "ex": "经典真题 · 两级运放级联计算"
     },
@@ -609,7 +609,7 @@
       "ans": "（1）求电压传输特性 $v_o = f(v_i)$（按理想二极管模型，$V_D = 0\\ \\text{V}$）：\n假设二极管 $\\text{D}$ 断开，阳极电位 $V_+ = v_i$，阴极电位 $V_- = 6\\ \\text{V}$。\n- 当 $v_i \\le 6\\ \\text{V}$ 时，$V_+ \\le V_-$，$\\text{D}$ 截止（等效开路），两只 $200\\ \\Omega$ 电阻中均无电流，输出电压为：\n$$v_o = 6\\ \\text{V}$$\n- 当 $v_i > 6\\ \\text{V}$ 时，$V_+ > V_-$，$\\text{D}$ 导通（等效短路），两只 $200\\ \\Omega$ 电阻串联接在 $v_i$ 与 $6\\ \\text{V}$ 之间，回路电流 $i = \\frac{v_i - 6}{200 + 200} = \\frac{v_i - 6}{400}$，故：\n$$v_o = 6 + 200 \\cdot i = 6 + \\frac{v_i - 6}{2} = 0.5 v_i + 3\\ (\\text{V})$$\n综上，电压传输特性表达式为：\n$$v_o = \\begin{cases} 6\\ \\text{V}, & v_i \\le 6\\ \\text{V} \\\\ 0.5 v_i + 3\\ \\text{V}, & v_i > 6\\ \\text{V} \\end{cases}$$\n传输特性图形：在 $v_i \\le 6\\ \\text{V}$ 段为水平直线 $v_o = 6\\ \\text{V}$；在转折点 $(6\\ \\text{V}, 6\\ \\text{V})$ 后为斜率 $k = 0.5$ 的直线（过点 $(10\\ \\text{V}, 8\\ \\text{V})$）。\n\n（2）绘制输出波形 $v_o(t)$（$0 \\le t \\le 5\\ \\text{s}$）：\n由图知输入斜坡信号为 $v_i(t) = 2t\\ (\\text{V})$，令 $v_i(t) = 6\\ \\text{V}$ 得转折时刻 $t = 3\\ \\text{s}$：\n- 当 $0 \\le t \\le 3\\ \\text{s}$ 时，$v_i(t) \\le 6\\ \\text{V}$，$\\text{D}$ 截止，波形为水平直线：\n$$v_o(t) = 6\\ \\text{V}$$\n- 当 $3\\ \\text{s} < t \\le 5\\ \\text{s}$ 时，$v_i(t) > 6\\ \\text{V}$，$\\text{D}$ 导通：\n$$v_o(t) = 0.5(2t) + 3 = t + 3\\ (\\text{V})$$\n波形从 $(3\\ \\text{s}, 6\\ \\text{V})$ 线性上升至 $(5\\ \\text{s}, 8\\ \\text{V})$。",
       "key": "含分压电阻的二极管限幅电路：截止时 $v_o = 6\\ \\text{V}$，导通后两 $200\\ \\Omega$ 等分压得 $v_o = 0.5v_i + 3\\ \\text{V}$。",
       "img": [
-        "./images/analog-electronics/ae_p17_5.png"
+        "./images/analog-electronics/ae_p17_5.webp"
       ]
     },
     {
@@ -628,7 +628,7 @@
       "ans": "（1）建立输出电压 $V_o$ 与电位器抽头位置的关系：\n- 78L12 为固定 $+12\\ \\text{V}$ 三端稳压器，其输出端（3 脚）与公共端（2 脚）之间维持恒定压差：\n$$V_{32} = V_o - V_2 = 12\\ \\text{V}$$\n- 理想运放 $A$ 接成**电压跟随器**（反相端直连输出端），不仅使 2 脚电位严格等于同相端电位（$V_2 = V_+$），而且因运放输入电流为零（虚断），彻底消除了稳压器静态工作电流 $I_Q$ 对分压支路的影响。\n- 设电位器 $R_P$ 滑动触头到地之间的总电阻为 $R_x$（$R_2 \\le R_x \\le R_2 + R_P$，即 $3\\ \\text{k}\\Omega \\le R_x \\le 6\\ \\text{k}\\Omega$），分压支路总电阻为 $R_{\\Sigma} = R_1 + R_P + R_2 = 3 + 3 + 3 = 9\\ \\text{k}\\Omega$，则：\n$$V_2 = V_+ = \\frac{R_x}{R_1 + R_P + R_2} V_o = \\frac{R_x}{9\\ \\text{k}\\Omega} V_o$$\n代入 $V_o - V_2 = 12\\ \\text{V}$ 得：\n$$V_o\\left(1 - \\frac{R_x}{9\\ \\text{k}\\Omega}\\right) = 12\\ \\text{V} \\implies V_o = \\frac{12}{1 - R_x / 9}\\ (\\text{V})$$\n\n（2）求 $V_o$ 与 $I_O$ 的变化范围：\n- 当滑片移至**最下端**时，$R_x = R_2 = 3\\ \\text{k}\\Omega$，输出电压最小：\n$$V_{o\\min} = \\frac{12}{1 - 3/9} = \\frac{12}{2/3} = 18\\ \\text{V}$$\n$$I_{O\\min} = \\frac{V_{o\\min}}{R_L} = \\frac{18\\ \\text{V}}{10\\ \\text{k}\\Omega} = 1.8\\ \\text{mA}$$\n- 当滑片移至**最上端**时，$R_x = R_2 + R_P = 6\\ \\text{k}\\Omega$，输出电压最大：\n$$V_{o\\max} = \\frac{12}{1 - 6/9} = \\frac{12}{1/3} = 36\\ \\text{V}$$\n$$I_{O\\max} = \\frac{V_{o\\max}}{R_L} = \\frac{36\\ \\text{V}}{10\\ \\text{k}\\Omega} = 3.6\\ \\text{mA}$$\n\n结论：负载电流 $I_O$ 的变化范围为 $1.8\\ \\text{mA} \\sim 3.6\\ \\text{mA}$。",
       "key": "78L12 配运放跟随器扩压：$V_o - V_+ = 12\\ \\text{V}$ 且消除了 $I_Q$ 影响，由 $V_+ = (R_x/R_\\Sigma)V_o$ 直接解出 $V_o$ 和 $I_O$ 范围。",
       "img": [
-        "./images/analog-electronics/ae_p17_6.png"
+        "./images/analog-electronics/ae_p17_6.webp"
       ]
     },
     {
@@ -647,7 +647,7 @@
       "ans": "（1）判断大环负反馈的组态：\n- **取样方式**：反馈电阻 $R_3$ 直接接在输出电压节点 $v_o$（$T_3$ 集电极）上。若令输出电压 $v_o = 0$（输出交流对地短路），则反馈电流 $i_f = 0$，故为**电压反馈**。\n- **比较方式**：反馈电阻 $R_3$ 直接接至输入端节点（$T_1$ 基极），与输入电流 $i_i$（来自信号源 $i_s$）在同一节点进行电流相减（$i_{b1} = i_i - i_f$），故为**并联反馈**。\n- **极性验证（瞬时极性法）**：设 $T_1$ 基极电位瞬时为 $(+)$ $\\Rightarrow$ $T_1$ 共射反相，$v_{c1} = v_{b2}(-)$ $\\Rightarrow$ $T_2$ 共射反相，$v_{c2} = v_{b3}(+)$ $\\Rightarrow$ $T_3$ 共射反相，$v_{c3} = v_o(-)$。$v_o$ 与 $v_{b1}$ 反相，反馈电流 $i_f$ 经 $R_3$ 从 $T_1$ 基极流出至 $v_o$，分流削弱了流入 $T_1$ 基极的净输入电流，确为**负反馈**。\n- **结论**：大环负反馈组态为**电压并联负反馈**。\n\n（2）深度负反馈下的闭环增益近似表达式：\n在电压并联深度负反馈下，输入端近似虚地（$v_{b1} \\approx 0$），反馈电流与输出电压之比（互导反馈系数）为：\n$$F_r = \\frac{i_f}{v_o} = -\\frac{1}{R_3}$$\n因此，闭环**互阻增益**（跨阻增益）近似为：\n$$A_{rf} = \\frac{v_o}{i_i} \\approx \\frac{1}{F_r} = -R_3$$\n进一步，由于并联负反馈使输入电阻 $R_{if} \\to 0$，输入节点电压 $v_i \\approx 0$，流过信号源内阻 $R_s$ 的电流近似为零，即 $i_i \\approx i_s$，故源互阻增益亦为：\n$$A_{rsf} = \\frac{v_o}{i_s} \\approx -R_3$$\n（注：若将输入信号等效为戴维南电压源 $v_s = i_s R_s$，则闭环源电压增益 $A_{vsf} = \\frac{v_o}{v_s} \\approx -\\frac{R_3}{R_s}$。）",
       "key": "三级共射反相经 $R_3$ 从输出节点回接首级基极，构成电压并联负反馈，深度负反馈下闭环互阻增益 $A_{rf} \\approx -R_3$。",
       "img": [
-        "./images/analog-electronics/ae_p17_7.png"
+        "./images/analog-electronics/ae_p17_7.webp"
       ]
     },
     {
@@ -729,7 +729,7 @@
       "ans": "第一步：画直流通路（电容 $C$ 开路），求二极管静态直流电流 $I_D$：\n$$I_D = \\frac{V - U_D}{R} = \\frac{2 - 0.7}{500\\Omega} = 2.6\\text{mA}$$\n第二步：计算二极管的小信号动态电阻 $r_D$：\n$$r_D \\approx \\frac{U_T}{I_D} = \\frac{26\\text{mV}}{2.6\\text{mA}} = 10\\Omega$$\n第三步：画微变交流等效电路（电容 $C$ 与直流电源 $V$ 短路），交流输入电压 $u_i$ 经 $C$ 直接加在二极管两端（电阻 $R$ 与 $r_D$ 并联但交流源直接施加于二极管支路），故二极管交流电流有效值为：\n$$I_d = \\frac{U_i}{r_D} = \\frac{10\\text{mV}}{10\\Omega} = 1\\text{mA}$$",
       "key": "先直流求 $I_D$ → 再算 $r_D\\approx\\frac{U_T}{I_D}$ → 最后交流求 $I_d=\\frac{U_i}{r_D}$",
       "img": [
-        "./images/analog-electronics/ae_hw_1.png"
+        "./images/analog-electronics/ae_hw_1.webp"
       ]
     },
     {
@@ -748,7 +748,7 @@
       "ans": "(1) 先假设稳压管处于稳压状态（$U_O=U_Z=6\\text{V}$），检验流过稳压管的电流 $I_{DZ}=I_R-I_L$ 是否满足 $I_{Z\\min}\\le I_{DZ}\\le I_{Z\\max}$（或先断开稳压管比较分压值与 $U_Z$）：\n- 当 $U_I=10\\text{V}$ 时：若稳压管稳压，则限流电阻电流 $I_R=\\frac{U_I-U_Z}{R}=\\frac{10-6}{1\\text{k}\\Omega}=4\\text{mA}<I_{Z\\min}(5\\text{mA})$，稳压管不可能击穿，处于截止状态。输出电压由 $R$ 与 $R_L$ 分压决定：\n$$U_O = \\frac{R_L}{R+R_L}U_I = \\frac{500}{1000+500}\\times 10\\text{V} \\approx 3.33\\text{V}$$\n- 当 $U_I=15\\text{V}$ 时：若稳压管稳压，则 $I_R=\\frac{15-6}{1\\text{k}\\Omega}=9\\text{mA}$，$I_L=\\frac{6}{0.5\\text{k}\\Omega}=12\\text{mA}$，$I_{DZ}=I_R-I_L=-3\\text{mA}<I_{Z\\min}$，假设不成立，稳压管仍截止：\n$$U_O = \\frac{R_L}{R+R_L}U_I = \\frac{500}{1500}\\times 15\\text{V} = 5\\text{V}$$\n- 当 $U_I=35\\text{V}$ 时：假设稳压管稳压，则 $I_R=\\frac{35-6}{1\\text{k}\\Omega}=29\\text{mA}$，$I_L=\\frac{6}{0.5\\text{k}\\Omega}=12\\text{mA}$，得 $I_{DZ}=29-12=17\\text{mA}$，满足 $5\\text{mA}<17\\text{mA}<25\\text{mA}$，故稳压管正常稳压：\n$$U_O = U_Z = 6\\text{V}$$\n(2) 当 $U_I=35\\text{V}$ 且负载开路（$I_L=0$）时，限流电阻中的电流全部流过稳压管：\n$$I_{DZ} = I_R = \\frac{U_I - U_Z}{R} = \\frac{35 - 6}{1\\text{k}\\Omega} = 29\\text{mA} > I_{Z\\max} = 25\\text{mA}$$\n因此，稳压管会因功耗过大而过流烧毁损坏。",
       "key": "稳压判据：先算开路分压或校验 $I_{Z\\min}\\le I_R-I_L\\le I_{Z\\max}$；空载最易超过 $I_{Z\\max}$",
       "img": [
-        "./images/analog-electronics/ae_hw_2.png"
+        "./images/analog-electronics/ae_hw_2.webp"
       ]
     },
     {
@@ -767,7 +767,7 @@
       "ans": "测量集电极静态电位时令 $u_i=0$：\n(1) 正常情况：静态基极电流为\n$$I_{BQ} = \\frac{V_{CC}-U_{BE}}{R_{b2}} - \\frac{U_{BE}}{R_{b1}} = \\frac{15-0.7}{82\\text{k}\\Omega} - \\frac{0.7}{4.3\\text{k}\\Omega} \\approx 0.1744 - 0.1628 = 0.0116\\text{mA}$$\n集电极静态电位：\n$$U_C = V_{CC} - \\beta I_{BQ} R_c = 15 - 120\\times 0.0116\\times 5.1 \\approx 7.9\\text{V}$$\n(2) 若 $R_{b1}$ 短路：则 $U_{BE}=0\\text{V}$，晶体管 T 截止，$I_C=0$，故 $U_C=V_{CC}=15\\text{V}$。\n(3) 若 $R_{b1}$ 开路：则基极电流 $I_B=\\frac{V_{CC}-U_{BE}}{R_{b2}}=\\frac{15-0.7}{82\\text{k}\\Omega}\\approx 0.174\\text{mA}$，而临界饱和基极电流 $I_{BS}=\\frac{V_{CC}-U_{CES}}{\\beta R_c}=\\frac{15-0.5}{120\\times 5.1\\text{k}\\Omega}\\approx 0.024\\text{mA}$。因 $I_B>I_{BS}$，T 深度饱和，故 $U_C=U_{CES}=0.5\\text{V}$。\n(4) 若 $R_{b2}$ 开路：无基极偏置电源通路，$I_B=0$，T 截止，故 $U_C=V_{CC}=15\\text{V}$。\n(5) 若 $R_{b2}$ 短路：基极直连 $+15\\text{V}$ 使 $U_{BE}=15\\text{V}$，大电流烧毁晶体管 T；若 b-e 间烧断，则 $U_C=15\\text{V}$；若 b-e 间烧成短路，则电源受损，难以确定 $U_C$。\n(6) 若 $R_c$ 短路：集电极直接接电源正极，故 $U_C=V_{CC}=15\\text{V}$。",
       "key": "静态故障三态判别：截止 $U_C=V_{CC}$，饱和 $U_C=U_{CES}$，上偏电阻短路烧管",
       "img": [
-        "./images/analog-electronics/ae_hw_3.png"
+        "./images/analog-electronics/ae_hw_3.webp"
       ]
     },
     {
@@ -786,7 +786,7 @@
       "ans": "(1) 求静态工作点 $Q$：\n$$I_{BQ} = \\frac{V_{CC} - U_{BEQ}}{R_b + (1+\\beta)R_e} = \\frac{15 - 0.7}{200 + 81\\times 3}\\text{mA} \\approx 32.3\\mu\\text{A}$$\n$$I_{EQ} = (1+\\beta)I_{BQ} = 81\\times 32.3\\mu\\text{A} \\approx 2.62\\text{mA}$$\n$$U_{CEQ} = V_{CC} - I_{EQ}R_e = 15 - 2.62\\times 3 \\approx 7.14\\text{V}$$\n(2) 求动态指标 $\\dot{A}_u, R_i, R_o$：\n- 当 $R_L=\\infty$（空载）时：\n$$R_i = R_b \\parallel [r_{be} + (1+\\beta)R_e] = 200 \\parallel (1 + 81\\times 3) \\approx 110\\text{k}\\Omega$$\n$$\\dot{A}_u = \\frac{(1+\\beta)R_e}{r_{be} + (1+\\beta)R_e} = \\frac{81\\times 3}{1 + 81\\times 3} \\approx 0.996$$\n- 当 $R_L=3\\text{k}\\Omega$ 时，$R_e' = R_e \\parallel R_L = 3\\parallel 3 = 1.5\\text{k}\\Omega$：\n$$R_i = R_b \\parallel [r_{be} + (1+\\beta)R_e'] = 200 \\parallel (1 + 81\\times 1.5) \\approx 76\\text{k}\\Omega$$\n$$\\dot{A}_u = \\frac{(1+\\beta)R_e'}{r_{be} + (1+\\beta)R_e'} = \\frac{81\\times 1.5}{1 + 81\\times 1.5} \\approx 0.992$$\n- 输出电阻 $R_o$（与负载 $R_L$ 无关，两种情况相同，但与信号源内阻 $R_s$ 有关！）：\n$$R_o = R_e \\parallel \\frac{r_{be} + (R_s \\parallel R_b)}{1+\\beta} = 3000 \\parallel \\frac{1000 + (2000 \\parallel 200000)}{81} \\approx 37\\Omega$$",
       "key": "共集电路核心：$R_i$ 与 $R_L$ 有关，$R_o$ 与 $R_s$ 有关，公式分母别忘 $(1+\\beta)$！",
       "img": [
-        "./images/analog-electronics/ae_hw_4.png"
+        "./images/analog-electronics/ae_hw_4.webp"
       ]
     },
     {
@@ -805,7 +805,7 @@
       "ans": "(1) 求静态工作点 $Q$：\n由图 (a) 直流栅极回路（$I_G=0$）可知：\n$$U_{GSQ} = V_{GG} = 3\\text{V}$$\n由图 (b) 转移特性曲线读出：开启电压 $U_{GS(\\text{th})}=2\\text{V}$，且当 $U_{GSQ}=3\\text{V}$ 时漏极静态电流 $I_{DQ}=1\\text{mA}$（也可验证 $I_{DO}=1\\text{mA}$ 对应 $u_{GS}=2U_{GS(\\text{th})}=4\\text{V}$ 时 $i_D=4\\text{mA}$）。因此静态管压降为：\n$$U_{DSQ} = V_{DD} - I_{DQ}R_d = 15 - 1\\times 10 = 5\\text{V}$$\n由于 $U_{DSQ}=5\\text{V} > U_{GSQ}-U_{GS(\\text{th})}=1\\text{V}$，MOS 管工作在恒流区。\n(2) 求电压放大倍数 $\\dot{A}_u$：\n由增强型 MOS 管跨导公式 $i_D = I_{DO}\\left(\\frac{u_{GS}}{U_{GS(\\text{th})}}-1\\right)^2$ 求导得（其中 $u_{GS}=2U_{GS(\\text{th})}=4\\text{V}$ 时 $i_D=4\\text{mA}$，故 $I_{DO}=4\\text{mA}$）：\n$$g_m = \\frac{2}{U_{GS(\\text{th})}}\\sqrt{I_{DO}I_{DQ}} = \\frac{2}{2}\\sqrt{4\\times 1} = 2\\text{mS}$$\n共源放大电路电压放大倍数为：\n$$\\dot{A}_u = -g_m R_d = -2\\text{mS} \\times 10\\text{k}\\Omega = -20$$",
       "key": "增强型 MOS 共源：$g_m=\\frac{2}{U_{GS(\\text{th})}}\\sqrt{I_{DO}I_{DQ}}$，$\\dot{A}_u=-g_m R_d$",
       "img": [
-        "./images/analog-electronics/ae_hw_5.png"
+        "./images/analog-electronics/ae_hw_5.webp"
       ]
     },
     {
@@ -824,7 +824,7 @@
       "ans": "判定原则：在复合管外加合适电压后，每只管子的各极均须存在正常且方向一致的电流通路，否则不能组成复合管；等效管类型由**第一只管子 $T_1$** 决定（从左到右依次为 $T_1, T_2$）：\n- **(a) 不能**：$T_1$ 为 NPN 管、$T_2$ 为 NPN 管，但 $T_1$ 集电极悬空/无集电极电流通路（$T_1$ 发射极电流流入 $T_2$ 集电极，集电极与发射极电流方向矛盾，无法形成合理偏置）。\n- **(b) 不能**：$T_2$ 为 MOS 管，栅源电阻趋于无穷大，导致 $T_1$ 无集电极（及发射极）直流电流通路。\n- **(c) 能**：构成 **NPN 型**复合管（$T_1$ 为 NPN，$T_2$ 为 NPN，共集电极），上端为集电极 $c$，中端为基极 $b$，下端为发射极 $e$。\n- **(d) 不能**：$T_1$ 为 PNP、$T_2$ 为 NPN，按图连接 $T_1$ 集电极流出的电流方向与 $T_2$ 发射极电流方向相反，无合理电流通路。\n- **(e) 不能**：$T_2$ 为场效应管，栅源电阻趋于无穷大，使 $T_1$ 无漏极（源极）电流通路。\n- **(f) 能**：构成 **PNP 型**复合管（$T_1$ 为 PNP，$T_2$ 为 NPN），上端为发射极 $e$，中端为基极 $b$，下端为集电极 $c$。\n- **(g) 能**：构成 **NPN 型**复合管（$T_1$ 为 NPN，$T_2$ 为 PNP），上端为集电极 $c$，中端为基极 $b$，下端为发射极 $e$。",
       "key": "复合管两铁律：(1) 电流方向逐级衔接畅通；(2) 等效类型看首管 $T_1$，$\\beta\\approx\\beta_1\\beta_2$",
       "img": [
-        "./images/analog-electronics/ae_hw_6.png"
+        "./images/analog-electronics/ae_hw_6.webp"
       ]
     },
     {
@@ -901,7 +901,7 @@
       "ans": "(1) 输入电阻比较大的是图 **(d)** 和 **(e)**：因为两者的输入级均为共集放大电路（电路 II），共集组态具有很高的输入电阻。\n(2) 输出电阻比较小的是图 **(c)** 和 **(e)**：因为两者的输出级均为共集放大电路（电路 II），共集组态具有很低的输出电阻。\n(3) $|\\dot{A}_{us}|$ 最大的是图 **(e)**（II+I+II）：\n- 设电路 I（共射）的空载电压放大倍数为 $\\dot{A}_{u\\text{a}}$；电路 II（共集）的电压放大倍数近似为 $1$，且高输入电阻、低输出电阻。\n- 图 (c)（共射+共集）虽带负载能力强，但输入级为共射电路，$R_i$ 较小，信号源内阻 $R_s$ 分压衰减严重，故 $|\\dot{A}_{us}|$ 明显小于 $|\\dot{A}_{u\\text{a}}|$；\n- 图 (d)（共集+共射）虽减小了 $R_s$ 分压，但输出级为共射电路，$R_o$ 较大，接入负载 $R_L$ 后增益衰减明显，故 $|\\dot{A}_{us}|$ 也明显小于 $|\\dot{A}_{u\\text{a}}|$；\n- 图 (e)（共集+共射+共集）首级高 $R_i$ 使 $\\dot{U}_{i1}\\approx\\dot{U}_s$，末级高 $R_i$ 减轻中间共射级负载、低 $R_o$ 驱动 $R_L$，从而使总源电压放大倍数 $|\\dot{A}_{us}|\\approx|\\dot{A}_{u\\text{a}}|$ 为三者中最大。",
       "key": "多级匹配黄金法则：输入级共集保 $R_i$、中间级共射提增益、输出级共集降 $R_o$",
       "img": [
-        "./images/analog-electronics/ae_hw_7.png"
+        "./images/analog-electronics/ae_hw_7.webp"
       ]
     },
     {
@@ -920,7 +920,7 @@
       "ans": "第一步：分解输入信号为共模分量与差模分量：\n$$u_{Ic} = \\frac{u_{I1}+u_{I2}}{2} = \\frac{20+10}{2}\\text{mV} = 15\\text{mV}$$\n$$u_{Id} = u_{I1} - u_{I2} = (20 - 10)\\text{mV} = 10\\text{mV}$$\n第二步：求双端输入、单端输出（取自 $T_1$ 集电极）的差模电压放大倍数 $A_d$：\n$$A_d = -\\frac{\\beta R_c}{2 r_{be}} = -\\frac{140\\times 10\\text{k}\\Omega}{2\\times 4\\text{k}\\Omega} = -175$$\n第三步：求输出动态电压 $\\Delta u_O$：\n由于发射极接理想恒流源（等效动态电阻 $r_o\\to\\infty$），电路的共模放大倍数 $A_c=0$，因此输出动态电压仅由差模输入决定：\n$$\\Delta u_O = A_d u_{Id} = -175 \\times 10\\text{mV} = -1.75\\text{V}$$",
       "key": "双入单出（$T_1$ 集电极输出）：$A_d=-\\frac{\\beta R_c}{2r_{be}}$（比双出少一半），理想恒流源 $A_c=0$",
       "img": [
-        "./images/analog-electronics/ae_hw_8.png"
+        "./images/analog-electronics/ae_hw_8.webp"
       ]
     },
     {
@@ -939,7 +939,7 @@
       "ans": "(1) 先求静态电流与微变参数 $r_{be1}$：\n$$I_{C1}=I_{C2}\\approx \\frac{1}{2}I_O = \\frac{2}{2} = 1\\text{mA}$$\n$$r_{be1} = r_{bb'} + (1+\\beta)\\frac{U_T}{I_{E1}} = 200 + 101\\times\\frac{26}{1} \\approx 2.83\\text{k}\\Omega \\;(\\text{取 } 2.8\\text{k}\\Omega)$$\n双端空载差模增益与输出电压（注意 $c_1$ 为正极、$c_2$ 为负极）：\n$$A_{vd} = -\\frac{\\beta R_{c1}}{r_{be1}+(1+\\beta)R_{e1}} = -\\frac{100\\times 5.6}{2.8 + 101\\times 0.1} = -\\frac{560}{12.9} \\approx -43.41$$\n$$v_o = A_{vd}v_{id} = -43.41\\times [0.01 - (-0.01)]\\text{V} \\approx -0.87\\text{V}$$\n(2) $c_1, c_2$ 间接入负载 $R_L=5.6\\text{k}\\Omega$ 时，差模半边等效负载为 $\\frac{1}{2}R_L=2.8\\text{k}\\Omega$：\n$$R_{c1}' = R_{c1}\\parallel \\left(\\frac{1}{2}R_L\\right) = 5.6\\parallel 2.8 = 1.87\\text{k}\\Omega$$\n$$A_{vd}' = -\\frac{\\beta R_{c1}'}{r_{be1}+(1+\\beta)R_{e1}} \\approx -14.5, \\quad v_o' = A_{vd}'v_{id} \\approx -0.29\\text{V}$$\n(3) 由 $c_2$ 单端空载输出时（与 $v_{i1}$ 同相，故带正号，幅值为双端输出一半）：\n$$A_{vd2} = +\\frac{1}{2}\\cdot\\frac{\\beta R_{c2}}{r_{be2}+(1+\\beta)R_{e2}} \\approx +21.7, \\quad v_{o2} = A_{vd2}v_{id} = 21.7\\times 0.02\\text{V} \\approx 0.43\\text{V}$$\n共模半边等效射极电阻为 $R_{e2}+2r_o$，故：\n$$A_{vc2} = -\\frac{\\beta R_{c2}}{r_{be2}+(1+\\beta)(R_{e2}+2r_o)} \\approx -\\frac{R_{c2}}{2r_o} = -\\frac{5.6\\text{k}\\Omega}{2\\times 100\\text{k}\\Omega} = -0.028$$\n$$K_{CMR2} = \\left|\\frac{A_{vd2}}{A_{vc2}}\\right| = \\frac{21.7}{0.028} \\approx 775$$\n(4) 差模/共模输入电阻与单端输出电阻：\n$$R_{id} = 2[r_{be}+(1+\\beta)R_{e1}] = 2\\times(2.8+10.1) = 25.8\\text{k}\\Omega$$\n$$R_{ic} = \\frac{1}{2}[r_{be}+(1+\\beta)(R_{e1}+2r_o)] \\approx \\frac{1}{2}\\times 101\\times 200.1\\text{k}\\Omega \\approx 10.1\\text{M}\\Omega$$\n$$R_{o2} = R_{c2} = 5.6\\text{k}\\Omega$$",
       "key": "差分半边等效口诀：差模看“虚地”负载取 $R_L/2$，共模恒流源拆成两只 $2r_o$ 并联！",
       "img": [
-        "./images/analog-electronics/ae_hw_9.png"
+        "./images/analog-electronics/ae_hw_9.webp"
       ],
       "ex": "必考母题 · 恒流源差分半边等效法",
       "walk": {
@@ -1056,7 +1056,7 @@
       "ans": "(1) 由波特图平坦中频段读出：\n$$20\\lg|\\dot{A}_{um}| = 60\\text{dB} \\implies |\\dot{A}_{um}| = 10^{60/20} = 10^3$$\n由于未给出相频曲线，无法唯一确定中频反相或同相，故 $\\dot{A}_{um} = \\pm 10^3$。\n(2) 读各转折频率：\n- 低频段仅有 1 个转折频率 $f_L = 10\\text{Hz}$（斜率 $+20\\text{dB/dec}$）；\n- 高频段有 2 个转折频率：$f_{H1} = 10^4\\text{Hz}$（斜率由 $0$ 变为 $-20\\text{dB/dec}$）和 $f_{H2} = 10^5\\text{Hz}$（斜率由 $-20\\text{dB/dec}$ 变为 $-40\\text{dB/dec}$）。由于 $f_{H1} \\ll f_{H2}$（相差 $10$ 倍），故上限截止频率 $f_H \\approx f_{H1} = 10^4\\text{Hz} = 10\\text{kHz}$。\n(3) 电压放大倍数传递函数表达式：\n$$\\dot{A}_u = \\frac{\\pm 10^3}{\\left(1 + \\frac{10}{\\mathrm{j}f}\\right)\\left(1 + \\mathrm{j}\\frac{f}{10^4}\\right)\\left(1 + \\mathrm{j}\\frac{f}{10^5}\\right)} = \\frac{\\pm 100\\,\\mathrm{j}f}{\\left(1 + \\mathrm{j}\\frac{f}{10}\\right)\\left(1 + \\mathrm{j}\\frac{f}{10^4}\\right)\\left(1 + \\mathrm{j}\\frac{f}{10^5}\\right)}$$\n(4) 当 $f = 10^5\\text{Hz}$ 时：$f_{H1}=10^4\\text{Hz}$ 距当前频率已达 $10$ 倍频，贡献附加相移约 $-90^\\circ$（精确值为 $-\\arctan 10\\approx -84.3^\\circ$）；$f_{H2}=10^5\\text{Hz}$ 恰好等于当前频率，贡献附加相移 $-45^\\circ$，故总高频附加相移约为 $-90^\\circ + (-45^\\circ) = -135^\\circ$。",
       "key": "波特图读图三要素：平坦值换算 $|\\dot{A}_{um}|=10^{\\text{dB}/20}$、拐点找极点、斜率每增 $-20\\text{dB/dec}$ 多一个高频极点",
       "img": [
-        "./images/analog-electronics/ae_hw_10.png"
+        "./images/analog-electronics/ae_hw_10.webp"
       ],
       "ex": "必考母题 · 波特图反推传递函数",
       "walk": {
@@ -1097,7 +1097,7 @@
       "ans": "第一步：由幅频与相频波特图读取中频参数：\n- 中频增益 $20\\lg|\\dot{A}_{um}| = 30\\text{dB}$，故 $|\\dot{A}_{um}| = 10^{30/20} = 10^{1.5} \\approx 31.6$；\n- 由相频曲线可见，中频段（$10^3\\text{Hz}$ 附近）相位为 $-180^\\circ$，说明输入与输出反相，因此 $\\dot{A}_{um} = -31.6$。\n第二步：由幅频拐点与相频关键点交叉验证上下限截止频率：\n- 低频段在 $f = 10^2\\text{Hz}$ 处幅频斜率由 $+20\\text{dB/dec}$ 变为 $0$，且相频曲线在 $10^2\\text{Hz}$ 处恰好为 $-135^\\circ$（$-180^\\circ + 45^\\circ$），在 $10^1\\text{Hz}$ 处趋于 $-90^\\circ$，确认单低频极点 $f_L = 10^2\\text{Hz}$；\n- 高频段在 $f = 10^4\\text{Hz}$ 处幅频斜率由 $0$ 变为 $-20\\text{dB/dec}$，且相频曲线在 $10^4\\text{Hz}$ 处恰好为 $-225^\\circ$（$-180^\\circ - 45^\\circ$），在 $10^5\\text{Hz}$ 处趋于 $-270^\\circ$，确认单高频极点 $f_H = 10^4\\text{Hz}$。\n第三步：写出复数表达式与通频带：\n$$\\dot{A}_u(f) = \\frac{-31.6}{\\left(1 + \\frac{10^2}{\\mathrm{j}f}\\right)\\left(1 + \\mathrm{j}\\frac{f}{10^4}\\right)}$$\n通频带 $f_{bw} = f_H - f_L = 10^4 - 10^2 = 9900\\text{Hz} \\approx 10\\text{kHz}$。",
       "key": "有相频图必判正负号：中频 $-180^\\circ$ 填负号，中频 $0^\\circ$ 填正号；$30\\text{dB}\\approx 31.6$",
       "img": [
-        "./images/analog-electronics/ae_hw_11.png"
+        "./images/analog-electronics/ae_hw_11.webp"
       ]
     },
     {
@@ -1165,7 +1165,7 @@
       "ans": "(1) 反馈组态与指标：\n- 反馈信号取自输出电压 $u_O$（令 $u_O=0$ 反馈消失），为**电压反馈**；输入信号 $u_I$ 加在同相端、反馈电压加在反相端（不在同一节点），为**串联反馈**；经瞬时极性法验证为**负反馈**。故为**电压串联负反馈**。\n- 理想运放引入串联负反馈，输入电阻 $R_{if}\\to\\infty$（无穷大）。\n- 闭环电压放大倍数：$F=\\frac{R_1}{R_1+R_2}=\\frac{1}{11}$，故\n$$A_{uf} = 1 + \\frac{R_2}{R_1} = 1 + \\frac{100}{10} = 11$$\n(2) 当 $u_I=1\\text{V}$ 时各状态输出电压 $u_O$：\n- **正常情况**：$u_O = A_{uf}u_I = 11\\times 1\\text{V} = 11\\text{V}$（未超过 $\\pm 14\\text{V}$ 限幅）；\n- **$R_1$ 开路**：$R_1\\to\\infty$，$A_{uf}=1+0=1$，电路变为电压跟随器，故 $u_O = u_I = 1\\text{V}$；\n- **$R_1$ 短路**：反相端直接接地，$u_-=0$，反馈支路被旁路失效，运放开环工作，因 $u_+=1\\text{V}>u_-=0$，输出正饱和，故 $u_O = +14\\text{V}$；\n- **$R_2$ 开路**：无负反馈通路，运放开环工作，因 $u_+=1\\text{V}>u_-=0$，输出正饱和，故 $u_O = +14\\text{V}$；\n- **$R_2$ 短路**：输出直接连回反相端（$R_2=0$），电路变为电压跟随器，故 $u_O = u_I = 1\\text{V}$。",
       "key": "同相比例故障速判：$R_1$ 开路或 $R_2$ 短路均变电压跟随器（$u_O=u_I$）；$R_1$ 短路或 $R_2$ 开路均失反馈开环饱和（$\\pm U_{OM}$）",
       "img": [
-        "./images/analog-electronics/ae_hw_12.png"
+        "./images/analog-electronics/ae_hw_12.webp"
       ]
     },
     {
@@ -1233,7 +1233,7 @@
       "ans": "检查四个电路可知，每个集成运放的同相端与反相端所接直流总电阻均相等（满足输入端电阻平衡），由理想运放“虚短（$u_+=u_-$）、虚断（$i_+=i_-=0$）”及叠加定理逐一求解：\n- **图 (a)**：同相端仅经平衡电阻 $R_3=20\\text{k}\\Omega$ 接 $u_{I3}$，故 $u_+=u_{I3}$。反相端列 KCL：\n$$\\frac{u_{I1}-u_-}{R_1}+\\frac{u_{I2}-u_-}{R_2}=\\frac{u_--u_O}{R_f}$$\n代入 $u_-=u_{I3}$ 及 $R_1=R_2=50\\text{k}\\Omega, R_f=100\\text{k}\\Omega$：\n$$u_O = -\\frac{R_f}{R_1}u_{I1} - \\frac{R_f}{R_2}u_{I2} + \\left(1+\\frac{R_f}{R_1}+\\frac{R_f}{R_2}\\right)u_{I3} = -2u_{I1} - 2u_{I2} + 5u_{I3}$$\n- **图 (b)**：同相端分压 $u_+=\\frac{100}{10+100}u_{I2}+\\frac{10}{10+100}u_{I3}=\\frac{10}{11}u_{I2}+\\frac{1}{11}u_{I3}$；反相端 $u_O=\\left(1+\\frac{100}{10}\\right)u_--\\frac{100}{10}u_{I1}=11u_+-10u_{I1}$，代入得：\n$$u_O = -10u_{I1} + 10u_{I2} + u_{I3}$$\n- **图 (c)**：标准差分减法电路，$\\frac{R_f}{R_1}=\\frac{R_3}{R_2}=\\frac{200}{25}=8$，故：\n$$u_O = \\frac{R_f}{R_1}(u_{I2} - u_{I1}) = 8(u_{I2} - u_{I1})$$\n- **图 (d)**：同相端分压 $u_+=\\frac{200}{5+200}u_{I3}+\\frac{5}{5+200}u_{I4}=\\frac{40}{41}u_{I3}+\\frac{1}{41}u_{I4}$；反相端 $1+\\frac{200}{10}+\\frac{200}{10}=41$，代入得：\n$$u_O = -\\frac{200}{10}u_{I1} - \\frac{200}{10}u_{I2} + 41u_+ = -20u_{I1} - 20u_{I2} + 40u_{I3} + u_{I4}$$",
       "key": "多输入运放通法：同相端直接分压求 $u_+$，反相端用 $u_O=\\left(1+\\sum\\frac{R_f}{R_k}\\right)u_+ - \\sum\\frac{R_f}{R_k}u_{Ik}$",
       "img": [
-        "./images/analog-electronics/ae_hw_13.png"
+        "./images/analog-electronics/ae_hw_13.webp"
       ]
     },
     {
@@ -1252,7 +1252,7 @@
       "ans": "第一步：写出反相积分电路时间常数与分段输出公式：\n$$RC = 100\\times 10^3\\Omega \\times 0.1\\times 10^{-6}\\text{F} = 0.01\\text{s} = 10\\text{ms}$$\n$$u_O(t_2) = -\\frac{1}{RC}\\int_{t_1}^{t_2} u_I\\,\\mathrm{d}t + u_O(t_1)$$\n当 $u_I$ 在区间 $[t_1, t_2]$ 内为常数时：\n$$u_O(t_2) = -100\\,u_I\\,(t_2 - t_1) + u_O(t_1) \\quad (t \\text{ 单位为 s})$$\n第二步：逐段计算关键时刻输出电压：\n- **$0\\le t\\le 5\\text{ms}$**（$u_I=+5\\text{V}$）：线性下降，斜率 $-500\\text{V/s}$；在 $t=5\\text{ms}$ 时：\n$$u_O(5\\text{ms}) = -100\\times 5\\times 5\\times 10^{-3} + 0 = -2.5\\text{V}$$\n- **$5\\le t\\le 15\\text{ms}$**（$u_I=-5\\text{V}$）：线性上升，斜率 $+500\\text{V/s}$；在 $t=15\\text{ms}$ 时：\n$$u_O(15\\text{ms}) = -100\\times (-5)\\times 10\\times 10^{-3} + (-2.5) = +2.5\\text{V}$$\n- **$15\\le t\\le 25\\text{ms}$**（$u_I=+5\\text{V}$）：线性下降至 $t=25\\text{ms}$ 时 $u_O(25\\text{ms}) = -2.5\\text{V}$；\n- **$25\\le t\\le 35\\text{ms}$**（$u_I=-5\\text{V}$）：线性上升至 $t=35\\text{ms}$ 时 $u_O(35\\text{ms}) = +2.5\\text{V}$。\n第三步：波形结论：输出 $u_O(t)$ 为周期 $T=20\\text{ms}$、峰值在 $-2.5\\text{V}$ 与 $+2.5\\text{V}$ 之间对称变化的**三角波**（$t=10, 20, 30\\text{ms}$ 处过零）。",
       "key": "反相积分：$u_O$ 变化率 $-\\frac{u_I}{RC}$；$u_I>0$ 线性下降，$u_I<0$ 线性上升，务必带上初值 $u_O(t_1)$",
       "img": [
-        "./images/analog-electronics/ae_hw_14.png"
+        "./images/analog-electronics/ae_hw_14.webp"
       ]
     },
     {
@@ -1271,7 +1271,7 @@
       "ans": "快速判断法：令信号频率分别趋于 $f\\to 0$（电容开路）和 $f\\to\\infty$（电容短路），观察输出是否趋于零，同时结合滤波网络中独立储能电容的个数判断阶数：\n- **图 (a)**：**一阶高通滤波器**。当 $f\\to 0$ 时电容 $C$ 开路，$u_O=0$；当 $f\\to\\infty$ 时电容 $C$ 短路，电路为反相比例放大电路，$u_O\\neq 0$；含 $1$ 个滤波电容，为一阶。\n- **图 (b)**：**二阶低通滤波器**（无限增益多路反馈型）。当 $f\\to 0$ 时电容 $C_1, C_2$ 均开路，电路退化为反相比例放大器，通低频；当 $f\\to\\infty$ 时电容短路，信号被旁路到地且运放输出短路，阻高频。注意其中 $C_3$ 是电源/旁路或辅助耦合，需结合 $C_1, C_2$ 共同决定传递函数分母为二次式，故为二阶低通。\n- **图 (c)**：**二阶带通滤波器**。$f\\to 0$ 时串联电容 $C_1$ 开路使 $u_O=0$；$f\\to\\infty$ 时反馈电容 $C_2$ 短路使 $u_O=0$；仅允许中间频段通过，由 $C_1, C_2$ 构成二阶带通。\n- **图 (d)**：**二阶带阻滤波器**。电路前端采用典型的双 T 形 RC 网络（$R, R, 2C$ 与 $C, C, R/2$ 并联），$f\\to 0$ 时上支路电阻直通，$f\\to\\infty$ 时下支路电容直通，而在中心频率 $f_0=\\frac{1}{2\\pi RC}$ 处陷波阻断，为二阶带阻滤波器。",
       "key": "滤波器秒判法：$f\\to 0$ 电容开路、$f\\to\\infty$ 电容短路；双 T 网络必为二阶带阻！",
       "img": [
-        "./images/analog-electronics/ae_hw_15.png"
+        "./images/analog-electronics/ae_hw_15.webp"
       ]
     },
     {
@@ -1349,7 +1349,7 @@
       "ans": "(1) 求滞回比较器阈值电压 $\\pm U_T$：\n运放与同相端两个等值电阻 $R$ 构成滞回比较器，同相端电位为：\n$$u_+ = \\frac{R}{R+R}u_O = \\frac{1}{2}u_O$$\n由于输出饱和电压为 $\\pm U_{OM} = \\pm 12\\text{V}$，故上下门限电压分别为：\n$$+U_T = +6\\text{V}, \\quad -U_T = -6\\text{V}$$\n(2) 利用一阶 RC 电路三要素法求充放电时间：\n- 当 $u_O = +12\\text{V}$ 时，$D_1$ 导通、$D_2$ 截止，输出电压经 $R_1$ 对电容 $C$ 充电。电容电压 $u_C$ 从初值 $u_C(0)=-6\\text{V}$ 朝稳态值 $u_C(\\infty)=+12\\text{V}$ 指数上升，到达 $+U_T=+6\\text{V}$ 时比较器翻转，故高电平脉宽 $T_1$ 为：\n$$T_1 = R_1 C \\ln\\frac{u_C(\\infty)-u_C(0)}{u_C(\\infty)-u_C(T_1)} = R_1 C \\ln\\frac{12-(-6)}{12-6} = R_1 C \\ln 3$$\n代入数值（$\\ln 3 \\approx 1.0986$）：\n$$T_1 = 10\\times 10^3 \\times 0.1\\times 10^{-6} \\times \\ln 3 \\approx 1.1\\text{ms}$$\n- 当 $u_O = -12\\text{V}$ 时，$D_2$ 导通、$D_1$ 截止，电容 $C$ 经 $R_2$ 向 $-12\\text{V}$ 反向充电（放电），$u_C$ 从 $+6\\text{V}$ 指数下降至 $-6\\text{V}$ 时再次翻转，故低电平时间 $T_2$ 为：\n$$T_2 = R_2 C \\ln\\frac{-12 - 6}{-12 - (-6)} = R_2 C \\ln 3 = 20\\times 10^3 \\times 0.1\\times 10^{-6} \\times \\ln 3 \\approx 2.2\\text{ms}$$\n- 振荡周期与占空比：\n$$T = T_1 + T_2 = (R_1 + R_2)C\\ln 3 \\approx 3.3\\text{ms}$$\n$$q = \\frac{T_1}{T} = \\frac{R_1}{R_1 + R_2} = \\frac{10}{10 + 20} \\approx 33.3\\%$$",
       "key": "矩形波发生器必背：$T_k=R_k C\\ln\\frac{1+F}{1-F}$；当 $F=\\frac{1}{2}$ 时 $\\ln\\frac{1+0.5}{1-0.5}=\\ln 3\\approx 1.1$",
       "img": [
-        "./images/analog-electronics/ae_hw_16.png"
+        "./images/analog-electronics/ae_hw_16.webp"
       ],
       "ex": "高频母题 · 矩形波发生器与占空比",
       "walk": {
@@ -1390,7 +1390,7 @@
       "ans": "根据电压传输特性曲线逐一识别比较器类型并推导输出波形：\n- **图 (a) — 同相输入单限比较器**：\n  门限电压 $U_T=2\\text{V}$，输出高/低电平为 $\\pm 6\\text{V}$。\n  波形规律：当正弦波 $u_I > 2\\text{V}$（对应正半周 $30^\\circ\\sim 150^\\circ$ 区间）时，$u_{O1}=+6\\text{V}$；当 $u_I < 2\\text{V}$ 时，$u_{O1}=-6\\text{V}$。\n- **图 (b) — 反相输入滞回比较器**：\n  下门限电压 $U_{T1}=0\\text{V}$，上门限电压 $U_{T2}=2\\text{V}$（回差电压 $\\Delta U_T=2\\text{V}$），输出高/低电平为 $\\pm 6\\text{V}$。\n  波形规律：当 $u_I$ 从 $0\\text{V}$ 开始上升且未超过 $2\\text{V}$ 时，$u_{O2}=+6\\text{V}$；当 $u_I$ 上升越过 $+2\\text{V}$ 时，$u_{O2}$ 立即跳变为 $-6\\text{V}$ 并保持，直到 $u_I$ 在正半周结束下降越过 $0\\text{V}$ 时，$u_{O2}$ 才重新跳变回 $+6\\text{V}$；整个负半周 $u_{O2}$ 保持 $+6\\text{V}$ 不变。\n- **图 (c) — 窗口（双限）比较器**：\n  下门限 $U_{T1}=0\\text{V}$，上门限 $U_{T2}=2\\text{V}$，输出高电平 $+6\\text{V}$、低电平 $0\\text{V}$。\n  波形规律：当 $0\\text{V} < u_I < 2\\text{V}$（即正半周 $0^\\circ\\sim 30^\\circ$ 和 $150^\\circ\\sim 180^\\circ$ 两段）时，$u_{O3}=0\\text{V}$；当 $u_I > 2\\text{V}$（$30^\\circ\\sim 150^\\circ$）或 $u_I < 0\\text{V}$（整个负半周）时，$u_{O3}=+6\\text{V}$。",
       "key": "读懂传输特性箭头：单限垂直一条线，滞回看箭头方向分上下门限，窗口看区间内外",
       "img": [
-        "./images/analog-electronics/ae_hw_17.png"
+        "./images/analog-electronics/ae_hw_17.webp"
       ]
     },
     {
@@ -1450,7 +1450,7 @@
       "ans": "(1) 静态时调节可调电阻 **$R_1$**，可改变中点静态电位，使 $u_O=0$。\n(2) 出现交越失真说明两管静态偏置电压不足（未达到微导通状态），应适当**增大 $R_2$ 的阻值**，以提高 $T_1, T_2$ 两基极之间的静态电位差，使两管处于微导通的甲乙类状态，从而消除交越失真。\n(3) 二极管 $D$ 与 $R_2$ 共同提供一个合适的静态正向偏置电压，使 $T_1, T_2$ 工作在微导通状态以克服交越失真（同时起一定温度补偿作用）。若 $D$ 接反，二极管反向截止，使 $T_1, T_2$ 基极间电位差剧增，导致基极与集电极静态电流过大，甚至烧毁功率管。\n(4) 已知正弦输出有效值 $U_o=10\\text{V}$，故输出电压峰值 $U_{om}=10\\sqrt{2}\\text{V}\\approx 14.14\\text{V} < V_{CC}=15\\text{V}$（不失真）。套用乙类 OCL 功率公式：\n- 输出功率：\n$$P_o = \\frac{U_{om}^2}{2R_L} = \\frac{(10\\sqrt{2})^2}{2\\times 8} = \\frac{200}{16} = 12.5\\text{W}$$\n- 电源提供的直流功率：\n$$P_E = \\frac{2V_{CC}U_{om}}{\\pi R_L} = \\frac{2\\times 15\\times 10\\sqrt{2}}{\\pi\\times 8} \\approx 16.89\\text{W}$$\n- 两管总管耗：\n$$P_T = P_E - P_o = 16.89 - 12.5 = 4.39\\text{W}$$\n- 效率：\n$$\\eta = \\frac{P_o}{P_E} = \\frac{\\pi}{4}\\cdot\\frac{U_{om}}{V_{CC}} = \\frac{\\pi}{4}\\times\\frac{10\\sqrt{2}}{15} \\approx 74.0\\%$$\n(5) 按最恶劣工作条件校验功放管极限三参数：\n- 单管最大管耗：$P_{T1\\max} \\approx 0.2\\,P_{om} = 0.2\\times\\frac{V_{CC}^2}{2R_L} = 0.2\\times\\frac{15^2}{16} \\approx 2.81\\text{W} < P_{CM}=10\\text{W}$；\n- 最大反向管压降：$|U_{CE}|_{\\max} = 2V_{CC} = 30\\text{V} < |U_{(BR)CEO}|=50\\text{V}$；\n- 最大集电极电流：$I_{Cm} = \\frac{V_{CC}}{R_L} = \\frac{15}{8} = 1.875\\text{A} < I_{CM}=5\\text{A}$。\n三项极限参数均留有裕量，故电路能够**安全工作**。",
       "key": "OCL 选管三红线：$P_{CM}>0.2P_{om}$、$|U_{(BR)CEO}|>2V_{CC}$、$I_{CM}>\\frac{V_{CC}}{R_L}$",
       "img": [
-        "./images/analog-electronics/ae_hw_18.png"
+        "./images/analog-electronics/ae_hw_18.webp"
       ],
       "ex": "必考母题 · 甲乙类 OCL 功放与选管",
       "walk": {
@@ -1491,7 +1491,7 @@
       "ans": "(1) 计入功率管饱和压降 $|U_{CES}|$ 以及发射极电阻 $R_3$（或 $R_4$）的分压作用，输出正半周 $T_1$ 临界饱和时，$V_{CC}-U_{CES}$ 按 $R_3$ 与 $R_L$ 串联分压，故负载上的最大不失真输出电压峰值为：\n$$U_{omax} = \\frac{V_{CC} - |U_{CES}|}{R_3 + R_L}\\cdot R_L = \\frac{15 - 2}{0.5 + 8}\\times 8 \\approx 12.24\\text{V}$$\n(2) 最大不失真输出功率 $P_{om}$：\n$$P_{om} = \\frac{U_{omax}^2}{2R_L} = \\frac{12.24^2}{2\\times 8} \\approx 9.36\\text{W}$$\n此时最高效率 $\\eta_{\\max}$（注意电源电流流过 $R_L$，平均功率仍为 $P_{Em}=\\frac{2V_{CC}U_{omax}}{\\pi R_L}$）：\n$$\\eta_{\\max} = \\frac{P_{om}}{P_{Em}} = \\frac{\\pi}{4}\\cdot\\frac{U_{omax}}{V_{CC}} = \\frac{\\pi}{4}\\times\\frac{12.24}{15} \\approx 64.1\\%$$",
       "key": "计入 $U_{CES}$ 与射极电阻 $R_3$ 时：$U_{omax}=\\frac{V_{CC}-U_{CES}}{R_3+R_L}R_L$，效率相应降至 $\\frac{\\pi}{4}\\frac{U_{omax}}{V_{CC}}$",
       "img": [
-        "./images/analog-electronics/ae_hw_19.png"
+        "./images/analog-electronics/ae_hw_19.webp"
       ]
     },
     {
@@ -1563,7 +1563,7 @@
       "ans": "答案：D。\n解析：电路中发射极直接接地，若将基极偏置电位器 $R_b$ 调至 $0\\Omega$，则直流电源 $+V_{CC}$ 将直接加在正偏的发射结（$B$-$E$ 结）两端，回路中失去限流电阻，导致基极电流 $I_B$ 急剧增大，迅速将晶体管发射结烧毁。",
       "key": "固定偏置共射电路中 $R_b$ 兼作发射结限流电阻，$R_b=0$ 时 $+V_{CC}$ 直加发射结会烧坏晶体管",
       "img": [
-        "./images/analog-electronics/ae_p07_1.png"
+        "./images/analog-electronics/ae_p07_1.webp"
       ]
     },
     {
@@ -1612,7 +1612,7 @@
       "ans": "答案：A。\n解析：由图可知，参考支路电阻 $R$ 上端接 $+V_{CC}$，晶体管 $T_1,\\;T_2$ 发射极接 $-V_{EE}$，因此基准电流为：\n$$I_{REF} = \\frac{V_{CC} - (-V_{EE}) - V_{BE1}}{R} = \\frac{V_{CC} + V_{EE} - V_{BE1}}{R}$$\n对于特性对称的镜像电流源，当 $\\beta \\gg 1$ 且 $V_{CC}+V_{EE} \\gg V_{BE1}$ 时：\n$$I_{C2} = \\frac{\\beta}{\\beta+2}I_{REF} \\approx I_{REF} \\approx \\frac{V_{CC}+V_{EE}}{R}$$",
       "key": "双电源供电镜像电流源：总压差为 $V_{CC}-(-V_{EE})=V_{CC}+V_{EE}$，$I_{C2}\\approx\\frac{V_{CC}+V_{EE}}{R}$",
       "img": [
-        "./images/analog-electronics/ae_p07_2.png"
+        "./images/analog-electronics/ae_p07_2.webp"
       ]
     },
     {
@@ -1638,7 +1638,7 @@
       "ans": "答案：A。\n解析：将双端输入信号分解为差模输入与共模输入：\n$$V_{id} = V_{i1} - V_{i2} = 1000.5 - 999.5 = 1\\mu\\text{V}$$\n$$V_{ic} = \\frac{V_{i1} + V_{i2}}{2} = \\frac{1000.5 + 999.5}{2} = 1000\\mu\\text{V}$$\n已知输出电压中共模分量与差模分量相等，即 $|A_{vc} V_{ic}| = |A_{vd} V_{id}|$，故共模抑制比为：\n$$K_{CMR} = \\left|\\frac{A_{vd}}{A_{vc}}\\right| = \\left|\\frac{V_{ic}}{V_{id}}\\right| = \\frac{1000\\mu\\text{V}}{1\\mu\\text{V}} = 1000$$\n换算为分贝值：\n$$K_{CMR}(\\text{dB}) = 20\\lg(1000) = 60\\text{dB}$$",
       "key": "$V_{oc}=V_{od} \\Rightarrow K_{CMR}=\\left|\\frac{V_{ic}}{V_{id}}\\right|=\\frac{1000}{1}=1000 \\Rightarrow 20\\lg 1000=60\\text{dB}$",
       "img": [
-        "./images/analog-electronics/ae_p07_3.png"
+        "./images/analog-electronics/ae_p07_3.webp"
       ]
     },
     {
@@ -1664,7 +1664,7 @@
       "ans": "答案：A。\n解析：按三步法判别大环反馈组态：\n1. **电压/电流反馈**：反馈网络由 $R_3,\\;R_4$ 直接跨接在输出端 $\\dot{V}_o$ 与地之间采样输出电压；若令输出端短路（$\\dot{V}_o = 0$），则大环反馈信号为零，故为**电压反馈**。\n2. **串联/并联反馈**：输入信号 $\\dot{V}_i$ 接至 $A_1$ 的反相输入端（$-$），而大环反馈信号经 $A_3$ 和 $R_7,\\;R_8$ 返回至 $A_1$ 的同相输入端（$+$），输入与反馈不在同一节点而是以电压形式相减，故为**串联反馈**。\n3. **正/负反馈（瞬时极性法）**：设 $\\dot{V}_i$ 为 $\\oplus$（$A_1$ 反相端）$\\rightarrow A_1$ 输出为 $\\ominus \\rightarrow$ 经反相放大器 $A_2$ 后输出 $\\dot{V}_o$ 为 $\\oplus \\rightarrow$ 经 $R_3,\\;R_4$ 分压送入 $A_3$ 同相端（$+$）为 $\\oplus \\rightarrow$ 经同相放大器 $A_3$ 输出为 $\\oplus \\rightarrow$ 经 $R_7,\\;R_8$ 送回 $A_1$ 同相端（$+$）为 $\\oplus$。由于 $A_1$ 的反相端和同相端同时升高，净输入电压 $v_- - v_+$ 减小，故为**负反馈**。\n综上，大环为**电压串联负反馈**。",
       "key": "输出端 $R_3,\\;R_4$ 采样电压（电压）；输入接 $A_1(-)$、反馈回 $A_1(+)$（串联）；$A_1$ 反相 + $A_2$ 反相 + $A_3$ 同相 $\\Rightarrow$ 负反馈",
       "img": [
-        "./images/analog-electronics/ae_p07_4.png"
+        "./images/analog-electronics/ae_p07_4.webp"
       ]
     },
     {
@@ -1690,7 +1690,7 @@
       "ans": "答案：C。\n解析：由图可知，输入信号 $\\dot{V}_i$ 直接接入理想运放 $A_1$ 的反相输入端（$-$），电阻 $R_8$ 接在 $A_1$ 的同相输入端（$+$）与地之间（并不并联在输入信号端）。\n由于大环引入的是电压串联负反馈，且理想运放输入电流 $i_- = 0$，输入信号源提供的输入电流 $\\dot{I}_i = 0$，因此整个电路的输入电阻为：\n$$R_{if} = \\frac{\\dot{V}_i}{\\dot{I}_i} \\to \\infty$$",
       "key": "看清 $\\dot{V}_i$ 直接接 $A_1(-)$（$R_8$ 在同相端），串联负反馈 + 理想运放虚断 $\\Rightarrow R_{if} = \\infty$",
       "img": [
-        "./images/analog-electronics/ae_p07_4.png"
+        "./images/analog-electronics/ae_p07_4.webp"
       ]
     },
     {
@@ -1739,7 +1739,7 @@
       "ans": "答案：C。\n解析：在单相桥式整流电路中，交流电压 $v_2 = \\sqrt{2}V_2\\sin\\omega t$ 在正、负半周分别使对角两只二极管导通，而另外两只截止的二极管通过导通管直接承受变压器副边电压，因此每只二极管承受的最大反向峰值电压为：\n$$V_{RM} = \\sqrt{2}V_2$$",
       "key": "桥式整流单管最大反向耐压 $V_{RM}=\\sqrt{2}V_2$（全波中心抽头为 $2\\sqrt{2}V_2$）",
       "img": [
-        "./images/analog-electronics/ae_p07_5.png"
+        "./images/analog-electronics/ae_p07_5.webp"
       ]
     },
     {
@@ -1774,7 +1774,7 @@
       "ans": "1. **需要改变连接的元器件**：\n   - **直流电源极性反接**：将原正电源 $+V_{CC}$ 改为负电源 $-V_{CC}$，以保证 PNP 型管工作在放大区所需的偏置条件（发射结正偏、集电结反偏，即 $V_E > V_B > V_C$，发射极接地时需 $V_B < 0,\\;V_C < 0$）。\n   - **电解耦合电容 $C_{b1},\\;C_{b2}$ 极性反接**：原 NPN 电路中 $V_{BQ} > 0,\\;V_{CQ} > 0$，电容正极接晶体管侧；改用 PNP 管并接 $-V_{CC}$ 后，静态电位变为 $V_{BQ} < 0,\\;V_{CQ} < 0$，而输入端与负载 $R_L$ 侧直流电位为 $0\\text{V}$，故两只电解电容均需将正负极反接（正极改接电位较高的输入端和负载 $R_L$ 侧，负极接晶体管 $B,\\;C$ 极）。\n\n2. **失真类型判别（截止失真）**：\n   - 改用 PNP 管后，发射极接地（$V_E = 0$），静态时 $V_{BQ} < 0$，发射结正偏压降 $v_{EB} = v_E - v_B = -v_B$。\n   - 当输入正弦信号 $v_i$ 处于**正半周**（$v_i > 0$）时，基极电位 $v_B = V_{BQ} + v_i$ 升高（绝对值减小），导致发射结正向偏置电压 $v_{EB}$ 减小，基极电流 $|i_B|$ 和集电极电流 $|i_C|$ 随之减小。\n   - 若静态工作点偏低，$|i_B|$ 在 $v_i$ 正半周峰值附近减小至零，PNP 管进入**截止区**，输出电压 $v_o$ 的负半周被削平，因此该失真为**截止失真**。",
       "key": "PNP 管改动：电源改 $-V_{CC}$ + $C_{b1}, C_{b2}$ 电解电容反接；PNP 共射输入正半周 $v_{EB}$ 减小 $\\Rightarrow$ 截止失真",
       "img": [
-        "./images/analog-electronics/ae_p07_6.png"
+        "./images/analog-electronics/ae_p07_6.webp"
       ],
       "walk": {
         "title": "PNP 共射电路改动与失真判别思路",
@@ -1842,7 +1842,7 @@
       "ans": "(1) **输出波形**：该电路为甲乙类互补对称射极输出器（OCL 功放）。二极管 $D_1,\\;D_2$ 在静态时为 $T_1,\\;T_2$ 提供微小正向偏置电压（$V_{B1} \\approx +0.7\\text{V}$，$V_{B2} \\approx -0.7\\text{V}$），消除了乙类功放的交越失真。在输入信号幅度适当（未进入饱和削波区）时，电路电压增益 $A_v \\approx 1$ 且同相，因此输出电压 $v_o$ 为**与输入信号 $v_i$ 同相位、幅度近似相等的不失真正弦波**。\n\n(2) **若二极管 $D_1$ 虚焊的后果**：\n- 当 $D_1$ 虚焊导致接触不良甚至**开路**时，偏置串联支路 $R_1 - D_1 - D_2 - R_2$ 被切断。\n- 一方面，输入交流信号 $v_i$ 无法通过 $D_1$ 正常耦合到 $T_1$ 的基极，造成输出波形严重失真；\n- 更严重的是，在直流偏置上，$T_1$ 基极失去 $D_1$ 钳位而直接经 $R_1$ 连至 $+V_{CC}$，产生极大的正向基极电流使 $T_1$ 深度导通，发射极电位急剧上升并拉高 $T_2$ 的正向偏置 $v_{EB2}$（同时 $T_2$ 基极受 $R_2$ 下拉至 $-V_{CC}$ 侧），导致 $T_1$ 与 $T_2$ **同时重度导通形成极大静态直通电流**，不仅输出严重失真，而且极易**烧毁功率管 $T_1,\\;T_2$**。",
       "key": "(1) 同相不失真正弦波（$A_v\\approx 1$）；(2) $D_1$ 虚焊开路 $\\Rightarrow$ 失去钳位、$T_1/T_2$ 大电流直通，输出严重失真并极易烧毁功放管",
       "img": [
-        "./images/analog-electronics/ae_p07_7.png"
+        "./images/analog-electronics/ae_p07_7.webp"
       ],
       "walk": {
         "title": "甲乙类 OCL 功放波形与偏置故障分析",
@@ -1874,7 +1874,7 @@
       "ans": "(1) **集成运放极性标注**：**上端为反相输入端“$-$”，下端为同相输入端“$+$”**。\n- 原因：下方由 $R,\\;C$ 串联支路和 $R,\\;C$ 并联支路构成的文氏桥选频网络在谐振频率 $f_0 = \\frac{1}{2\\pi RC}$ 处相移为 $0^\\circ$，必须接至运放同相输入端（$+$）以构成正反馈；上方 $R_1,\\;R_2,\\;R_3,\\;D_1,\\;D_2$ 支路接至反相输入端（$-$）构成负反馈稳幅网络。\n\n(2) **起振与稳幅原理**：\n- **起振**：RC 串并联选频网络在 $f_0 = \\frac{1}{2\\pi RC}$ 处的反馈系数 $F = \\frac{1}{3}$。刚接通电源、输出电压 $v_o$ 幅值很小时，并联在 $R_3$ 两端的二极管 $D_1,\\;D_2$ 均处于截止状态（等效开路），此时同相放大器的电压增益为：\n  $$A_v = 1 + \\frac{R_2 + R_3}{R_1}$$\n  设计参数使 $R_2 + R_3 > 2R_1$，即 $A_v > 3$，满足起振条件 $|A_v F| > 1$，电路从微小扰动中选出 $f_0$ 信号并不断放大起振。\n- **稳幅**：随着振荡幅值不断增大，当 $R_3$ 两端电压峰值超过二极管导通压降后，在输出正、负半周 $D_1,\\;D_2$ 交替导通，二极管动态电阻 $r_d$ 与 $R_3$ 并联使总反馈电阻 $R_f = R_2 + (R_3 \\parallel r_d)$ 减小，从而使放大倍数 $A_v = 1 + \\frac{R_f}{R_1}$ 自动下降，直至 $A_v = 3$ 满足平衡条件 $|A_v F| = 1$，输出正弦波幅值趋于稳定。\n\n(3) **$R_2$ 短路与开路时的输出波形**：\n- **$R_2$ 短路（$R_2 = 0$）**：负反馈电阻大幅减小，通常设计满足 $R_3 < 2R_1$，故 $A_v = 1 + \\frac{R_3}{R_1} < 3$，不再满足起振条件 $|A_v F| > 1$，**电路停振**，输出 $v_o = 0$（一条与时间轴重合的水平直线）。\n- **$R_2$ 开路（$R_2 \\to \\infty$）**：负反馈支路断开，运放工作在纯正反馈非线性状态（$A_v \\to \\infty$），输出迅速进入正负饱和限幅；理想情况下输出为**方波**，考虑运放压摆率及电容充放电限制时，输出波形为**严重削顶的近似梯形波（方波）**。",
       "key": "(1) 上“$-$”下“$+$”；(2) $v_o$ 小 $\\to D_1,D_2$ 截止 $\\to A_v>3$ 起振，$v_o$ 大 $\\to D_1,D_2$ 导通降增益至 $A_v=3$ 稳幅；(3) $R_2$ 短路停振（$0$），开路饱和削顶成近似方波/梯形波",
       "img": [
-        "./images/analog-electronics/ae_p07_8.png"
+        "./images/analog-electronics/ae_p07_8.webp"
       ],
       "ex": "必考母题 · 正弦波振荡相位平衡",
       "walk": {
@@ -1911,7 +1911,7 @@
       "ans": "1. **判别二极管导通与截止的临界条件**：\n   由图(a)可知，二极管 $D$ 的阳极在右侧（经 $200\\Omega$ 接 $+6\\text{V}$），阴极在左侧（经 $200\\Omega$ 接 $v_i(t)$）。将 $D$ 断开求其两端开路电压（阳极电位减阴极电位）：\n   $$v_{D(\\text{open})} = 6 - v_i(t)$$\n   - 当 $v_i(t) < 6\\text{V}$ 时，$v_{D(\\text{open})} > 0$，**理想二极管 $D$ 导通**（等效短路）；\n   - 当 $v_i(t) \\ge 6\\text{V}$ 时，$v_{D(\\text{open})} \\le 0$，**理想二极管 $D$ 截止**（等效开路）。\n\n2. **求电压传输特性 $v_o = f(v_i)$**：\n   - 当 $v_i < 6\\text{V}$ 时，$D$ 导通短路，两只 $200\\Omega$ 电阻串联分压，回路电流 $i = \\frac{6 - v_i}{200 + 200} = \\frac{6 - v_i}{400}$，输出电压为：\n     $$v_o = 6 - 200\\,i = 6 - \\frac{6 - v_i}{2} = \\frac{1}{2}v_i + 3\\;(\\text{V})$$\n   - 当 $v_i \\ge 6\\text{V}$ 时，$D$ 截止开路，右侧 $200\\Omega$ 电阻中无电流流过，输出电压被钳位在电源电压：\n     $$v_o = 6\\text{V}$$\n   综上，电路的电压传输特性为：\n   $$v_o = \\begin{cases} \\frac{1}{2}v_i + 3\\text{ V}, & v_i < 6\\text{V} \\\\ 6\\text{ V}, & v_i \\ge 6\\text{V} \\end{cases}$$\n\n3. **求 $0\\sim 5\\text{s}$ 内的输出波形 $v_o(t)$**：\n   由图(b)知 $v_i(t) = 2t\\;(\\text{V})$（$0 \\le t \\le 5\\text{s}$），临界时刻 $v_i(t) = 6\\text{V} \\Rightarrow t = 3\\text{s}$。\n   - 当 $0 \\le t < 3\\text{s}$ 时，$v_o(t) = \\frac{1}{2}(2t) + 3 = t + 3\\;(\\text{V})$，从 $(0\\text{s}, 3\\text{V})$ 线性上升至 $(3\\text{s}, 6\\text{V})$；\n   - 当 $3\\text{s} \\le t \\le 5\\text{s}$ 时，$v_o(t) = 6\\text{V}$，为恒定水平线段。\n   $$v_o(t) = \\begin{cases} t + 3\\text{ V}, & 0 \\le t < 3\\text{s} \\\\ 6\\text{ V}, & 3\\text{s} \\le t \\le 5\\text{s} \\end{cases}$$",
       "key": "先看清二极管方向（阳极在右、阴极在左）！$v_i<6\\text{V}$ 导通得 $v_o=\\frac{1}{2}v_i+3=t+3$，$v_i\\ge 6\\text{V}$ 截止得 $v_o=6\\text{V}$",
       "img": [
-        "./images/analog-electronics/ae_p07_9.png"
+        "./images/analog-electronics/ae_p07_9.webp"
       ],
       "walk": {
         "title": "二极管限幅电路传输特性与波形求解四步法",
@@ -1947,7 +1947,7 @@
       "ans": "(1) **静态工作点 $I_{CQ}$ 与 $V_{CEQ}$**：\n在直流通路中，电容 $C_1,\\;C_2,\\;C_3$ 均视为开路。\n- 由基极-发射极回路得基极静态电流：\n  $$I_{BQ} = \\frac{V_{CC} - V_{BEQ}}{R_1} \\approx \\frac{V_{CC}}{R_1} \\quad (\\text{忽略 } V_{BEQ}\\text{ 时})$$\n- 集电极静态电流：\n  $$I_{CQ} = \\beta I_{BQ} = \\beta\\frac{V_{CC} - V_{BEQ}}{R_1} \\approx \\beta\\frac{V_{CC}}{R_1}$$\n- 由集电极-发射极回路（注意 $R_2$ 与 $R_3$ 在直流通路中串联）得：\n  $$V_{CEQ} = V_{CC} - I_{CQ}(R_2 + R_3) \\approx V_{CC} - \\beta\\frac{R_2 + R_3}{R_1}V_{CC}$$\n\n(2) **简化的 H 参数小信号等效电路**：\n在交流通路中，$C_1,\\;C_2,\\;C_3$ 和直流电源 $+V_{CC}$ 均对地短路。特别注意：**去耦电容 $C_3$ 将 $R_3$ 与 $R_2$ 的公共节点直接交流接地，因而 $R_3$ 被交流旁路短路，不出现在交流等效电路中**。\n- 输入回路：输入电压 $v_i$ 接在并联的 $R_1$ 与 $r_{be}$ 两端，流过 $r_{be}$ 的支路电流为 $i_b$；\n- 输出回路：受控电流源 $\\beta i_b$（方向由集电极向下指向地）与集电极电阻 $R_2$、负载电阻 $R_L$ 三者并联，输出电压 $v_o$ 取自 $R_L$ 两端（上正下负）。\n\n(3) **动态指标 $A_v,\\;R_i,\\;R_o$**：\n- 输入电压 $v_i = i_b r_{be}$，输出电压 $v_o = -\\beta i_b (R_2 \\parallel R_L) = -\\beta i_b\\frac{R_2 R_L}{R_2 + R_L}$，故电压增益为：\n  $$A_v = \\frac{v_o}{v_i} = -\\frac{\\beta(R_2 \\parallel R_L)}{r_{be}} = -\\frac{\\beta R_2 R_L}{r_{be}(R_2 + R_L)}$$\n- 输入电阻：\n  $$R_i = R_1 \\parallel r_{be} = \\frac{R_1 r_{be}}{R_1 + r_{be}}$$\n- 输出电阻（令 $v_i = 0 \\Rightarrow i_b = 0 \\Rightarrow \\beta i_b = 0$，从输出端不含 $R_L$ 看入）：\n  $$R_o = R_2$$",
       "key": "直流看 $R_2+R_3$ 串联，交流因 $C_3$ 旁路接地仅剩 $R_2$：$A_v=-\\frac{\\beta(R_2\\parallel R_L)}{r_{be}}$，$R_i=R_1\\parallel r_{be}$，$R_o=R_2$",
       "img": [
-        "./images/analog-electronics/ae_p07_10.png"
+        "./images/analog-electronics/ae_p07_10.webp"
       ],
       "walk": {
         "title": "含电源去耦支路（$R_3, C_3$）共射放大电路分析步骤",
@@ -1983,7 +1983,7 @@
       "ans": "两级理想运放均引入了深度负反馈，工作在线性区，均满足“虚短”与“虚断”：\n$$V_{n1} = V_{p1},\\; i_{n1} = i_{p1} = 0; \\qquad V_{n2} = V_{p2},\\; i_{n2} = i_{p2} = 0$$\n\n1. **第一级（$A_1$，反相求和电路）**：\n   $A_1$ 同相端经 $12.5\\text{k}\\Omega$ 接地，因 $i_{p1} = 0$，故 $V_{p1} = 0$，由虚短得 $V_{n1} = 0$。\n   对反相输入端 $n_1$ 列 KCL 方程：\n   $$\\frac{V_{i1} - 0}{20\\text{k}\\Omega} + \\frac{V_{i2} - 0}{50\\text{k}\\Omega} = \\frac{0 - V_{o1}}{100\\text{k}\\Omega}$$\n   代入 $V_{i1} = 0.5\\text{V}$、$V_{i2} = -2\\text{V}$：\n   $$V_{o1} = -100\\left(\\frac{0.5}{20} + \\frac{-2}{50}\\right) = -100(0.025 - 0.04) = 1.5\\text{V}$$\n\n2. **第二级（$A_2$，差分/减法运算电路）**：\n   $A_2$ 同相端经两只 $39\\text{k}\\Omega$ 电阻对 $V_{i3}$ 分压，因 $i_{p2} = 0$，有：\n   $$V_{p2} = \\frac{39\\text{k}\\Omega}{39\\text{k}\\Omega + 39\\text{k}\\Omega}V_{i3} = \\frac{1}{2}V_{i3} = \\frac{1}{2}\\times 1\\text{V} = 0.5\\text{V}$$\n   由虚短得 $V_{n2} = V_{p2} = 0.5\\text{V}$。对反相输入端 $n_2$ 列 KCL 方程：\n   $$\\frac{V_{o1} - V_{n2}}{30\\text{k}\\Omega} = \\frac{V_{n2} - V_o}{60\\text{k}\\Omega}$$\n   代入 $V_{o1} = 1.5\\text{V}$、$V_{n2} = 0.5\\text{V}$：\n   $$\\frac{1.5 - 0.5}{30} = \\frac{0.5 - V_o}{60} \\;\\Rightarrow\\; 0.5 - V_o = 2 \\;\\Rightarrow\\; V_o = -1.5\\text{V}$$",
       "key": "逐级利用虚短虚断：$A_1$ 反相求和得 $V_{o1}=1.5\\text{V}$，$A_2$ 同相分压得 $V_{p2}=0.5\\text{V}$，列 KCL 得 $V_o=-1.5\\text{V}$",
       "img": [
-        "./images/analog-electronics/ae_p07_11.png"
+        "./images/analog-electronics/ae_p07_11.webp"
       ],
       "walk": {
         "title": "多级理想运放级联电路求解步骤",
@@ -2052,7 +2052,7 @@
       "ans": "设理想运放 $A$ 输出电压（即 7805 公共端 2 脚电位）为 $V_{oA}$。三端稳压器 7805 保持输出端 3 脚与公共端 2 脚之间的压差恒定为 $V_{32}$，即：\n$$V_o - V_{oA} = V_{32} \\;\\Rightarrow\\; V_{oA} = V_o - V_{32}$$\n\n对理想运放 $A$ 应用“虚短”（$V_n = V_p$）与“虚断”（$i_n = i_p = 0$）：\n1. **求反相输入端电位 $V_n$**：\n   $R_3$ 与 $R_4$ 串联接在 3 脚（$V_o$）与 2 脚（$V_{oA}$）之间，两端总压差为 $V_{32}$。因 $i_n = 0$，由分压关系得：\n   $$V_n = V_{oA} + \\frac{R_4}{R_3 + R_4}V_{32} = (V_o - V_{32}) + \\frac{R_4}{R_3 + R_4}V_{32} = V_o - \\frac{R_3}{R_3 + R_4}V_{32}$$\n\n2. **求同相输入端电位 $V_p$**：\n   $R_1$ 与 $R_2$ 串联接在输出端 $V_o$ 与地之间，因 $i_p = 0$，由分压关系得：\n   $$V_p = \\frac{R_2}{R_1 + R_2}V_o$$\n\n3. **联立 $V_n = V_p$ 求解 $V_o$**：\n   $$V_o - \\frac{R_3}{R_3 + R_4}V_{32} = \\frac{R_2}{R_1 + R_2}V_o \\;\\Rightarrow\\; \\frac{R_1}{R_1 + R_2}V_o = \\frac{R_3}{R_3 + R_4}V_{32}$$\n   $$V_o = \\frac{R_3(R_1 + R_2)}{R_1(R_3 + R_4)}V_{32}$$\n   代入 $R_1 = 10\\text{k}\\Omega$、$R_2 = 40\\text{k}\\Omega$、$R_3 = 20\\text{k}\\Omega$、$R_4 = 30\\text{k}\\Omega$：\n   $$V_o = \\frac{20\\times(10 + 40)}{10\\times(20 + 30)}V_{32} = 2V_{32}$$\n   对于 7805 稳压芯片，$V_{32} = 5\\text{V}$，因此输出电压大小为：\n   $$V_o = 2 \\times 5\\text{V} = 10\\text{V}$$",
       "key": "$V_{oA}=V_o-V_{32}$ 结合运放虚短虚断：$V_o = \\frac{R_3(R_1+R_2)}{R_1(R_3+R_4)}V_{32} = 2V_{32} = 10\\text{V}$",
       "img": [
-        "./images/analog-electronics/ae_p07_12.png"
+        "./images/analog-electronics/ae_p07_12.webp"
       ],
       "walk": {
         "title": "7805 + 运放扩展输出电压电路求解步骤",
@@ -2474,7 +2474,7 @@
       "ans": "参考答案：\n\n1. **a 图：不能正常放大交流信号。**\n   - **错误分析**：图中为 NPN 型晶体管，但电源接成了 $-V_{CC}$，导致发射结反偏，三极管处于截止状态；同时集电极直接接电源（未接集电极电阻 $R_C$），集电极对交流短路，无法将集电极电流变化转换为输出电压信号。\n   - **改正方法**：将电源 $-V_{CC}$ 改为 $+V_{CC}$，并在集电极与 $+V_{CC}$ 之间串联接入合适的集电极电阻 $R_C$。\n\n2. **b 图：不能正常放大交流信号。**\n   - **错误分析**：基极偏置电阻 $R_B$ 的下端直接接地，基极无直流偏置电流（$I_{BQ}=0$），发射结零偏，三极管处于截止区，无法建立合适的静态工作点。\n   - **改正方法**：将电阻 $R_B$ 原接地的一端改接到直流正电源 $+V_{CC}$ 上（为基极提供正向偏置电流）。",
       "key": "放大电路正常工作的条件：直流电源极性与管型匹配、发射结正偏集电结反偏建立 Q 点、交流信号通道不被短路。",
       "img": [
-        "./images/analog-electronics/ae_p02_1.png"
+        "./images/analog-electronics/ae_p02_1.webp"
       ]
     },
     {
@@ -2493,7 +2493,7 @@
       "ans": "参考答案：\n\n1. **a 图：不能产生正弦振荡。**\n   - **理由**：图中选频网络为文氏桥（RC 串并联）网络，在其谐振频率 $f_0 = \\frac{1}{2\\pi RC}$ 处相移为 $\\varphi_F = 0^\\circ$；而基本放大电路是单级共射放大电路，集电极输出与基极输入反相（$\\varphi_A = 180^\\circ$）。通过 $C_F$ 接回基极构成的是**负反馈**（$\\varphi_A + \\varphi_F = 180^\\circ \\neq 2n\\pi$），不满足正弦波振荡的相位平衡条件，故不能振荡。\n\n2. **b 图：不能产生正弦振荡。**\n   - **理由**：图中运放同相端接地、信号反馈至反相端，基本放大电路为反相放大（$\\varphi_A = 180^\\circ$）。右侧 $L$ 与串联的 $C_1, C_2$ 并联构成 LC 回路，但 $C_2$ 下端直接接地、反馈信号取自 $C_1$ 与 $C_2$ 之间，这相当于电容分压，反馈电压与回路端电压**同相**（$\\varphi_F = 0^\\circ$），同样构成**负反馈**（不满足电容三点式“与发射极/公共端相连为同性质电抗，另一端反相反馈”的相位平衡条件），故不能产生正弦振荡。",
       "key": "判断正弦波振荡电路能否起振，首选瞬时极性法检查是否满足相位平衡条件 $\\varphi_A + \\varphi_F = 2n\\pi$（正反馈）。",
       "img": [
-        "./images/analog-electronics/ae_p02_2.png"
+        "./images/analog-electronics/ae_p02_2.webp"
       ]
     },
     {
@@ -2512,7 +2512,7 @@
       "ans": "参考答案：\n\n**（1）静态工作点计算：**\n由图知 $V_{CC} = 12\\text{ V}$，$R_{B1} = 25\\text{ k}\\Omega$，$R_{B2} = 5\\text{ k}\\Omega$，$R_C = 5\\text{ k}\\Omega$，$R_{E1} = 300\\ \\Omega = 0.3\\text{ k}\\Omega$，$R_{E2} = 1\\text{ k}\\Omega$。\n因 $(1+\\beta)(R_{E1}+R_{E2}) = 101 \\times 1.3\\text{ k}\\Omega = 131.3\\text{ k}\\Omega \\gg R_{B1}\\parallel R_{B2} = 4.17\\text{ k}\\Omega$，可用近似估算：\n$$U_{BQ} \\approx \\frac{R_{B2}}{R_{B1} + R_{B2}} V_{CC} = \\frac{5}{25 + 5} \\times 12 = 2\\text{ V}$$\n$$I_{EQ} = \\frac{U_{BQ} - U_{BE}}{R_{E1} + R_{E2}} = \\frac{2 - 0.7}{0.3 + 1} = 1\\text{ mA}$$\n$$I_{CQ} \\approx I_{EQ} = 1\\text{ mA}, \\quad I_{BQ} = \\frac{I_{CQ}}{\\beta} = \\frac{1\\text{ mA}}{100} = 0.01\\text{ mA} = 10\\ \\mu\\text{A}$$\n$$U_{CEQ} = V_{CC} - I_{CQ}(R_C + R_{E1} + R_{E2}) = 12 - 1 \\times (5 + 0.3 + 1) = 5.7\\text{ V}$$\n\n**（2）微变等效电路：**\n对交流信号，$C_1, C_2, C_3$ 均视为短路，$+V_{CC}$ 交流接地。$R_{E2}$ 被 $C_3$ 旁路，而 $R_{E1} = 300\\ \\Omega$ 未被旁路仍串联在发射极支路中。\n- 输入端：信号源 $\\dot{U}_S$ 串 $R_S$ 接输入电压 $\\dot{U}_i$；基极 b 与地之间并联 $R_{B1}$ 与 $R_{B2}$；\n- 三极管等效：b-e 间为 $r_{be}$，发射极 e 经 $R_{E1}$ 接地，c-e 间为受控电流源 $\\beta \\dot{I}_b$（方向由 c 指向 e）；\n- 输出端：集电极 c 与地之间并联 $R_C$ 与 $R_L$，两端电压为 $\\dot{U}_o$。\n\n**（3）动态参数计算：**\n计算晶体管输入电阻 $r_{be}$：\n$$r_{be} = r_{bb'} + (1+\\beta)\\frac{26\\text{ mV}}{I_{EQ}} = 100 + 101 \\times \\frac{26}{1} = 2726\\ \\Omega \\approx 2.73\\text{ k}\\Omega$$\n交流等效负载：\n$$R_L' = R_C \\parallel R_L = 5\\text{ k}\\Omega \\parallel 5\\text{ k}\\Omega = 2.5\\text{ k}\\Omega$$\n- **电压放大倍数**：\n$$A_u = \\frac{\\dot{U}_o}{\\dot{U}_i} = -\\frac{\\beta R_L'}{r_{be} + (1+\\beta)R_{E1}} = -\\frac{100 \\times 2.5}{2.726 + 101 \\times 0.3} = -\\frac{250}{33.026} \\approx -7.57$$\n（注：若按深度负反馈近似 $A_u \\approx -\\frac{R_L'}{R_{E1}} = -8.33$；原卷参考答案给出 $A_u = -8.2$，系忽略 $r_{be}$ 项中 $\\beta$ 因子所致，严谨计算应为 $-7.57$。）\n- **输入电阻**：\n$$R_i = R_{B1} \\parallel R_{B2} \\parallel [r_{be} + (1+\\beta)R_{E1}] = 4.167\\text{ k}\\Omega \\parallel 33.026\\text{ k}\\Omega \\approx 3.70\\text{ k}\\Omega$$\n- **输出电阻**：\n$$R_o = R_C = 5\\text{ k}\\Omega$$",
       "key": "带射极部分旁路电阻 $R_{E1}$ 的分压偏置共射电路：$R_{E1}$ 对交流引入电流串联负反馈，使 $R_i$ 增大、$|A_u|$ 减小。",
       "img": [
-        "./images/analog-electronics/ae_p02_3.png"
+        "./images/analog-electronics/ae_p02_3.webp"
       ]
     },
     {
@@ -2531,7 +2531,7 @@
       "ans": "参考答案：\n\n**（1）静态工作点计算：**\n由图知 $V_{CC} = 15\\text{ V}$，$V_{EE} = 15\\text{ V}$，$R_E = 27.5\\text{ k}\\Omega$，$R_C = 30\\text{ k}\\Omega$，$R_L = 15\\text{ k}\\Omega$，$R_1 = 100\\ \\Omega$。静态时两管对称且 $R_1$ 上压降忽略，发射极电位 $U_E = -U_{BE} = -0.7\\text{ V}$：\n$$I_{E1} = I_{E2} = \\frac{V_{EE} - U_{BE}}{2 R_E} = \\frac{15 - 0.7}{2 \\times 27.5\\text{ k}\\Omega} = \\frac{14.3}{55}\\text{ mA} = 0.26\\text{ mA}$$\n$$I_{C1} = I_{C2} \\approx I_{E1} = 0.26\\text{ mA}$$\n对于 $VT_1$ 集电极，负载电阻 $R_L = 15\\text{ k}\\Omega$ 直接耦合至地，由 KCL：\n$$\\frac{V_{CC} - U_{C1}}{R_C} = I_{C1} + \\frac{U_{C1}}{R_L} \\implies \\frac{15 - U_{C1}}{30} = 0.26 + \\frac{U_{C1}}{15}$$\n解得 $15 - U_{C1} = 7.8 + 2 U_{C1} \\implies U_{C1} = 2.4\\text{ V}$。\n对于 $VT_2$，其集电极直接接至 $+V_{CC}$，故：\n$$U_{C2} = +V_{CC} = 15\\text{ V}$$\n\n**（2）差模动态参数计算：**\n晶体管动态输入电阻：\n$$r_{be} = r_{bb'} + (1+\\beta)\\frac{26\\text{ mV}}{I_{EQ}} = 100 + 51 \\times \\frac{26}{0.26} = 5200\\ \\Omega = 5.2\\text{ k}\\Omega$$\n交流等效负载：\n$$R_L' = R_C \\parallel R_L = 30\\text{ k}\\Omega \\parallel 15\\text{ k}\\Omega = 10\\text{ k}\\Omega$$\n电路为单端输入（$VT_1$ 基极输入）、单端输出（$VT_1$ 集电极输出）：\n- **差模电压放大倍数**：\n$$A_d = -\\frac{1}{2} \\cdot \\frac{\\beta R_L'}{R_1 + r_{be}} = -\\frac{1}{2} \\times \\frac{50 \\times 10}{0.1 + 5.2} = -\\frac{250}{5.3} \\approx -47.2$$\n- **差模输入电阻**：\n$$R_{id} = 2(R_1 + r_{be}) = 2 \\times (0.1 + 5.2) = 10.6\\text{ k}\\Omega$$\n- **差模输出电阻**（不含外接负载 $R_L$）：\n$$R_{od} = R_C = 30\\text{ k}\\Omega$$",
       "key": "单端输出差动放大电路的差模增益为双端输出的一半；直耦负载 $R_L$ 会参与静态集电极节点分流。",
       "img": [
-        "./images/analog-electronics/ae_p02_4.png"
+        "./images/analog-electronics/ae_p02_4.webp"
       ]
     },
     {
@@ -2550,7 +2550,7 @@
       "ans": "参考答案：\n\n**（1）级间反馈通路及交直流性质：**\n电路引入了 $R_{F1}$ 和 $R_{F2}$ 两条级间反馈通路：\n- **$R_{F1}$**：连接在 $VT_2$ 的集电极与 $VT_1$ 的发射极之间，通路中既无隔直电容也无交流旁路电容，因此 **$R_{F1}$ 是交、直流兼有的级间反馈**；\n- **$R_{F2}$**：连接在 $VT_2$ 的发射极与 $VT_1$ 的基极之间，由于 $VT_2$ 的发射极接有大容量交流旁路电容 $C_3$（对交流信号相当于短路接地），交流信号无法经 $R_{F2}$ 反馈回输入级，因此 **$R_{F2}$ 是纯直流级间反馈**（用于稳定静态工作点）。\n\n**（2）交流反馈的极性和类型（针对 $R_{F1}$）：**\n- **极性（瞬时极性法）**：设输入端 $u_{b1}(+) \\to u_{c1}(-) \\to u_{b2}(-) \\to u_{c2}(+) \\to$ 经 $R_{F1}$ 反馈至 $VT_1$ 发射极使 $u_{e1}(+)$，从而净输入电压 $u_{be1} = u_{b1} - u_{e1}$ 减小，故为**负反馈**。\n- **输出取样方式**：反馈信号直接取自输出端 $VT_2$ 的集电极（与输出电压 $u_o$ 同节点），令输出端交流短路时反馈消失，故为**电压反馈**。\n- **输入比较方式**：输入信号加在 $VT_1$ 基极，反馈信号加在 $VT_1$ 发射极，两者不在同一节点而以电压形式串联相减，故为**串联反馈**。\n综上，交流反馈为**电压串联负反馈**。\n\n**（3）深度负反馈下的电压放大倍数估算：**\n反馈系数：\n$$F_{uu} = \\frac{U_f}{U_o} = \\frac{R_{E1}}{R_{E1} + R_{F1}}$$\n在深度负反馈条件下：\n$$A_{uf} \\approx \\frac{1}{F_{uu}} = 1 + \\frac{R_{F1}}{R_{E1}}$$",
       "key": "旁路电容 $C_3$ 阻断 $R_{F2}$ 的交流通路使其仅起直流负反馈作用；$R_{F1}$ 构成交流电压串联负反馈，$A_{uf} \\approx 1 + R_{F1}/R_{E1}$。",
       "img": [
-        "./images/analog-electronics/ae_p02_5.png"
+        "./images/analog-electronics/ae_p02_5.webp"
       ]
     },
     {
@@ -2569,7 +2569,7 @@
       "ans": "参考答案：\n\n**（1）各级电路功能：**\n- $A_1$：**同相比例运算电路**；\n- $A_2$：**反相求和（加法）运算电路**；\n- $A_3$：**差动（减法）运算电路**；\n- $A_4$：**反相积分运算电路**。\n\n**（2）各级输出运算关系（设各运放理想，电容初始电压为零）：**\n1. **第一级 $A_1$（同相比例）**：\n$$u_{o1} = \\left(1 + \\frac{100\\text{ k}\\Omega}{50\\text{ k}\\Omega}\\right) u_{i1} = 3 u_{i1}$$\n\n2. **第一级 $A_2$（反相求和）**：\n按图中所标电阻值（$u_{i2}$ 支路 $50\\text{ k}\\Omega$，$u_{i3}$ 支路 $100\\text{ k}\\Omega$，反馈电阻 $200\\text{ k}\\Omega$）：\n$$u_{o2} = -\\left(\\frac{200\\text{ k}\\Omega}{50\\text{ k}\\Omega} u_{i2} + \\frac{200\\text{ k}\\Omega}{100\\text{ k}\\Omega} u_{i3}\\right) = -(4 u_{i2} + 2 u_{i3})$$\n（注：原卷参考答案写为 $u_{o2} = -(u_{i2} + 2u_{i3})$，对应 $u_{i2}$ 支路为 $200\\text{ k}\\Omega$，此时平衡电阻 $200\\parallel 100\\parallel 200 = 50\\text{ k}\\Omega$ 恰好与图中同相端 $50\\text{ k}\\Omega$ 一致，疑似原卷图面将 $200\\text{ k}\\Omega$ 误标为 $50\\text{ k}\\Omega$。）\n\n3. **第二级 $A_3$（差动减法）**：\n反相端支路 $50\\text{ k}\\Omega$、反馈电阻 $100\\text{ k}\\Omega$，同相端分压电阻 $50\\text{ k}\\Omega$ 与 $100\\text{ k}\\Omega$ 对称匹配：\n$$u_{o3} = \\frac{100\\text{ k}\\Omega}{50\\text{ k}\\Omega}(u_{o2} - u_{o1}) = 2(u_{o2} - u_{o1})$$\n代入 $u_{o1}, u_{o2}$（按图面标注）：\n$$u_{o3} = -6 u_{i1} - 8 u_{i2} - 4 u_{i3}$$\n（若按原卷参考答案 $u_{o2}=-(u_{i2}+2u_{i3})$，则 $u_{o3} = -6 u_{i1} - 2 u_{i2} - 4 u_{i3}$。）\n\n4. **第三级 $A_4$（反相积分）**：\n时间常数 $RC = 100\\text{ k}\\Omega \\times 100\\ \\mu\\text{F} = 10\\text{ s}$：\n$$u_{o4}(t) = -\\frac{1}{RC} \\int_0^t u_{o3}(t)\\,\\mathrm{d}t = -0.1 \\int_0^t u_{o3}(t)\\,\\mathrm{d}t$$\n代入图面标注下的 $u_{o3}$：\n$$u_{o4}(t) = \\int_0^t (0.6 u_{i1} + 0.8 u_{i2} + 0.4 u_{i3})\\,\\mathrm{d}t$$\n（若按原卷参考答案的 $u_{o2}$，则 $u_{o4}(t) = \\int_0^t (0.6 u_{i1} + 0.2 u_{i2} + 0.4 u_{i3})\\,\\mathrm{d}t$。）",
       "key": "多级运放级联可利用“虚短、虚断”逐级列写输出表达式，再依次代入合成总运算关系。",
       "img": [
-        "./images/analog-electronics/ae_p02_6.png"
+        "./images/analog-electronics/ae_p02_6.webp"
       ]
     },
     {
@@ -2799,7 +2799,7 @@
         ]
       },
       "img": [
-        "./images/analog-electronics/ae_p03_1.png"
+        "./images/analog-electronics/ae_p03_1.webp"
       ]
     },
     {
@@ -2895,7 +2895,7 @@
         ]
       },
       "img": [
-        "./images/analog-electronics/ae_p03_2.png"
+        "./images/analog-electronics/ae_p03_2.webp"
       ]
     },
     {
@@ -2914,7 +2914,7 @@
       "ans": "参考答案：\n\n**（1）静态工作点 $I_{CQ}, U_{CEQ}$：**\n先求基极分压电路的戴维南等效参数：\n$$V_{BB} = \\frac{R_{B2}}{R_{B1} + R_{B2}} V_{CC} = \\frac{15}{45 + 15} \\times 12 = 3\\text{ V}$$\n$$R_B = R_{B1} \\parallel R_{B2} = \\frac{45 \\times 15}{45 + 15} = 11.25\\text{ k}\\Omega$$\n由于 $(1+\\beta)R_E = 51\\text{ k}\\Omega$ 未满足 $\\ge 10 R_B$，用精确戴维南法求解：\n$$I_{BQ} = \\frac{V_{BB} - U_{BE}}{R_B + (1+\\beta)R_E} = \\frac{3 - 0.7}{11.25 + 51} = \\frac{2.3}{62.25}\\text{ mA} \\approx 36.95\\ \\mu\\text{A}$$\n$$I_{CQ} = \\beta I_{BQ} \\approx 1.85\\text{ mA}, \\quad I_{EQ} = (1+\\beta)I_{BQ} \\approx 1.88\\text{ mA}$$\n$$U_{CEQ} = V_{CC} - I_{CQ} R_C - I_{EQ} R_E = 12 - 1.847 \\times 2.4 - 1.884 \\times 1 \\approx 5.68\\text{ V}$$\n（注：若按粗略近似 $U_{BQ} \\approx 3\\text{ V}$，则 $I_{CQ} \\approx 2.3\\text{ mA}$，$U_{CEQ} \\approx 4.18\\text{ V}$。）\n\n**（2）中频动态参数 $A_{um}, R_o, R_i$：**\n晶体管动态输入电阻：\n$$r_{be} = r_{bb'} + (1+\\beta)\\frac{26\\text{ mV}}{I_{EQ}} = 300 + 51 \\times \\frac{26}{1.884} \\approx 1004\\ \\Omega \\approx 1.00\\text{ k}\\Omega$$\n交流等效负载：$R_L' = R_C \\parallel R_L = 2.4\\text{ k}\\Omega \\parallel 2.4\\text{ k}\\Omega = 1.2\\text{ k}\\Omega$。\n- **中频电压放大倍数**：\n$$A_{um} = -\\frac{\\beta R_L'}{r_{be}} = -\\frac{50 \\times 1.2}{1.004} \\approx -59.8$$\n- **输出电阻**：\n$$R_o = R_C = 2.4\\text{ k}\\Omega$$\n- **输入电阻**：\n$$R_i = R_B \\parallel r_{be} = 11.25\\text{ k}\\Omega \\parallel 1.004\\text{ k}\\Omega \\approx 0.921\\text{ k}\\Omega$$\n（若用近似 Q 点 $I_{CQ} \\approx 2.3\\text{ mA}$，对应 $r_{be} \\approx 877\\ \\Omega$，$A_{um} \\approx -68.5$，$R_i \\approx 0.813\\text{ k}\\Omega$，$R_o = 2.4\\text{ k}\\Omega$。）\n\n**（3）上限截止频率 $f_H$ 和下限截止频率 $f_L$：**\n- **上限截止频率 $f_H$**：因晶体管结电容忽略，高频仅由负载电容 $C_L$ 与并联电阻 $R_L' = R_C \\parallel R_L = 1.2\\text{ k}\\Omega$ 决定：\n$$f_H = \\frac{1}{2\\pi R_L' C_L} = \\frac{1}{2\\pi \\times 1.2\\times 10^3 \\times 1600\\times 10^{-12}} \\approx 82.9\\text{ kHz}$$\n- **下限截止频率 $f_L$**：分别估算 $C_1, C_2, C_E$ 所在回路的时间常数（信号源内阻 $R_s = 0$）：\n  - $C_1$ 回路：$f_{L1} = \\frac{1}{2\\pi C_1 R_i} = \\frac{1}{2\\pi \\times 10\\times 10^{-6} \\times 921} \\approx 17.3\\text{ Hz}$；\n  - $C_2$ 回路：$f_{L2} = \\frac{1}{2\\pi C_2 (R_C + R_L)} = \\frac{1}{2\\pi \\times 10\\times 10^{-6} \\times 4800} \\approx 3.32\\text{ Hz}$；\n  - $C_E$ 回路：从 $C_E$ 两端看进去的等效电阻 $R_{e}' = R_E \\parallel \\frac{r_{be} + (R_B \\parallel R_s)}{1+\\beta} = 1000 \\parallel \\frac{1004}{51} \\approx 19.3\\ \\Omega$，故\n    $$f_{LE} = \\frac{1}{2\\pi C_E R_e'} = \\frac{1}{2\\pi \\times 50\\times 10^{-6} \\times 19.3} \\approx 164.9\\text{ Hz}$$\n  - 因 $f_{LE}$ 远大于 $f_{L1}$ 与 $f_{L2}$（为主极点），故下限截止频率：\n    $$f_L \\approx \\sqrt{f_{L1}^2 + f_{L2}^2 + f_{LE}^2} \\approx 166\\text{ Hz}$$\n    （按简单主极点估算 $f_L \\approx f_{LE} \\approx 165\\text{ Hz}$；按近似 Q 点算得 $f_L \\approx 189\\text{ Hz}$。）\n\n**（4）动态范围 $U_{opp}$ 及最大输入电压幅值 $U_{im}$：**\n- 输出正向最大不失真幅值（受截止限制）：\n  $$U_{om+} = I_{CQ} R_L' = 1.847\\text{ mA} \\times 1.2\\text{ k}\\Omega \\approx 2.22\\text{ V}$$\n- 输出负向最大不失真幅值（受饱和限制）：\n  $$U_{om-} = U_{CEQ} - U_{CES} = 5.68 - 0.5 = 5.18\\text{ V}$$\n- 最大不失真输出幅值 $U_{om} = \\min(U_{om+}, U_{om-}) = 2.22\\text{ V}$，故**动态范围（峰-峰值）**：\n  $$U_{opp} = 2 U_{om} \\approx 4.43\\text{ V}$$\n- 对应的**输入电压最大值（幅值）**：\n  $$U_{im} = \\frac{U_{om}}{|A_{um}|} = \\frac{2.217}{59.78} \\approx 37.1\\text{ mV}$$\n  （若按近似 Q 点，则 $U_{om} = 2.76\\text{ V}$，$U_{opp} = 5.52\\text{ V}$，$U_{im} \\approx 40.3\\text{ mV}$。）\n\n**（5）首先出现的失真类型：**\n因为 $I_{CQ} R_L' < U_{CEQ} - U_{CES}$，Q 点偏靠近截止区，所以当输入电压幅值超过 $U_{im}$ 时，将**首先出现截止失真**（输出波形正半周顶部被削平）。",
       "key": "共射放大电路综合分析：戴维南精确求 Q 点、高频由 $R_L'C_L$ 决定、低频常由射极旁路电容 $C_E$ 主导、动态范围取 $\\min(I_{CQ}R_L', U_{CEQ}-U_{CES})$。",
       "img": [
-        "./images/analog-electronics/ae_p03_3.png"
+        "./images/analog-electronics/ae_p03_3.webp"
       ]
     },
     {
@@ -2933,7 +2933,7 @@
       "ans": "参考答案：\n\n**（1）静态工作点 $I_{CQ}$ 和 $U_{CEQ}$：**\n$R_w$ 滑至中点，两侧各为 $\\frac{R_w}{2} = 100\\ \\Omega$，电路完全对称。取 $U_{BE} = 0.7\\text{ V}$，由直流通路列发射极回路方程：\n$$V_{EE} = I_{BQ} R_B + U_{BE} + I_{EQ}\\frac{R_w}{2} + 2 I_{EQ} R_E$$\n$$I_{EQ} = \\frac{V_{EE} - U_{BE}}{\\frac{R_B}{1+\\beta} + \\frac{R_w}{2} + 2 R_E} = \\frac{15 - 0.7}{\\frac{1000}{101} + 100 + 10000} = \\frac{14.3}{10109.9}\\text{ A} \\approx 1.414\\text{ mA}$$\n$$I_{CQ} = \\frac{\\beta}{1+\\beta} I_{EQ} \\approx 1.40\\text{ mA}, \\quad I_{BQ} = \\frac{I_{EQ}}{1+\\beta} \\approx 14.0\\ \\mu\\text{A}$$\n集电极与发射极静态对地电位：\n$$U_{CQ} = V_{CC} - I_{CQ} R_C = 15 - 1.40 \\times 6 = 6.60\\text{ V}$$\n$$U_{EQ} = -I_{BQ} R_B - U_{BE} = -0.014 - 0.7 = -0.714\\text{ V}$$\n$$U_{CEQ} = U_{CQ} - U_{EQ} = 6.60 - (-0.714) \\approx 7.31\\text{ V}$$\n（若忽略 $R_B$ 与 $R_w/2$ 的静态压降，得 $I_{CQ} \\approx I_{EQ} = \\frac{15-0.7}{2\\times 5} = 1.43\\text{ mA}$，$U_{CEQ} \\approx 7.12\\text{ V}$。）\n\n**（2）差模放大倍数 $A_{ud}$ 和共模放大倍数 $A_{uc}$：**\n晶体管动态输入电阻：\n$$r_{be} = r_{bb'} + (1+\\beta)\\frac{26\\text{ mV}}{I_{EQ}} = 300 + 101 \\times \\frac{26}{1.414} \\approx 2157\\ \\Omega \\approx 2.16\\text{ k}\\Omega$$\n电路为双端输入、单端输出（输出取自 $T_2$ 集电极，且空载）：\n- **差模电压放大倍数**：设 $u_{id} = u_{i1} - u_{i2} > 0$，则 $u_{b2} = -\\frac{1}{2}u_{id}$ 下降，引起 $i_{c2}$ 减小、$u_{c2}$ 上升，故 $u_o$ 与 $u_{id}$ **同相**（取正号）：\n$$A_{ud} = +\\frac{1}{2} \\cdot \\frac{\\beta R_C}{R_B + r_{be} + (1+\\beta)\\frac{R_w}{2}} = \\frac{1}{2} \\times \\frac{100 \\times 6}{1 + 2.157 + 101 \\times 0.1} = \\frac{300}{13.257} \\approx 22.63$$\n- **共模电压放大倍数**：对共模信号 $u_{ic}$，两管同步变化，公共电阻 $R_E$ 在半边等效电路中折算为 $2R_E$，输出与 $u_{ic}$ **反相**：\n$$A_{uc} = -\\frac{\\beta R_C}{R_B + r_{be} + (1+\\beta)\\left(\\frac{R_w}{2} + 2 R_E\\right)} = -\\frac{100 \\times 6}{1 + 2.157 + 101 \\times (0.1 + 10)} = -\\frac{600}{1023.3} \\approx -0.586$$\n\n**（3）输入电阻 $R_{id}, R_{ic}$ 和输出电阻 $R_o$：**\n- **差模输入电阻**：\n$$R_{id} = 2\\left[R_B + r_{be} + (1+\\beta)\\frac{R_w}{2}\\right] = 2 \\times 13.257 \\approx 26.5\\text{ k}\\Omega$$\n- **共模输入电阻**：\n  - 按单边半电路定义：$R_{ic} = R_B + r_{be} + (1+\\beta)\\left(\\frac{R_w}{2} + 2 R_E\\right) \\approx 1023\\text{ k}\\Omega \\approx 1.02\\text{ M}\\Omega$；\n  - 若按两输入端对共模信号源并联总电阻定义：$R_{ic}' = \\frac{1}{2} R_{ic} \\approx 512\\text{ k}\\Omega$。\n- **输出电阻**（单端自 $T_2$ 集电极输出）：\n$$R_o = R_C = 6\\text{ k}\\Omega$$\n\n**（4）输出电压 $u_o$ 的表达式：**\n由于输出端经电容 $C$ 耦合，仅含交流分量，由 $u_{id} = u_{i1} - u_{i2}$、$u_{ic} = \\frac{u_{i1} + u_{i2}}{2}$ 得：\n$$u_o = A_{ud} u_{id} + A_{uc} u_{ic} = 22.63(u_{i1} - u_{i2}) - 0.586 \\cdot \\frac{u_{i1} + u_{i2}}{2} \\approx 22.34 u_{i1} - 22.92 u_{i2}$$",
       "key": "带调零电阻 $R_w$ 的长尾差动放大器：单端自 $T_2$ 集电极输出时 $A_{ud} > 0$、$A_{uc} < 0$，发射极折算电阻分别为 $R_w/2$（差模）与 $R_w/2 + 2R_E$（共模）。",
       "img": [
-        "./images/analog-electronics/ae_p03_4.png"
+        "./images/analog-electronics/ae_p03_4.webp"
       ]
     },
     {
@@ -2952,7 +2952,7 @@
       "ans": "参考答案：\n\n**（1）稳幅时的 $R_t$ 与 $I_t$：**\n图中 $A_1$ 构成**文氏桥（RC 串并联）正弦波振荡电路**，$A_2$ 为电压跟随器（起缓冲隔离作用，$u_o = u_{o1}$）。\n在谐振频率 $f_0$ 处，RC 串并联正反馈网络的反馈系数为 $\\dot{F} = \\frac{1}{3}$。为维持稳定的等幅正弦振荡，同相放大级 $A_1$ 的闭环电压放大倍数必须满足：\n$$A_u = 1 + \\frac{R_t}{R_1} = 3 \\implies R_t = 2 R_1 = 2 \\times 1\\text{ k}\\Omega = 2\\text{ k}\\Omega$$\n查【图1】(b) 所示负温度系数热敏电阻 $R_t(I_t)$ 特性曲线（当振幅增大时 $I_t$ 增大、$R_t$ 减小、$A_u$ 降低，具备自动稳幅能力），曲线恰好经过格点 $(I_t = 1\\text{ mA},\\ R_t = 2\\text{ k}\\Omega)$。\n因此，当 **$I_t = 1\\text{ mA}$（有效值）** 时电路出现稳定正弦波振荡，此时 **$R_t = 2\\text{ k}\\Omega$**。\n\n**（2）振荡频率 $f_0$：**\n由图知 $R = 16\\text{ k}\\Omega$，$C = 0.01\\ \\mu\\text{F}$：\n$$f_0 = \\frac{1}{2\\pi RC} = \\frac{1}{2\\pi \\times 16\\times 10^3 \\times 0.01\\times 10^{-6}} \\approx 994.7\\text{ Hz} \\approx 1\\text{ kHz}$$\n\n**（3）输出电压峰—峰值 $U_{op-p}$：**\n因运放 $A_1$ 理想（$i_- = 0$），电流 $I_t$ 全部串联流过 $R_t$ 和 $R_1$，故 $A_1$ 输出电压（也即电压跟随器 $A_2$ 输出电压 $u_o$）的有效值为：\n$$U_o = U_{o1} = I_t (R_t + R_1) = 1\\text{ mA} \\times (2\\text{ k}\\Omega + 1\\text{ k}\\Omega) = 3\\text{ V}$$\n正弦波输出电压的峰—峰值为：\n$$U_{op-p} = 2\\sqrt{2}\\, U_o = 6\\sqrt{2} \\approx 8.49\\text{ V}$$",
       "key": "文氏桥振荡器稳幅条件为 $1 + R_t/R_1 = 3$，振荡频率 $f_0 = 1/(2\\pi RC)$，有效值输出 $U_o = I_t(R_t + R_1)$。",
       "img": [
-        "./images/analog-electronics/ae_p03_5.png"
+        "./images/analog-electronics/ae_p03_5.webp"
       ]
     },
     {
@@ -2971,7 +2971,7 @@
       "ans": "参考答案：\n\n**（1）输出电压 $U_O$ 的变化范围：**\n由【图1】可知，电路为集成运放构成的串联型线性稳压电路（深度电压串联负反馈）。由虚短、虚断得 $U_- = U_+ = U_Z = 6\\text{ V}$，而取样电压 $U_- = \\frac{R_1'' + R_2}{R_1 + R_2} U_O$，故：\n$$U_O = \\frac{R_1 + R_2}{R_1'' + R_2} U_Z$$\n- 当电位器滑动端移至最上端时（$R_1' = 0,\\ R_1'' = R_1 = 2\\text{ k}\\Omega$），输出电压最小：\n  $$U_{O\\min} = \\frac{R_1 + R_2}{R_1 + R_2} U_Z = U_Z = 6\\text{ V}$$\n- 当电位器滑动端移至最下端时（$R_1' = R_1 = 2\\text{ k}\\Omega,\\ R_1'' = 0$），输出电压最大：\n  $$U_{O\\max} = \\frac{R_1 + R_2}{R_2} U_Z = \\frac{2 + 2}{2} \\times 6 = 12\\text{ V}$$\n此时 $U_{CE} = U_I - U_{O\\max} = 15 - 12 = 3\\text{ V}$，调整管 $T$ 正常工作在放大区。因此 $U_O$ 的变化范围为 **$6\\text{ V} \\sim 12\\text{ V}$**。\n\n**（2）当 $U_O = 10\\text{ V}$、$R_L = 100\\ \\Omega$ 时调整管功耗 $P_T$ 与运放输出电流 $I_{OA}$：**\n先求调整管发射极各支路电流：\n- 负载电流：$I_O = \\frac{U_O}{R_L} = \\frac{10\\text{ V}}{100\\ \\Omega} = 100\\text{ mA}$；\n- 基准稳压支路电流：$I_{R3} = \\frac{U_O - U_Z}{R_3} = \\frac{10 - 6}{2\\text{ k}\\Omega} = 2\\text{ mA}$；\n- 取样分压支路电流：$I_{12} = \\frac{U_O}{R_1 + R_2} = \\frac{10}{2 + 2} = 2.5\\text{ mA}$。\n\n因此调整管发射极总电流：\n$$I_E = I_O + I_{R3} + I_{12} = 100 + 2 + 2.5 = 104.5\\text{ mA}$$\n- **运算放大器 $A$ 的输出电流**（即调整管基极电流 $I_B$）：\n$$I_{OA} = I_B = \\frac{I_E}{1 + \\beta} = \\frac{104.5\\text{ mA}}{51} \\approx 2.05\\text{ mA}$$\n- **调整管 $T$ 的集电极电流与功耗**：\n$$I_C = \\frac{\\beta}{1+\\beta} I_E = \\frac{50}{51} \\times 104.5 \\approx 102.45\\text{ mA}$$\n$$P_T = (U_I - U_O) I_C = (15 - 10) \\times 0.10245 \\approx 0.512\\text{ W}$$\n（注：若近似取 $I_C \\approx I_E = 104.5\\text{ mA}$，得 $P_T \\approx 0.523\\text{ W}$；若忽略 $I_{R3}$ 和 $I_{12}$ 而近似取 $I_E \\approx I_O = 100\\text{ mA}$，则 $P_T \\approx 0.50\\text{ W}$、$I_B \\approx 2.0\\text{ mA}$。）",
       "key": "串联型稳压电源输出 $U_O = \\frac{R_1+R_2}{R_1''+R_2} U_Z$，调整管功耗 $P_T = (U_I - U_O)I_C$，运放输出电流即调整管基极电流 $I_B$。",
       "img": [
-        "./images/analog-electronics/ae_p03_6.png"
+        "./images/analog-electronics/ae_p03_6.webp"
       ]
     },
     {
@@ -2990,7 +2990,7 @@
       "ans": "参考答案：\n\n**（1）$R_2$ 引入的反馈类型：**\n互补输出级 $T_1, T_2$ 为共集（射极跟随器）组态，输入输出同相；前级运放 $A$ 为反相输入，整体为反相放大。$R_2$ 将输出电压 $u_o$ 直接反馈至运放反相输入端，与输入电流并联相加，故 $R_2$ 引入的是**电压并联负反馈**。\n\n**（2）闭环电压放大倍数 $A_{uf}$：**\n在深度电压并联负反馈下，由理想运放虚短、虚断（平衡电阻 $R = 9\\text{ k}\\Omega \\approx R_1 \\parallel R_2$）：\n$$A_{uf} = \\frac{U_o}{U_i} = -\\frac{R_2}{R_1} = -\\frac{100\\text{ k}\\Omega}{10\\text{ k}\\Omega} = -10$$\n\n**（3）功率与效率计算：**\n已知 $u_i = \\sqrt{2}\\sin\\omega t\\text{ V}$，则输入有效值 $U_i = 1\\text{ V}$，幅值 $U_{im} = \\sqrt{2}\\text{ V}$。\n输出电压：\n$$u_o = A_{uf} u_i = -10\\sqrt{2}\\sin\\omega t\\text{ V}$$\n其幅值 $U_{om} = 10\\sqrt{2} \\approx 14.14\\text{ V} < V_{CC} = 15\\text{ V}$（忽略管压降时不失真），有效值 $U_o = 10\\text{ V}$，负载 $R_L = 8\\ \\Omega$。\n- **输出功率 $P_o$**：\n$$P_o = \\frac{U_o^2}{R_L} = \\frac{U_{om}^2}{2 R_L} = \\frac{10^2}{8} = 12.5\\text{ W}$$\n- **电源消耗功率 $P_E$**（乙类 OCL 互补输出级）：\n$$P_E = \\frac{2 V_{CC} U_{om}}{\\pi R_L} = \\frac{2 \\times 15 \\times 10\\sqrt{2}}{\\pi \\times 8} = \\frac{75\\sqrt{2}}{2\\pi} \\approx 16.88\\text{ W}$$\n- **能量转换效率 $\\eta$**：\n$$\\eta = \\frac{P_o}{P_E} = \\frac{\\pi}{4} \\cdot \\frac{U_{om}}{V_{CC}} = \\frac{12.5}{16.88} \\approx 74.05\\%$$",
       "key": "运放驱动乙类 OCL 功放：大环路电压并联负反馈决定 $A_{uf}=-R_2/R_1$，OCL 效率 $\\eta = \\frac{\\pi}{4}\\frac{U_{om}}{V_{CC}}$。",
       "img": [
-        "./images/analog-electronics/ae_p03_7.png"
+        "./images/analog-electronics/ae_p03_7.webp"
       ]
     },
     {
@@ -3009,7 +3009,7 @@
       "ans": "参考答案：\n\n**（1）电路翻转电平（门限电压）计算：**\n电路为**同相输入滞回比较器**（正反馈经 $R_2$ 接至同相端）。因理想运放 $i_- = i_+ = 0$，有：\n$$u_- = U_R = 1\\text{ V}$$\n由叠加定理，同相端电位为：\n$$u_+ = \\frac{R_2}{R_1 + R_2} u_i + \\frac{R_1}{R_1 + R_2} u_o = \\frac{1}{2} u_i + \\frac{1}{2} u_o$$\n令 $u_+ = u_-$ 得翻转条件：$\\frac{1}{2} u_i + \\frac{1}{2} u_o = 1\\text{ V} \\implies u_i = 2 - u_o$。\n- 当 $u_o = -U_Z = -3\\text{ V}$ 时，上升翻转电平（上门限电压）：\n  $$U_{T+} = 2 - (-3) = +5\\text{ V}$$\n- 当 $u_o = +U_Z = +3\\text{ V}$ 时，下降翻转电平（下门限电压）：\n  $$U_{T-} = 2 - 3 = -1\\text{ V}$$\n回差电压 $\\Delta U_T = U_{T+} - U_{T-} = 6\\text{ V}$。\n\n**（2）电压传输特性曲线（$u_o$-$u_i$ 曲线）：**\n- 纵轴输出电平被双向稳压管限幅在 $+3\\text{ V}$ 与 $-3\\text{ V}$；\n- 因属同相输入滞回比较器，滞回环呈**逆时针方向**：\n  - 当 $u_i$ 由负向正增大，在 $u_i < +5\\text{ V}$ 时保持 $u_o = -3\\text{ V}$；当 $u_i$ 过 $+5\\text{ V}$ 时，$u_o$ 向上跳变为 $+3\\text{ V}$ 并保持；\n  - 当 $u_i$ 由正向负减小，在 $u_i > -1\\text{ V}$ 时保持 $u_o = +3\\text{ V}$；当 $u_i$ 降至 $-1\\text{ V}$ 以下时，$u_o$ 向下跳变为 $-3\\text{ V}$ 并保持。\n\n**（3）对应【图1】(b) 三角波输入的输出波形 $u_o(t)$：**\n由图 (b) 可知，$u_i(t)$ 是周期 $T = 10\\text{ ms}$、幅值 $\\pm 10\\text{ V}$ 的对称三角波，斜率大小为 $|k| = \\frac{10\\text{ V}}{2.5\\text{ ms}} = 4\\text{ V/ms}$。\n- $0 \\sim 2.5\\text{ ms}$（上升沿 $u_i = 4t$）：过 $+5\\text{ V}$ 的时刻 $t_1 = \\frac{5}{4} = 1.25\\text{ ms}$，$u_o$ 由 $-3\\text{ V}$ 跳变至 $+3\\text{ V}$；\n- $2.5 \\sim 7.5\\text{ ms}$（下降沿 $u_i = 20 - 4t$）：过 $-1\\text{ V}$ 的时刻 $t_2 = \\frac{21}{4} = 5.25\\text{ ms}$，$u_o$ 由 $+3\\text{ V}$ 跳变至 $-3\\text{ V}$；\n- 下一周期同理：在 $t_3 = 11.25\\text{ ms}$ 跳变至 $+3\\text{ V}$，在 $t_4 = 15.25\\text{ ms}$ 跳变至 $-3\\text{ V}$。\n\n因此，稳态下 $u_o(t)$ 为周期 $T = 10\\text{ ms}$、幅值 $\\pm 3\\text{ V}$ 的矩形波：\n- 高电平 $+3\\text{ V}$ 区间：$[1.25,\\ 5.25]\\text{ ms}$、$[11.25,\\ 15.25]\\text{ ms}$（脉宽 $4\\text{ ms}$，占空比 $40\\%$）；\n- 低电平 $-3\\text{ V}$ 区间：$[0,\\ 1.25]\\text{ ms}$、$[5.25,\\ 11.25]\\text{ ms}$、$[15.25,\\ 20]\\text{ ms}$（每周期低电平宽 $6\\text{ ms}$）。",
       "key": "同相滞回比较器传输特性呈逆时针方向，由 $u_+ = u_-$ 求出上下门限 $U_{T+}=+5\\text{ V}, U_{T-}=-1\\text{ V}$ 后按三角波斜率定位各跳变时刻。",
       "img": [
-        "./images/analog-electronics/ae_p03_8.png"
+        "./images/analog-electronics/ae_p03_8.webp"
       ]
     }
   ],
