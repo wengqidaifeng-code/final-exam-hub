@@ -235,11 +235,12 @@ test('P0 #5: Auto-review only pulls due wrong items (not un-due freshly correcte
 });
 
 /* ==================== 5. Probability Motifs & Variants (P0 #6) ==================== */
-test('P0 #6: Probability motifs accurately separate 6 official papers (5 years) from EX5 & match real func-dist variant', () => {
+test('P0 #6: Probability motifs accurately separate 6 official papers (5 years) from EX5 & HW1-HW4 & match real func-dist variant', () => {
   const analysis = analyzeProbabilityMotifs(probData.questions);
   assert.equal(analysis.officialPapers.length, 6);
   assert.equal(analysis.academicYears.length, 5);
   assert.deepEqual(analysis.supplementaryPapers, ['EX5']);
+  assert.deepEqual(analysis.homeworkPapers, ['HW1', 'HW2', 'HW3', 'HW4']);
 
   const bayes = analysis.motifs.find((m) => m.id === 'bayes');
   assert.ok(bayes.items.length < 15, 'Bayes motif must not blindly include all Ch1 event algebra questions');
@@ -256,6 +257,34 @@ test('P0 #6: Probability motifs accurately separate 6 official papers (5 years) 
     assert.equal(hasVariantGenerator('probability', m.variantKey), true, `Missing variant for ${m.id}`);
     const v = generateVariant('probability', m.variantKey);
     assert.ok(v.title.startsWith(m.code), `Variant title "${v.title}" should align with "${m.code}"`);
+  }
+});
+
+test('Probability homework (HW1-HW4) is strictly scoped to AI & Low-Altitude Electronic Info major', async () => {
+  const { SUBJECTS } = await import('../src/subjects/registry.js');
+  const { isHomeworkQuestion, isHomeworkAllowedForSubject } = await import('../src/core/homeworkScope.js');
+
+  const probMeta = SUBJECTS.find((s) => s.id === 'probability');
+  const psMeta = SUBJECTS.find((s) => s.id === 'probability-statistics');
+  const mathInfoMeta = SUBJECTS.find((s) => s.collegeId === 'math-info');
+
+  assert.equal(probMeta.collegeId, 'ai-low-altitude');
+  assert.equal(probMeta.majorId, 'electronic-info');
+  assert.equal(isHomeworkAllowedForSubject(probMeta, probData.meta), true);
+  assert.equal(isHomeworkAllowedForSubject(psMeta, probData.meta), false);
+  assert.equal(isHomeworkAllowedForSubject(mathInfoMeta, probData.meta), false);
+
+  // Verify zero HW1-HW4 leakage into any other subject JSON (especially optoelectronic 48h Prob&Stat)
+  for (const s of SUBJECTS) {
+    const data = JSON.parse(
+      fs.readFileSync(new URL(`../public/data/subjects/${s.id}.json`, import.meta.url), 'utf8')
+    );
+    const hwCount = (data.questions || []).filter(isHomeworkQuestion).length;
+    if (s.id === 'probability') {
+      assert.equal(hwCount, 91, 'Electronic Info probability must contain all 91 Ch 1-4 homework questions');
+    } else {
+      assert.equal(hwCount, 0, `Subject "${s.id}" must NOT contain Electronic Info HW1-HW4 questions`);
+    }
   }
 });
 

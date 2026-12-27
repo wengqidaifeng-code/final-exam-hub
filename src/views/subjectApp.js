@@ -49,6 +49,7 @@ import { renderEnglishSpecialView } from './subject/specialEnglish.js';
 import { renderMaogaiSpecialView } from './subject/specialMaogai.js';
 import { renderProbabilitySpecialView } from './subject/specialProbability.js';
 import { renderProbStatSpecialView } from './subject/specialProbStat.js';
+import { renderHomeworkView, isHomeworkQuestion, isHomeworkAllowedForSubject } from './subject/homework.js';
 
 const SPECIAL_TABS = {
   'analog-electronics': { label: '🎯 蓝圈母题', cta: '🎯 蓝圈作业与视频讲解', render: renderAnalogSpecialView },
@@ -110,6 +111,9 @@ export function createSubjectController({
   const SUB_TYPES = TYPES.filter((t) => byType(t).some(isSubjective));
 
   const specialMeta = SPECIAL_TABS[meta.id] || null;
+  const homeworkAllowed = isHomeworkAllowedForSubject(meta, cfg);
+  const homeworkCount = homeworkAllowed ? Q.filter(isHomeworkQuestion).length : 0;
+  const hasHomework = homeworkCount > 0;
 
   const TABS = [
     { id: 'overview', label: '课程主页' },
@@ -117,6 +121,7 @@ export function createSubjectController({
     { id: 'chapters', label: cfg.tabLabels?.chapters || '📚 知识精读' },
     { id: 'sprint', label: '🚀 冲刺规划' },
     ...(specialMeta ? [{ id: 'special', label: specialMeta.label }] : []),
+    ...(hasHomework ? [{ id: 'homework', label: cfg.tabLabels?.homework || '📝 课后作业' }] : []),
     { id: 'types', label: cfg.tabLabels?.types || '分题型汇总' },
     { id: 'examples', label: cfg.tabLabels?.examples || '重点例题' },
     { id: 'subjective', label: cfg.tabLabels?.subjective || '大题默写' },
@@ -171,6 +176,7 @@ export function createSubjectController({
   const errState = { filter: 'all' };
   const specialState = {};
   const sprintState = {};
+  const hwState = { ch: -2, filter: 'all', q: '', conceal: false };
 
   function save() {
     if (!saveSubjectDB(meta.id, db)) {
@@ -428,6 +434,7 @@ export function createSubjectController({
       home: () => renderHomeView(ctx),
       sprint: () => renderSprintPlanView(ctx),
       special: () => (specialMeta ? specialMeta.render(ctx) : renderHomeView(ctx)),
+      homework: () => (hasHomework ? renderHomeworkView(ctx) : renderHomeView(ctx)),
       types: () => renderTypesView(ctx),
       examples: () => renderExamplesView(ctx),
       subjective: () => renderSubjectiveView(ctx),
@@ -715,6 +722,9 @@ export function createSubjectController({
     errState,
     specialState,
     sprintState,
+    hwState,
+    hasHomework,
+    homeworkCount,
     specialMeta,
     onNotify,
     onOpenSync,

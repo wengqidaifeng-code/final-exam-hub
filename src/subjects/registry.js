@@ -172,7 +172,7 @@ export const SUBJECTS = [
     name: '概率论',
     shortName: '概率',
     badge: 'P(A)',
-    tagline: '2021–2026 六套历年真题 + 精讲 114 题 · 原生 KaTeX 公式与 40 张速记卡',
+    tagline: '2021–2026 六套真题 + 电信科专属第 1–4 章课后作业全 205 题 · 原生 KaTeX 公式与 40 张速记卡',
     status: 'ready',
     statusLabel: '完整题库已上线',
     hasSpecial: true,
@@ -180,7 +180,7 @@ export const SUBJECTS = [
     storageKey: 'feh-subject-probability-v1',
     commentIssue: 7,
     defaultExamDate: '',
-    statsHint: { questions: 114, chapters: 5, cards: 40 },
+    statsHint: { questions: 205, chapters: 5, cards: 40 },
     wikiPreview: {
       teacher: '',
       major: '大二上 · 电子信息科学与技术',

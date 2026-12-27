@@ -13,6 +13,7 @@ Sources integrated:
 
 import json
 import os
+import re
 from collections import Counter
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -705,9 +706,11 @@ def build_ex8():
 
 
 def build_reused_prob_ch1_4(base_prob):
+    # Only reuse Ch 1-4 official past papers; strictly exclude Electronic Info exclusive homework (HW1-HW4)
     reused = []
     for q in base_prob["questions"]:
-        if q["ch"] <= 3:
+        paper = str(q.get("paper") or "")
+        if q["ch"] <= 3 and not re.match(r"^HW\d+$", paper, re.IGNORECASE):
             nq = dict(q)
             nq["id"] = q["id"].replace("prob-", "ps-", 1) if q["id"].startswith("prob-") else "ps-" + q["id"]
             reused.append(nq)

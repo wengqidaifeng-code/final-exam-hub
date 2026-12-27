@@ -58,6 +58,13 @@ export function renderOverviewView(ctx, cloudWikiOverride = undefined) {
               ? `<button type="button" class="ghost" id="btnPortalSpecial">${esc(ctx.specialMeta.cta)}</button>`
               : ''
           }
+          ${
+            ctx.hasHomework
+              ? `<button type="button" class="ghost" id="btnPortalHomework">${esc(
+                  cfg.tabLabels?.homework || '📝 课后作业'
+                )}（${ctx.homeworkCount}题）</button>`
+              : ''
+          }
           <button type="button" class="ghost" id="btnPortalExam">进入仿真模考</button>
           <button type="button" class="ghost" id="btnPortalCheat">📐 考场速查表</button>
           <button type="button" class="ghost" id="btnPortalEditWiki">✏️ 编辑 / 补充课程百科</button>
@@ -146,6 +153,13 @@ export function renderOverviewView(ctx, cloudWikiOverride = undefined) {
         <button type="button" class="portalModBtn" data-jump-tab="chapters"><strong>📚 知识精读</strong><small>全书 ${CHAPTERS.length} 章考点精讲、挖空背诵与打卡</small></button>
         <button type="button" class="portalModBtn" data-jump-tab="home"><strong>📊 刷题总览</strong><small>今日配额、到期复习与薄弱章分析</small></button>
         <button type="button" class="portalModBtn" data-jump-tab="sprint"><strong>🚀 冲刺规划</strong><small>自主定制冲刺清单、ROI排序与智能建议</small></button>
+        ${
+          ctx.hasHomework
+            ? `<button type="button" class="portalModBtn" data-jump-tab="homework"><strong>${esc(
+                cfg.tabLabels?.homework || '📝 课后作业'
+              )}</strong><small>按教材章节独立整理（共 ${ctx.homeworkCount} 题）</small></button>`
+            : ''
+        }
         <button type="button" class="portalModBtn" data-jump-tab="types"><strong>📖 ${esc(cfg.tabLabels?.types || '分题型汇总')}</strong><small>全库 ${Q.length} 题 · 遮罩自测与笔记</small></button>
         <button type="button" class="portalModBtn" data-jump-tab="cards"><strong>⚡ ${esc(cfg.tabLabels?.cards || '速记闪卡')}</strong><small>${CARDS.length} 张高频卡片考期感知记忆</small></button>
         <button type="button" class="portalModBtn" data-jump-tab="exams"><strong>⏱️ 仿真模考</strong><small>按真实考卷结构限时自测</small></button>
@@ -175,6 +189,7 @@ export function renderOverviewView(ctx, cloudWikiOverride = undefined) {
   root.querySelector('#btnPortalGuide')?.addEventListener('click', () => go('chapters'));
   root.querySelector('#btnPortalSprint')?.addEventListener('click', () => go('sprint'));
   root.querySelector('#btnPortalSpecial')?.addEventListener('click', () => go('special'));
+  root.querySelector('#btnPortalHomework')?.addEventListener('click', () => go('homework'));
   root.querySelector('#btnPortalExam')?.addEventListener('click', () => go('exams'));
   root.querySelector('#btnPortalCheat')?.addEventListener('click', () => ctx.openCheatsheet());
   root.querySelector('#btnPortalEditWiki')?.addEventListener('click', openEditor);

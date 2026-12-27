@@ -1,0 +1,76 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 210" width="680" height="210">
+  <rect width="680" height="210" fill="#ffffff"/>
+  <style>
+    .w{stroke:#1c2d29;stroke-width:2.2;fill:none;stroke-linecap:round;stroke-linejoin:round}
+    .n{fill:#e8f5ef;stroke:#116553;stroke-width:2}
+    .lbl{font-family:"Segoe UI","Microsoft YaHei",sans-serif;font-size:15px;font-weight:700;fill:#0e473a;text-anchor:middle;dominant-baseline:central}
+    .term{font-family:"Segoe UI","Microsoft YaHei",sans-serif;font-size:16px;font-weight:700;fill:#1c2d29;font-style:italic}
+    .cap{font-family:"Segoe UI","Microsoft YaHei",sans-serif;font-size:13px;fill:#4d635d;text-anchor:middle}
+    .dot{fill:#1c2d29}
+  </style>
+
+  <!-- ===== Left: System KL ===== -->
+  <g transform="translate(15,10)">
+    <text x="148" y="185" class="cap">系统 KL：((A ∪ B)C ∪ DE)F</text>
+    <!-- Input K -->
+    <text x="8" y="96" class="term">K</text>
+    <circle cx="28" cy="92" r="3.5" class="dot"/>
+    <path class="w" d="M28,92 H52"/>
+    <!-- Outer parallel split at x=52: top branch y=60, bottom branch y=140 -->
+    <path class="w" d="M52,60 V140"/>
+    <!-- Top sub-parallel (A || B) from x=70 to x=142 -->
+    <path class="w" d="M52,60 H70 M70,34 V86"/>
+    <path class="w" d="M70,34 H90 M122,34 H142"/>
+    <path class="w" d="M70,86 H90 M122,86 H142"/>
+    <path class="w" d="M142,34 V86 M142,60 H164"/>
+    <!-- Element C in series after (A||B) -->
+    <path class="w" d="M196,60 H218"/>
+    <!-- Bottom branch D - E -->
+    <path class="w" d="M52,140 H86 M118,140 H148 M180,140 H218"/>
+    <!-- Rejoin at x=218 -->
+    <path class="w" d="M218,60 V140 M218,92 H242"/>
+    <!-- Element F in series to L -->
+    <path class="w" d="M274,92 H296"/>
+    <circle cx="296" cy="92" r="3.5" class="dot"/>
+    <text x="303" y="96" class="term">L</text>
+
+    <!-- Nodes A, B, C, D, E, F -->
+    <circle cx="106" cy="34" r="16" class="n"/><text x="106" y="34" class="lbl">A</text>
+    <circle cx="106" cy="86" r="16" class="n"/><text x="106" y="86" class="lbl">B</text>
+    <circle cx="180" cy="60" r="16" class="n"/><text x="180" y="60" class="lbl">C</text>
+    <circle cx="102" cy="140" r="16" class="n"/><text x="102" y="140" class="lbl">D</text>
+    <circle cx="164" cy="140" r="16" class="n"/><text x="164" y="140" class="lbl">E</text>
+    <circle cx="258" cy="92" r="16" class="n"/><text x="258" y="92" class="lbl">F</text>
+  </g>
+
+  <!-- Divider -->
+  <line x1="350" y1="22" x2="350" y2="188" stroke="#dce6e1" stroke-width="1.5" stroke-dasharray="5 5"/>
+
+  <!-- ===== Right: System KR (Bridge) ===== -->
+  <g transform="translate(375,10)">
+    <text x="140" y="185" class="cap">系统 KR（桥式结构）：AD ∪ BE ∪ ACE ∪ BCD</text>
+    <!-- Input K -->
+    <text x="10" y="96" class="term">K</text>
+    <circle cx="30" cy="92" r="3.5" class="dot"/>
+    <path class="w" d="M30,92 H58 M58,42 V142"/>
+    <!-- Top path: A -> mid(142,42) -> D -->
+    <path class="w" d="M58,42 H82 M114,42 H170 M202,42 H226"/>
+    <!-- Bottom path: B -> mid(142,142) -> E -->
+    <path class="w" d="M58,142 H82 M114,142 H170 M202,142 H226"/>
+    <!-- Vertical bridge C at x=142 -->
+    <path class="w" d="M142,42 V76 M142,108 V142"/>
+    <circle cx="142" cy="42" r="3" class="dot"/>
+    <circle cx="142" cy="142" r="3" class="dot"/>
+    <!-- Right join to R -->
+    <path class="w" d="M226,42 V142 M226,92 H254"/>
+    <circle cx="254" cy="92" r="3.5" class="dot"/>
+    <text x="262" y="96" class="term">R</text>
+
+    <!-- Nodes A, D, B, E, C -->
+    <circle cx="98" cy="42" r="16" class="n"/><text x="98" y="42" class="lbl">A</text>
+    <circle cx="186" cy="42" r="16" class="n"/><text x="186" y="42" class="lbl">D</text>
+    <circle cx="98" cy="142" r="16" class="n"/><text x="98" y="142" class="lbl">B</text>
+    <circle cx="186" cy="142" r="16" class="n"/><text x="186" y="142" class="lbl">E</text>
+    <circle cx="142" cy="92" r="16" class="n"/><text x="142" y="92" class="lbl">C</text>
+  </g>
+</svg>
