@@ -1,8 +1,9 @@
 import 'katex/dist/katex.min.css';
 import './styles/main.css';
-import { HUB_THEME, getSubjectMeta, applyTheme } from './subjects/registry.js';
+import { HUB_THEME, getCollegeMeta, getSubjectMeta, applyTheme } from './subjects/registry.js';
 import { getColorMode, setColorMode } from './core/storage.js';
 import { initImageLightbox } from './core/render.js';
+import { renderCollegeHome } from './views/collegeHome.js';
 import { renderLobby } from './views/lobby.js';
 import { createSubjectController } from './views/subjectApp.js';
 import { openTransferModal } from './views/transferModal.js';
@@ -44,6 +45,7 @@ themeToggleBtn?.addEventListener('click', () => {
 const dataCache = new Map();
 let activeController = null;
 let activeSubjectId = null;
+let backTargetHash = '#/';
 let toastTimer = null;
 
 function notify(msg) {
@@ -72,27 +74,68 @@ async function fetchSubjectData(meta) {
 
 function parseRoute() {
   const hash = location.hash || '#/';
-  const m = hash.match(/^#\/subject\/([a-z0-9-]+)(?:\/([a-z0-9-]+))?/i);
-  if (m) return { view: 'subject', subjectId: m[1], tab: m[2] || 'overview' };
-  return { view: 'lobby' };
+  const sm = hash.match(/^#\/subject\/([a-z0-9-]+)(?:\/([a-z0-9-]+))?/i);
+  if (sm) return { view: 'subject', subjectId: sm[1], tab: sm[2] || 'overview' };
+  const cm = hash.match(/^#\/college\/([a-z0-9-]+)/i);
+  if (cm) return { view: 'college', collegeId: cm[1] };
+  return { view: 'colleges' };
 }
 
 async function renderRoute() {
   const route = parseRoute();
   cleanupController();
 
-  if (route.view === 'lobby') {
+  if (route.view === 'colleges') {
     activeSubjectId = null;
+    backTargetHash = '#/';
     applyTheme(HUB_THEME);
-    document.title = '期末自习室 · Final Exam Hub';
+    document.title = '期末自习室 · 学院入口';
     backHubBtn.hidden = true;
     navEl.hidden = true;
     navEl.innerHTML = '';
     brandIcon.textContent = '研';
     brandTitle.textContent = '期末自习室';
-    renderLobby(root, {
+    renderCollegeHome(root, {
+      onOpenCollege: (collegeId) => {
+        location.hash = `#/college/${collegeId}`;
+      },
       onOpenSubject: (id, tab = 'overview') => {
         location.hash = tab && tab !== 'overview' ? `#/subject/${id}/${tab}` : `#/subject/${id}`;
+      },
+      onOpenSync: () => openSync()
+    });
+    window.scrollTo(0, 0);
+    return;
+  }
+
+  if (route.view === 'college') {
+    const college = getCollegeMeta(route.collegeId);
+    if (!college) {
+      notify('未找到该学院，已返回学院选择页');
+      location.hash = '#/';
+      return;
+    }
+    activeSubjectId = null;
+    backTargetHash = '#/';
+    applyTheme({ ...HUB_THEME, ...college.theme });
+    document.title = `${college.name} · 期末自习室`;
+    backHubBtn.hidden = false;
+    backHubBtn.textContent = '‹ 切换学院';
+    backHubBtn.setAttribute('aria-label', '返回学院选择页');
+    navEl.hidden = true;
+    navEl.innerHTML = '';
+    brandIcon.textContent = college.badge;
+    brandTitle.textContent = college.name;
+    renderLobby(root, {
+      college,
+      onOpenSubject: (id, tab = 'overview') => {
+        location.hash = tab && tab !== 'overview' ? `#/subject/${id}/${tab}` : `#/subject/${id}`;
+      },
+      onSwitchCollege: (id) => {
+        location.hash = `#/college/${id}`;
+      },
+      onBackColleges: () => {
+        location.hash = '#/';
       },
       onOpenSync: () => openSync(),
       onNotify: notify
@@ -103,15 +146,19 @@ async function renderRoute() {
 
   const meta = getSubjectMeta(route.subjectId);
   if (!meta) {
-    notify('未找到该科目模块，已返回大厅');
+    notify('未找到该科目模块，已返回学院选择页');
     location.hash = '#/';
     return;
   }
 
+  const college = getCollegeMeta(meta.collegeId);
   activeSubjectId = meta.id;
+  backTargetHash = college ? `#/college/${college.id}` : '#/';
   applyTheme(meta.theme);
   document.title = `${meta.name} · 期末自习室`;
   backHubBtn.hidden = false;
+  backHubBtn.textContent = college ? `‹ ${college.shortName}` : '‹ 学院大厅';
+  backHubBtn.setAttribute('aria-label', college ? `返回${college.name}大厅` : '返回学院大厅');
   navEl.hidden = false;
   brandIcon.textContent = meta.badge;
   brandTitle.textContent = `${meta.shortName} · 期末自习室`;
@@ -151,7 +198,7 @@ function openSync(subjectId = activeSubjectId) {
 }
 
 backHubBtn.addEventListener('click', () => {
-  location.hash = '#/';
+  location.hash = backTargetHash || '#/';
 });
 
 syncBtn.addEventListener('click', () => openSync(activeSubjectId));
