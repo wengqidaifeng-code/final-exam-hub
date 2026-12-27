@@ -2,7 +2,7 @@
  * Smart Study Plan Configuration & Tomorrow Plan Preview (P1 #1 & #3).
  */
 import { esc } from '../core/render.js';
-import { SUBJECTS } from '../subjects/registry.js';
+import { COLLEGES, SUBJECTS } from '../subjects/registry.js';
 import { getExamDate, setExamDate, daysUntil } from '../core/storage.js';
 import { formatExamCountdown } from '../core/dateUtils.js';
 import {
@@ -59,64 +59,95 @@ export function renderDailyPlanEditor(root, { subjectDataMap = {}, initialTab = 
             </section>
 
             <section>
-              <h2>② 参与计划的科目、考试日期与薄弱章节</h2>
-              <div class="grid">
-                ${SUBJECTS.map((s) => {
-                  const sc = cfg.subjects[s.id];
-                  const examDate = getExamDate(s.id);
-                  const days = daysUntil(examDate);
-                  const chapters = subjectDataMap[s.id]?.chapters || [];
-                  return `
-                    <article class="planSubCfgCard">
-                      <div class="between">
-                        <div class="row">
-                          <span class="courseBadge sm" style="background:${s.theme.brand}">${esc(s.badge)}</span>
-                          <b>${esc(s.name)}</b>
-                        </div>
-                        <span class="pill ${days !== null && days >= 0 && days <= 3 ? 'warn' : 'blue'}">${esc(formatExamCountdown(days))}</span>
-                      </div>
-
-                      <div class="row" style="margin-top:10px">
-                        <label class="inlineCheck"><input type="checkbox" data-sub-enable="${esc(s.id)}" ${sc.enabled ? 'checked' : ''}> 参与计划</label>
-                        <label class="inlineCheck"><input type="checkbox" data-sub-pause="${esc(s.id)}" ${sc.paused ? 'checked' : ''}> 暂停自动安排</label>
-                      </div>
-
-                      <div class="planCfgRow">
-                        <label>考试日期
-                          <input type="date" data-sub-date="${esc(s.id)}" value="${esc(examDate)}">
-                        </label>
-                        <label>目标成绩
-                          <input type="number" min="60" max="100" data-sub-target="${esc(s.id)}" value="${sc.targetScore}">
-                        </label>
-                        <label>重要程度 (1-5)
-                          <select data-sub-imp="${esc(s.id)}">
-                            ${[1, 2, 3, 4, 5]
-                              .map((v) => `<option value="${v}" ${sc.importance === v ? 'selected' : ''}>${'★'.repeat(v)} (${v})</option>`)
-                              .join('')}
-                          </select>
-                        </label>
-                      </div>
-
-                      ${
-                        chapters.length
-                          ? `<div style="margin-top:8px">
-                              <small class="muted">标记薄弱章节（排程时优先推进）：</small>
-                              <div class="mistakeChipRow" style="margin-top:4px">
-                                ${chapters
-                                  .map(
-                                    (c) =>
-                                      `<button type="button" class="miniBtn ${
-                                        (sc.weakChapters || []).includes(c.ch) ? 'on' : ''
-                                      }" data-weak-toggle="${esc(s.id)}:${c.ch}">${esc(c.code)}</button>`
-                                  )
-                                  .join('')}
-                              </div>
-                            </div>`
-                          : ''
-                      }
-                    </article>`;
-                }).join('')}
+              <div class="between" style="margin-bottom:10px;flex-wrap:wrap;gap:8px">
+                <h2 style="margin:0">② 参与计划的科目、考试日期与薄弱章节（大二上 · 按学院/专业分类）</h2>
+                <div class="row">
+                  <button type="button" class="miniBtn" data-only-preset="ai-general">仅选 智空通用课</button>
+                  <button type="button" class="miniBtn" data-only-preset="ai-ee">仅选 电信科（含通用）</button>
+                  <button type="button" class="miniBtn" data-only-preset="math-info">仅选 数学与信息</button>
+                  <button type="button" class="miniBtn" data-only-preset="all">全选</button>
+                </div>
               </div>
+              ${COLLEGES.map((col) => {
+                const colSubs = SUBJECTS.filter((s) => s.collegeId === col.id);
+                if (!colSubs.length) return '';
+                return `
+                  <div class="dashCollegeGroup">
+                    <div class="dashCollegeTitle">
+                      <span class="courseCollegePill" style="--col-bg:${col.theme.brandSoft};--col-fg:${col.theme.brandDark};--col-bd:${col.theme.brandBorder}">${esc(col.badge)}</span>
+                      <strong>${esc(col.name)}</strong>
+                      <span class="courseGradePill">大二上</span>
+                      <small class="muted">（${colSubs.length} 科）</small>
+                    </div>
+                    <div class="grid">
+                      ${colSubs
+                        .map((s) => {
+                          const sc = cfg.subjects[s.id];
+                          const examDate = getExamDate(s.id);
+                          const days = daysUntil(examDate);
+                          const chapters = subjectDataMap[s.id]?.chapters || [];
+                          return `
+                            <article class="planSubCfgCard">
+                              <div class="between">
+                                <div class="row" style="gap:6px">
+                                  <span class="courseBadge sm" style="background:${s.theme.brand}">${esc(s.badge)}</span>
+                                  <b>${esc(s.name)}</b>
+                                  ${
+                                    s.majorLabel
+                                      ? `<span class="courseMajorPill ${s.majorId === 'general' ? 'isGeneral' : ''}">${esc(
+                                          s.majorLabel
+                                        )}</span>`
+                                      : ''
+                                  }
+                                </div>
+                                <span class="pill ${days !== null && days >= 0 && days <= 3 ? 'warn' : 'blue'}">${esc(formatExamCountdown(days))}</span>
+                              </div>
+
+                              <div class="row" style="margin-top:10px">
+                                <label class="inlineCheck"><input type="checkbox" data-sub-enable="${esc(s.id)}" ${sc.enabled ? 'checked' : ''}> 参与计划</label>
+                                <label class="inlineCheck"><input type="checkbox" data-sub-pause="${esc(s.id)}" ${sc.paused ? 'checked' : ''}> 暂停自动安排</label>
+                              </div>
+
+                              <div class="planCfgRow">
+                                <label>考试日期
+                                  <input type="date" data-sub-date="${esc(s.id)}" value="${esc(examDate)}">
+                                </label>
+                                <label>目标成绩
+                                  <input type="number" min="60" max="100" data-sub-target="${esc(s.id)}" value="${sc.targetScore}">
+                                </label>
+                                <label>重要程度 (1-5)
+                                  <select data-sub-imp="${esc(s.id)}">
+                                    ${[1, 2, 3, 4, 5]
+                                      .map((v) => `<option value="${v}" ${sc.importance === v ? 'selected' : ''}>${'★'.repeat(v)} (${v})</option>`)
+                                      .join('')}
+                                  </select>
+                                </label>
+                              </div>
+
+                              ${
+                                chapters.length
+                                  ? `<div style="margin-top:8px">
+                                      <small class="muted">标记薄弱章节（排程时优先推进）：</small>
+                                      <div class="mistakeChipRow" style="margin-top:4px">
+                                        ${chapters
+                                          .map(
+                                            (c) =>
+                                              `<button type="button" class="miniBtn ${
+                                                (sc.weakChapters || []).includes(c.ch) ? 'on' : ''
+                                              }" data-weak-toggle="${esc(s.id)}:${c.ch}">${esc(c.code)}</button>`
+                                          )
+                                          .join('')}
+                                      </div>
+                                    </div>`
+                                  : ''
+                              }
+                            </article>`;
+                        })
+                        .join('')}
+                    </div>
+                  </div>
+                `;
+              }).join('')}
 
               <div class="row" style="justify-content:flex-end;margin-top:16px">
                 <button type="button" id="btnSaveOnly">仅保存配置</button>
@@ -174,6 +205,18 @@ export function renderDailyPlanEditor(root, { subjectDataMap = {}, initialTab = 
     });
     root.querySelector('#customBudgetMin')?.addEventListener('input', (e) => {
       cfg.dailyMinutes = Math.max(5, Math.min(360, Number(e.target.value) || 45));
+    });
+    root.querySelectorAll('[data-only-preset]').forEach((b) => {
+      b.addEventListener('click', () => {
+        const preset = b.dataset.onlyPreset;
+        for (const s of SUBJECTS) {
+          if (preset === 'all') cfg.subjects[s.id].enabled = true;
+          else if (preset === 'ai-general') cfg.subjects[s.id].enabled = s.collegeId === 'ai-low-altitude' && s.majorId === 'general';
+          else if (preset === 'ai-ee') cfg.subjects[s.id].enabled = s.collegeId === 'ai-low-altitude';
+          else if (preset === 'math-info') cfg.subjects[s.id].enabled = s.collegeId === 'math-info';
+        }
+        draw();
+      });
     });
     root.querySelectorAll('[data-sub-enable]').forEach((inp) => {
       inp.addEventListener('change', () => {
