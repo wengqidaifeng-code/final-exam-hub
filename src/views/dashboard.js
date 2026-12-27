@@ -11,7 +11,7 @@
  * - Subject mastery & countdown overview cards
  */
 import { esc } from '../core/render.js';
-import { SUBJECTS } from '../subjects/registry.js';
+import { COLLEGES, SUBJECTS, getGradeMeta } from '../subjects/registry.js';
 import { getExamDate, daysUntil, getSubjectProgressSummary } from '../core/storage.js';
 import { formatExamCountdown, formatDurationCompact, getLocalDateKey } from '../core/dateUtils.js';
 import { getTodaySummary, loadDailySummaries } from '../core/studyEvents.js';
@@ -272,38 +272,68 @@ export function renderDashboardView(
 
       <section>
         <div class="between" style="margin-bottom:10px">
-          <h2 style="margin:0">各科目掌握进度一览</h2>
-          <a href="#/courses" class="miniBtn" style="text-decoration:none">进入全部课程 →</a>
+          <h2 style="margin:0">各学院科目掌握进度一览（大二上）</h2>
+          <a href="#/courses" class="miniBtn" style="text-decoration:none">进入分年级/学院目录 →</a>
         </div>
-        <div class="dashSubjectGrid">
-          ${subjectsMeta
-            .map(
-              ({ meta, prog, days }) => `
-              <article class="dashSubCard" style="--c-brand:${meta.theme.brand};--c-soft:${meta.theme.brandSoft}">
-                <div class="between">
-                  <div class="row">
-                    <span class="courseBadge sm">${esc(meta.badge)}</span>
-                    <b>${esc(meta.shortName)}</b>
-                  </div>
-                  <span class="pill ${days !== null && days >= 0 && days <= 3 ? 'warn' : days === 0 ? 'gold' : 'blue'}">${esc(
-                    formatExamCountdown(days)
-                  )}</span>
-                </div>
-                <div class="dashSubStats">
-                  <span>已练 <b>${prog.done}/${prog.total}</b></span>
-                  <span>掌握 <b>${prog.masteryPct}%</b></span>
-                  <span>独立正确率 <b>${prog.accuracy !== null ? `${prog.accuracy}%` : '—'}</b></span>
-                  <span>到期 <b>${prog.due}</b></span>
-                </div>
-                <div class="bar" style="margin:6px 0 8px"><div style="width:${prog.pct}%"></div></div>
-                <div class="row">
-                  <button type="button" class="miniBtn primary" data-dash-open="${esc(meta.id)}" data-dash-tab="home">刷题总览</button>
-                  <button type="button" class="miniBtn" data-dash-open="${esc(meta.id)}" data-dash-tab="special">专项工作台</button>
-                </div>
-              </article>`
-            )
-            .join('')}
-        </div>
+        ${COLLEGES.map((col) => {
+          const colSubs = subjectsMeta.filter((x) => x.meta.collegeId === col.id);
+          if (!colSubs.length) return '';
+          return `
+            <div class="dashCollegeGroup">
+              <div class="dashCollegeTitle">
+                <span class="courseCollegePill" style="--col-bg:${col.theme.brandSoft};--col-fg:${col.theme.brandDark};--col-bd:${col.theme.brandBorder}">${esc(col.badge)}</span>
+                <strong>${esc(col.name)}</strong>
+                <span class="courseGradePill">大二上</span>
+                <small class="muted">（${colSubs.length} 科）</small>
+              </div>
+              <div class="dashSubjectGrid">
+                ${colSubs
+                  .map(({ meta, prog, days }) => {
+                    const grade = getGradeMeta(meta.gradeId);
+                    return `
+                    <article class="dashSubCard" style="--c-brand:${meta.theme.brand};--c-soft:${meta.theme.brandSoft}">
+                      <div class="between">
+                        <div class="row" style="gap:6px">
+                          <span class="courseBadge sm">${esc(meta.badge)}</span>
+                          <b>${esc(meta.shortName)}</b>
+                          ${
+                            meta.majorLabel
+                              ? `<span class="courseMajorPill ${meta.majorId === 'general' ? 'isGeneral' : ''}">${esc(
+                                  meta.majorId === 'electronic-info' ? '电信科' : meta.majorLabel
+                                )}</span>`
+                              : grade
+                                ? `<span class="courseGradePill">${esc(grade.shortName)}</span>`
+                                : ''
+                          }
+                        </div>
+                        <span class="pill ${days !== null && days >= 0 && days <= 3 ? 'warn' : days === 0 ? 'gold' : 'blue'}">${esc(
+                          formatExamCountdown(days)
+                        )}</span>
+                      </div>
+                      <div class="dashSubStats">
+                        <span>已练 <b>${prog.done}/${prog.total}</b></span>
+                        <span>掌握 <b>${prog.masteryPct}%</b></span>
+                        <span>独立正确率 <b>${prog.accuracy !== null ? `${prog.accuracy}%` : '—'}</b></span>
+                        <span>到期 <b>${prog.due}</b></span>
+                      </div>
+                      <div class="bar" style="margin:6px 0 8px"><div style="width:${prog.pct}%"></div></div>
+                      <div class="row">
+                        <button type="button" class="miniBtn primary" data-dash-open="${esc(meta.id)}" data-dash-tab="home">刷题总览</button>
+                        ${
+                          meta.hasSpecial
+                            ? `<button type="button" class="miniBtn" data-dash-open="${esc(meta.id)}" data-dash-tab="special">专项工作台</button>`
+                            : meta.handbookUrl
+                              ? `<a class="miniBtn" style="text-decoration:none" href="${esc(meta.handbookUrl)}" target="_blank" rel="noopener noreferrer">📘 手册 ↗</a>`
+                              : `<button type="button" class="miniBtn" data-dash-open="${esc(meta.id)}" data-dash-tab="exams">仿真模考</button>`
+                        }
+                      </div>
+                    </article>`;
+                  })
+                  .join('')}
+              </div>
+            </div>
+          `;
+        }).join('')}
       </section>
     `;
 

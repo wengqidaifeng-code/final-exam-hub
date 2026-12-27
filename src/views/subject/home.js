@@ -1,4 +1,5 @@
 import { esc, renderRichHtml } from '../../core/render.js';
+import { getGradeMeta, getCollegeMeta } from '../../subjects/registry.js';
 import { isSubjective } from '../../core/judge.js';
 import { getExamDate, daysUntil } from '../../core/storage.js';
 import { formatExamCountdown } from '../../core/dateUtils.js';
@@ -87,16 +88,25 @@ export function renderHomeView(ctx) {
         }));
 
   const hasKaoyan = Q.some((x) => x.ky);
+  const grade = getGradeMeta(meta.gradeId);
+  const college = getCollegeMeta(meta.collegeId);
+  const handbookUrl = cfg.handbookUrl || meta.handbookUrl || '';
+  const scopeTag = [grade?.name, college?.shortName, meta.majorLabel].filter(Boolean).join(' · ');
 
   view(`
     <div class="hero">
       <div>
-        <small>${esc(cfg.subtitle || meta.tagline)}${esc(dayInfo)}</small>
+        <small>${scopeTag ? `【${esc(scopeTag)}】 ` : ''}${esc(cfg.subtitle || meta.tagline)}${esc(dayInfo)}</small>
         <h1>${esc(cfg.heroTitle || meta.name)}</h1>
         <p>收录 <b>${CHAPTERS.length}</b> 章共 <b>${Q.length}</b> 道题${
           hasKaoyan ? `（含 ${Q.filter((x) => x.ky).length} 道考研真题）` : ''
         } · 已练 ${n} 题 · 稳定掌握 ${m} 题${starredQs.length ? ` · 收藏 ${starredQs.length} 题` : ''}</p>
         <div class="row">
+          ${
+            handbookUrl
+              ? `<a class="ghost" style="text-decoration:none;display:inline-flex;align-items:center" href="${esc(handbookUrl)}" target="_blank" rel="noopener noreferrer">📘 原版复习手册 ↗</a>`
+              : ''
+          }
           ${
             ctx.specialMeta
               ? `<button type="button" class="cta" id="btnGoSpecial">${esc(ctx.specialMeta.cta)} →</button>`

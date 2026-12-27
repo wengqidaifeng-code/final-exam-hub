@@ -2,7 +2,7 @@
  * Unified Settings, Theme, Cross-Device Sync, Offline Cache & Storage Health View.
  */
 import { esc } from '../core/render.js';
-import { SUBJECTS } from '../subjects/registry.js';
+import { COLLEGES, SUBJECTS } from '../subjects/registry.js';
 import { getColorMode, setColorMode, getExamDate, setExamDate, daysUntil, buildTransferBundle } from '../core/storage.js';
 import { getStorageHealth } from '../core/dataMigration.js';
 import { formatExamCountdown } from '../core/dateUtils.js';
@@ -44,26 +44,50 @@ export function renderSettingsHubView(root, { onApplyThemeMode, onOpenSync, onNo
       </div>
 
       <section>
-        <h2>📅 各科目考试日期统一设置</h2>
-        <div class="grid">
-          ${SUBJECTS.map((s) => {
-            const d = getExamDate(s.id);
-            const left = daysUntil(d);
-            return `<div class="between" style="padding:10px 12px;border:1px solid var(--line);border-radius:12px">
-              <div>
-                <b>${esc(s.name)}</b>
-                <div><small class="muted">${esc(formatExamCountdown(left))}</small></div>
+        <h2>📅 各科目考试日期统一设置（按学院分类）</h2>
+        ${COLLEGES.map((col) => {
+          const list = SUBJECTS.filter((s) => s.collegeId === col.id);
+          if (!list.length) return '';
+          return `
+            <div class="dashCollegeGroup">
+              <div class="dashCollegeTitle">
+                <span class="courseCollegePill" style="--col-bg:${col.theme.brandSoft};--col-fg:${col.theme.brandDark};--col-bd:${col.theme.brandBorder}">${esc(col.badge)}</span>
+                <strong>${esc(col.name)}</strong>
+                <span class="courseGradePill">大二上</span>
               </div>
-              <input type="date" data-set-exam="${esc(s.id)}" value="${esc(d)}" style="width:160px">
-            </div>`;
-          }).join('')}
-        </div>
+              <div class="grid">
+                ${list
+                  .map((s) => {
+                    const d = getExamDate(s.id);
+                    const left = daysUntil(d);
+                    return `<div class="between" style="padding:10px 12px;border:1px solid var(--line);border-radius:12px">
+                      <div>
+                        <div class="row" style="gap:6px">
+                          <b>${esc(s.name)}</b>
+                          ${
+                            s.majorLabel
+                              ? `<span class="courseMajorPill ${s.majorId === 'general' ? 'isGeneral' : ''}">${esc(
+                                  s.majorLabel
+                                )}</span>`
+                              : ''
+                          }
+                        </div>
+                        <div><small class="muted">${esc(formatExamCountdown(left))}</small></div>
+                      </div>
+                      <input type="date" data-set-exam="${esc(s.id)}" value="${esc(d)}" style="width:160px">
+                    </div>`;
+                  })
+                  .join('')}
+              </div>
+            </div>
+          `;
+        }).join('')}
       </section>
 
       <div class="grid">
         <section>
           <h2>📥 PWA 全站离线资源包</h2>
-          <p class="muted">提前缓存全部 4 科 JSON 题库与 58 张高清电路图（约 1.8 MB），图书馆/断网环境下无忧刷题。</p>
+          <p class="muted">提前缓存全部 ${SUBJECTS.length} 科 JSON 题库、互动复习手册与高清题图，图书馆/断网环境下无忧刷题。</p>
           <div class="row">
             <button type="button" class="primary" id="btnSettingsPrecache">一键缓存全站离线包</button>
             <small id="settingsOfflineHint">检测中…</small>

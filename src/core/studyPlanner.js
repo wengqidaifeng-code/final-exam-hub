@@ -58,6 +58,26 @@ export function estimateQuestionMinutes(subjectId, q, avgSecCache = {}) {
   } else if (subjectId === 'english-translation') {
     if (mode === 'subjective') baseMin = 4.0;
     else baseMin = 0.75;
+  } else if (subjectId === 'csapp') {
+    if (mode === 'subjective') baseMin = 5.5;
+    else if (mode === 'fill') baseMin = 4.0;
+    else baseMin = 1.2;
+  } else if (subjectId === 'oop-java') {
+    if (q.t === '程序设计题') baseMin = 6.0;
+    else if (q.t === '阅读程序题') baseMin = 3.5;
+    else if (mode === 'fill') baseMin = 3.0;
+    else baseMin = 1.1;
+  } else if (subjectId === 'computer-networks') {
+    if (q.t === '综合应用题') baseMin = 5.0;
+    else if (mode === 'subjective') baseMin = 3.0;
+    else baseMin = 0.75;
+  } else if (subjectId === 'linux-os') {
+    if (q.t === '综合应用题' || q.t === '代码题') baseMin = 4.5;
+    else if (mode === 'subjective') baseMin = 3.0;
+    else baseMin = 0.8;
+  } else if (subjectId === 'database-principles') {
+    if (mode === 'subjective') baseMin = 4.0;
+    else baseMin = 0.85;
   } else {
     baseMin = mode === 'subjective' ? 3.5 : mode === 'fill' ? 1.5 : 0.8;
   }
@@ -189,6 +209,9 @@ export function evaluateSubjectPriority(subjectMeta, subjectData, config, contex
   }
   if (days !== null && days < 0) {
     return { eligible: false, excludedReason: '考试已结束（已退出自动冲刺，可手动学习）', days, prog, db, subCfg };
+  }
+  if (!subjectData || !Array.isArray(subjectData.questions) || !subjectData.questions.length) {
+    return { eligible: false, excludedReason: '题库尚未加载', days, prog, db, subCfg };
   }
 
   const remaining = Math.max(0, prog.total - prog.done);
@@ -374,8 +397,9 @@ export function generateDailyPlan({
   }));
 
   if (eligible.length > 0) {
-    // Allocate budget proportionally by priority score (cap max subjects on tiny budgets)
-    const maxSubjects = totalBudgetMin <= 15 ? 1 : totalBudgetMin <= 30 ? 2 : eligible.length;
+    // Allocate budget proportionally by priority score (cap max subjects so short budgets stay focused)
+    const maxSubjects =
+      totalBudgetMin <= 15 ? 1 : totalBudgetMin <= 30 ? 2 : totalBudgetMin <= 60 ? 4 : totalBudgetMin <= 90 ? 5 : 6;
     const activeSubjects = eligible.slice(0, maxSubjects);
     const totalScore = activeSubjects.reduce((s, x) => s + Math.max(10, x.score), 0);
 
