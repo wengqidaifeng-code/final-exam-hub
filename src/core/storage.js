@@ -14,7 +14,8 @@ export function defaultSubjectDB() {
     chMarks: {},
     subMarks: {},
     starred: {},
-    notes: {}
+    notes: {},
+    templates: []
   };
 }
 
@@ -32,7 +33,8 @@ export function loadSubjectDB(subjectId) {
         chMarks: raw.chMarks || {},
         subMarks: raw.subMarks || {},
         starred: raw.starred && typeof raw.starred === 'object' ? raw.starred : {},
-        notes: raw.notes && typeof raw.notes === 'object' ? raw.notes : {}
+        notes: raw.notes && typeof raw.notes === 'object' ? raw.notes : {},
+        templates: Array.isArray(raw.templates) ? raw.templates : []
       };
     }
   } catch {
@@ -301,6 +303,14 @@ export function mergeSubjectDB(local, remote) {
     const localNote = String(out.notes[k] || '').trim();
     if (!localNote || clean.length > localNote.length) out.notes[k] = clean;
   }
+
+  const tplMap = new Map();
+  for (const t of [...(out.templates || []), ...(remote.templates || [])]) {
+    if (!t || !t.id) continue;
+    const prev = tplMap.get(t.id);
+    if (!prev || (t.updatedAt || 0) >= (prev.updatedAt || 0)) tplMap.set(t.id, t);
+  }
+  out.templates = [...tplMap.values()];
 
   if (!out.last && remote.last) out.last = remote.last;
   return out;

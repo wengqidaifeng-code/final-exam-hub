@@ -13,7 +13,9 @@ import {
   renderClozeAnswerHtml,
   bindClozeInteractions
 } from '../../core/studyTools.js';
+import { hasVariantGenerator } from '../../core/variantEngine.js';
 import { renderWalkthrough } from './browse.js';
+import { renderVideoBannerHtml } from './specialAnalog.js';
 
 export function createPracticeHandlers(ctx) {
   const { root, meta, pState, get, byId, stat, done, level, qLabel, logAttempt, isStarred, toggleStar, getNote, setNote, fold, view, go, move } = ctx;
@@ -241,6 +243,7 @@ export function createPracticeHandlers(ctx) {
             </div>
           </div>
           ${ansBodyHtml}
+          ${renderVideoBannerHtml(x.video)}
           ${renderWalkthrough(x.walk, fold)}
           ${x.key ? `<div class="keyTag">速记关键词：${renderRich(x.key)}</div>` : ''}
         </div>
@@ -264,6 +267,16 @@ export function createPracticeHandlers(ctx) {
         <div class="between">
           <button type="button" id="btnExitPractice">‹ 退出练习</button>
           <div class="row">
+            ${
+              pState.paceSec > 0 && !pState.shown
+                ? `<span id="paceClock" class="pill pacePill ${pState.paceLeft <= 10 ? 'urgent' : ''}">⏱ 本题建议 ${pState.paceLeft}s</span>`
+                : ''
+            }
+            ${
+              !pState.cardMode && hasVariantGenerator(meta.id, x.id)
+                ? `<button type="button" class="miniBtn" id="btnPracticeVariant">🎲 改数重算</button>`
+                : ''
+            }
             <button type="button" class="miniBtn" id="btnPracticeCheat" title="快捷键 C">📐 速查表</button>
             ${
               !pState.cardMode
@@ -297,6 +310,7 @@ export function createPracticeHandlers(ctx) {
     bindClozeInteractions(root);
 
     root.querySelector('#btnExitPractice')?.addEventListener('click', () => go(ctx.getTab()));
+    root.querySelector('#btnPracticeVariant')?.addEventListener('click', () => ctx.openVariant(x));
     root.querySelector('#btnPracticeCheat')?.addEventListener('click', () => ctx.openCheatsheet());
     root.querySelector('#btnPracticeStar')?.addEventListener('click', () => {
       const nowStar = toggleStar(x.id);

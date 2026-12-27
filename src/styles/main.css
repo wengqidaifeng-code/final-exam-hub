@@ -2693,3 +2693,210 @@ summary {
   .shortcutHint { display: none; }
   .cramOpts { grid-template-columns: 1fr; }
 }
+
+/* ================= V2.0 SUBJECT SPECIALIZATION WORKBENCHES ================= */
+.videoRefBox {
+  margin: 12px 0 8px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: var(--blue-soft);
+  border: 1px solid #b5cef2;
+}
+
+.videoTipText {
+  margin-top: 6px;
+  font-size: 13.5px;
+  line-height: 1.6;
+  color: var(--ink);
+}
+
+.hwList {
+  display: grid;
+  gap: 10px;
+}
+
+.hwRowCard {
+  padding: 12px 15px;
+  border-radius: 13px;
+  border: 1px solid var(--line);
+  background: var(--paper);
+}
+
+.hwSnippet {
+  margin-top: 6px;
+  font-size: 14.5px;
+  color: var(--ink);
+}
+
+.unitStrip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.unitPill {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: 7px 12px;
+  border-radius: 12px;
+  min-height: auto;
+  background: var(--paper);
+  border: 1px solid var(--line);
+}
+
+.unitPill.on {
+  background: var(--brand);
+  color: #fff;
+  border-color: var(--brand);
+}
+
+.unitPill.on small {
+  color: rgba(255, 255, 255, 0.88);
+}
+
+.unitTermChips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.termFlipChip {
+  padding: 6px 12px;
+  min-height: auto;
+  border-radius: 10px;
+  background: var(--brand-soft);
+  border: 1px solid var(--brand-border);
+  font-size: 14px;
+}
+
+.termFlipChip.open {
+  background: var(--ok-soft);
+  border-color: var(--ok);
+}
+
+.passageGuideMeta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 10px 0;
+}
+
+.sentenceLab {
+  display: grid;
+  gap: 12px;
+}
+
+.sentenceCard {
+  padding: 13px 15px;
+  border-radius: 13px;
+  border: 1px solid var(--line);
+  background: var(--paper);
+}
+
+.sentInput {
+  min-height: 68px;
+  margin: 8px 0;
+  font-size: 14.5px;
+}
+
+.sentRef {
+  margin-top: 8px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--ok-soft);
+  color: var(--ok);
+  font-size: 14.5px;
+}
+
+.tplEditorBox {
+  margin: 12px 0;
+  padding: 14px;
+  border-radius: 14px;
+  background: var(--brand-soft);
+  border: 1px dashed var(--brand-border);
+}
+
+.tplGrid {
+  display: grid;
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.tplCard {
+  padding: 14px 16px;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: var(--paper);
+}
+
+.tplCard.isCustom {
+  border-left: 4px solid var(--gold);
+}
+
+.tplPreview {
+  margin: 8px 0 0;
+  white-space: pre-wrap;
+  font: 13.5px/1.65 inherit;
+  color: var(--muted);
+  background: var(--bg);
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+}
+
+.motifFormula {
+  padding: 8px 10px;
+  margin: 6px 0;
+  border-radius: 10px;
+  background: var(--brand-soft);
+  overflow-x: auto;
+}
+
+.variantInputs {
+  display: grid;
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.variantRow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+}
+
+.variantLbl {
+  min-width: 120px;
+  font-weight: 600;
+}
+
+.variantRow input {
+  flex: 1;
+}
+
+.pacePill.urgent {
+  background: var(--bad-soft);
+  color: var(--bad);
+}
+
+:root[data-color-mode="dark"] .videoRefBox {
+  background: #16263a;
+  border-color: #2b4a70;
+}
+
+:root[data-color-mode="dark"] .hwRowCard,
+:root[data-color-mode="dark"] .sentenceCard,
+:root[data-color-mode="dark"] .tplCard,
+:root[data-color-mode="dark"] .unitPill {
+  background: var(--paper);
+  border-color: var(--line);
+}
+
+:root[data-color-mode="dark"] .tplPreview {
+  background: #121820;
+  color: var(--ink);
+}
