@@ -14,6 +14,18 @@ export const REPO_CONFIG = {
 };
 
 /**
+ * Zero-GitHub In-Page Comments Configuration
+ * - provider: 'local' (default, pure in-page) | 'supabase' | 'rest'
+ * - To enable cross-device shared comments without requiring GitHub login,
+ *   point `endpoint` (and optional `anonKey` for Supabase) to a cloud API.
+ */
+export const COMMENTS_CONFIG = {
+  provider: 'local',
+  endpoint: '',
+  anonKey: ''
+};
+
+/**
  * Pluggable College Registry
  * Top-level entry groups subjects by college/school.
  */

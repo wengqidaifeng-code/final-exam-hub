@@ -1,6 +1,5 @@
 import { esc, renderRich } from '../../core/render.js';
 import { getExamDate, daysUntil } from '../../core/storage.js';
-import { REPO_CONFIG } from '../../subjects/registry.js';
 import { mountCourseComments } from '../../core/comments.js';
 import { openWikiEditorModal, mergeWikiWithDraft, saveWikiDraft } from '../wikiEditorModal.js';
 
@@ -27,7 +26,6 @@ export function renderOverviewView(ctx) {
 
   const tips = Array.isArray(wiki.tips) ? wiki.tips : [];
   const contributors = Array.isArray(wiki.contributors) ? wiki.contributors : [];
-  const discussionUrl = `${REPO_CONFIG.url}/discussions`;
 
   view(`
     <div class="hero coursePortalHero">
@@ -147,11 +145,8 @@ export function renderOverviewView(ctx) {
       <div class="between" style="margin-bottom:14px">
         <div>
           <h2>课程讨论区（评论 · 点赞 · 回复）</h2>
-          <small>分享授课老师风格、复习时长、真题答疑与避坑经验 · 自动拉取全站公开讨论并支持一键同步</small>
+          <small>免注册、无需 GitHub 账号，直接在页内分享授课老师风格、复习时长、真题答疑与避坑经验</small>
         </div>
-        <a class="extLinkBtn" href="${esc(
-          meta.commentIssue ? `${REPO_CONFIG.url}/issues/${meta.commentIssue}` : discussionUrl
-        )}" target="_blank" rel="noopener noreferrer">全站讨论帖 ${meta.commentIssue ? `#${meta.commentIssue} ` : ''}↗</a>
       </div>
       <div id="courseCommentsMount" class="commentsHost"></div>
     </section>

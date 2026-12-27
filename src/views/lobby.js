@@ -337,7 +337,7 @@ export function renderLobby(
     <footer class="lobbyFooter">
       <div class="lobbyFooterItems">
         <div><strong>课程百科共建</strong><span>每门课均支持补充教师、专业与避坑攻略，审核后全站生效</span></div>
-        <div><strong>独立互动评论区</strong><span>支持发布经验、点赞、楼中楼回复并与 GitHub 全站同步</span></div>
+        <div><strong>独立互动评论区</strong><span>免注册无需 GitHub，直接在课程主页发布经验、点赞与楼中楼回复</span></div>
         <div><strong>离线 PWA · 多端同步</strong><span>纯本地存储，通过压缩进度码在手机与电脑间无冲突合并</span></div>
       </div>
       <a class="lobbyRepoLink" href="${esc(REPO_CONFIG.url)}" target="_blank" rel="noopener noreferrer">GitHub 仓库 ↗</a>
