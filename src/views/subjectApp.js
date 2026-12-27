@@ -28,7 +28,7 @@ import { renderMaogaiSpecialView } from './subject/specialMaogai.js';
 import { renderProbabilitySpecialView } from './subject/specialProbability.js';
 
 const SPECIAL_TABS = {
-  'analog-electronics': { label: '🎯 蓝圈母题', cta: '🎯 蓝圈 35 题 + 姬清影', render: renderAnalogSpecialView },
+  'analog-electronics': { label: '🎯 蓝圈母题', cta: '🎯 蓝圈作业与视频讲解', render: renderAnalogSpecialView },
   'english-translation': { label: '🎓 Unit导师', cta: '🎓 逐 Unit 互动导师', render: renderEnglishSpecialView },
   maogai: { label: '📝 大题模板', cta: '📝 大题模板 & 50min 冲刺', render: renderMaogaiSpecialView },
   probability: { label: '🔥 6年母题', cta: '🔥 6 年真题母题聚类', render: renderProbabilitySpecialView }

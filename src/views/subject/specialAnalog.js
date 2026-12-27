@@ -47,11 +47,11 @@ export function renderAnalogSpecialView(ctx) {
     <div class="bookTop">
       <div class="between" style="width:100%">
         <div>
-          <span class="pill gold">电信科期末核心主线 · 蓝圈 35 题 + 姬清影精准分 P</span>
+          <span class="pill gold">电信科期末核心主线 · 蓝圈作业与章节重点 · ${hwQs.length} 题</span>
           <h1>模电蓝圈必考作业 · 专项通关工作台</h1>
-          <p>收录全部 <b>${hwQs.length}</b> 道蓝圈重点作业（已练 ${hwDone} · 已掌握 ${hwMastered} · 待巩固 ${
+          <p>收录 <b>${hwQs.length}</b> 道蓝圈作业与章节练习（已练 ${hwDone} · 已掌握 ${hwMastered} · 待巩固 ${
             hwWrong.length
-          }）· 全部对应 B 站 UP 主「姬清影_」<code>BV1XGSkYBESb</code> 具体分 P（全程仅需 ~5.5 小时，比盲刷 52h 省时 89%）</p>
+          }）· 带视频标记的题目可跳转到对应讲解。</p>
         </div>
       </div>
     </div>
@@ -60,7 +60,7 @@ export function renderAnalogSpecialView(ctx) {
       <div class="between">
         <div>
           <h2 style="margin:0 0 4px">🎯 三步通关电信科模电期末</h2>
-          <small>① 先啃透 35 道蓝圈母题（卡壳直接点开姬清影对应 P） → ② 用「改数重算」防期末改数据 → ③ 刷 1~2 道防漏网拓展题</small>
+          <small>先按章完成作业，再用「改数重算」练习参数变化，最后刷拓展题。</small>
         </div>
       </div>
       ${bar(hwMastered, hwQs.length)}
@@ -93,7 +93,7 @@ export function renderAnalogSpecialView(ctx) {
 
     <section>
       <div class="between">
-        <h2>📺 姬清影 B 站分 P 对照通关清单（第 1–8 章）</h2>
+        <h2>📺 按章练习与视频讲解（第 1–8 章）</h2>
         <a class="extLinkBtn" href="https://www.bilibili.com/video/BV1XGSkYBESb/" target="_blank" rel="noopener noreferrer">打开 200P 完整合集 ↗</a>
       </div>
       ${byCh
