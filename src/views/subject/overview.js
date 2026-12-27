@@ -1,6 +1,6 @@
 import { esc, renderRich } from '../../core/render.js';
+import { getGradeMeta, getCollegeMeta } from '../../subjects/registry.js';
 import { getExamDate, daysUntil } from '../../core/storage.js';
-import { REPO_CONFIG } from '../../subjects/registry.js';
 import { mountCourseComments } from '../../core/comments.js';
 import { openWikiEditorModal, mergeWikiWithDraft, saveWikiDraft } from '../wikiEditorModal.js';
 
@@ -15,6 +15,9 @@ export function renderOverviewView(ctx) {
     days === null ? '未设定考试日' : days > 0 ? `距考试 ${days} 天` : days === 0 ? '今日考试' : '自主复习';
 
   const { wiki, hasDraft } = mergeWikiWithDraft(data.wiki, meta.id);
+  const grade = getGradeMeta(meta.gradeId);
+  const college = getCollegeMeta(meta.collegeId);
+  const handbookUrl = cfg.handbookUrl || meta.handbookUrl || '';
 
   const profileFields = [
     { label: '授课教师', value: wiki.teacher, icon: '👨‍🏫', empty: '暂未填写，欢迎补充' },
@@ -27,13 +30,14 @@ export function renderOverviewView(ctx) {
 
   const tips = Array.isArray(wiki.tips) ? wiki.tips : [];
   const contributors = Array.isArray(wiki.contributors) ? wiki.contributors : [];
-  const discussionUrl = `${REPO_CONFIG.url}/discussions`;
 
   view(`
     <div class="hero coursePortalHero">
       <div>
         <div class="row" style="margin-bottom:6px">
-          <span class="portalBadge">${esc(meta.statusLabel)}</span>
+          ${grade ? `<span class="portalBadge">${esc(grade.name)}</span>` : ''}
+          ${college ? `<span class="portalBadge">${esc(college.name)}</span>` : ''}
+          ${meta.majorLabel ? `<span class="portalBadge">${esc(meta.majorLabel)}</span>` : ''}
           <span class="portalBadge subtle">${esc(dayText)}</span>
         </div>
         <h1>${esc(meta.name)}</h1>
@@ -49,6 +53,13 @@ export function renderOverviewView(ctx) {
           ${
             ctx.specialMeta
               ? `<button type="button" class="ghost" id="btnPortalSpecial">${esc(ctx.specialMeta.cta)}</button>`
+              : ''
+          }
+          ${
+            handbookUrl
+              ? `<a class="ghost" style="text-decoration:none;display:inline-flex;align-items:center" href="${esc(handbookUrl)}" target="_blank" rel="noopener noreferrer">${esc(
+                  cfg.handbookLabel || '📘 打开原版复习手册'
+                )} ↗</a>`
               : ''
           }
           <button type="button" class="ghost" id="btnPortalExam">进入仿真模考</button>
@@ -147,11 +158,8 @@ export function renderOverviewView(ctx) {
       <div class="between" style="margin-bottom:14px">
         <div>
           <h2>课程讨论区（评论 · 点赞 · 回复）</h2>
-          <small>分享授课老师风格、复习时长、真题答疑与避坑经验 · 自动拉取全站公开讨论并支持一键同步</small>
+          <small>免注册、无需 GitHub 账号，直接在页内分享授课老师风格、复习时长、真题答疑与避坑经验</small>
         </div>
-        <a class="extLinkBtn" href="${esc(
-          meta.commentIssue ? `${REPO_CONFIG.url}/issues/${meta.commentIssue}` : discussionUrl
-        )}" target="_blank" rel="noopener noreferrer">全站讨论帖 ${meta.commentIssue ? `#${meta.commentIssue} ` : ''}↗</a>
       </div>
       <div id="courseCommentsMount" class="commentsHost"></div>
     </section>

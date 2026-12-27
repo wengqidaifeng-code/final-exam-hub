@@ -1,11 +1,8 @@
-import { REPO_CONFIG } from '../subjects/registry.js';
+import { COMMENTS_CONFIG } from '../subjects/registry.js';
 import { esc } from './render.js';
-import { mountGiscus } from './giscus.js';
 
 const STORAGE_PREFIX = 'feh-comments-v1:';
 const NICK_KEY = 'feh-comment-nickname';
-const CACHE_PREFIX = 'feh-gh-comments-cache:';
-const CACHE_TTL_MS = 5 * 60 * 1000;
 
 const TAGS = [
   { id: '经验分享', label: '经验分享', cls: 'tagExp' },
@@ -17,14 +14,15 @@ const TAGS = [
 function loadLocalStore(subjectId) {
   try {
     const raw = localStorage.getItem(STORAGE_PREFIX + subjectId);
-    if (!raw) return { posts: [], likes: {} };
+    if (!raw) return { posts: [], likes: {}, tokens: {} };
     const parsed = JSON.parse(raw);
     return {
       posts: Array.isArray(parsed.posts) ? parsed.posts : [],
-      likes: parsed.likes && typeof parsed.likes === 'object' ? parsed.likes : {}
+      likes: parsed.likes && typeof parsed.likes === 'object' ? parsed.likes : {},
+      tokens: parsed.tokens && typeof parsed.tokens === 'object' ? parsed.tokens : {}
     };
   } catch {
-    return { posts: [], likes: {} };
+    return { posts: [], likes: {}, tokens: {} };
   }
 }
 
@@ -36,75 +34,123 @@ function saveLocalStore(subjectId, store) {
   }
 }
 
-function parseRemoteComment(item) {
-  const rawBody = String(item.body || '').trim();
-  let tag = '经验分享';
-  let body = rawBody;
-  let parentId = null;
-
-  const tagMatch = body.match(/^\[([^\]]{2,8})\]\s*/);
-  if (tagMatch && TAGS.some((t) => t.id === tagMatch[1])) {
-    tag = tagMatch[1];
-    body = body.slice(tagMatch[0].length);
-  }
-
-  const replyMatch = body.match(/^>\s*回复\s*@([^\s#]+)\s*\(#([\w-]+)\)\s*\n+/);
-  if (replyMatch) {
-    parentId = replyMatch[2];
-    body = body.slice(replyMatch[0].length);
-  }
-
-  const reactions = item.reactions || {};
-  const remoteLikes =
-    (reactions['+1'] || 0) + (reactions.heart || 0) + (reactions.hooray || 0);
-
-  return {
-    id: `gh-${item.id}`,
-    parentId,
-    source: 'github',
-    author: item.user?.login || 'GitHub 同学',
-    avatar: item.user?.avatar_url || '',
-    authorUrl: item.user?.html_url || '',
-    htmlUrl: item.html_url || '',
-    tag,
-    body,
-    createdAt: item.created_at || new Date().toISOString(),
-    baseLikes: remoteLikes
-  };
+function hasCloudBackend() {
+  return Boolean(COMMENTS_CONFIG?.endpoint && COMMENTS_CONFIG.provider !== 'local');
 }
 
-async function fetchRemoteComments(issueNumber, force = false) {
-  if (!issueNumber) return { items: [], status: 'local-only' };
-  const cacheKey = `${CACHE_PREFIX}${issueNumber}`;
-  if (!force) {
-    try {
-      const cached = JSON.parse(sessionStorage.getItem(cacheKey) || 'null');
-      if (cached && Date.now() - cached.ts < CACHE_TTL_MS) {
-        return { items: cached.items, status: 'synced' };
-      }
-    } catch {
-      // ignore
-    }
+function buildCloudHeaders(extra = {}) {
+  const headers = { 'Content-Type': 'application/json', ...extra };
+  if (COMMENTS_CONFIG?.provider === 'supabase' && COMMENTS_CONFIG.anonKey) {
+    headers.apikey = COMMENTS_CONFIG.anonKey;
+    headers.Authorization = `Bearer ${COMMENTS_CONFIG.anonKey}`;
   }
+  return headers;
+}
 
-  const url = `https://api.github.com/repos/${REPO_CONFIG.owner}/${REPO_CONFIG.name}/issues/${issueNumber}/comments?per_page=100`;
+async function fetchCloudComments(subjectId) {
+  if (!hasCloudBackend()) return { items: [], status: 'local' };
+  const base = COMMENTS_CONFIG.endpoint.replace(/\/+$/, '');
   try {
-    const res = await fetch(url, {
-      headers: { Accept: 'application/vnd.github+json' }
-    });
-    if (!res.ok) {
-      return { items: [], status: res.status === 403 ? 'rate-limited' : 'offline' };
+    let url = `${base}/comments?subject_id=${encodeURIComponent(subjectId)}`;
+    if (COMMENTS_CONFIG.provider === 'supabase') {
+      url = `${base}/rest/v1/course_comments?subject_id=eq.${encodeURIComponent(subjectId)}&order=created_at.desc`;
     }
-    const data = await res.json();
-    const items = Array.isArray(data) ? data.map(parseRemoteComment) : [];
-    try {
-      sessionStorage.setItem(cacheKey, JSON.stringify({ ts: Date.now(), items }));
-    } catch {
-      // ignore
-    }
-    return { items, status: 'synced' };
+    const res = await fetch(url, { headers: buildCloudHeaders() });
+    if (!res.ok) return { items: [], status: 'offline' };
+    const rows = await res.json();
+    const items = (Array.isArray(rows) ? rows : []).map((r) => ({
+      id: String(r.id),
+      parentId: r.parent_id ? String(r.parent_id) : null,
+      replyTo: r.reply_to || '',
+      author: r.author || '匿名同学',
+      tag: r.tag || '经验分享',
+      body: String(r.body || ''),
+      createdAt: r.created_at || new Date().toISOString(),
+      baseLikes: Number(r.likes || 0),
+      source: 'cloud'
+    }));
+    return { items, status: 'cloud' };
   } catch {
     return { items: [], status: 'offline' };
+  }
+}
+
+async function createCloudComment(subjectId, post) {
+  if (!hasCloudBackend()) return null;
+  const base = COMMENTS_CONFIG.endpoint.replace(/\/+$/, '');
+  try {
+    const isSupabase = COMMENTS_CONFIG.provider === 'supabase';
+    const url = isSupabase ? `${base}/rest/v1/course_comments` : `${base}/comments`;
+    const headers = buildCloudHeaders(isSupabase ? { Prefer: 'return=representation' } : {});
+    const res = await fetch(url, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        subject_id: subjectId,
+        parent_id: post.parentId || null,
+        reply_to: post.replyTo || '',
+        author: post.author,
+        tag: post.tag,
+        body: post.body
+      })
+    });
+    if (!res.ok) {
+      const errData = await res.json().catch(() => ({}));
+      return { error: errData.error || `发布失败（HTTP ${res.status}）` };
+    }
+    const data = await res.json();
+    const row = Array.isArray(data) ? data[0] : data;
+    if (!row?.id) return null;
+    return {
+      item: {
+        id: String(row.id),
+        parentId: row.parent_id ? String(row.parent_id) : null,
+        replyTo: row.reply_to || '',
+        author: row.author || post.author,
+        tag: row.tag || post.tag,
+        body: String(row.body || post.body),
+        createdAt: row.created_at || post.createdAt,
+        baseLikes: Number(row.likes || 0),
+        source: 'cloud'
+      },
+      deleteToken: row.delete_token || ''
+    };
+  } catch {
+    return null;
+  }
+}
+
+async function toggleCloudLike(commentId, delta) {
+  if (!hasCloudBackend()) return null;
+  const base = COMMENTS_CONFIG.endpoint.replace(/\/+$/, '');
+  try {
+    const isSupabase = COMMENTS_CONFIG.provider === 'supabase';
+    const url = isSupabase
+      ? `${base}/rest/v1/rpc/increment_comment_like`
+      : `${base}/comments/${encodeURIComponent(commentId)}/like`;
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: buildCloudHeaders(),
+      body: JSON.stringify(isSupabase ? { comment_id: commentId, step: delta } : { delta })
+    });
+    if (!res.ok) return null;
+    return await res.json().catch(() => null);
+  } catch {
+    return null;
+  }
+}
+
+async function deleteCloudComment(commentId, deleteToken) {
+  if (!hasCloudBackend() || !deleteToken) return false;
+  const base = COMMENTS_CONFIG.endpoint.replace(/\/+$/, '');
+  try {
+    const res = await fetch(`${base}/comments/${encodeURIComponent(commentId)}`, {
+      method: 'DELETE',
+      headers: buildCloudHeaders({ 'X-Delete-Token': deleteToken })
+    });
+    return res.ok;
+  } catch {
+    return false;
   }
 }
 
@@ -124,43 +170,38 @@ function initials(name) {
   return s.slice(0, 2).toUpperCase();
 }
 
-function buildGithubIssueCommentUrl(issueNumber) {
-  if (issueNumber) {
-    return `${REPO_CONFIG.url}/issues/${issueNumber}#new_comment_field`;
-  }
-  return `${REPO_CONFIG.url}/discussions`;
-}
-
 /**
- * Mount a full-featured interactive course discussion section:
- * - Immediate posting, likes, threaded replies, topic tags & hot/latest sort
- * - Live read sync with the course's public GitHub Issue thread (zero-auth)
- * - One-click sync/publish to GitHub public thread + optional Giscus mode toggle
+ * Mount a pure in-page course discussion board (zero GitHub account / zero external redirects).
+ * Backed by Cloudflare Workers + D1 when `COMMENTS_CONFIG.endpoint` is set,
+ * with seamless offline local fallback.
  */
 export function mountCourseComments(container, { meta, onNotify }) {
   if (!container || !meta) return;
 
   const subjectId = meta.id;
-  const issueNumber = meta.commentIssue || null;
-  const issueUrl = buildGithubIssueCommentUrl(issueNumber);
-
-  let mode = 'native'; // 'native' | 'giscus'
   let sortBy = 'hot'; // 'hot' | 'latest'
   let activeTag = 'all';
   let selectedPostTag = '经验分享';
-  let replyingToId = null;
-  let remoteItems = [];
-  let syncStatus = issueNumber ? 'loading' : 'local-only';
+  let replyingTarget = null; // { rootId, author }
+  let cloudItems = [];
+  let backendStatus = hasCloudBackend() ? 'loading' : 'local';
+  let submitting = false;
 
   function getMergedTree() {
     const store = loadLocalStore(subjectId);
-    const all = [
-      ...remoteItems,
-      ...store.posts.map((p) => ({ ...p, source: 'local', baseLikes: p.baseLikes || 0 }))
-    ];
+    const cloudIdSet = new Set(cloudItems.map((x) => x.id));
+    const localOnly = store.posts
+      .filter((p) => !cloudIdSet.has(p.id))
+      .map((p) => ({ ...p, source: 'local', baseLikes: p.baseLikes || 0 }));
+    const all = [...cloudItems, ...localOnly];
 
-    const likeCount = (item) => (item.baseLikes || 0) + (store.likes[item.id] ? 1 : 0);
+    // Cloud items already include synced likes on refresh; for local optimistic toggle, compute count cleanly
+    const likeCount = (item) => {
+      if (item.source === 'cloud') return Math.max(0, Number(item.baseLikes || 0));
+      return Math.max(0, Number(item.baseLikes || 0) + (store.likes[item.id] ? 1 : 0));
+    };
     const isLiked = (item) => Boolean(store.likes[item.id]);
+    const canDelete = (item) => item.source === 'local' || Boolean(store.tokens[item.id]);
 
     const roots = [];
     const replyMap = new Map();
@@ -187,54 +228,29 @@ export function mountCourseComments(container, { meta, onNotify }) {
       return new Date(b.createdAt) - new Date(a.createdAt);
     });
 
-    return { roots: filtered, totalCount: all.length, replyMap, likeCount, isLiked };
+    return { roots: filtered, totalCount: all.length, replyMap, likeCount, isLiked, canDelete };
   }
 
   function render() {
     const savedNick = localStorage.getItem(NICK_KEY) || '';
-    const { roots, totalCount, replyMap, likeCount, isLiked } = getMergedTree();
+    const { roots, totalCount, replyMap, likeCount, isLiked, canDelete } = getMergedTree();
 
     const statusBadge =
-      syncStatus === 'synced'
-        ? `<span class="cmtSyncBadge ok">☁ 已连接全站讨论（#${issueNumber}）</span>`
-        : syncStatus === 'loading'
-          ? `<span class="cmtSyncBadge">正在同步全站评论...</span>`
-          : `<span class="cmtSyncBadge warn">本地互动模式（可一键同步至全站）</span>`;
+      backendStatus === 'cloud'
+        ? `<span class="cmtSyncBadge ok">☁ 全站实时互通 · 免登录直发</span>`
+        : backendStatus === 'loading'
+          ? `<span class="cmtSyncBadge">正在连接全站讨论区…</span>`
+          : backendStatus === 'offline'
+            ? `<span class="cmtSyncBadge warn">当前离线 · 评论暂存本机</span>`
+            : `<span class="cmtSyncBadge">免登录页内直发</span>`;
 
-    if (mode === 'giscus') {
-      container.innerHTML = `
-        <div class="cmtModeBar between">
-          <div class="row">
-            <span class="cmtSyncBadge ok">GitHub Discussions 实时版（Giscus）</span>
-            <small>需登录 GitHub 账号；若提示未安装应用请切回自习室讨论区或前往安装 Giscus App</small>
-          </div>
-          <div class="row">
-            <a class="miniLinkBtn" href="https://github.com/apps/giscus" target="_blank" rel="noopener noreferrer">授权 Giscus App ↗</a>
-            <button type="button" class="miniBtn" id="btnSwitchToNative">← 切回自习室讨论区</button>
-          </div>
-        </div>
-        <div id="giscusInnerHost" class="giscusHost"></div>
-      `;
-      container.querySelector('#btnSwitchToNative')?.addEventListener('click', () => {
-        mode = 'native';
-        render();
-      });
-      mountGiscus(container.querySelector('#giscusInnerHost'), {
-        term: `subject:${subjectId}`,
-        theme: 'light'
-      });
-      return;
-    }
-
-    const renderReplyItem = (r) => `
+    const renderReplyItem = (r, rootId) => `
       <div class="cmtReplyItem">
-        <div class="cmtAvatar sm">${
-          r.avatar ? `<img src="${esc(r.avatar)}" alt="">` : esc(initials(r.author))
-        }</div>
+        <div class="cmtAvatar sm">${esc(initials(r.author))}</div>
         <div class="cmtReplyBody">
           <div class="cmtMetaRow">
             <strong>${esc(r.author)}</strong>
-            ${r.source === 'github' ? '<span class="cmtOriginPill">全站</span>' : '<span class="cmtOriginPill local">本机</span>'}
+            ${r.replyTo ? `<span class="cmtReplyTo">回复 @${esc(r.replyTo)}</span>` : ''}
             <small>${esc(formatTime(r.createdAt))}</small>
           </div>
           <div class="cmtText">${esc(r.body)}</div>
@@ -242,10 +258,12 @@ export function mountCourseComments(container, { meta, onNotify }) {
             <button type="button" class="cmtActBtn ${isLiked(r) ? 'liked' : ''}" data-like="${esc(r.id)}">
               <span>${isLiked(r) ? '♥' : '♡'}</span> <span>${likeCount(r) || '赞'}</span>
             </button>
+            <button type="button" class="cmtActBtn" data-reply-root="${esc(rootId)}" data-reply-author="${esc(r.author)}">
+              回复
+            </button>
             ${
-              r.source === 'local'
-                ? `<button type="button" class="cmtActBtn" data-sync-post="${esc(r.id)}">同步全站 ↗</button>
-                   <button type="button" class="cmtActBtn danger" data-del-post="${esc(r.id)}">删除</button>`
+              canDelete(r)
+                ? `<button type="button" class="cmtActBtn danger" data-del-post="${esc(r.id)}">删除</button>`
                 : ''
             }
           </div>
@@ -256,22 +274,15 @@ export function mountCourseComments(container, { meta, onNotify }) {
     const renderPostCard = (p) => {
       const replies = replyMap.get(p.id) || [];
       const tagMeta = TAGS.find((t) => t.id === p.tag) || TAGS[0];
-      const isReplying = replyingToId === p.id;
+      const isReplying = replyingTarget?.rootId === p.id;
       return `
         <article class="cmtCard">
-          <div class="cmtAvatar">${
-            p.avatar ? `<img src="${esc(p.avatar)}" alt="">` : esc(initials(p.author))
-          }</div>
+          <div class="cmtAvatar">${esc(initials(p.author))}</div>
           <div class="cmtMain">
             <div class="cmtCardHead between">
               <div class="cmtMetaRow">
                 <strong>${esc(p.author)}</strong>
                 <span class="cmtTag ${tagMeta.cls}">${esc(tagMeta.label)}</span>
-                ${
-                  p.source === 'github'
-                    ? '<span class="cmtOriginPill">全站公开</span>'
-                    : '<span class="cmtOriginPill local">本机发布</span>'
-                }
                 <small>${esc(formatTime(p.createdAt))}</small>
               </div>
             </div>
@@ -280,35 +291,38 @@ export function mountCourseComments(container, { meta, onNotify }) {
               <button type="button" class="cmtActBtn ${isLiked(p) ? 'liked' : ''}" data-like="${esc(p.id)}">
                 <span>${isLiked(p) ? '♥' : '♡'}</span> <span>${likeCount(p) || '点赞'}</span>
               </button>
-              <button type="button" class="cmtActBtn ${isReplying ? 'active' : ''}" data-reply-toggle="${esc(p.id)}">
+              <button type="button" class="cmtActBtn ${isReplying ? 'active' : ''}" data-reply-root="${esc(
+                p.id
+              )}" data-reply-author="${esc(p.author)}">
                 💬 回复${replies.length ? ` (${replies.length})` : ''}
               </button>
               ${
-                p.source === 'local'
-                  ? `<button type="button" class="cmtActBtn" data-sync-post="${esc(p.id)}">☁ 同步到全站 ↗</button>
-                     <button type="button" class="cmtActBtn danger" data-del-post="${esc(p.id)}">删除</button>`
-                  : p.htmlUrl
-                    ? `<a class="cmtActLink" href="${esc(p.htmlUrl)}" target="_blank" rel="noopener noreferrer">在 GitHub 查看 ↗</a>`
-                    : ''
+                canDelete(p)
+                  ? `<button type="button" class="cmtActBtn danger" data-del-post="${esc(p.id)}">删除</button>`
+                  : ''
               }
             </div>
 
             ${
               isReplying
                 ? `<div class="cmtReplyBox">
-                    <textarea id="replyInput-${esc(p.id)}" rows="2" placeholder="回复 @${esc(p.author)} ..."></textarea>
+                    <textarea id="replyInput-${esc(p.id)}" rows="2" placeholder="回复 @${esc(
+                      replyingTarget.author
+                    )} ..."></textarea>
                     <div class="between" style="margin-top:8px">
-                      <small>支持 Ctrl+Enter 快捷发送</small>
+                      <small>无需注册登录 · Ctrl+Enter 快捷发送</small>
                       <div class="row">
                         <button type="button" class="miniBtn" data-reply-cancel="1">取消</button>
-                        <button type="button" class="miniBtn primary" data-reply-submit="${esc(p.id)}">发送回复</button>
+                        <button type="button" class="miniBtn primary" data-reply-submit="${esc(p.id)}" ${
+                          submitting ? 'disabled' : ''
+                        }>发送回复</button>
                       </div>
                     </div>
                   </div>`
                 : ''
             }
 
-            ${replies.length ? `<div class="cmtReplyList">${replies.map(renderReplyItem).join('')}</div>` : ''}
+            ${replies.length ? `<div class="cmtReplyList">${replies.map((r) => renderReplyItem(r, p.id)).join('')}</div>` : ''}
           </div>
         </article>
       `;
@@ -326,23 +340,24 @@ export function mountCourseComments(container, { meta, onNotify }) {
             ).join('')}
           </div>
           <div class="cmtNickWrap">
-            <input type="text" id="cmtNickInput" maxlength="20" placeholder="你的昵称（可选）" value="${esc(savedNick)}">
+            <input type="text" id="cmtNickInput" maxlength="20" placeholder="填个昵称（不填则匿名）" value="${esc(
+              savedNick
+            )}">
           </div>
         </div>
 
-        <textarea id="cmtBodyInput" rows="3" placeholder="聊聊这门课的复习经验、老师给分情况、哪道真题有坑，或者向学长学姐提问..."></textarea>
+        <textarea id="cmtBodyInput" rows="3" placeholder="无需注册登录，直接分享这门课的复习经验、老师给分情况、真题疑问或避坑提醒..."></textarea>
 
         <div class="cmtComposerFoot between">
           <div class="cmtQuickPrompts">
-            <span>快捷话题：</span>
+            <span>快捷模板：</span>
             <button type="button" class="cmtPromptChip" data-prompt="【给分与考勤】授课老师是___，平时分占比___，期末复习建议___">给分与考勤</button>
             <button type="button" class="cmtPromptChip" data-prompt="【考前避坑】这门课复习大约需要___天，最容易丢分的章节是___">考前避坑</button>
             <button type="button" class="cmtPromptChip" data-prompt="【题目答疑】请教一下___这题的思路：">题目答疑</button>
           </div>
-          <div class="row">
-            <button type="button" class="miniBtn" id="btnPostAndSync" title="发布到本地并复制内容前往全站公开帖">发布并同步全站 ↗</button>
-            <button type="button" class="primary cmtSubmitBtn" id="btnPostLocal">发布评论</button>
-          </div>
+          <button type="button" class="primary cmtSubmitBtn" id="btnPostComment" ${submitting ? 'disabled' : ''}>${
+            submitting ? '发布中…' : '发布评论'
+          }</button>
         </div>
       </div>
 
@@ -362,11 +377,10 @@ export function mountCourseComments(container, { meta, onNotify }) {
         <div class="row">
           ${statusBadge}
           ${
-            issueNumber
-              ? `<button type="button" class="miniBtn" id="btnRefreshComments" title="拉取最新全站评论">↻ 刷新</button>`
+            hasCloudBackend()
+              ? `<button type="button" class="miniBtn" id="btnRefreshComments" title="刷新全站最新评论">↻ 刷新</button>`
               : ''
           }
-          <button type="button" class="miniBtn" id="btnSwitchToGiscus" title="切换 GitHub Discussions 实时版">Giscus 实时版</button>
         </div>
       </div>
 
@@ -375,9 +389,8 @@ export function mountCourseComments(container, { meta, onNotify }) {
           roots.length
             ? roots.map(renderPostCard).join('')
             : `<div class="cmtEmpty">
-                <p><strong>还没有同学在这里发言</strong></p>
-                <p class="muted">写下你的第一条「${esc(meta.shortName)}」学习笔记、老师评价或提问，可以直接点赞、盖楼回复，也能一键同步到全站公开讨论帖让下一届同学看到。</p>
-                <a class="miniLinkBtn" href="${esc(issueUrl)}" target="_blank" rel="noopener noreferrer">前往全站公开讨论帖 #${issueNumber || ''} ↗</a>
+                <p><strong>还没有同学在这里留言</strong></p>
+                <p class="muted">无需注册账号，直接在上方写下你的「${esc(meta.shortName)}」复习心得、老师评价或提问，全站同学都可以实时看到并点赞回复！</p>
               </div>`
         }
       </div>
@@ -401,7 +414,8 @@ export function mountCourseComments(container, { meta, onNotify }) {
       });
     });
 
-    const submitNewComment = async (alsoSyncGithub = false) => {
+    const submitNewComment = async () => {
+      if (submitting) return;
       const ta = container.querySelector('#cmtBodyInput');
       const nickInput = container.querySelector('#cmtNickInput');
       const body = (ta?.value || '').trim();
@@ -410,45 +424,59 @@ export function mountCourseComments(container, { meta, onNotify }) {
         ta?.focus();
         return;
       }
-      const author = (nickInput?.value || '').trim() || '自习室同学';
+      const author = (nickInput?.value || '').trim() || '匿名同学';
       if (nickInput?.value?.trim()) {
         localStorage.setItem(NICK_KEY, author);
       }
 
-      const store = loadLocalStore(subjectId);
-      const newPost = {
+      const draftPost = {
         id: `loc-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
         parentId: null,
+        replyTo: '',
         author,
         tag: selectedPostTag,
         body,
         createdAt: new Date().toISOString(),
         baseLikes: 0
       };
-      store.posts.unshift(newPost);
-      saveLocalStore(subjectId, store);
 
-      if (alsoSyncGithub) {
-        const formatted = `[${selectedPostTag}] ${body}`;
-        try {
-          await navigator.clipboard.writeText(formatted);
-          onNotify?.('已发布并复制内容，正在打开全站公开讨论帖粘贴提交！');
-        } catch {
-          onNotify?.('已发布！请在新窗口粘贴提交到全站公开区');
+      if (hasCloudBackend()) {
+        submitting = true;
+        render();
+        const res = await createCloudComment(subjectId, draftPost);
+        submitting = false;
+        if (res?.error) {
+          onNotify?.(res.error);
+          render();
+          return;
         }
-        window.open(issueUrl, '_blank', 'noopener,noreferrer');
-      } else {
-        onNotify?.('评论已发布！');
+        if (res?.item) {
+          cloudItems.unshift(res.item);
+          if (res.deleteToken) {
+            const store = loadLocalStore(subjectId);
+            store.tokens[res.item.id] = res.deleteToken;
+            saveLocalStore(subjectId, store);
+          }
+          backendStatus = 'cloud';
+          onNotify?.('评论已发布到全站！');
+          render();
+          return;
+        }
+        backendStatus = 'offline';
       }
+
+      const store = loadLocalStore(subjectId);
+      store.posts.unshift(draftPost);
+      saveLocalStore(subjectId, store);
+      onNotify?.(hasCloudBackend() ? '当前离线，已暂存至本机' : '评论已发布！');
       render();
     };
 
-    container.querySelector('#btnPostLocal')?.addEventListener('click', () => submitNewComment(false));
-    container.querySelector('#btnPostAndSync')?.addEventListener('click', () => submitNewComment(true));
+    container.querySelector('#btnPostComment')?.addEventListener('click', submitNewComment);
     container.querySelector('#cmtBodyInput')?.addEventListener('keydown', (e) => {
       if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
         e.preventDefault();
-        submitNewComment(false);
+        submitNewComment();
       }
     });
 
@@ -464,72 +492,119 @@ export function mountCourseComments(container, { meta, onNotify }) {
       render();
     });
 
-    // Refresh & Giscus toggle
     container.querySelector('#btnRefreshComments')?.addEventListener('click', async () => {
-      syncStatus = 'loading';
+      backendStatus = 'loading';
       render();
-      const res = await fetchRemoteComments(issueNumber, true);
-      remoteItems = res.items;
-      syncStatus = res.status;
-      onNotify?.(res.status === 'synced' ? `已刷新，共同步 ${res.items.length} 条全站评论` : '暂无法连接 GitHub，已保留本地评论');
-      render();
-    });
-    container.querySelector('#btnSwitchToGiscus')?.addEventListener('click', () => {
-      mode = 'giscus';
+      const res = await fetchCloudComments(subjectId);
+      cloudItems = res.items;
+      backendStatus = res.status;
+      onNotify?.(res.status === 'cloud' ? `已刷新，共 ${res.items.length} 条全站评论` : '网络暂不可用，已展示本地评论');
       render();
     });
 
     // Like buttons
     container.querySelectorAll('[data-like]').forEach((b) => {
-      b.addEventListener('click', () => {
+      b.addEventListener('click', async () => {
         const id = b.dataset.like;
         const store = loadLocalStore(subjectId);
-        if (store.likes[id]) delete store.likes[id];
-        else store.likes[id] = true;
+        const willLike = !store.likes[id];
+        const delta = willLike ? 1 : -1;
+        if (willLike) store.likes[id] = true;
+        else delete store.likes[id];
         saveLocalStore(subjectId, store);
+
+        const cloudTarget = cloudItems.find((x) => x.id === id);
+        if (cloudTarget) {
+          cloudTarget.baseLikes = Math.max(0, Number(cloudTarget.baseLikes || 0) + delta);
+          render();
+          const updated = await toggleCloudLike(id, delta);
+          if (updated && typeof updated.likes === 'number') {
+            cloudTarget.baseLikes = updated.likes;
+            render();
+          }
+          return;
+        }
         render();
       });
     });
 
     // Reply toggle & submit
-    container.querySelectorAll('[data-reply-toggle]').forEach((b) => {
+    container.querySelectorAll('[data-reply-root]').forEach((b) => {
       b.addEventListener('click', () => {
-        const id = b.dataset.replyToggle;
-        replyingToId = replyingToId === id ? null : id;
+        const rootId = b.dataset.replyRoot;
+        const author = b.dataset.replyAuthor || '同学';
+        if (replyingTarget?.rootId === rootId && replyingTarget?.author === author) {
+          replyingTarget = null;
+        } else {
+          replyingTarget = { rootId, author };
+        }
         render();
-        if (replyingToId) {
-          container.querySelector(`#replyInput-${CSS.escape(replyingToId)}`)?.focus();
+        if (replyingTarget) {
+          container.querySelector(`#replyInput-${CSS.escape(rootId)}`)?.focus();
         }
       });
     });
+
     container.querySelectorAll('[data-reply-cancel]').forEach((b) => {
       b.addEventListener('click', () => {
-        replyingToId = null;
+        replyingTarget = null;
         render();
       });
     });
 
-    const handleReplySubmit = (parentId) => {
-      const ta = container.querySelector(`#replyInput-${CSS.escape(parentId)}`);
+    const handleReplySubmit = async (rootId) => {
+      if (submitting) return;
+      const ta = container.querySelector(`#replyInput-${CSS.escape(rootId)}`);
       const body = (ta?.value || '').trim();
       if (!body) {
         onNotify?.('请输入回复内容');
         ta?.focus();
         return;
       }
-      const author = (container.querySelector('#cmtNickInput')?.value || localStorage.getItem(NICK_KEY) || '').trim() || '自习室同学';
-      const store = loadLocalStore(subjectId);
-      store.posts.push({
+      const author =
+        (container.querySelector('#cmtNickInput')?.value || localStorage.getItem(NICK_KEY) || '').trim() ||
+        '匿名同学';
+      const replyTo = replyingTarget?.author || '';
+      const draftReply = {
         id: `loc-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-        parentId,
+        parentId: rootId,
+        replyTo,
         author,
         tag: '回复',
         body,
         createdAt: new Date().toISOString(),
         baseLikes: 0
-      });
+      };
+
+      const parentIsCloud = cloudItems.some((x) => x.id === rootId);
+      if (hasCloudBackend() && parentIsCloud) {
+        submitting = true;
+        render();
+        const res = await createCloudComment(subjectId, draftReply);
+        submitting = false;
+        if (res?.error) {
+          onNotify?.(res.error);
+          render();
+          return;
+        }
+        if (res?.item) {
+          cloudItems.push(res.item);
+          if (res.deleteToken) {
+            const store = loadLocalStore(subjectId);
+            store.tokens[res.item.id] = res.deleteToken;
+            saveLocalStore(subjectId, store);
+          }
+          replyingTarget = null;
+          onNotify?.('回复已发布到全站！');
+          render();
+          return;
+        }
+      }
+
+      const store = loadLocalStore(subjectId);
+      store.posts.push(draftReply);
       saveLocalStore(subjectId, store);
-      replyingToId = null;
+      replyingTarget = null;
       onNotify?.('回复已发送！');
       render();
     };
@@ -537,46 +612,43 @@ export function mountCourseComments(container, { meta, onNotify }) {
     container.querySelectorAll('[data-reply-submit]').forEach((b) => {
       b.addEventListener('click', () => handleReplySubmit(b.dataset.replySubmit));
     });
-    if (replyingToId) {
-      container.querySelector(`#replyInput-${CSS.escape(replyingToId)}`)?.addEventListener('keydown', (e) => {
+    if (replyingTarget) {
+      const targetRootId = replyingTarget.rootId;
+      container.querySelector(`#replyInput-${CSS.escape(targetRootId)}`)?.addEventListener('keydown', (e) => {
         if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
           e.preventDefault();
-          handleReplySubmit(replyingToId);
+          handleReplySubmit(targetRootId);
         }
       });
     }
 
-    // Sync single local post to GitHub Issue
-    container.querySelectorAll('[data-sync-post]').forEach((b) => {
-      b.addEventListener('click', async () => {
-        const id = b.dataset.syncPost;
-        const store = loadLocalStore(subjectId);
-        const item = store.posts.find((x) => x.id === id);
-        if (!item) return;
-        const parent = item.parentId
-          ? [...remoteItems, ...store.posts].find((x) => x.id === item.parentId)
-          : null;
-        const text = parent
-          ? `> 回复 @${parent.author} (#${parent.id})\n\n${item.body}`
-          : `[${item.tag || '经验分享'}] ${item.body}`;
-        try {
-          await navigator.clipboard.writeText(text);
-          onNotify?.('已复制评论格式，请在新打开的全站讨论帖中粘贴提交！');
-        } catch {
-          onNotify?.('正在打开全站讨论帖，请粘贴提交！');
-        }
-        window.open(issueUrl, '_blank', 'noopener,noreferrer');
-      });
-    });
-
-    // Delete local post
+    // Delete post (cloud via delete_token or local)
     container.querySelectorAll('[data-del-post]').forEach((b) => {
-      b.addEventListener('click', () => {
+      b.addEventListener('click', async () => {
         const id = b.dataset.delPost;
         const store = loadLocalStore(subjectId);
+        const token = store.tokens[id];
+        const isCloud = cloudItems.some((x) => x.id === id);
+
+        if (isCloud && token) {
+          const ok = await deleteCloudComment(id, token);
+          if (!ok) {
+            onNotify?.('删除失败，请稍后重试');
+            return;
+          }
+          cloudItems = cloudItems.filter((x) => x.id !== id && x.parentId !== id);
+          delete store.tokens[id];
+          delete store.likes[id];
+          saveLocalStore(subjectId, store);
+          onNotify?.('已从全站删除该条评论');
+          render();
+          return;
+        }
+
         store.posts = store.posts.filter((x) => x.id !== id && x.parentId !== id);
+        delete store.likes[id];
         saveLocalStore(subjectId, store);
-        onNotify?.('已删除该条本地评论');
+        onNotify?.('已删除该条评论');
         render();
       });
     });
@@ -584,11 +656,11 @@ export function mountCourseComments(container, { meta, onNotify }) {
 
   render();
 
-  if (issueNumber) {
-    fetchRemoteComments(issueNumber).then((res) => {
-      remoteItems = res.items;
-      syncStatus = res.status;
-      if (mode === 'native') render();
+  if (hasCloudBackend()) {
+    fetchCloudComments(subjectId).then((res) => {
+      cloudItems = res.items;
+      backendStatus = res.status;
+      render();
     });
   }
 }

@@ -26,6 +26,9 @@ export async function precacheAllResources(onProgress = () => {}) {
         const clone = res.clone();
         await cache.put(dataUrl, clone);
         const json = await res.json();
+        if (typeof json.meta?.handbookUrl === 'string' && json.meta.handbookUrl.startsWith('./')) {
+          urls.add(json.meta.handbookUrl);
+        }
         for (const q of json.questions || []) {
           for (const img of q.img || []) {
             if (typeof img === 'string' && img.startsWith('./')) {

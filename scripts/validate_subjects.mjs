@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { SUBJECTS } from '../src/subjects/registry.js';
+import { GRADES, COLLEGES, SUBJECTS } from '../src/subjects/registry.js';
 import { getMode } from '../src/core/judge.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -54,7 +54,37 @@ try {
   warn('compliance', '跳过 git ls-files 原始资料检查（当前目录非 git 环境）');
 }
 
-// 2. Validate registry & each subject JSON
+// 2. Validate grades & colleges registry
+const seenGradeIds = new Set();
+for (const g of GRADES) {
+  const scope = `grade:${g?.id || 'unknown'}`;
+  if (!SUBJECT_ID_RE.test(g?.id || '')) {
+    fail(scope, `年级 id "${g?.id}" 仅允许小写字母、数字和连字符`);
+  } else if (seenGradeIds.has(g.id)) {
+    fail(scope, `registry.js 中存在重复的年级 id：${g.id}`);
+  } else {
+    seenGradeIds.add(g.id);
+  }
+}
+
+const seenCollegeIds = new Set();
+const collegeMajorsMap = new Map();
+for (const c of COLLEGES) {
+  const scope = `college:${c?.id || 'unknown'}`;
+  if (!SUBJECT_ID_RE.test(c?.id || '')) {
+    fail(scope, `学院 id "${c?.id}" 仅允许小写字母、数字和连字符`);
+  } else if (seenCollegeIds.has(c.id)) {
+    fail(scope, `registry.js 中存在重复的学院 id：${c.id}`);
+  } else {
+    seenCollegeIds.add(c.id);
+    collegeMajorsMap.set(c.id, new Set((c.majors || []).map((m) => m.id)));
+  }
+  if (!c?.name || !c?.shortName) {
+    fail(scope, '学院缺少 name 或 shortName');
+  }
+}
+
+// 3. Validate registry & each subject JSON
 const seenSubjectIds = new Set();
 const seenStorageKeys = new Set();
 const registeredFiles = new Set();
@@ -68,6 +98,19 @@ for (const meta of SUBJECTS) {
     fail(scope, `registry.js 中存在重复的科目 id：${meta.id}`);
   }
   seenSubjectIds.add(meta.id);
+
+  if (!meta.collegeId || !seenCollegeIds.has(meta.collegeId)) {
+    fail(scope, `科目 collegeId ("${meta.collegeId || ''}") 未在 COLLEGES 中注册`);
+  }
+  if (!meta.gradeId || !seenGradeIds.has(meta.gradeId)) {
+    fail(scope, `科目 gradeId ("${meta.gradeId || ''}") 未在 GRADES 中注册`);
+  }
+  if (meta.majorId) {
+    const allowedMajors = collegeMajorsMap.get(meta.collegeId);
+    if (!allowedMajors || !allowedMajors.has(meta.majorId)) {
+      fail(scope, `科目 majorId ("${meta.majorId}") 未在所属学院 (${meta.collegeId}) 的 majors 中注册`);
+    }
+  }
 
   if (!meta.storageKey) {
     fail(scope, 'registry.js 缺少 storageKey');

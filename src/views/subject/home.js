@@ -1,6 +1,11 @@
 import { esc, renderRichHtml } from '../../core/render.js';
+import { getGradeMeta, getCollegeMeta } from '../../subjects/registry.js';
 import { isSubjective } from '../../core/judge.js';
-import { computeDailyPlan } from '../../core/storage.js';
+import { getExamDate, daysUntil } from '../../core/storage.js';
+import { formatExamCountdown } from '../../core/dateUtils.js';
+import { partitionSubjectReviewBuckets } from '../../core/reviewScheduler.js';
+import { loadSavedDailyPlan, getOrCreateTodayPlan } from '../../core/studyPlanner.js';
+import { loadActiveSession } from '../../core/studySession.js';
 
 export function renderHomeView(ctx) {
   const {
@@ -37,21 +42,44 @@ export function renderHomeView(ctx) {
   const n = countDone(Q);
   const m = countMastered(Q);
   const pct = Q.length ? Math.round((n / Q.length) * 100) : 0;
-  const dueQs = Q.filter(due);
+
+  const buckets = partitionSubjectReviewBuckets(
+    db,
+    Q.map((x) => x.id),
+    CARDS.map((c) => c.id)
+  );
+  const dueQs = buckets.dueAllIds.map(get).filter(Boolean);
   const wrongQs = Q.filter(wrong);
   const starredQs = Q.filter((x) => isStarred(x.id));
-  const unseenQs = Q.filter((x) => !done(x));
+  const unseenQs = buckets.unseenIds.map(get).filter(Boolean);
   const next = (db.last && get(db.last) && !done(get(db.last)) ? get(db.last) : unseenQs[0]) || Q[0];
 
-  const plan = computeDailyPlan(meta.id, Q.length);
+  const examDate = getExamDate(meta.id);
+  const days = daysUntil(examDate);
   const dayInfo =
-    plan.days === null
+    days === null
       ? ''
-      : plan.days > 0
-        ? ` · 距考试还有 ${plan.days} 天（考期感知复习已开启）`
-        : plan.days === 0
-          ? ' · 今日考试！专注错题与收藏速览'
-          : '';
+      : days > 0
+        ? ` · 距考试${formatExamCountdown(days)}（考期感知复习已开启）`
+        : days === 0
+          ? ' · 今日考试！已暂停新题，专注错题与收藏速览'
+          : ' · 考试已结束（已退出自动冲刺，可手动继续复习）';
+
+  // Read pinned today's tasks for this subject (P0 #3: fixed per-day targets, no infinite refresh!)
+  const todayPlan =
+    loadSavedDailyPlan(meta.collegeId) ||
+    loadSavedDailyPlan() ||
+    getOrCreateTodayPlan({ subjectDataMap: { [meta.id]: ctx.data }, scopeId: meta.collegeId });
+  const subTasks = (todayPlan?.tasks || []).filter((t) => t.subjectId === meta.id);
+  const subTarget = subTasks.reduce((s, t) => s + (t.targetCount || 0), 0);
+  const subDone = subTasks.reduce((s, t) => s + Math.min(t.targetCount || 0, t.doneCount || 0), 0);
+  const subExtra = subTasks.reduce((s, t) => s + (t.extraCount || 0), 0);
+  const subRemainingTasks = subTasks.filter((t) => t.status !== 'done' && t.status !== 'deferred');
+  const allSubTasksDone = subTasks.length > 0 && subRemainingTasks.length === 0;
+
+  // Interrupt-resume detection for this subject
+  const activeSession = loadActiveSession();
+  const resumable = activeSession && activeSession.subjectId === meta.id ? activeSession : null;
 
   const overviewCards =
     cfg.examOverview && cfg.examOverview.length
@@ -63,23 +91,32 @@ export function renderHomeView(ctx) {
         }));
 
   const hasKaoyan = Q.some((x) => x.ky);
+  const grade = getGradeMeta(meta.gradeId);
+  const college = getCollegeMeta(meta.collegeId);
+  const handbookUrl = cfg.handbookUrl || meta.handbookUrl || '';
+  const scopeTag = [grade?.name, college?.shortName, meta.majorLabel].filter(Boolean).join(' · ');
 
   view(`
     <div class="hero">
       <div>
-        <small>${esc(cfg.subtitle || meta.tagline)}${esc(dayInfo)}</small>
+        <small>${scopeTag ? `【${esc(scopeTag)}】 ` : ''}${esc(cfg.subtitle || meta.tagline)}${esc(dayInfo)}</small>
         <h1>${esc(cfg.heroTitle || meta.name)}</h1>
         <p>收录 <b>${CHAPTERS.length}</b> 章共 <b>${Q.length}</b> 道题${
           hasKaoyan ? `（含 ${Q.filter((x) => x.ky).length} 道考研真题）` : ''
-        } · 已练 ${n} 题 · 已掌握 ${m} 题${starredQs.length ? ` · 收藏 ${starredQs.length} 题` : ''}</p>
+        } · 已练 ${n} 题 · 稳定掌握 ${m} 题${starredQs.length ? ` · 收藏 ${starredQs.length} 题` : ''}</p>
         <div class="row">
+          ${
+            handbookUrl
+              ? `<a class="ghost" style="text-decoration:none;display:inline-flex;align-items:center" href="${esc(handbookUrl)}" target="_blank" rel="noopener noreferrer">📘 原版复习手册 ↗</a>`
+              : ''
+          }
           ${
             ctx.specialMeta
               ? `<button type="button" class="cta" id="btnGoSpecial">${esc(ctx.specialMeta.cta)} →</button>`
               : ''
           }
           <button type="button" class="${ctx.specialMeta ? 'ghost' : 'cta'}" id="btnGoTypes">按题型浏览汇总 →</button>
-          <button type="button" class="ghost" id="btnOpenCheat">📐 考场速查表</button>
+          <button type="button" class="ghost" id="btnOpenCheat" title="快捷键 Shift+C">📐 考场速查表</button>
           <button type="button" class="ghost" id="btnOpenCram">🖨️ 考前急救打印</button>
           ${
             EXAMPLES.length
@@ -90,7 +127,7 @@ export function renderHomeView(ctx) {
           }
           ${
             next
-              ? `<button type="button" class="ghost" id="btnContinueNext">继续刷题：${esc(next.chCode)} ${esc(
+              ? `<button type="button" class="ghost" id="btnContinueNext">顺序刷题：${esc(next.chCode)} ${esc(
                   next.t
                 )}</button>`
               : ''
@@ -101,32 +138,65 @@ export function renderHomeView(ctx) {
     </div>
 
     ${
-      plan.hasWork
-        ? `<section class="dailyPlanCard">
+      resumable
+        ? `<section class="resumeBanner">
             <div class="between">
               <div>
-                <span class="pill gold">${
-                  plan.days !== null && plan.days > 0
-                    ? `距考 ${plan.days} 天 · 今日智能冲刺配额`
-                    : plan.days === 0
-                      ? '今日考试 · 考前急救清单'
-                      : '今日建议复习配额'
-                }</span>
-                <div class="dailyPlanStats">
-                  ${plan.dailyNew ? `<span>新题 <b>${plan.dailyNew}</b> 道</span>` : ''}
-                  ${plan.due ? `<span>到期复习 <b>${plan.due}</b> 道</span>` : ''}
-                  ${plan.wrong ? `<span>待巩固错题 <b>${plan.wrong}</b> 道</span>` : ''}
-                  ${plan.dueCards ? `<span>到期闪卡 <b>${plan.dueCards}</b> 张</span>` : ''}
-                  ${starredQs.length ? `<span>★ 收藏 <b>${starredQs.length}</b> 道</span>` : ''}
-                </div>
+                <span class="pill gold">中断学习可恢复</span>
+                <b style="margin-left:6px">${esc(resumable.taskTitle || '上次未完成的练习队列')}</b>
+                <div class="muted" style="font-size:13.5px">进度：第 ${resumable.idx + 1} / ${resumable.queue.length} 题 · 已有效作答 ${resumable.ledger?.answered || 0} 题</div>
               </div>
               <div class="row">
-                <button type="button" class="primary" id="btnStartDailySprint">一键开刷今日任务 →</button>
+                <button type="button" class="primary" id="btnResumeSubSession">继续上次学习 →</button>
               </div>
             </div>
           </section>`
         : ''
     }
+
+    <section class="dailyPlanCard">
+      <div class="between">
+        <div>
+          <span class="pill ${allSubTasksDone ? 'ok' : 'gold'}">${
+            allSubTasksDone
+              ? '✓ 今日本科固定目标已完成'
+              : days === 0
+                ? '今日考试 · 考前急救任务'
+                : days !== null && days < 0
+                  ? '考试已结束 · 自由复习模式'
+                  : `今日固定学习目标（${subDone} / ${subTarget || 0}）`
+          }</span>
+          <div class="dailyPlanStats">
+            ${
+              subTasks.length
+                ? subTasks
+                    .map(
+                      (t) =>
+                        `<span>${t.status === 'done' ? '✓ ' : ''}${esc(t.stageLabel)} <b>${t.doneCount}/${t.targetCount}</b>（约 ${t.estMinutes} 分钟）</span>`
+                    )
+                    .join('')
+                : `<span>到期复习 <b>${dueQs.length}</b> 题</span><span>待巩固错题 <b>${wrongQs.length}</b> 题</span><span>到期闪卡 <b>${buckets.dueCardIds.length}</b> 张</span>`
+            }
+            ${subExtra > 0 ? `<span class="pill blue">额外加练 +${subExtra}</span>` : ''}
+          </div>
+          ${
+            subRemainingTasks[0]?.reason
+              ? `<small class="muted">推荐依据：${esc(subRemainingTasks[0].reason)}</small>`
+              : ''
+          }
+        </div>
+        <div class="row">
+          ${
+            subRemainingTasks.length
+              ? `<button type="button" class="primary" id="btnStartDailySprint">开始本科今日任务 →</button>`
+              : allSubTasksDone
+                ? `<button type="button" id="btnExtraDrill">额外加练一组 →</button>`
+                : `<button type="button" class="primary" id="btnStartDueOrNew">开始复习 →</button>`
+          }
+          <a href="#/" class="miniBtn" style="text-decoration:none">查看跨科总计划</a>
+        </div>
+      </div>
+    </section>
 
     ${cfg.examNotice ? `<div class="examBanner">${renderRichHtml(cfg.examNotice)}</div>` : ''}
 
@@ -159,7 +229,7 @@ export function renderHomeView(ctx) {
           .join('')}
       </div>
       <div class="row">
-        <button type="button" class="primary" id="btnStartDue" ${!dueQs.length ? 'disabled' : ''}>到期复习 · ${
+        <button type="button" class="primary" id="btnStartDue" ${!dueQs.length ? 'disabled' : ''}>已到期复习 · ${
           dueQs.length
         }</button>
         <button type="button" id="btnGoErrors" ${!wrongQs.length ? 'disabled' : ''}>错题本 · ${
@@ -170,14 +240,14 @@ export function renderHomeView(ctx) {
         }</button>
         <button type="button" id="btnRandObj" ${!Q.some((x) => !isSubjective(x)) ? 'disabled' : ''}>随机刷客观题</button>
         ${hasKaoyan ? `<button type="button" id="btnKaoyan">专刷考研真题</button>` : ''}
-        ${CARDS.length ? `<button type="button" id="btnGoCards">背诵 ${CARDS.length} 张速记闪卡</button>` : ''}
+        ${CARDS.length ? `<button type="button" id="btnGoCards">速记闪卡 · ${CARDS.length} 张${buckets.dueCardIds.length ? `（到期 ${buckets.dueCardIds.length}）` : ''}</button>` : ''}
       </div>
     </section>
 
     <section>
       <div class="between">
-        <h2>全书 ${CHAPTERS.length} 章学习进度与薄弱度诊断</h2>
-        <small>自动统计各章首次/累计正确率，红色标记建议优先补强</small>
+        <h2>全书 ${CHAPTERS.length} 章学习进度与独立正确率诊断</h2>
+        <small>独立首答正确率仅统计揭示答案前的真实作答，红色标记建议优先补强</small>
       </div>
       <div class="grid">
         ${CHAPTERS.map((c) => {
@@ -188,14 +258,14 @@ export function renderHomeView(ctx) {
           const accBadge =
             acc === null
               ? ''
-              : `<span class="pill ${acc < 65 ? 'warn' : acc >= 85 ? 'ok' : 'blue'}">正确率 ${acc}%</span>`;
+              : `<span class="pill ${acc < 65 ? 'warn' : acc >= 85 ? 'ok' : 'blue'}">独立正确率 ${acc}%</span>`;
           return `
             <section class="chapterCard ${wCnt >= 3 || (acc !== null && acc < 65) ? 'weakHighlight' : ''}">
               <div class="between">
                 <div class="row">
                   <span class="pill">${esc(c.code)}</span>
                   ${accBadge}
-                  ${wCnt ? `<span class="pill warn">错 ${wCnt}</span>` : ''}
+                  ${wCnt ? `<span class="pill warn">待巩固 ${wCnt}</span>` : ''}
                 </div>
                 <small>共 ${a.length} 题 · 已练 ${d}</small>
               </div>
@@ -212,6 +282,9 @@ export function renderHomeView(ctx) {
     </section>
   `);
 
+  root.querySelector('#btnResumeSubSession')?.addEventListener('click', () => {
+    if (resumable) ctx.resumeSession(resumable);
+  });
   root.querySelector('#btnGoSpecial')?.addEventListener('click', () => go('special'));
   root.querySelector('#btnGoTypes')?.addEventListener('click', () => go('types'));
   root.querySelector('#btnOpenCheat')?.addEventListener('click', () => ctx.openCheatsheet());
@@ -220,32 +293,38 @@ export function renderHomeView(ctx) {
   root.querySelector('#btnGoExams')?.addEventListener('click', () => go('exams'));
   root.querySelector('#btnResumeExam')?.addEventListener('click', () => go('exams'));
   root.querySelector('#btnContinueNext')?.addEventListener('click', () => start(ids(Q), Q.indexOf(next)));
-  root.querySelector('#btnStartDue')?.addEventListener('click', () => start(ids(dueQs)));
+  root.querySelector('#btnStartDue')?.addEventListener('click', () => start(ids(dueQs), 0, { taskTitle: `${meta.shortName} · 到期复习` }));
   root.querySelector('#btnGoErrors')?.addEventListener('click', () => go('errors'));
-  root.querySelector('#btnStartStarred')?.addEventListener('click', () => start(ids(starredQs)));
+  root.querySelector('#btnStartStarred')?.addEventListener('click', () => start(ids(starredQs), 0, { taskTitle: `${meta.shortName} · 收藏夹巩固` }));
   root.querySelector('#btnStartDailySprint')?.addEventListener('click', () => {
-    const queueSet = new Set();
-    const batch = [];
-    const push = (arr, limit = arr.length) => {
-      for (const q of arr) {
-        if (batch.length >= 40 || limit <= 0) break;
-        if (!queueSet.has(q.id)) {
-          queueSet.add(q.id);
-          batch.push(q.id);
-          limit--;
-        }
-      }
-    };
-    push(dueQs, 15);
-    push(wrongQs, 15);
-    if (plan.dailyNew > 0) push(unseenQs, plan.dailyNew);
-    if (!batch.length && starredQs.length) push(starredQs, 20);
-    if (batch.length) start(batch);
-    else if (plan.dueCards) go('cards');
+    const t = subRemainingTasks[0];
+    if (!t) return;
+    const remainQueue = (t.queueIds || []).filter((id) => !(t.completedIds || []).includes(`${meta.id}:${id}`));
+    const qIds = remainQueue.length ? remainQueue : t.queueIds || [];
+    if (qIds.length) {
+      start(qIds, 0, {
+        mode: 'daily',
+        taskId: t.id,
+        taskTitle: t.title,
+        cardMode: Boolean(t.isCardTask)
+      });
+    } else if (t.isCardTask) {
+      go('cards');
+    }
+  });
+  root.querySelector('#btnExtraDrill')?.addEventListener('click', () => {
+    const pool = dueQs.length ? dueQs : unseenQs.length ? unseenQs : wrongQs.length ? wrongQs : Q;
+    start(ids(pool).slice(0, 10), 0, { taskTitle: `${meta.shortName} · 额外加练` });
+  });
+  root.querySelector('#btnStartDueOrNew')?.addEventListener('click', () => {
+    const pool = dueQs.length ? dueQs : unseenQs.length ? unseenQs : wrongQs.length ? wrongQs : starredQs;
+    if (pool.length) start(ids(pool).slice(0, 12), 0, { taskTitle: `${meta.shortName} · 自由复习` });
+    else if (buckets.dueCardIds.length) start(buckets.dueCardIds, 0, { taskTitle: `${meta.shortName} · 到期闪卡` });
+    else go('cards');
   });
   root.querySelector('#btnRandObj')?.addEventListener('click', () => {
     const pool = Q.filter((x) => !isSubjective(x));
-    start(shuffle(ids(pool)).slice(0, Math.min(20, pool.length)));
+    start(shuffle(ids(pool)).slice(0, Math.min(20, pool.length)), 0, { taskTitle: `${meta.shortName} · 随机客观题` });
   });
   root.querySelector('#btnKaoyan')?.addEventListener('click', () => {
     Object.assign(typeState, { t: TYPES[0], ch: -1, src: 'kaoyan', q: '', page: 1, allTypes: true });

@@ -1,90 +1,283 @@
-import { SUBJECTS, REPO_CONFIG } from '../subjects/registry.js';
+import {
+  GRADES,
+  COLLEGES,
+  REPO_CONFIG,
+  getGradeMeta,
+  getMajorMeta,
+  getSubjectsByCollege
+} from '../subjects/registry.js';
 import {
   getSubjectProgressSummary,
-  computeDailyPlan,
   getExamDate,
   setExamDate,
   daysUntil
 } from '../core/storage.js';
+import { formatExamCountdown } from '../core/dateUtils.js';
 import { loadWikiDraft } from './wikiEditorModal.js';
 import { esc } from '../core/render.js';
 
-let lobbyFilter = 'all';
+let lastCollegeId = null;
+let lobbyGrade = 'all';
+let lobbyMajor = 'all';
 let lobbyQuery = '';
 
-export function renderLobby(root, { onOpenSubject, onOpenSync, onNotify }) {
-  const summaries = SUBJECTS.map((s) => {
+function renderCourseCard({ meta, prog, examDate, days, wikiInfo, gradeMeta, majorMeta }) {
+  const isReady = meta.status === 'ready';
+  const dayText = formatExamCountdown(days);
+  const filledTags = [
+    wikiInfo.teacher ? `授课：${wikiInfo.teacher}` : '',
+    wikiInfo.studyDuration ? `建议：${wikiInfo.studyDuration}` : ''
+  ].filter(Boolean);
+
+  const midAction = meta.hasSpecial
+    ? `<button type="button" class="courseSecBtn" data-enter="${esc(meta.id)}" data-tab="special">专项工作台</button>`
+    : meta.handbookUrl
+      ? `<a class="courseSecBtn courseLinkAction" href="${esc(meta.handbookUrl)}" target="_blank" rel="noopener noreferrer">📘 原版手册 ↗</a>`
+      : `<button type="button" class="courseSecBtn" data-enter="${esc(meta.id)}" data-tab="exams">仿真模考</button>`;
+
+  return `
+    <article class="courseCard" style="--c-brand:${meta.theme.brand};--c-dark:${meta.theme.brandDark};--c-soft:${meta.theme.brandSoft};--c-border:${meta.theme.brandBorder}">
+      <div class="courseCardHead">
+        <div class="courseIdent" data-enter="${esc(meta.id)}" data-tab="overview" role="button" tabindex="0">
+          <div class="courseBadge">${esc(meta.badge)}</div>
+          <div class="courseTitleWrap">
+            <h3>${esc(meta.name)}</h3>
+            <div class="courseSubRow">
+              <span class="liveDot ${isReady ? 'ready' : 'building'}"></span>
+              ${gradeMeta ? `<span class="courseGradePill">${esc(gradeMeta.shortName)}</span>` : ''}
+              ${
+                majorMeta
+                  ? `<span class="courseMajorPill ${majorMeta.isGeneral ? 'isGeneral' : ''}">${esc(
+                      meta.majorLabel || majorMeta.name
+                    )}</span>`
+                  : ''
+              }
+              ${
+                wikiInfo.examTag
+                  ? `<span class="courseExamHint">${esc(wikiInfo.examTag)}</span>`
+                  : `<span class="courseStatusText">${esc(meta.statusLabel)}</span>`
+              }
+            </div>
+          </div>
+        </div>
+
+        <label class="datePillBtn ${days !== null && days >= 0 && days <= 5 ? 'urgent' : ''} ${
+          examDate ? 'hasDate' : ''
+        }" title="点击设定或修改本科考试日期">
+          <span>📅 ${esc(dayText)}</span>
+          <input type="date" class="srDateInput" data-date-subject="${esc(meta.id)}" value="${esc(
+            examDate
+          )}" aria-label="设定${esc(meta.name)}考试日期">
+        </label>
+      </div>
+
+      <div class="courseCardBody" data-enter="${esc(meta.id)}" data-tab="overview" role="button" tabindex="0">
+        <p class="courseDesc">${esc(meta.tagline)}</p>
+
+        ${
+          filledTags.length
+            ? `<div class="courseWikiTags">${filledTags
+                .map((t) => `<span class="courseWikiTag">${esc(t)}</span>`)
+                .join('')}</div>`
+            : ''
+        }
+
+        <div class="courseStatBar">
+          <span><b>${prog.total}</b> 题</span>
+          <span class="statSep"></span>
+          <span><b>${meta.statsHint.chapters}</b> 章</span>
+          <span class="statSep"></span>
+          <span>掌握 <b>${prog.masteryPct}%</b></span>
+          ${
+            prog.accuracy !== null
+              ? `<span class="statSep"></span><span>独立正确率 <b>${prog.accuracy}%</b></span>`
+              : ''
+          }
+          ${
+            prog.starred > 0
+              ? `<span class="statSep"></span><span>★ <b>${prog.starred}</b></span>`
+              : ''
+          }
+          ${
+            prog.wrong > 0
+              ? `<span class="statSep"></span><span class="statWrong"><b>${prog.wrong}</b> 待巩固</span>`
+              : ''
+          }
+        </div>
+
+        <div class="courseProgWrap">
+          <div class="courseProgTrack">
+            <div class="courseProgFill" style="width:${prog.pct}%"></div>
+          </div>
+          <span class="courseProgNum">${prog.pct}%</span>
+        </div>
+      </div>
+
+      <div class="courseCardFoot">
+        <button type="button" class="courseSecBtn" data-enter="${esc(meta.id)}" data-tab="overview">
+          课程主页 & 评论
+        </button>
+        ${midAction}
+        <button type="button" class="coursePriBtn" data-enter="${esc(meta.id)}" data-tab="home">
+          ${prog.done > 0 ? '继续刷题' : '开始刷题'}
+        </button>
+      </div>
+    </article>
+  `;
+}
+
+export function renderLobby(
+  root,
+  { college, onOpenSubject, onSwitchCollege, onBackColleges, onOpenSync, onNotify }
+) {
+  if (college?.id !== lastCollegeId) {
+    lobbyGrade = 'all';
+    lobbyMajor = 'all';
+    lobbyQuery = '';
+    lastCollegeId = college?.id || null;
+  }
+
+  const collegeSubjects = getSubjectsByCollege(college.id);
+  const availableMajors = college.majors || [];
+  const availableGrades = GRADES.filter((g) => collegeSubjects.some((s) => s.gradeId === g.id));
+
+  const summaries = collegeSubjects.map((s) => {
     const prog = getSubjectProgressSummary(s.id, s.statsHint.questions);
-    const plan = computeDailyPlan(s.id, s.statsHint.questions);
     const examDate = getExamDate(s.id);
     const days = daysUntil(examDate);
     const draft = loadWikiDraft(s.id);
+    const gradeMeta = getGradeMeta(s.gradeId);
+    const majorMeta = getMajorMeta(s.collegeId, s.majorId);
     const wikiInfo = {
       teacher: draft?.teacher || s.wikiPreview?.teacher || '',
       major: draft?.major || s.wikiPreview?.major || '',
       studyDuration: draft?.studyDuration || s.wikiPreview?.studyDuration || '',
       examTag: s.wikiPreview?.examTag || ''
     };
-    return { meta: s, prog, plan, examDate, days, wikiInfo };
+    return { meta: s, prog, examDate, days, wikiInfo, gradeMeta, majorMeta };
   });
 
-  const plannedSubjects = summaries
-    .filter((x) => x.plan.hasWork && (x.days !== null || x.plan.reviewQuota > 0))
-    .sort((a, b) => (a.days ?? 999) - (b.days ?? 999));
+  const gradeScoped = lobbyGrade === 'all' ? summaries : summaries.filter((x) => x.meta.gradeId === lobbyGrade);
+  const scoped = lobbyMajor === 'all' ? gradeScoped : gradeScoped.filter((x) => x.meta.majorId === lobbyMajor);
 
-  const totalQ = summaries.reduce((n, x) => n + x.prog.total, 0);
-  const totalDone = summaries.reduce((n, x) => n + x.prog.done, 0);
-  const totalMastered = summaries.reduce((n, x) => n + x.prog.mastered, 0);
-  const totalDue = summaries.reduce((n, x) => n + x.prog.due, 0);
-  const totalWrong = summaries.reduce((n, x) => n + x.prog.wrong, 0);
-  const readyCount = summaries.filter((x) => x.meta.status === 'ready').length;
+  const totalQ = scoped.reduce((n, x) => n + x.prog.total, 0);
+  const totalDone = scoped.reduce((n, x) => n + x.prog.done, 0);
+  const totalMastered = scoped.reduce((n, x) => n + x.prog.mastered, 0);
+  const totalDue = scoped.reduce((n, x) => n + x.prog.due, 0);
+  const totalWrong = scoped.reduce((n, x) => n + x.prog.wrong, 0);
+  const readyCount = scoped.filter((x) => x.meta.status === 'ready').length;
   const overallPct = totalQ ? Math.round((totalDone / totalQ) * 100) : 0;
 
-  const upcoming = summaries
+  const upcoming = scoped
     .filter((x) => x.days !== null && x.days >= 0)
     .sort((a, b) => a.days - b.days)[0];
 
   const kw = lobbyQuery.trim().toLowerCase();
-  const visible = summaries.filter(({ meta, wikiInfo }) => {
-    if (lobbyFilter === 'ready' && meta.status !== 'ready') return false;
-    if (lobbyFilter === 'building' && meta.status !== 'building') return false;
+  const visible = scoped.filter(({ meta, wikiInfo, gradeMeta, majorMeta }) => {
     if (!kw) return true;
-    return [meta.name, meta.shortName, meta.tagline, wikiInfo.teacher, wikiInfo.major, wikiInfo.examTag]
+    return [
+      meta.name,
+      meta.shortName,
+      meta.tagline,
+      gradeMeta?.name || '',
+      majorMeta?.name || '',
+      majorMeta?.shortName || '',
+      meta.majorLabel || '',
+      wikiInfo.teacher,
+      wikiInfo.major,
+      wikiInfo.examTag
+    ]
       .join(' ')
       .toLowerCase()
       .includes(kw);
   });
 
+  const rerender = () =>
+    renderLobby(root, { college, onOpenSubject, onSwitchCollege, onBackColleges, onOpenSync, onNotify });
+
+  let coursesBodyHtml = '';
+  if (!visible.length) {
+    coursesBodyHtml = `<div class="lobbyEmpty">没有找到匹配的课程，请尝试切换筛选条件或清空搜索关键词。</div>`;
+  } else if (availableMajors.length > 0 && lobbyMajor === 'all') {
+    const subGroups = availableMajors
+      .map((m) => ({
+        major: m,
+        subItems: visible.filter((x) => x.meta.majorId === m.id)
+      }))
+      .filter((g) => g.subItems.length > 0);
+    const uncategorized = visible.filter((x) => !x.meta.majorId);
+    if (uncategorized.length) {
+      subGroups.push({ major: { id: '_other', name: '其他课程', isGeneral: false }, subItems: uncategorized });
+    }
+    coursesBodyHtml = subGroups
+      .map(
+        ({ major, subItems }) => `
+          <div class="lobbyMajorGroup">
+            <div class="lobbyMajorSubHead">
+              <span class="courseMajorPill ${major.isGeneral ? 'isGeneral' : ''}">${
+                major.isGeneral ? '📌 通用' : '⚡ 专业'
+              }</span>
+              <h3>${esc(major.name)}</h3>
+              <small class="muted">${subItems.length} 门课程 · ${subItems.reduce(
+                (n, x) => n + x.prog.total,
+                0
+              )} 题</small>
+            </div>
+            <div class="courseGrid">
+              ${subItems.map(renderCourseCard).join('')}
+            </div>
+          </div>
+        `
+      )
+      .join('');
+  } else {
+    coursesBodyHtml = `<div class="courseGrid">${visible.map(renderCourseCard).join('')}</div>`;
+  }
+
   root.innerHTML = `
-    <section class="lobbyMasthead">
+    <div class="collegeSwitchBar">
+      <button type="button" class="miniBtn" id="btnAllColleges">‹ 全部学院入口</button>
+      <div class="collegeSwitchPills" role="tablist" aria-label="快捷切换学院">
+        ${COLLEGES.map((c) => {
+          const cnt = getSubjectsByCollege(c.id).length;
+          return `<button type="button" class="collegeSwitchPill ${c.id === college.id ? 'on' : ''}" data-switch-college="${esc(
+            c.id
+          )}">${esc(c.name)} <span>(${cnt})</span></button>`;
+        }).join('')}
+      </div>
+    </div>
+
+    <section class="lobbyMasthead" style="--c-brand:${college.theme.brand};--c-dark:${college.theme.brandDark}">
       <div class="lobbyMastMain">
         <div class="lobbyTitleRow">
-          <h1>期末自习室</h1>
-          <span class="lobbyVerPill">${readyCount} / ${SUBJECTS.length} 科已上线</span>
+          <h1>${esc(college.name)} · 课程目录</h1>
+          <span class="lobbyVerPill">${availableGrades.map((g) => g.name).join(' / ')} · ${readyCount} / ${
+            collegeSubjects.length
+          } 科已上线</span>
         </div>
-        <p class="lobbySubtitle">按学科组织的期末题库、公式闪卡、课程百科与同学讨论区。选一门课进入主页看考情，或直接开刷。</p>
+        <p class="lobbySubtitle">${esc(college.tagline)}</p>
         <div class="lobbyMetrics">
-          <div class="metricItem"><strong>${totalQ}</strong><span>全站题库</span></div>
+          <div class="metricItem"><strong>${collegeSubjects.length}</strong><span>本院科目</span></div>
+          <div class="metricDivider"></div>
+          <div class="metricItem"><strong>${totalQ}</strong><span>本院题库</span></div>
           <div class="metricDivider"></div>
           <div class="metricItem"><strong>${totalDone}</strong><span>已练习</span></div>
           <div class="metricDivider"></div>
-          <div class="metricItem"><strong>${totalMastered}</strong><span>已掌握</span></div>
+          <div class="metricItem"><strong>${totalMastered}</strong><span>严格掌握</span></div>
           ${
             upcoming
               ? `<div class="metricDivider"></div>
-                 <div class="metricItem accent"><strong>${
-                   upcoming.days === 0 ? '今天' : `${upcoming.days} 天`
-                 }</strong><span>距 ${esc(upcoming.meta.shortName)} 考试</span></div>`
+                 <div class="metricItem accent"><strong>${esc(formatExamCountdown(upcoming.days))}</strong><span>${esc(upcoming.meta.shortName)} 考试</span></div>`
               : ''
           }
         </div>
       </div>
 
       <div class="lobbyMastSide">
-        <div class="miniRing" style="--p:${overallPct}%" aria-label="全站总复习进度 ${overallPct}%">
+        <div class="miniRing" style="--p:${overallPct}%" aria-label="本院复习总进度 ${overallPct}%">
           <div>
             <strong>${overallPct}%</strong>
-            <span>总进度</span>
+            <span>本院进度</span>
           </div>
         </div>
         <button type="button" class="lobbySyncBtn" id="lobbySyncBtn">↻ 跨设备同步进度</button>
@@ -92,45 +285,14 @@ export function renderLobby(root, { onOpenSubject, onOpenSync, onNotify }) {
     </section>
 
     ${
-      plannedSubjects.length
-        ? `<div class="lobbyDailyStrip">
-            <div class="between" style="margin-bottom:8px">
-              <strong>🎯 今日考前冲刺配额（按考试倒计时动态排程）</strong>
-              <small>点击科目直接进入刷题总览一键开刷</small>
-            </div>
-            <div class="lobbyDailyGrid">
-              ${plannedSubjects
-                .map(
-                  ({ meta, plan, days }) => `
-                  <button type="button" class="dailyChipBtn" data-enter="${esc(meta.id)}" data-tab="home">
-                    <b>${esc(meta.shortName)}${days !== null && days >= 0 ? ` · ${days === 0 ? '今天考' : `剩 ${days} 天`}` : ''}</b>
-                    <small>${
-                      [
-                        plan.dailyNew ? `新题 ${plan.dailyNew}` : '',
-                        plan.due ? `到期 ${plan.due}` : '',
-                        plan.wrong ? `错题 ${plan.wrong}` : '',
-                        plan.dueCards ? `闪卡 ${plan.dueCards}` : ''
-                      ]
-                        .filter(Boolean)
-                        .join(' · ')
-                    }</small>
-                  </button>`
-                )
-                .join('')}
-            </div>
-          </div>`
-        : ''
-    }
-
-    ${
       totalDue || totalWrong
         ? `<div class="reviewNoticeStrip">
             <div class="reviewNoticeLeft">
               <span class="reviewDot"></span>
-              <span>待处理复习：<b>${totalDue}</b> 道到期题 · <b>${totalWrong}</b> 道错题</span>
+              <span>本院待处理复习：<b>${totalDue}</b> 道已到期题 · <b>${totalWrong}</b> 道待巩固错题</span>
             </div>
             <div class="row">
-              ${summaries
+              ${scoped
                 .filter((x) => x.prog.due > 0 || x.prog.wrong > 0)
                 .map(
                   (x) =>
@@ -144,144 +306,67 @@ export function renderLobby(root, { onOpenSubject, onOpenSync, onNotify }) {
         : ''
     }
 
-    <div class="lobbyControls">
-      <div class="segTabs" role="tablist" aria-label="科目筛选">
-        <button type="button" class="${lobbyFilter === 'all' ? 'on' : ''}" data-filter="all">全部课程 (${
-          SUBJECTS.length
-        })</button>
-        <button type="button" class="${lobbyFilter === 'ready' ? 'on' : ''}" data-filter="ready">完整题库 (${readyCount})</button>
+    <div class="lobbyFilterPanel">
+      <div class="lobbyFilterRow">
+        <div class="lobbyFilterGroup">
+          <span class="lobbyFilterLabel">年级</span>
+          <div class="segTabs collegeFilterTabs" role="tablist" aria-label="按年级筛选">
+            <button type="button" class="${lobbyGrade === 'all' ? 'on' : ''}" data-grade="all">全部 (${collegeSubjects.length})</button>
+            ${availableGrades
+              .map((g) => {
+                const cnt = collegeSubjects.filter((s) => s.gradeId === g.id).length;
+                return `<button type="button" class="${lobbyGrade === g.id ? 'on' : ''}" data-grade="${esc(g.id)}">${esc(g.name)} (${cnt})</button>`;
+              })
+              .join('')}
+          </div>
+        </div>
+
         ${
-          SUBJECTS.length - readyCount > 0
-            ? `<button type="button" class="${lobbyFilter === 'building' ? 'on' : ''}" data-filter="building">建设中 (${
-                SUBJECTS.length - readyCount
-              })</button>`
+          availableMajors.length
+            ? `<div class="lobbyFilterGroup">
+                <span class="lobbyFilterLabel">专业</span>
+                <div class="segTabs collegeFilterTabs" role="tablist" aria-label="按专业筛选">
+                  <button type="button" class="${lobbyMajor === 'all' ? 'on' : ''}" data-major="all">全部 (${gradeScoped.length})</button>
+                  ${availableMajors
+                    .map((m) => {
+                      const cnt = gradeScoped.filter((x) => x.meta.majorId === m.id).length;
+                      return `<button type="button" class="${lobbyMajor === m.id ? 'on' : ''}" data-major="${esc(
+                        m.id
+                      )}">${esc(m.name)} (${cnt})</button>`;
+                    })
+                    .join('')}
+                </div>
+              </div>`
             : ''
         }
-      </div>
-      <div class="lobbySearchBox">
-        <span class="searchIcon" aria-hidden="true">⌕</span>
-        <input type="search" id="lobbySearchInput" placeholder="搜索科目、题型、授课教师或专业..." value="${esc(
-          lobbyQuery
-        )}">
+
+        <div class="lobbySearchBox">
+          <span class="searchIcon" aria-hidden="true">⌕</span>
+          <input type="search" id="lobbySearchInput" placeholder="搜索本院科目、题型、专业或教师..." value="${esc(
+            lobbyQuery
+          )}">
+        </div>
       </div>
     </div>
 
-    <div class="courseGrid">
-      ${
-        visible.length
-          ? visible
-              .map(({ meta, prog, examDate, days, wikiInfo }) => {
-                const isReady = meta.status === 'ready';
-                const dayText =
-                  days === null
-                    ? '设考试日'
-                    : days > 0
-                      ? `距考 ${days} 天`
-                      : days === 0
-                        ? '今日考试'
-                        : '已考完';
-                const filledTags = [
-                  wikiInfo.teacher ? `授课：${wikiInfo.teacher}` : '',
-                  wikiInfo.major ? `专业：${wikiInfo.major}` : '',
-                  wikiInfo.studyDuration ? `建议：${wikiInfo.studyDuration}` : ''
-                ].filter(Boolean);
-
-                return `
-                  <article class="courseCard" style="--c-brand:${meta.theme.brand};--c-dark:${meta.theme.brandDark};--c-soft:${meta.theme.brandSoft};--c-border:${meta.theme.brandBorder}">
-                    <div class="courseCardHead">
-                      <div class="courseIdent" data-enter="${esc(meta.id)}" data-tab="overview" role="button" tabindex="0">
-                        <div class="courseBadge">${esc(meta.badge)}</div>
-                        <div class="courseTitleWrap">
-                          <h3>${esc(meta.name)}</h3>
-                          <div class="courseSubRow">
-                            <span class="liveDot ${isReady ? 'ready' : 'building'}"></span>
-                            <span class="courseStatusText">${esc(meta.statusLabel)}</span>
-                            ${
-                              wikiInfo.examTag
-                                ? `<span class="courseExamHint">${esc(wikiInfo.examTag)}</span>`
-                                : ''
-                            }
-                          </div>
-                        </div>
-                      </div>
-
-                      <label class="datePillBtn ${days !== null && days >= 0 && days <= 5 ? 'urgent' : ''} ${
-                        examDate ? 'hasDate' : ''
-                      }" title="点击设定或修改本科考试日期">
-                        <span>📅 ${esc(dayText)}</span>
-                        <input type="date" class="srDateInput" data-date-subject="${esc(meta.id)}" value="${esc(
-                          examDate
-                        )}" aria-label="设定${esc(meta.name)}考试日期">
-                      </label>
-                    </div>
-
-                    <div class="courseCardBody" data-enter="${esc(meta.id)}" data-tab="overview" role="button" tabindex="0">
-                      <p class="courseDesc">${esc(meta.tagline)}</p>
-
-                      ${
-                        filledTags.length
-                          ? `<div class="courseWikiTags">${filledTags
-                              .map((t) => `<span class="courseWikiTag">${esc(t)}</span>`)
-                              .join('')}</div>`
-                          : ''
-                      }
-
-                      <div class="courseStatBar">
-                        <span><b>${prog.total}</b> 题</span>
-                        <span class="statSep"></span>
-                        <span><b>${meta.statsHint.chapters}</b> 章</span>
-                        <span class="statSep"></span>
-                        <span><b>${meta.statsHint.cards}</b> 张闪卡</span>
-                        ${
-                          prog.accuracy !== null
-                            ? `<span class="statSep"></span><span>正确率 <b>${prog.accuracy}%</b></span>`
-                            : ''
-                        }
-                        ${
-                          prog.starred > 0
-                            ? `<span class="statSep"></span><span>★ <b>${prog.starred}</b></span>`
-                            : ''
-                        }
-                        ${
-                          prog.wrong > 0
-                            ? `<span class="statSep"></span><span class="statWrong"><b>${prog.wrong}</b> 错题</span>`
-                            : ''
-                        }
-                      </div>
-
-                      <div class="courseProgWrap">
-                        <div class="courseProgTrack">
-                          <div class="courseProgFill" style="width:${prog.pct}%"></div>
-                        </div>
-                        <span class="courseProgNum">${prog.pct}%</span>
-                      </div>
-                    </div>
-
-                    <div class="courseCardFoot">
-                      <button type="button" class="courseSecBtn" data-enter="${esc(meta.id)}" data-tab="overview">
-                        课程主页 & 评论
-                      </button>
-                      <button type="button" class="coursePriBtn" data-enter="${esc(meta.id)}" data-tab="home">
-                        ${prog.done > 0 ? '继续刷题' : '开始刷题'}
-                      </button>
-                    </div>
-                  </article>
-                `;
-              })
-              .join('')
-          : `<div class="lobbyEmpty">没有找到匹配的课程，请尝试清空搜索关键词。</div>`
-      }
-    </div>
+    ${coursesBodyHtml}
 
     <footer class="lobbyFooter">
       <div class="lobbyFooterItems">
-        <div><strong>课程百科共建</strong><span>每门课均支持补充教师、专业与避坑攻略，审核后全站生效</span></div>
-        <div><strong>独立互动评论区</strong><span>支持发布经验、点赞、楼中楼回复并与 GitHub 全站同步</span></div>
+        <div><strong>${esc(college.name)}专属大厅</strong><span>只展示本院课程与进度，随时可通过顶部切换其他学院</span></div>
+        <div><strong>智能复习与自律</strong><span>时间预算规划、闭卷隔日复测、热力图与真实成就系统</span></div>
         <div><strong>离线 PWA · 多端同步</strong><span>纯本地存储，通过压缩进度码在手机与电脑间无冲突合并</span></div>
       </div>
       <a class="lobbyRepoLink" href="${esc(REPO_CONFIG.url)}" target="_blank" rel="noopener noreferrer">GitHub 仓库 ↗</a>
     </footer>
   `;
+
+  root.querySelector('#btnAllColleges')?.addEventListener('click', () => onBackColleges?.());
+  root.querySelectorAll('[data-switch-college]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      if (btn.dataset.switchCollege !== college.id) onSwitchCollege?.(btn.dataset.switchCollege);
+    });
+  });
 
   root.querySelectorAll('[data-enter]').forEach((el) => {
     const goTarget = () => onOpenSubject(el.dataset.enter, el.dataset.tab || 'overview');
@@ -296,10 +381,17 @@ export function renderLobby(root, { onOpenSubject, onOpenSync, onNotify }) {
     }
   });
 
-  root.querySelectorAll('[data-filter]').forEach((btn) => {
+  root.querySelectorAll('[data-grade]').forEach((btn) => {
     btn.addEventListener('click', () => {
-      lobbyFilter = btn.dataset.filter;
-      renderLobby(root, { onOpenSubject, onOpenSync, onNotify });
+      lobbyGrade = btn.dataset.grade;
+      rerender();
+    });
+  });
+
+  root.querySelectorAll('[data-major]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      lobbyMajor = btn.dataset.major;
+      rerender();
     });
   });
 
@@ -307,7 +399,7 @@ export function renderLobby(root, { onOpenSubject, onOpenSync, onNotify }) {
   if (searchInput) {
     searchInput.addEventListener('input', (e) => {
       lobbyQuery = e.target.value;
-      renderLobby(root, { onOpenSubject, onOpenSync, onNotify });
+      rerender();
       const next = root.querySelector('#lobbySearchInput');
       if (next) {
         next.focus();
@@ -323,7 +415,7 @@ export function renderLobby(root, { onOpenSubject, onOpenSync, onNotify }) {
     input.addEventListener('change', () => {
       setExamDate(input.dataset.dateSubject, input.value);
       onNotify(input.value ? `已设定考试日期：${input.value}` : '已清除考试日期');
-      renderLobby(root, { onOpenSubject, onOpenSync, onNotify });
+      rerender();
     });
   });
 }
