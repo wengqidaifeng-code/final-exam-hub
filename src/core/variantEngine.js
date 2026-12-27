@@ -526,7 +526,7 @@ const STAT_VARIANTS = {
         { label: '检验统计量 $|t|$', answer: String(tAbs), aliases: makeNumericAliases(tAbs, '', 2) },
         { label: '检验结论（拒绝/接受）', answer: reject ? '拒绝' : '接受', aliases: reject ? ['拒绝', '拒绝H0', '拒绝 H0'] : ['接受', '接受H0', '接受 H0'] }
       ],
-      solution: `$|t|=\\frac{|${xbar}-${c.mu0}|}{${c.s}/\\sqrt{${c.n}}}=${tAbs}$，与双侧临界值 $t_{0.025}(${c.df})=${c.tcrit}$ 比较：$|t|${reject ? '\\ge' : '<'}${c.tcrit}$，故**${reject ? '拒绝' : '接受'}** $H_0$。`
+      solution: `$|t|=\\frac{|${xbar}-${c.mu0}|}{${c.s}/\\sqrt{${c.n}}}=${tAbs}$，与双侧临界值 $t_{0.025}(${c.df})=${c.tcrit}$ 比较：$|t|${reject ? '\\ge' : '<'}${c.tcrit}$，故【${reject ? '拒绝' : '接受'}】$H_0$。`
     };
   }
 };

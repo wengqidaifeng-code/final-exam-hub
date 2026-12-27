@@ -267,7 +267,7 @@ def build_paper_2223_48h():
             "origType": "综合解答题", "t": "计算与解答题", "n": 3, "w": 10, "ex": True,
             "q": "请简述怎样正确运用单侧检验和双侧检验？",
             "o": [], "a": [],
-            "ans": "【官方参考答案与评分标准（10 分）】\n选用双侧检验还是单侧检验需要根据数据的特征及专业知识进行确定：\n1. **双侧检验**：若比较甲、乙两种方法有无差异，研究者只要求区分两方法有无不同（或检验总体参数是否仍等于原标准值），无需区分何者为优或变化方向，则应选用双侧检验（$H_1:\\theta\\ne\\theta_0$）。\n2. **单侧检验**：若甲法是从乙法基础上改进而得，已知如此改进可能有效、也可能无效，但不可能改进后反不如以前（或根据专业知识与题意明确关心指标是否“显著提高/降低/超标/达标”等单一方向），则应选用单侧检验（$H_1:\\theta>\\theta_0$ 或 $H_1:\\theta<\\theta_0$）。\n3. **默认原则**：在没有特殊专业知识说明的情况下，一般采用双侧检验即可。",
+            "ans": "【官方参考答案与评分标准（10 分）】\n选用双侧检验还是单侧检验需要根据数据的特征及专业知识进行确定：\n1. 【双侧检验】：若比较甲、乙两种方法有无差异，研究者只要求区分两方法有无不同（或检验总体参数是否仍等于原标准值），无需区分何者为优或变化方向，则应选用双侧检验（$H_1:\\theta\\ne\\theta_0$）。\n2. 【单侧检验】：若甲法是从乙法基础上改进而得，已知如此改进可能有效、也可能无效，但不可能改进后反不如以前（或根据专业知识与题意明确关心指标是否“显著提高/降低/超标/达标”等单一方向），则应选用单侧检验（$H_1:\\theta>\\theta_0$ 或 $H_1:\\theta<\\theta_0$）。\n3. 【默认原则】：在没有特殊专业知识说明的情况下，一般采用双侧检验即可。",
             "key": "无方向问差异用双侧 · 有专业背景明确单方向改进/达标用单侧 · 无特殊说明默认双侧"
         }
     ]
@@ -304,7 +304,7 @@ def build_paper_1819_48h():
         {
             "id": "ps-1819-3", "ch": 2, "chCode": "第3章", "paper": p, "paperLabel": pl,
             "origType": "选择题", "t": "单选题", "n": 3, "w": 3,
-            "q": "随机变量 $X,Y$ 相互独立且同分布，$P(X=-1)=0.5,\\;P(X=1)=0.5$，则下列结果**不正确**的是（　）。",
+            "q": "随机变量 $X,Y$ 相互独立且同分布，$P(X=-1)=0.5,\\;P(X=1)=0.5$，则下列结果【不正确】的是（　）。",
             "o": [
                 "$P(XY=1)=0.5$",
                 "$P(X+Y=0)=0.5$",
@@ -539,7 +539,7 @@ def build_ex7():
             "origType": "课后习题", "t": "计算与解答题", "n": 2, "w": 8,
             "q": "若总体 $X$ 服从参数为 $\\lambda$ 的指数分布，$(X_1,X_2,\\cdots,X_n)$ 是该总体的一个样本，求未知参数 $\\lambda$ 的一个矩估计量。",
             "o": [], "a": [],
-            "ans": "【解答】\n- **解法 1（一阶原点矩，推荐）**：总体一阶原点矩 $E(X)=\\frac{1}{\\lambda}$，令 $\\frac{1}{\\hat{\\lambda}}=\\bar{X}$，得 $\\hat{\\lambda}=\\dfrac{1}{\\bar{X}}$。\n- **解法 2（二阶中心矩）**：总体方差 $D(X)=\\frac{1}{\\lambda^2}$，令 $\\frac{1}{\\hat{\\lambda}^2}=B_2=\\frac{1}{n}\\sum_{i=1}^n(X_i-\\bar{X})^2$，得 $\\hat{\\lambda}=\\sqrt{\\dfrac{n}{\\sum_{i=1}^n(X_i-\\bar{X})^2}}$。\n（注：矩估计不唯一，考试优先取最低阶、形式最简的一阶矩估计 $\\hat{\\lambda}=1/\\bar{X}$。）",
+            "ans": "【解答】\n- 【解法 1（一阶原点矩，推荐）】：总体一阶原点矩 $E(X)=\\frac{1}{\\lambda}$，令 $\\frac{1}{\\hat{\\lambda}}=\\bar{X}$，得 $\\hat{\\lambda}=\\dfrac{1}{\\bar{X}}$。\n- 【解法 2（二阶中心矩）】：总体方差 $D(X)=\\frac{1}{\\lambda^2}$，令 $\\frac{1}{\\hat{\\lambda}^2}=B_2=\\frac{1}{n}\\sum_{i=1}^n(X_i-\\bar{X})^2$，得 $\\hat{\\lambda}=\\sqrt{\\dfrac{n}{\\sum_{i=1}^n(X_i-\\bar{X})^2}}$。\n（注：矩估计不唯一，考试优先取最低阶、形式最简的一阶矩估计 $\\hat{\\lambda}=1/\\bar{X}$。）",
             "key": "指数分布 $E(X)=1/\\lambda\\implies\\hat{\\lambda}=1/\\bar{X}$"
         },
         {
@@ -547,7 +547,7 @@ def build_ex7():
             "origType": "课后习题", "t": "计算与解答题", "n": 3, "w": 8, "ex": True,
             "q": "若总体 $X$ 服从几何分布 $P\\{X=k\\}=(1-p)^{k-1}p\\;(0<p<1,\\;k=1,2,\\cdots)$，$X_1,X_2,\\cdots,X_n$ 是总体 $X$ 的一个容量为 $n$ 的样本，求未知参数 $p$ 的矩估计量和最大似然估计量。",
             "o": [], "a": [],
-            "ans": "【解答】\n1. **矩估计**：几何分布 $E(X)=\\frac{1}{p}$，令 $\\frac{1}{\\hat{p}}=\\bar{X}$，得 $\\hat{p}=\\dfrac{1}{\\bar{X}}$。\n2. **最大似然估计**：\n似然函数 $L(p)=\\prod_{i=1}^n (1-p)^{x_i-1}p=p^n(1-p)^{\\sum_{i=1}^n x_i - n}$。\n取对数：$\\ln L(p)=n\\ln p+\\left(\\sum_{i=1}^n x_i - n\\right)\\ln(1-p)$。\n求导令 $0$：\n$$\\frac{\\mathrm{d}\\ln L(p)}{\\mathrm{d}p}=\\frac{n}{p}-\\frac{\\sum x_i - n}{1-p}=0\\implies n(1-p)=p\\left(\\sum x_i-n\\right)\\implies p=\\frac{n}{\\sum x_i}=\\frac{1}{\\bar{x}}$$\n故最大似然估计量为 $\\hat{p}=\\dfrac{1}{\\bar{X}}$。",
+            "ans": "【解答】\n1. 【矩估计】：几何分布 $E(X)=\\frac{1}{p}$，令 $\\frac{1}{\\hat{p}}=\\bar{X}$，得 $\\hat{p}=\\dfrac{1}{\\bar{X}}$。\n2. 【最大似然估计】：\n似然函数 $L(p)=\\prod_{i=1}^n (1-p)^{x_i-1}p=p^n(1-p)^{\\sum_{i=1}^n x_i - n}$。\n取对数：$\\ln L(p)=n\\ln p+\\left(\\sum_{i=1}^n x_i - n\\right)\\ln(1-p)$。\n求导令 $0$：\n$$\\frac{\\mathrm{d}\\ln L(p)}{\\mathrm{d}p}=\\frac{n}{p}-\\frac{\\sum x_i - n}{1-p}=0\\implies n(1-p)=p\\left(\\sum x_i-n\\right)\\implies p=\\frac{n}{\\sum x_i}=\\frac{1}{\\bar{x}}$$\n故最大似然估计量为 $\\hat{p}=\\dfrac{1}{\\bar{X}}$。",
             "key": "几何分布 $E(X)=1/p$，矩估计与 MLE 均为 $1/\\bar{X}$"
         },
         {
@@ -555,7 +555,7 @@ def build_ex7():
             "origType": "课后习题", "t": "计算与解答题", "n": 4, "w": 8,
             "q": "若总体 $X$ 服从二项分布 $B(N,p)$，其中 $N$ 已知，$X_1,X_2,\\cdots,X_n$ 是总体 $X$ 的一个容量为 $n$ 的样本，求未知参数 $p$ 的矩估计量和最大似然估计量。",
             "o": [], "a": [],
-            "ans": "【解答】\n1. **矩估计**：$E(X)=Np$，令 $N\\hat{p}=\\bar{X}$，得矩估计量 $\\hat{p}=\\dfrac{\\bar{X}}{N}$。\n2. **最大似然估计**：\n$L(p)=\\left(\\prod_{i=1}^n C_N^{x_i}\\right)p^{\\sum x_i}(1-p)^{Nn-\\sum x_i}$，取对数求导：\n$$\\frac{\\mathrm{d}\\ln L(p)}{\\mathrm{d}p}=\\frac{\\sum x_i}{p}-\\frac{Nn-\\sum x_i}{1-p}=0\\implies \\hat{p}=\\frac{\\sum x_i}{Nn}=\\frac{\\bar{x}}{N}$$\n故最大似然估计量为 $\\hat{p}=\\dfrac{\\bar{X}}{N}$。（注：本题即 2018-2019 期末解答第 6 题原题母题！）",
+            "ans": "【解答】\n1. 【矩估计】：$E(X)=Np$，令 $N\\hat{p}=\\bar{X}$，得矩估计量 $\\hat{p}=\\dfrac{\\bar{X}}{N}$。\n2. 【最大似然估计】：\n$L(p)=\\left(\\prod_{i=1}^n C_N^{x_i}\\right)p^{\\sum x_i}(1-p)^{Nn-\\sum x_i}$，取对数求导：\n$$\\frac{\\mathrm{d}\\ln L(p)}{\\mathrm{d}p}=\\frac{\\sum x_i}{p}-\\frac{Nn-\\sum x_i}{1-p}=0\\implies \\hat{p}=\\frac{\\sum x_i}{Nn}=\\frac{\\bar{x}}{N}$$\n故最大似然估计量为 $\\hat{p}=\\dfrac{\\bar{X}}{N}$。（注：本题即 2018-2019 期末解答第 6 题原题母题！）",
             "key": "二项分布 $B(N,p)$ 的矩估计与 MLE 均为 $\\bar{X}/N$"
         },
         {
@@ -563,7 +563,7 @@ def build_ex7():
             "origType": "课后习题", "t": "计算与解答题", "n": 5, "w": 10, "ex": True,
             "q": "设 $X_1,X_2,\\cdots,X_n$ 是从总体 $X$ 抽得的简单随机样本，总体 $X$ 的概率密度函数为 $p(x;\\theta)=\\begin{cases}\\theta x^{\\theta-1}, & 0<x<1\\\\ 0, & \\text{其他}\\end{cases}$，其中 $\\theta>0$ 是未知参数，试用矩估计法和最大似然法估计参数 $\\theta$。",
             "o": [], "a": [],
-            "ans": "【解答】\n1. **矩估计**：\n$$E(X)=\\int_0^1 x\\cdot\\theta x^{\\theta-1}\\mathrm{d}x=\\frac{\\theta}{\\theta+1}$$\n令 $\\frac{\\hat{\\theta}}{\\hat{\\theta}+1}=\\bar{X}$，解得矩估计量 $\\hat{\\theta}=\\dfrac{\\bar{X}}{1-\\bar{X}}$。\n2. **最大似然估计**：\n$$L(\\theta)=\\prod_{i=1}^n \\theta x_i^{\\theta-1}=\\theta^n\\left(\\prod_{i=1}^n x_i\\right)^{\\theta-1}$$\n取对数：$\\ln L(\\theta)=n\\ln\\theta+(\\theta-1)\\sum_{i=1}^n \\ln x_i$。\n求导令 $0$：$\\dfrac{n}{\\theta}+\\sum_{i=1}^n\\ln x_i=0\\implies \\hat{\\theta}=\\dfrac{-n}{\\sum_{i=1}^n \\ln X_i}$。（因 $0<X_i<1$，故 $\\ln X_i<0$，分子分母同负得正。）",
+            "ans": "【解答】\n1. 【矩估计】：\n$$E(X)=\\int_0^1 x\\cdot\\theta x^{\\theta-1}\\mathrm{d}x=\\frac{\\theta}{\\theta+1}$$\n令 $\\frac{\\hat{\\theta}}{\\hat{\\theta}+1}=\\bar{X}$，解得矩估计量 $\\hat{\\theta}=\\dfrac{\\bar{X}}{1-\\bar{X}}$。\n2. 【最大似然估计】：\n$$L(\\theta)=\\prod_{i=1}^n \\theta x_i^{\\theta-1}=\\theta^n\\left(\\prod_{i=1}^n x_i\\right)^{\\theta-1}$$\n取对数：$\\ln L(\\theta)=n\\ln\\theta+(\\theta-1)\\sum_{i=1}^n \\ln x_i$。\n求导令 $0$：$\\dfrac{n}{\\theta}+\\sum_{i=1}^n\\ln x_i=0\\implies \\hat{\\theta}=\\dfrac{-n}{\\sum_{i=1}^n \\ln X_i}$。（因 $0<X_i<1$，故 $\\ln X_i<0$，分子分母同负得正。）",
             "key": "高频考题！矩估计 $\\frac{\\bar{X}}{1-\\bar{X}}$ 与 MLE $\\frac{-n}{\\sum\\ln X_i}$ 形式不同，务必分清"
         },
         {
@@ -579,7 +579,7 @@ def build_ex7():
             "origType": "课后习题", "t": "计算与解答题", "n": 7, "w": 8, "ex": True,
             "q": "设总体 $X\\sim N(\\mu,1)$，$X_1,X_2,X_3$ 为其一个样本，说明下列三个统计量中哪些是 $\\mu$ 的无偏估计量，并说明无偏估计中哪个更有效：\n（1）$\\hat{\\mu}_1=\\dfrac{1}{5}X_1+\\dfrac{3}{10}X_2+\\dfrac{1}{2}X_3$；\n（2）$\\hat{\\mu}_2=\\dfrac{1}{3}X_1+\\dfrac{1}{4}X_2+\\dfrac{5}{12}X_3$；\n（3）$\\hat{\\mu}_3=\\dfrac{1}{3}X_1+\\dfrac{1}{5}X_2+\\dfrac{1}{12}X_3$。",
             "o": [], "a": [],
-            "ans": "【解答】\n1. **检验无偏性**（计算各自期望）：\n- $E(\\hat{\\mu}_1)=\\left(\\frac{1}{5}+\\frac{3}{10}+\\frac{1}{2}\\right)\\mu=\\mu$（无偏）\n- $E(\\hat{\\mu}_2)=\\left(\\frac{1}{3}+\\frac{1}{4}+\\frac{5}{12}\\right)\\mu=\\mu$（无偏）\n- $E(\\hat{\\mu}_3)=\\left(\\frac{1}{3}+\\frac{1}{5}+\\frac{1}{12}\\right)\\mu=\\frac{37}{60}\\mu\\ne\\mu$（有偏，直接排除）\n故 $\\hat{\\mu}_1,\\;\\hat{\\mu}_2$ 是 $\\mu$ 的无偏估计量。\n2. **比较有效性**（计算无偏估计的方差，这里 $\\sigma^2=1$）：\n- $D(\\hat{\\mu}_1)=\\left(\\frac{1}{5}\\right)^2+\\left(\\frac{3}{10}\\right)^2+\\left(\\frac{1}{2}\\right)^2=\\frac{19}{50}=0.38$\n- $D(\\hat{\\mu}_2)=\\left(\\frac{1}{3}\\right)^2+\\left(\\frac{1}{4}\\right)^2+\\left(\\frac{5}{12}\\right)^2=\\frac{25}{72}\\approx 0.3472$\n因 $D(\\hat{\\mu}_2)<D(\\hat{\\mu}_1)$，故 $\\hat{\\mu}_2$ 比 $\\hat{\\mu}_1$ 更有效。",
+            "ans": "【解答】\n1. 【检验无偏性】（计算各自期望）：\n- $E(\\hat{\\mu}_1)=\\left(\\frac{1}{5}+\\frac{3}{10}+\\frac{1}{2}\\right)\\mu=\\mu$（无偏）\n- $E(\\hat{\\mu}_2)=\\left(\\frac{1}{3}+\\frac{1}{4}+\\frac{5}{12}\\right)\\mu=\\mu$（无偏）\n- $E(\\hat{\\mu}_3)=\\left(\\frac{1}{3}+\\frac{1}{5}+\\frac{1}{12}\\right)\\mu=\\frac{37}{60}\\mu\\ne\\mu$（有偏，直接排除）\n故 $\\hat{\\mu}_1,\\;\\hat{\\mu}_2$ 是 $\\mu$ 的无偏估计量。\n2. 【比较有效性】（计算无偏估计的方差，这里 $\\sigma^2=1$）：\n- $D(\\hat{\\mu}_1)=\\left(\\frac{1}{5}\\right)^2+\\left(\\frac{3}{10}\\right)^2+\\left(\\frac{1}{2}\\right)^2=\\frac{19}{50}=0.38$\n- $D(\\hat{\\mu}_2)=\\left(\\frac{1}{3}\\right)^2+\\left(\\frac{1}{4}\\right)^2+\\left(\\frac{5}{12}\\right)^2=\\frac{25}{72}\\approx 0.3472$\n因 $D(\\hat{\\mu}_2)<D(\\hat{\\mu}_1)$，故 $\\hat{\\mu}_2$ 比 $\\hat{\\mu}_1$ 更有效。",
             "key": "线性估计量无偏条件：系数和 $=1$；越均匀（越接近 $\\frac{1}{n}$）方差越小越有效"
         },
         {
@@ -721,7 +721,7 @@ def build_cards(base_prob):
         if not any(k in (c.get("cat", "") + c.get("ask", "")) for k in ["中心极限定理", "切比雪夫", "大数定律", "独立同分布 CLT", "棣莫弗"])
     ]
     stat_cards = [
-        {"cat": "第6章 · 样本与统计量", "ask": "简单随机样本的两大定义特征与统计量的要求", "back": "① 代表性：$X_1,\\dots,X_n$ 均与总体同分布；② 独立性：$X_1,\\dots,X_n$ 相互独立（简称 i.i.d.）。\n统计量 $g(X_1,\\dots,X_n)$ 必须**不含任何未知参数**。", "tip": "含未知参数 $\\mu,\\sigma^2$ 的样本函数不是统计量（但可作为枢轴量构造区间估计）"},
+        {"cat": "第6章 · 样本与统计量", "ask": "简单随机样本的两大定义特征与统计量的要求", "back": "① 代表性：$X_1,\\dots,X_n$ 均与总体同分布；② 独立性：$X_1,\\dots,X_n$ 相互独立（简称 i.i.d.）。\n统计量 $g(X_1,\\dots,X_n)$ 必须【不含任何未知参数】。", "tip": "含未知参数 $\\mu,\\sigma^2$ 的样本函数不是统计量（但可作为枢轴量构造区间估计）"},
         {"cat": "第6章 · 样本与统计量", "ask": "样本均值、样本方差与样本 $k$ 阶矩公式", "back": "$\\bar{X}=\\frac{1}{n}\\sum_{i=1}^n X_i$\n$S^2=\\frac{1}{n-1}\\sum_{i=1}^n(X_i-\\bar{X})^2=\\frac{1}{n-1}\\left(\\sum_{i=1}^n X_i^2-n\\bar{X}^2\\right)$\n$A_k=\\frac{1}{n}\\sum X_i^k,\\;B_k=\\frac{1}{n}\\sum(X_i-\\bar{X})^k$", "tip": "区分：$S^2$ 除以 $n-1$（无偏），$B_2$ 除以 $n$（有偏）"},
         {"cat": "第6章 · 样本与统计量", "ask": "任意总体下 $\\bar{X}$ 与 $S^2$ 的三大数字特征（不要求正态）", "back": "$E(\\bar{X})=\\mu,\\quad D(\\bar{X})=\\dfrac{\\sigma^2}{n},\\quad E(S^2)=\\sigma^2$", "tip": "真题高频秒杀（22-23 填空 5）：求 $E(S^2)$ 直接算总体方差 $D(X)$ 即可！"},
         {"cat": "第6章 · 抽样分布", "ask": "$\\chi^2(n)$ 分布的定义、数字特征与可加性", "back": "若 $X_1,\\dots,X_n\\stackrel{\\text{i.i.d.}}{\\sim}N(0,1)$，则 $\\chi^2=\\sum_{i=1}^n X_i^2\\sim\\chi^2(n)$。\n$E(\\chi^2(n))=n,\\quad D(\\chi^2(n))=2n$。\n可加性：独立 $\\chi^2(n_1)+\\chi^2(n_2)\\sim\\chi^2(n_1+n_2)$。", "tip": "自由度 $n$ 表示独立标准正态平方项的个数"},
@@ -734,7 +734,7 @@ def build_cards(base_prob):
         {"cat": "第7章 · 点估计", "ask": "矩估计法（Moment Estimation）两步口诀", "back": "① 算出总体 $1\\sim m$ 阶矩（优先 $E(X)$ 和 $E(X^2)$ 或 $D(X)$）关于未知参数的表达式；\n② 令总体矩 $=$ 样本矩（$E(X)=\\bar{X},\\;E(X^2)=\\frac{1}{n}\\sum X_i^2,\\;D(X)=\\frac{1}{n}\\sum(X_i-\\bar{X})^2$），解出未知参数。", "tip": "单参数优先用一阶矩 $E(X)=\\bar{X}$；如 $U(1,\\theta)\\Rightarrow\\hat{\\theta}=2\\bar{X}-1$"},
         {"cat": "第7章 · 点估计", "ask": "极大似然估计法（MLE）标准四步模板", "back": "① 写似然函数 $L(\\theta)=\\prod_{i=1}^n f(x_i;\\theta)$（离散用 $P(X=x_i;\\theta)$）；\n② 取自然对数 $\\ln L(\\theta)$；\n③ 对 $\\theta$ 求导令 $\\frac{\\mathrm{d}\\ln L}{\\mathrm{d}\\theta}=0$ 解出 $\\hat{\\theta}$；\n④ 将小写 $x_i$ 改回大写 $X_i$ 写出估计量。", "tip": "若驻点不存在（如 $U(0,\\theta)$），则直接按单调性取边界 $\\max X_i$"},
         {"cat": "第7章 · 点估计", "ask": "四大高频分布的 MLE 速记结果", "back": "① $B(N,p)\\Rightarrow \\hat{p}=\\bar{X}/N$；② $P(\\lambda)\\Rightarrow\\hat{\\lambda}=\\bar{X}$；\n③ $E(\\lambda)\\Rightarrow\\hat{\\lambda}=1/\\bar{X}$；④ $f(x)=\\theta x^{\\theta-1}\\;(0<x<1)\\Rightarrow\\hat{\\theta}=\\dfrac{-n}{\\sum\\ln X_i}$。", "tip": "注意第④个的矩估计是 $\\frac{\\bar{X}}{1-\\bar{X}}$，两者不等！"},
-        {"cat": "第7章 · 优良性准则", "ask": "估计量的无偏性与有效性判定", "back": "无偏性：$E(\\hat{\\theta})=\\theta$。\n有效性：当 $\\hat{\\theta}_1,\\hat{\\theta}_2$ **均为无偏估计**时，若 $D(\\hat{\\theta}_1)<D(\\hat{\\theta}_2)$，称 $\\hat{\\theta}_1$ 比 $\\hat{\\theta}_2$ 更有效。", "tip": "比较有效性前必须先验无偏性！对于线性组合 $\\sum a_i X_i$ 估计 $\\mu$，无偏 $\\Leftrightarrow \\sum a_i=1$"},
+        {"cat": "第7章 · 优良性准则", "ask": "估计量的无偏性与有效性判定", "back": "无偏性：$E(\\hat{\\theta})=\\theta$。\n有效性：当 $\\hat{\\theta}_1,\\hat{\\theta}_2$ 【均为无偏估计】时，若 $D(\\hat{\\theta}_1)<D(\\hat{\\theta}_2)$，称 $\\hat{\\theta}_1$ 比 $\\hat{\\theta}_2$ 更有效。", "tip": "比较有效性前必须先验无偏性！对于线性组合 $\\sum a_i X_i$ 估计 $\\mu$，无偏 $\\Leftrightarrow \\sum a_i=1$"},
         {"cat": "第7章 · 区间估计", "ask": "正态总体方差 $\\sigma^2$ 已知时，均值 $\\mu$ 的 $1-\\alpha$ 置信区间", "back": "$$\\left(\\bar{X}-u_{\\alpha/2}\\frac{\\sigma}{\\sqrt{n}},\\quad \\bar{X}+u_{\\alpha/2}\\frac{\\sigma}{\\sqrt{n}}\\right)$$", "tip": "枢轴量 $U=\\frac{\\bar{X}-\\mu}{\\sigma/\\sqrt{n}}\\sim N(0,1)$；注意题目给的是 $\\sigma^2$ 还是 $\\sigma$！"},
         {"cat": "第7章 · 区间估计", "ask": "正态总体方差 $\\sigma^2$ 未知时，均值 $\\mu$ 的 $1-\\alpha$ 置信区间", "back": "$$\\left(\\bar{X}-t_{\\alpha/2}(n-1)\\frac{S}{\\sqrt{n}},\\quad \\bar{X}+t_{\\alpha/2}(n-1)\\frac{S}{\\sqrt{n}}\\right)$$", "tip": "枢轴量 $T=\\frac{\\bar{X}-\\mu}{S/\\sqrt{n}}\\sim t(n-1)$；48 学时大题最高频公式！"},
         {"cat": "第7章 · 区间估计", "ask": "正态总体均值 $\\mu$ 已知时，方差 $\\sigma^2$ 的 $1-\\alpha$ 置信区间", "back": "$$\\left[\\frac{\\sum_{i=1}^n (X_i-\\mu)^2}{\\chi^2_{\\alpha/2}(n)},\\quad \\frac{\\sum_{i=1}^n (X_i-\\mu)^2}{\\chi^2_{1-\\alpha/2}(n)}\\right]$$", "tip": "自由度是 $n$，左分母大 $\\chi^2_{\\alpha/2}$、右分母小 $\\chi^2_{1-\\alpha/2}$"},
@@ -749,8 +749,8 @@ def build_cards(base_prob):
         {"cat": "第8章 · 假设检验", "ask": "正态总体方差 $\\chi^2$ 检验（$\\mu$ 已知 vs $\\mu$ 未知）", "back": "$\\mu$ 已知：$\\chi^2=\\dfrac{\\sum(X_i-\\mu)^2}{\\sigma_0^2}\\sim\\chi^2(n)$（自由度 $n$）。\n$\\mu$ 未知：$\\chi^2=\\dfrac{(n-1)S^2}{\\sigma_0^2}\\sim\\chi^2(n-1)$（自由度 $n-1$）。", "tip": "双侧拒绝域：$\\chi^2\\le\\chi^2_{1-\\alpha/2}$ 或 $\\chi^2\\ge\\chi^2_{\\alpha/2}$；右侧 $\\ge\\chi^2_\\alpha$；左侧 $\\le\\chi^2_{1-\\alpha}$"},
         {"cat": "第8章 · 假设检验", "ask": "双侧假设检验与置信区间的等价互验关系", "back": "对单个正态总体均值 $\\mu$，在同显著性水平 $\\alpha$ 下：\n$H_0:\\mu=\\mu_0$ 被接受 $\\Longleftrightarrow$ $\\mu_0$ 落在 $\\mu$ 的 $1-\\alpha$ 双侧置信区间内。", "tip": "22-23 综合第 2 题：(1) 算得 90% 置信区间 $(123,127)$，(2) 检验 $\\mu_0=124\\in(123,127)$ 必接受 $H_0$！"},
         {"cat": "第8章 · 假设检验", "ask": "大样本总体比率（次品率）$p$ 的近似 $U$ 检验", "back": "当 $n$ 较大时，$X\\sim B(n,p)$，统计量 $U=\\dfrac{X-np_0}{\\sqrt{np_0(1-p_0)}}\\approx N(0,1)$。\n检验 $H_0:p\\le p_0$ vs $H_1:p>p_0$ 的拒绝域为 $U\\ge u_\\alpha$。", "tip": "分母用原假设下的 $p_0(1-p_0)$，不要代样本比率"},
-        {"cat": "第8章 · 假设检验", "ask": "$p$ 值（尾概率）判别准则", "back": "若 $p<\\alpha$（小概率事件发生了），则**拒绝 $H_0$**；\n若 $p\\ge\\alpha$，则**接受 $H_0$**。", "tip": "双侧 $U$ 检验的 $p$ 值为 $P(|U|\\ge|u_{\\text{obs}}|)=2[1-\\Phi(|u_{\\text{obs}}|)]$"},
-        {"cat": "48学时考纲避坑", "ask": "光电信息 48 学时《概统》与电信科《概率论》考纲核心差异", "back": "光电信息 48 学时考 **第 1–4 章（概率）+ 第 6–8 章（数理统计）**，不以第 5 章 CLT 为主，且明确排除“双正态总体估计/检验、非正态区间估计、$\\chi^2$ 拟合优度检验”。", "tip": "第 6–8 章在 48 学时原卷中稳定占 35–42 分，是拉开差距的绝对核心！"}
+        {"cat": "第8章 · 假设检验", "ask": "$p$ 值（尾概率）判别准则", "back": "若 $p<\\alpha$（小概率事件发生了），则【拒绝 $H_0$】；\n若 $p\\ge\\alpha$，则【接受 $H_0$】。", "tip": "双侧 $U$ 检验的 $p$ 值为 $P(|U|\\ge|u_{\\text{obs}}|)=2[1-\\Phi(|u_{\\text{obs}}|)]$"},
+        {"cat": "48学时考纲避坑", "ask": "光电信息 48 学时《概统》与电信科《概率论》考纲核心差异", "back": "光电信息 48 学时考 【第 1–4 章（概率）+ 第 6–8 章（数理统计）】，不以第 5 章 CLT 为主，且明确排除“双正态总体估计/检验、非正态区间估计、$\\chi^2$ 拟合优度检验”。", "tip": "第 6–8 章在 48 学时原卷中稳定占 35–42 分，是拉开差距的绝对核心！"}
     ]
 
     all_cards = []
