@@ -49,7 +49,7 @@ import { renderEnglishSpecialView } from './subject/specialEnglish.js';
 import { renderMaogaiSpecialView } from './subject/specialMaogai.js';
 import { renderProbabilitySpecialView } from './subject/specialProbability.js';
 import { renderProbStatSpecialView } from './subject/specialProbStat.js';
-import { renderHomeworkView, isHomeworkQuestion } from './subject/homework.js';
+import { renderHomeworkView, isHomeworkQuestion, isHomeworkAllowedForSubject } from './subject/homework.js';
 
 const SPECIAL_TABS = {
   'analog-electronics': { label: '🎯 蓝圈母题', cta: '🎯 蓝圈作业与视频讲解', render: renderAnalogSpecialView },
@@ -111,7 +111,8 @@ export function createSubjectController({
   const SUB_TYPES = TYPES.filter((t) => byType(t).some(isSubjective));
 
   const specialMeta = SPECIAL_TABS[meta.id] || null;
-  const homeworkCount = Q.filter(isHomeworkQuestion).length;
+  const homeworkAllowed = isHomeworkAllowedForSubject(meta, cfg);
+  const homeworkCount = homeworkAllowed ? Q.filter(isHomeworkQuestion).length : 0;
   const hasHomework = homeworkCount > 0;
 
   const TABS = [
@@ -433,7 +434,7 @@ export function createSubjectController({
       home: () => renderHomeView(ctx),
       sprint: () => renderSprintPlanView(ctx),
       special: () => (specialMeta ? specialMeta.render(ctx) : renderHomeView(ctx)),
-      homework: () => renderHomeworkView(ctx),
+      homework: () => (hasHomework ? renderHomeworkView(ctx) : renderHomeView(ctx)),
       types: () => renderTypesView(ctx),
       examples: () => renderExamplesView(ctx),
       subjective: () => renderSubjectiveView(ctx),

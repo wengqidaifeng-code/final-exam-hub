@@ -260,6 +260,34 @@ test('P0 #6: Probability motifs accurately separate 6 official papers (5 years) 
   }
 });
 
+test('Probability homework (HW1-HW4) is strictly scoped to AI & Low-Altitude Electronic Info major', async () => {
+  const { SUBJECTS } = await import('../src/subjects/registry.js');
+  const { isHomeworkQuestion, isHomeworkAllowedForSubject } = await import('../src/core/homeworkScope.js');
+
+  const probMeta = SUBJECTS.find((s) => s.id === 'probability');
+  const psMeta = SUBJECTS.find((s) => s.id === 'probability-statistics');
+  const mathInfoMeta = SUBJECTS.find((s) => s.collegeId === 'math-info');
+
+  assert.equal(probMeta.collegeId, 'ai-low-altitude');
+  assert.equal(probMeta.majorId, 'electronic-info');
+  assert.equal(isHomeworkAllowedForSubject(probMeta, probData.meta), true);
+  assert.equal(isHomeworkAllowedForSubject(psMeta, probData.meta), false);
+  assert.equal(isHomeworkAllowedForSubject(mathInfoMeta, probData.meta), false);
+
+  // Verify zero HW1-HW4 leakage into any other subject JSON (especially optoelectronic 48h Prob&Stat)
+  for (const s of SUBJECTS) {
+    const data = JSON.parse(
+      fs.readFileSync(new URL(`../public/data/subjects/${s.id}.json`, import.meta.url), 'utf8')
+    );
+    const hwCount = (data.questions || []).filter(isHomeworkQuestion).length;
+    if (s.id === 'probability') {
+      assert.equal(hwCount, 91, 'Electronic Info probability must contain all 91 Ch 1-4 homework questions');
+    } else {
+      assert.equal(hwCount, 0, `Subject "${s.id}" must NOT contain Electronic Info HW1-HW4 questions`);
+    }
+  }
+});
+
 /* ==================== 6. Smart Daily Planner & Pinned Targets (P0 #3 + P1) ==================== */
 test('P0 #3 & P1: Daily planner pins targets for the day, handles exam day/past exam/completed/cross-day/extra practice', () => {
   installLocalStorageMock();

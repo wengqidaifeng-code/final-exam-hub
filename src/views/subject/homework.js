@@ -1,9 +1,9 @@
 import { esc } from '../../core/render.js';
+import { getCollegeMeta } from '../../subjects/registry.js';
+import { isHomeworkQuestion, isHomeworkAllowedForSubject } from '../../core/homeworkScope.js';
 import { renderSummaryCard, bindSummaryInteractions } from './browse.js';
 
-export function isHomeworkQuestion(q) {
-  return Boolean(q && typeof q.paper === 'string' && /^HW\d+$/i.test(q.paper));
-}
+export { isHomeworkQuestion, isHomeworkAllowedForSubject };
 
 /**
  * Dedicated Homework Workspace Tab (`📝 课后作业`):
@@ -14,6 +14,7 @@ export function renderHomeworkView(ctx) {
   const {
     root,
     meta,
+    cfg,
     Q,
     CHAPTERS,
     ids,
@@ -30,11 +31,21 @@ export function renderHomeworkView(ctx) {
     hwState
   } = ctx;
 
+  if (!isHomeworkAllowedForSubject(meta, cfg)) {
+    view('<section><h2>当前科目暂无课后作业专区</h2><p class="muted">该课后作业仅限对应学院与专业使用。</p></section>');
+    return;
+  }
+
   const allHw = Q.filter(isHomeworkQuestion);
   if (!allHw.length) {
     view('<section><h2>暂无课后作业</h2><p class="muted">当前科目尚未收录章节课后作业。</p></section>');
     return;
   }
+
+  const collegeMeta = getCollegeMeta(meta.collegeId);
+  const scopeLabel =
+    cfg?.homeworkScope?.label ||
+    [collegeMeta?.name, meta.majorLabel ? `${meta.majorLabel}专属` : ''].filter(Boolean).join(' · ');
 
   // Group homework questions by chapter index in ascending order
   const chapterGroups = [];
@@ -99,9 +110,12 @@ export function renderHomeworkView(ctx) {
     <div class="bookTop">
       <div class="between" style="width:100%">
         <div>
-          <span class="pill gold">课后作业专区 · 共 ${chapterGroups.length} 章 ${allHw.length} 题</span>
+          <div class="row" style="margin-bottom:6px">
+            <span class="pill gold">课后作业专区 · 共 ${chapterGroups.length} 章 ${allHw.length} 题</span>
+            ${scopeLabel ? `<span class="pill blue">仅限：${esc(scopeLabel)}</span>` : ''}
+          </div>
           <h1>${esc(meta.shortName)} · 课后作业</h1>
-          <p>按教材章节独立整理（已练 ${totalDone}/${allHw.length} · 已掌握 ${totalMastered}${
+          <p>${scopeLabel ? `<b>${esc(scopeLabel)}</b> · ` : ''}按教材章节独立整理（已练 ${totalDone}/${allHw.length} · 已掌握 ${totalMastered}${
             totalWrong ? ` · 待巩固 ${totalWrong}` : ''
           }），不与历年真题混排，专攻每章课后基础与计算。</p>
         </div>
