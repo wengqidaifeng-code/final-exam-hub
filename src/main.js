@@ -1,6 +1,7 @@
 import 'katex/dist/katex.min.css';
 import './styles/main.css';
 import { HUB_THEME, getSubjectMeta, applyTheme } from './subjects/registry.js';
+import { getColorMode, setColorMode } from './core/storage.js';
 import { initImageLightbox } from './core/render.js';
 import { renderLobby } from './views/lobby.js';
 import { createSubjectController } from './views/subjectApp.js';
@@ -11,9 +12,34 @@ const navEl = document.getElementById('nav');
 const backHubBtn = document.getElementById('backHubBtn');
 const brandIcon = document.getElementById('brandIcon');
 const brandTitle = document.getElementById('brandTitle');
+const themeToggleBtn = document.getElementById('themeToggleBtn');
 const syncBtn = document.getElementById('syncBtn');
 const netStatus = document.getElementById('netStatus');
 const noticeEl = document.getElementById('notice');
+
+const COLOR_MODES = [
+  { id: 'light', label: '☀️ 亮色' },
+  { id: 'warm', label: '📜 暖纸' },
+  { id: 'dark', label: '🌙 夜间' }
+];
+
+function applyColorMode(mode) {
+  const safe = COLOR_MODES.some((m) => m.id === mode) ? mode : 'light';
+  document.documentElement.dataset.colorMode = safe;
+  if (themeToggleBtn) {
+    const info = COLOR_MODES.find((m) => m.id === safe);
+    themeToggleBtn.textContent = info.label;
+  }
+}
+
+applyColorMode(getColorMode());
+themeToggleBtn?.addEventListener('click', () => {
+  const cur = getColorMode();
+  const nextIdx = (COLOR_MODES.findIndex((m) => m.id === cur) + 1) % COLOR_MODES.length;
+  const next = setColorMode(COLOR_MODES[nextIdx].id);
+  applyColorMode(next);
+  notify(`已切换至${COLOR_MODES[nextIdx].label}模式`);
+});
 
 const dataCache = new Map();
 let activeController = null;

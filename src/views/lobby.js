@@ -1,6 +1,7 @@
 import { SUBJECTS, REPO_CONFIG } from '../subjects/registry.js';
 import {
   getSubjectProgressSummary,
+  computeDailyPlan,
   getExamDate,
   setExamDate,
   daysUntil
@@ -14,6 +15,7 @@ let lobbyQuery = '';
 export function renderLobby(root, { onOpenSubject, onOpenSync, onNotify }) {
   const summaries = SUBJECTS.map((s) => {
     const prog = getSubjectProgressSummary(s.id, s.statsHint.questions);
+    const plan = computeDailyPlan(s.id, s.statsHint.questions);
     const examDate = getExamDate(s.id);
     const days = daysUntil(examDate);
     const draft = loadWikiDraft(s.id);
@@ -23,8 +25,12 @@ export function renderLobby(root, { onOpenSubject, onOpenSync, onNotify }) {
       studyDuration: draft?.studyDuration || s.wikiPreview?.studyDuration || '',
       examTag: s.wikiPreview?.examTag || ''
     };
-    return { meta: s, prog, examDate, days, wikiInfo };
+    return { meta: s, prog, plan, examDate, days, wikiInfo };
   });
+
+  const plannedSubjects = summaries
+    .filter((x) => x.plan.hasWork && (x.days !== null || x.plan.reviewQuota > 0))
+    .sort((a, b) => (a.days ?? 999) - (b.days ?? 999));
 
   const totalQ = summaries.reduce((n, x) => n + x.prog.total, 0);
   const totalDone = summaries.reduce((n, x) => n + x.prog.done, 0);
@@ -84,6 +90,37 @@ export function renderLobby(root, { onOpenSubject, onOpenSync, onNotify }) {
         <button type="button" class="lobbySyncBtn" id="lobbySyncBtn">↻ 跨设备同步进度</button>
       </div>
     </section>
+
+    ${
+      plannedSubjects.length
+        ? `<div class="lobbyDailyStrip">
+            <div class="between" style="margin-bottom:8px">
+              <strong>🎯 今日考前冲刺配额（按考试倒计时动态排程）</strong>
+              <small>点击科目直接进入刷题总览一键开刷</small>
+            </div>
+            <div class="lobbyDailyGrid">
+              ${plannedSubjects
+                .map(
+                  ({ meta, plan, days }) => `
+                  <button type="button" class="dailyChipBtn" data-enter="${esc(meta.id)}" data-tab="home">
+                    <b>${esc(meta.shortName)}${days !== null && days >= 0 ? ` · ${days === 0 ? '今天考' : `剩 ${days} 天`}` : ''}</b>
+                    <small>${
+                      [
+                        plan.dailyNew ? `新题 ${plan.dailyNew}` : '',
+                        plan.due ? `到期 ${plan.due}` : '',
+                        plan.wrong ? `错题 ${plan.wrong}` : '',
+                        plan.dueCards ? `闪卡 ${plan.dueCards}` : ''
+                      ]
+                        .filter(Boolean)
+                        .join(' · ')
+                    }</small>
+                  </button>`
+                )
+                .join('')}
+            </div>
+          </div>`
+        : ''
+    }
 
     ${
       totalDue || totalWrong
@@ -195,6 +232,16 @@ export function renderLobby(root, { onOpenSubject, onOpenSync, onNotify }) {
                         <span><b>${meta.statsHint.chapters}</b> 章</span>
                         <span class="statSep"></span>
                         <span><b>${meta.statsHint.cards}</b> 张闪卡</span>
+                        ${
+                          prog.accuracy !== null
+                            ? `<span class="statSep"></span><span>正确率 <b>${prog.accuracy}%</b></span>`
+                            : ''
+                        }
+                        ${
+                          prog.starred > 0
+                            ? `<span class="statSep"></span><span>★ <b>${prog.starred}</b></span>`
+                            : ''
+                        }
                         ${
                           prog.wrong > 0
                             ? `<span class="statSep"></span><span class="statWrong"><b>${prog.wrong}</b> 错题</span>`

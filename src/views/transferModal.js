@@ -8,6 +8,7 @@ import {
   commitMergedBundle
 } from '../core/storage.js';
 import { getSubjectMeta } from '../subjects/registry.js';
+import { precacheAllResources, getOfflineCacheStatus } from '../core/offlineCache.js';
 
 export function openTransferModal({ subjectId = null, onMerged = null } = {}) {
   const old = document.getElementById('transferDialog');
@@ -53,6 +54,12 @@ export function openTransferModal({ subjectId = null, onMerged = null } = {}) {
       <button type="button" class="primary" id="btnMergeCode">合并进度码</button>
     </div>
     <p class="hint" id="transferResult" role="status">合并前会展示各科变化明细；两端均有新记录时不会重复计数，且保留本机未交卷的模考草稿。</p>
+
+    <h3>③ 离线刷题资源包</h3>
+    <div class="row">
+      <button type="button" id="btnModalPrecache">📥 一键缓存全科题库与 58 张电路图</button>
+      <small id="modalOfflineStatus">检测中…</small>
+    </div>
   `;
 
   document.body.append(dialog);
@@ -62,6 +69,32 @@ export function openTransferModal({ subjectId = null, onMerged = null } = {}) {
   const statusEl = dialog.querySelector('#transferResult');
   const codeField = dialog.querySelector('#progressCodeInput');
   const scopeSelect = dialog.querySelector('#exportScope');
+  const modalOfflineEl = dialog.querySelector('#modalOfflineStatus');
+
+  getOfflineCacheStatus().then(({ supported, count }) => {
+    if (!modalOfflineEl) return;
+    modalOfflineEl.textContent = !supported
+      ? '浏览器不支持离线缓存'
+      : count > 10
+        ? `✓ 已缓存 ${count} 项资源`
+        : `仅缓存 ${count} 项基础壳层`;
+  });
+
+  dialog.querySelector('#btnModalPrecache')?.addEventListener('click', async (ev) => {
+    const btn = ev.currentTarget;
+    btn.disabled = true;
+    try {
+      const res = await precacheAllResources(({ done, total }) => {
+        if (modalOfflineEl) modalOfflineEl.textContent = `缓存中 ${done}/${total}…`;
+      });
+      if (modalOfflineEl) modalOfflineEl.textContent = `✓ 已缓存 ${res.cached}/${res.total} 项`;
+      statusEl.textContent = `全站离线资源已就绪（共缓存 ${res.cached} 项），断网也能刷全科题库与电路图。`;
+    } catch (err) {
+      if (modalOfflineEl) modalOfflineEl.textContent = err.message || '缓存失败';
+    } finally {
+      btn.disabled = false;
+    }
+  });
 
   dialog.querySelector('#btnCopyCode').addEventListener('click', async () => {
     try {

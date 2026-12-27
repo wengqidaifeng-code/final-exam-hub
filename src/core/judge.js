@@ -1,6 +1,6 @@
 /**
  * Unified question mode & grading engine
- * Supports: single, multi, judge, fill (with aliases & unordered blanks), subjective
+ * Supports: single, multi, judge, fill (with aliases, math normalization & numeric equivalence), subjective
  */
 
 export function getMode(q) {
@@ -17,8 +17,39 @@ export function isSubjective(q) {
   return getMode(q) === 'subjective';
 }
 
+function normalizeMathSymbols(str) {
+  return str
+    .replace(/[−－—–]/g, '-')
+    .replace(/＋/g, '+')
+    .replace(/×/g, '*')
+    .replace(/÷/g, '/')
+    .replace(/（/g, '(')
+    .replace(/）/g, ')')
+    .replace(/[，、]/g, ',')
+    .replace(/\s*([+\-*/=,()])\s*/g, '$1');
+}
+
+function parseNumericValue(str) {
+  const s = normalizeMathSymbols(String(str ?? '').trim());
+  if (!s) return null;
+  // Percentage e.g. 78.5%
+  const pct = s.match(/^([+-]?\d+(?:\.\d+)?)%$/);
+  if (pct) return Number(pct[1]) / 100;
+  // Simple fraction e.g. -25/69 or 92/5
+  const frac = s.match(/^([+-]?\d+(?:\.\d+)?)\/([+-]?\d+(?:\.\d+)?)$/);
+  if (frac) {
+    const den = Number(frac[2]);
+    return den !== 0 ? Number(frac[1]) / den : null;
+  }
+  // Plain decimal / integer
+  if (/^[+-]?\d+(?:\.\d+)?$/.test(s)) {
+    return Number(s);
+  }
+  return null;
+}
+
 function normalizeFill(val, caseSensitive = false) {
-  let s = String(val ?? '').trim();
+  let s = normalizeMathSymbols(String(val ?? '').trim());
   if (!caseSensitive) {
     s = s
       .toLowerCase()
@@ -28,6 +59,18 @@ function normalizeFill(val, caseSensitive = false) {
   return s;
 }
 
+function fillValuesMatch(inputRaw, variantRaw, caseSensitive) {
+  const kIn = normalizeFill(inputRaw, caseSensitive);
+  const kVar = normalizeFill(variantRaw, caseSensitive);
+  if (kIn === kVar) return true;
+  const nIn = parseNumericValue(inputRaw);
+  const nVar = parseNumericValue(variantRaw);
+  if (nIn !== null && nVar !== null) {
+    return Math.abs(nIn - nVar) <= 1e-6 * Math.max(1, Math.abs(nVar));
+  }
+  return false;
+}
+
 export function evaluateFill(q, userAnswers = []) {
   const used = new Set();
   const aliasesMap = q.aliases || {};
@@ -35,14 +78,13 @@ export function evaluateFill(q, userAnswers = []) {
 
   return q.a.map((raw, i) => {
     const input = String(userAnswers[i] ?? '').trim();
-    const key = normalizeFill(input, caseSensitive);
-    if (!key) return 'miss';
+    if (!input) return 'miss';
 
     const pool = q.any ? q.a : [raw];
     const match = pool.find((entry) => {
       if (q.any && used.has(entry)) return false;
       const variants = entry.split(' / ').flatMap((w) => [w, ...(aliasesMap[w] || [])]);
-      return variants.some((v) => normalizeFill(v, caseSensitive) === key);
+      return variants.some((v) => fillValuesMatch(input, v, caseSensitive));
     });
 
     if (match && q.any) used.add(match);

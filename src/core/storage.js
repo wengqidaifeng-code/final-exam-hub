@@ -1,6 +1,8 @@
 import { SUBJECTS, getSubjectMeta } from '../subjects/registry.js';
 
 const HUB_META_KEY = 'feh-hub-meta-v1';
+const STREAK_COOLDOWN_MS = 4 * 3600 * 1000; // 4 hours anti-fake-mastery cooldown
+const DAY_MS = 86400000;
 
 export function defaultSubjectDB() {
   return {
@@ -10,7 +12,9 @@ export function defaultSubjectDB() {
     last: null,
     exam: null,
     chMarks: {},
-    subMarks: {}
+    subMarks: {},
+    starred: {},
+    notes: {}
   };
 }
 
@@ -26,7 +30,9 @@ export function loadSubjectDB(subjectId) {
         stats: raw.stats || {},
         history: Array.isArray(raw.history) ? raw.history : [],
         chMarks: raw.chMarks || {},
-        subMarks: raw.subMarks || {}
+        subMarks: raw.subMarks || {},
+        starred: raw.starred && typeof raw.starred === 'object' ? raw.starred : {},
+        notes: raw.notes && typeof raw.notes === 'object' ? raw.notes : {}
       };
     }
   } catch {
@@ -50,12 +56,15 @@ export function loadHubMeta() {
   try {
     const raw = JSON.parse(localStorage.getItem(HUB_META_KEY));
     if (raw && typeof raw === 'object') {
-      return { examDates: raw.examDates || {} };
+      return {
+        examDates: raw.examDates || {},
+        colorMode: ['light', 'warm', 'dark'].includes(raw.colorMode) ? raw.colorMode : 'light'
+      };
     }
   } catch {
     // ignore
   }
-  return { examDates: {} };
+  return { examDates: {}, colorMode: 'light' };
 }
 
 export function saveHubMeta(meta) {
@@ -65,6 +74,18 @@ export function saveHubMeta(meta) {
   } catch {
     return false;
   }
+}
+
+export function getColorMode() {
+  return loadHubMeta().colorMode || 'light';
+}
+
+export function setColorMode(mode) {
+  const safe = ['light', 'warm', 'dark'].includes(mode) ? mode : 'light';
+  const hub = loadHubMeta();
+  hub.colorMode = safe;
+  saveHubMeta(hub);
+  return safe;
 }
 
 export function getExamDate(subjectId) {
@@ -85,7 +106,67 @@ export function daysUntil(dateStr) {
   const parts = dateStr.split('-').map(Number);
   if (parts.length !== 3 || parts.some(Number.isNaN)) return null;
   const target = new Date(parts[0], parts[1] - 1, parts[2], 23, 59, 59);
-  return Math.ceil((target.getTime() - Date.now()) / 86400000);
+  return Math.ceil((target.getTime() - Date.now()) / DAY_MS);
+}
+
+/**
+ * Exam-Aware Spaced Repetition (SRS) with anti-fake-mastery cooldown:
+ * - Wrong answer: resets streak to 0 and schedules re-check in 10 minutes.
+ * - First correct (streak 0 -> 1) or post-cooldown (>= 4h) correct: advances streak.
+ * - Rapid repeat correct within 4h when streak >= 1: records attempt without artificially
+ *   jumping mastery to streak 3 in one sitting.
+ * - If an exam date is set ahead (examDaysLeft > 0), caps the interval so unmastered/recent
+ *   items resurface before exam day instead of after the exam.
+ */
+export function computeNextReview(prevStat = {}, ok = false, examDaysLeft = null) {
+  const now = Date.now();
+  const s = {
+    tries: prevStat.tries || 0,
+    errors: prevStat.errors || 0,
+    streak: prevStat.streak || 0,
+    due: prevStat.due || 0,
+    lastAt: prevStat.lastAt || 0,
+    lastOkAt: prevStat.lastOkAt || 0
+  };
+
+  s.tries++;
+  s.lastAt = now;
+
+  if (!ok) {
+    s.errors++;
+    s.streak = 0;
+    s.due = now + 600000; // 10 minutes
+    return { stat: s, cooledDown: false };
+  }
+
+  let cooledDown = false;
+  if (s.streak === 0) {
+    s.streak = 1;
+    s.lastOkAt = now;
+  } else if (!s.lastOkAt || now - s.lastOkAt >= STREAK_COOLDOWN_MS) {
+    s.streak = s.streak + 1;
+    s.lastOkAt = now;
+  } else {
+    cooledDown = true;
+  }
+
+  const baseDays = [1, 3, 7, 14][Math.min(Math.max(s.streak - 1, 0), 3)];
+  let intervalMs = baseDays * DAY_MS;
+
+  if (examDaysLeft !== null && examDaysLeft > 0) {
+    if (examDaysLeft <= 2) {
+      intervalMs = Math.min(intervalMs, (s.streak >= 3 ? 1 : 0.35) * DAY_MS);
+    } else if (examDaysLeft <= 5) {
+      const capDays = s.streak >= 3 ? Math.max(1, examDaysLeft - 1) : Math.max(0.5, (examDaysLeft - 1) * 0.45);
+      intervalMs = Math.min(intervalMs, capDays * DAY_MS);
+    } else {
+      const capDays = Math.max(1, (examDaysLeft - 1) * (s.streak >= 3 ? 0.85 : 0.6));
+      intervalMs = Math.min(intervalMs, capDays * DAY_MS);
+    }
+  }
+
+  s.due = now + Math.round(intervalMs);
+  return { stat: s, cooledDown };
 }
 
 export function getSubjectProgressSummary(subjectId, totalQuestionsHint = 0) {
@@ -96,14 +177,19 @@ export function getSubjectProgressSummary(subjectId, totalQuestionsHint = 0) {
   let mastered = 0;
   let wrong = 0;
   let due = 0;
+  let dueCards = 0;
   let tries = 0;
+  let errors = 0;
 
   for (const [id, s] of entries) {
     if (!s || typeof s !== 'object') continue;
-    tries += s.tries || 0;
-    // Flashcards start with fc/c prefix; count questions separately if needed, or aggregate cleanly
     const isCard = /^(fc|c)\d+$/.test(id);
-    if (isCard) continue;
+    if (isCard) {
+      if (s.tries > 0 && s.due > 0 && s.due <= now) dueCards++;
+      continue;
+    }
+    tries += s.tries || 0;
+    errors += s.errors || 0;
     if (s.tries > 0) {
       done++;
       if (s.streak >= 3) mastered++;
@@ -111,14 +197,65 @@ export function getSubjectProgressSummary(subjectId, totalQuestionsHint = 0) {
       if (s.due > 0 && s.due <= now) due++;
     }
   }
+
+  const starred = Object.values(db.starred || {}).filter(Boolean).length;
   const total = Math.max(totalQuestionsHint, done);
   const pct = total ? Math.min(100, Math.round((done / total) * 100)) : 0;
-  return { done, mastered, wrong, due, tries, total, pct, exams: (db.history || []).length };
+  const accuracy = tries ? Math.round(((tries - errors) / tries) * 100) : null;
+  return {
+    done,
+    mastered,
+    wrong,
+    due,
+    dueCards,
+    starred,
+    tries,
+    errors,
+    accuracy,
+    total,
+    pct,
+    exams: (db.history || []).length
+  };
+}
+
+export function computeDailyPlan(subjectId, totalQuestionsHint = 0) {
+  const prog = getSubjectProgressSummary(subjectId, totalQuestionsHint);
+  const examDate = getExamDate(subjectId);
+  const days = daysUntil(examDate);
+  const remaining = Math.max(0, prog.total - prog.done);
+
+  let dailyNew = 0;
+  if (remaining > 0) {
+    if (days !== null && days > 0) {
+      // Reserve 1 final day for pure review/mock exams when possible
+      const studyDays = Math.max(1, days > 2 ? days - 1 : days);
+      dailyNew = Math.min(remaining, Math.max(5, Math.ceil(remaining / studyDays)));
+    } else if (days === 0) {
+      dailyNew = 0; // Exam day: focus on wrong + starred + due
+    } else {
+      dailyNew = Math.min(remaining, 15);
+    }
+  }
+
+  const reviewQuota = prog.due + prog.wrong;
+  return {
+    days,
+    examDate,
+    remaining,
+    dailyNew,
+    due: prog.due,
+    wrong: prog.wrong,
+    dueCards: prog.dueCards,
+    starred: prog.starred,
+    reviewQuota,
+    hasWork: dailyNew > 0 || reviewQuota > 0 || prog.dueCards > 0
+  };
 }
 
 /**
  * Conflict-free merge for a single subject DB.
- * Keeps higher attempt counts / fresher review state and deduplicates exam histories.
+ * Keeps higher attempt counts / fresher review state, unions starred items & notes,
+ * and deduplicates exam histories.
  */
 export function mergeSubjectDB(local, remote) {
   if (!remote || typeof remote !== 'object') return local;
@@ -138,14 +275,12 @@ export function mergeSubjectDB(local, remote) {
     }
   }
 
-  // Merge exam history deduplicated by time-end
   const map = new Map();
   for (const h of [...(remote.history || []), ...(out.history || [])]) {
     if (h && h.time) map.set(`${h.time}-${h.end || 0}`, h);
   }
   out.history = [...map.values()].sort((a, b) => (b.end || 0) - (a.end || 0) || b.time - a.time);
 
-  // Merge chapter & subjective marks (prefer non-empty / done over review)
   const rank = { '': 0, review: 1, done: 2 };
   for (const [k, v] of Object.entries(remote.chMarks || {})) {
     if ((rank[v] || 0) >= (rank[out.chMarks[k] || ''] || 0)) out.chMarks[k] = v;
@@ -154,19 +289,28 @@ export function mergeSubjectDB(local, remote) {
     if ((rank[v] || 0) >= (rank[out.subMarks[k] || ''] || 0)) out.subMarks[k] = v;
   }
 
+  out.starred = out.starred || {};
+  for (const [k, v] of Object.entries(remote.starred || {})) {
+    if (v) out.starred[k] = true;
+  }
+
+  out.notes = out.notes || {};
+  for (const [k, v] of Object.entries(remote.notes || {})) {
+    const clean = String(v || '').trim();
+    if (!clean) continue;
+    const localNote = String(out.notes[k] || '').trim();
+    if (!localNote || clean.length > localNote.length) out.notes[k] = clean;
+  }
+
   if (!out.last && remote.last) out.last = remote.last;
   return out;
 }
 
-/**
- * Export either a full-hub bundle (all subjects + exam dates) or a single subject snapshot.
- */
 export function buildTransferBundle(scopeSubjectId = null) {
   const subjects = {};
   const list = scopeSubjectId ? SUBJECTS.filter((s) => s.id === scopeSubjectId) : SUBJECTS;
   for (const s of list) {
     const db = loadSubjectDB(s.id);
-    // Exclude active unfinished exam draft from shared transfer snapshot to avoid clobbering
     subjects[s.id] = { ...db, exam: null };
   }
   return {
@@ -179,17 +323,11 @@ export function buildTransferBundle(scopeSubjectId = null) {
   };
 }
 
-/**
- * Parse an incoming JSON object — supports:
- * 1) Full hub bundle (`format: "final-exam-hub-bundle"`)
- * 2) Legacy single-subject backup (e.g. from 毛概2023期末自习室(1).html)
- */
 export function normalizeIncomingPayload(parsed, fallbackSubjectId = 'maogai') {
   if (!parsed || typeof parsed !== 'object') throw new Error('数据格式无效');
   if (parsed.format === 'final-exam-hub-bundle' && parsed.subjects && typeof parsed.subjects === 'object') {
     return parsed;
   }
-  // Legacy single-subject DB format (`{ version: 1, stats: {...}, ... }`)
   if (parsed.version === 1 && parsed.stats && typeof parsed.stats === 'object') {
     return {
       format: 'final-exam-hub-bundle',
