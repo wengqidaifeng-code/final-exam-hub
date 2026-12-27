@@ -2,11 +2,12 @@ import { esc, renderRichHtml } from '../../core/render.js';
 import { getGradeMeta, getCollegeMeta } from '../../subjects/registry.js';
 import { isSubjective } from '../../core/judge.js';
 import { getExamDate, daysUntil } from '../../core/storage.js';
-import { formatExamCountdown } from '../../core/dateUtils.js';
+import { formatExamCountdown, getLocalDateKey } from '../../core/dateUtils.js';
 import { partitionSubjectReviewBuckets } from '../../core/reviewScheduler.js';
-import { loadSavedDailyPlan, getOrCreateTodayPlan } from '../../core/studyPlanner.js';
+import { loadSavedDailyPlan, generateDailyPlan } from '../../core/studyPlanner.js';
 import { loadUserProfile, getPlanScopeId } from '../../core/userProfile.js';
 import { loadActiveSession } from '../../core/studySession.js';
+import { isChapterReadyForDiagnostic } from '../../core/chapterDiagnostic.js';
 
 export function renderHomeView(ctx) {
   const {
@@ -78,13 +79,18 @@ export function renderHomeView(ctx) {
           ? ' · 今日考试！已暂停新题，专注错题与收藏速览'
           : ' · 考试已结束（已退出自动冲刺，可手动继续复习）';
 
-  // Read pinned today's tasks for this subject (P0 #3: fixed per-day targets, no infinite refresh!)
+  // Read pinned today's tasks for this subject (P0 #3: fixed per-day targets; NEVER write single-subject plan into college scope!)
+  const todayKey = getLocalDateKey();
   const activeScopeId = getPlanScopeId(meta.collegeId, loadUserProfile());
+  const loadValidToday = (sc) => {
+    const p = loadSavedDailyPlan(sc);
+    return p && p.dateKey === todayKey && Array.isArray(p.tasks) ? p : null;
+  };
   const todayPlan =
-    loadSavedDailyPlan(activeScopeId) ||
-    loadSavedDailyPlan(meta.collegeId) ||
-    loadSavedDailyPlan() ||
-    getOrCreateTodayPlan({ subjectDataMap: { [meta.id]: ctx.data }, scopeId: activeScopeId });
+    loadValidToday(activeScopeId) ||
+    loadValidToday(meta.collegeId) ||
+    loadValidToday(null) ||
+    generateDailyPlan({ subjectDataMap: { [meta.id]: ctx.data } });
   const subTasks = (todayPlan?.tasks || []).filter((t) => t.subjectId === meta.id);
   const subTarget = subTasks.reduce((s, t) => s + (t.targetCount || 0), 0);
   const subDone = subTasks.reduce((s, t) => s + Math.min(t.targetCount || 0, t.doneCount || 0), 0);
@@ -211,7 +217,7 @@ export function renderHomeView(ctx) {
                 ? `<button type="button" id="btnExtraDrill">额外加练一组 →</button>`
                 : `<button type="button" class="primary" id="btnStartDueOrNew">开始复习 →</button>`
           }
-          <a href="#/" class="miniBtn" style="text-decoration:none">查看跨科总计划</a>
+          <a href="${meta.collegeId ? `#/college/${esc(meta.collegeId)}` : '#/'}" class="miniBtn" style="text-decoration:none">查看跨科总计划</a>
         </div>
       </div>
     </section>
@@ -388,6 +394,13 @@ export function renderHomeView(ctx) {
                   acc === null
                     ? ''
                     : `<span class="pill ${acc < 65 ? 'warn' : acc >= 85 ? 'ok' : 'blue'}">独立正确率 ${acc}%</span>`;
+                const chDiag = isChapterReadyForDiagnostic(c, a, db);
+                const diagBadge =
+                  chDiag.latestRecord?.independentRate != null
+                    ? `<span class="pill ${chDiag.latestRecord.independentRate >= 80 && !chDiag.latestRecord.roteGapDetected ? 'ok' : 'warn'}">闭卷诊断 ${chDiag.latestRecord.independentRate}%</span>`
+                    : chDiag.recommended
+                      ? '<span class="pill gold">可闭卷诊断</span>'
+                      : '';
                 return `
                   <section class="chapterCard ${wCnt >= 3 || (acc !== null && acc < 65) ? 'weakHighlight' : ''}">
                     <div class="between">
@@ -395,6 +408,7 @@ export function renderHomeView(ctx) {
                         ${statusTag}
                         <span class="pill">${esc(c.code)}</span>
                         ${accBadge}
+                        ${diagBadge}
                         ${wCnt ? `<span class="pill warn">待巩固 ${wCnt}</span>` : ''}
                       </div>
                       <small>共 ${a.length} 题 · 已练 ${d}</small>
@@ -404,6 +418,7 @@ export function renderHomeView(ctx) {
                     <div class="row">
                       <button type="button" class="primary" data-ch-start="${c.ch}" ${!a.length ? 'disabled' : ''}>刷本章题</button>
                       ${wCnt ? `<button type="button" data-ch-wrong="${c.ch}">攻本章错题 (${wCnt})</button>` : ''}
+                      <button type="button" data-ch-diag="${idx}" ${!a.length ? 'disabled' : ''}>🔒 闭卷诊断</button>
                       <button type="button" data-ch-view="${idx}">📖 精读本章</button>
                     </div>
                   </section>`;
@@ -536,6 +551,12 @@ export function renderHomeView(ctx) {
       chState.ch = Number(b.dataset.chView);
       chState.subView = 'guide';
       go('chapters');
+    });
+  });
+  root.querySelectorAll('[data-ch-diag]').forEach((b) => {
+    b.addEventListener('click', () => {
+      const chObj = CHAPTERS[Number(b.dataset.chDiag)];
+      if (chObj) ctx.openChapterDiagnostic?.(chObj);
     });
   });
   root.querySelectorAll('[data-ch-cloze]').forEach((b) => {

@@ -256,8 +256,12 @@ export function renderProbabilitySpecialView(ctx) {
       openVariantModal({
         subjectId: meta.id,
         variantKey: b.dataset.probVar,
+        db: ctx.getDb(),
         onNotify,
-        onRecorded: () => renderProbabilitySpecialView(ctx)
+        onRecorded: () => {
+          ctx.syncVariantStats?.();
+          renderProbabilitySpecialView(ctx);
+        }
       });
     });
   });

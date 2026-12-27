@@ -399,12 +399,12 @@ export function createExamHandlers(ctx) {
           const passed = got >= w * (isSubjective(t) ? 0.7 : 1);
           const didAnswer = isAnswered(t, db.exam.a[t.id]) || (isSubjective(t) && got > 0);
           if (!didAnswer) {
-            logAttempt(t, OUTCOMES.SKIPPED, { durationSec: 0 });
+            logAttempt(t, OUTCOMES.SKIPPED, { mode: 'exam', taskId: null, detachSession: true, durationSec: 0 });
           } else {
             const outcome = isSubjective(t)
               ? passed ? OUTCOMES.SUBJECTIVE_CORRECT : OUTCOMES.SUBJECTIVE_WRONG
               : passed ? OUTCOMES.INDEPENDENT_CORRECT : OUTCOMES.INDEPENDENT_WRONG;
-            logAttempt(t, outcome, { durationSec: perAnsweredSec });
+            logAttempt(t, outcome, { mode: 'exam', taskId: null, detachSession: true, durationSec: perAnsweredSec });
           }
         }
         db.history.unshift(db.exam);

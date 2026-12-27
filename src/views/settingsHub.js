@@ -10,6 +10,7 @@ import {
   getScopedSubjectsForCollege
 } from '../core/userProfile.js';
 import { getColorMode, setColorMode, getExamDate, setExamDate, daysUntil, buildTransferBundle } from '../core/storage.js';
+import { reconcileExamDateAcrossSavedPlans } from '../core/studyPlanner.js';
 import { getStorageHealth } from '../core/dataMigration.js';
 import { formatExamCountdown } from '../core/dateUtils.js';
 import { precacheAllResources, getOfflineCacheStatus } from '../core/offlineCache.js';
@@ -164,6 +165,7 @@ export function renderSettingsHubView(root, { college = null, profile = loadUser
     root.querySelectorAll('[data-set-exam]').forEach((inp) => {
       inp.addEventListener('change', () => {
         setExamDate(inp.dataset.setExam, inp.value);
+        reconcileExamDateAcrossSavedPlans(inp.dataset.setExam);
         onNotify?.(inp.value ? `已设定考试日期：${inp.value}` : '已清除考试日期');
         draw();
       });

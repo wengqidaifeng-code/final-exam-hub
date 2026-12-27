@@ -7,7 +7,7 @@ import { esc } from '../core/render.js';
 import { SUBJECTS } from '../subjects/registry.js';
 import { loadUserProfile, getScopedSubjectsForCollege } from '../core/userProfile.js';
 import { getSubjectProgressSummary } from '../core/storage.js';
-import { loadDailySummaries, loadStudyEvents } from '../core/studyEvents.js';
+import { loadDailySummaries, loadStudyEvents, getScopedDailySummaries } from '../core/studyEvents.js';
 import { computeRetentionStats } from '../core/reviewScheduler.js';
 import { getMistakeReasonMeta } from '../core/mistakeAnalysis.js';
 import { formatDurationCompact, getDayRangeKeys } from '../core/dateUtils.js';
@@ -15,9 +15,13 @@ import { renderWeeklyReportHtml } from './weeklyReport.js';
 
 export function renderLearningStatsView(root, { college = null, profile = loadUserProfile(), subjectDataMap = {}, onOpenSubject }) {
   const scopedSubjects = college ? getScopedSubjectsForCollege(college.id, profile) : SUBJECTS;
-  const summaries = loadDailySummaries();
+  const scopedSubjectIds = scopedSubjects.map((s) => s.id);
+  const allSummaries = loadDailySummaries();
   const events = loadStudyEvents();
-  const retStats = computeRetentionStats(events);
+  const summaries = college ? getScopedDailySummaries(scopedSubjectIds, { events, summaries: allSummaries }) : allSummaries;
+  const scopedEvents = college ? events.filter((e) => scopedSubjectIds.includes(e.subjectId)) : events;
+  const retStats = computeRetentionStats(scopedEvents);
+  const globalAnswered = Object.values(allSummaries).reduce((n, s) => n + (s?.answered || 0), 0);
 
   let totalEffSec = 0;
   let totalStaySec = 0;
@@ -67,8 +71,17 @@ export function renderLearningStatsView(root, { college = null, profile = loadUs
   root.innerHTML = `
     <section class="bookTop">
       <div>
-        <span class="pill gold">100% 源自真实学习事件 · 拒绝虚假掌握度</span>
-        <h1>学习统计与每周复盘报告</h1>
+        <div class="row" style="margin-bottom:4px">
+          <span class="pill gold">100% 源自真实学习事件 · 拒绝虚假掌握度</span>
+          ${
+            college
+              ? `<span class="pill blue">当前统计范围：${esc(college.name)}${
+                  globalAnswered > totalAnswered ? `（全站累计 ${globalAnswered} 题）` : ''
+                }</span>`
+              : ''
+          }
+        </div>
+        <h1>${college ? `${esc(college.name)} · 学习统计与每周复盘报告` : '学习统计与每周复盘报告'}</h1>
         <p>独立首答正确率严格剔除“直接看答案”“蒙对了”与“跳过”记录；区分真实有效学习时长与页面停留时长。</p>
       </div>
     </section>
@@ -98,7 +111,7 @@ export function renderLearningStatsView(root, { college = null, profile = loadUs
       </div>
     </section>
 
-    ${renderWeeklyReportHtml(subjectDataMap)}
+    ${renderWeeklyReportHtml(subjectDataMap, { summaries, scopedSubjects })}
 
     <div class="grid">
       <section>

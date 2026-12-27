@@ -13,6 +13,7 @@ import {
   setExamDate,
   daysUntil
 } from '../core/storage.js';
+import { reconcileExamDateAcrossSavedPlans } from '../core/studyPlanner.js';
 import { formatExamCountdown } from '../core/dateUtils.js';
 import { loadWikiDraft } from './wikiEditorModal.js';
 import { esc } from '../core/render.js';
@@ -436,6 +437,7 @@ export function renderLobby(
     input.addEventListener('click', (e) => e.stopPropagation());
     input.addEventListener('change', () => {
       setExamDate(input.dataset.dateSubject, input.value);
+      reconcileExamDateAcrossSavedPlans(input.dataset.dateSubject);
       onNotify(input.value ? `已设定考试日期：${input.value}` : '已清除考试日期');
       rerender();
     });

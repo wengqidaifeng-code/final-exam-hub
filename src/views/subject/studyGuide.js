@@ -1,5 +1,6 @@
 import { esc, renderRich, renderGuideHtml } from '../../core/render.js';
 import { isSubjective } from '../../core/judge.js';
+import { isChapterReadyForDiagnostic } from '../../core/chapterDiagnostic.js';
 
 /**
  * Interactive Knowledge Study Workbench (知识精读与系统复习工作台)
@@ -214,6 +215,7 @@ export function renderStudyGuideView(ctx, { renderSummaryCard, bindSummaryIntera
   const qDone = qs.filter((x) => done(x)).length;
   const qMastered = qs.filter((x) => mastered(x)).length;
   const qWeakOrNew = qs.filter((x) => wrong(x) || !done(x));
+  const diagStatus = isChapterReadyForDiagnostic(c, qs, db);
   const grouped = TYPES.map((t) => [t, qs.filter((x) => x.t === t)]).filter(([, a]) => a.length);
 
   // Global search across all chapters when searchScope === 'all' and query is non-empty
@@ -625,11 +627,30 @@ export function renderStudyGuideView(ctx, { renderSummaryCard, bindSummaryIntera
           }
         </div>
 
+        ${
+          diagStatus.recommended && qs.length
+            ? `<section class="diagReadyBanner noPrint">
+                <div class="between" style="flex-wrap:wrap;gap:8px">
+                  <div>
+                    <span class="pill gold">🔒 本章已学完 · 推荐闭卷诊断</span>
+                    <b style="margin-left:6px">检验是否真正掌握解题方法（隐藏章节提示 + 混排题型${
+                      ['analog-electronics', 'probability', 'probability-statistics'].includes(meta.id) ? ' + 随机换数变式' : ''
+                    }）</b>
+                  </div>
+                  <button type="button" class="primary miniBtn" id="btnBannerDiagnostic">立即开始闭卷诊断 →</button>
+                </div>
+              </section>`
+            : ''
+        }
+
         <section class="sgFooterBar noPrint">
           <div class="between" style="flex-wrap:wrap;gap:8px">
             <div class="row">
               <button type="button" class="primary" id="btnFooterPractice" ${!qs.length ? 'disabled' : ''}>
                 ${qWeakOrNew.length ? `🎯 即学即测：刷本章未掌握 (${qWeakOrNew.length}题) →` : `顺序刷本章全部 ${qs.length} 题 →`}
+              </button>
+              <button type="button" id="btnFooterDiagnostic" ${!qs.length ? 'disabled' : ''} title="隐藏知识点与章节提示，混排方法与变式题，生成补弱清单">
+                🔒 闭卷诊断测试${diagStatus.latestRecord?.independentRate != null ? ` (上次 ${diagStatus.latestRecord.independentRate}%)` : ''}
               </button>
               <button type="button" id="btnChObj" ${!qs.some((x) => !isSubjective(x)) ? 'disabled' : ''}>只刷客观题</button>
               <button type="button" id="btnChSub" ${!qs.some(isSubjective) ? 'disabled' : ''}>只背主观题</button>
@@ -905,7 +926,7 @@ export function renderStudyGuideView(ctx, { renderSummaryCard, bindSummaryIntera
 
   root.querySelector('#btnDrillChCards')?.addEventListener('click', () => {
     if (chCards.length) {
-      start(chCards.map((x) => x.id), { cardMode: true, taskTitle: `${c.code} 关联速记闪卡` });
+      start(chCards.map((x) => x.id), 0, { cardMode: true, taskTitle: `${c.code} 关联速记闪卡` });
     }
   });
 
@@ -929,8 +950,10 @@ export function renderStudyGuideView(ctx, { renderSummaryCard, bindSummaryIntera
   root.querySelector('#btnChWeak')?.addEventListener('click', () => start(ids(qWeakOrNew)));
   root.querySelector('#btnChAll')?.addEventListener('click', () => start(ids(qs)));
   root.querySelector('#btnFooterPractice')?.addEventListener('click', () =>
-    start(ids(qWeakOrNew.length ? qWeakOrNew : qs), { taskTitle: `${c.code} 精读后即测` })
+    start(ids(qWeakOrNew.length ? qWeakOrNew : qs), 0, { taskTitle: `${c.code} 精读后即测` })
   );
+  root.querySelector('#btnFooterDiagnostic')?.addEventListener('click', () => ctx.openChapterDiagnostic?.(c));
+  root.querySelector('#btnBannerDiagnostic')?.addEventListener('click', () => ctx.openChapterDiagnostic?.(c));
   root.querySelector('#btnChObj')?.addEventListener('click', () => start(ids(qs.filter((x) => !isSubjective(x)))));
   root.querySelector('#btnChSub')?.addEventListener('click', () => start(ids(qs.filter(isSubjective))));
   root.querySelector('#btnPrevCh')?.addEventListener('click', () => {

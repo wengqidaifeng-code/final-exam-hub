@@ -107,8 +107,9 @@ export function defaultSprintConfig({ examDate = '', nowMs = Date.now() } = {}) 
   const mins = roundedStart.getMinutes();
   roundedStart.setMinutes(mins < 30 ? 0 : 30);
 
+  const hasExplicitDate = Boolean(examDate && /^\d{4}-\d{2}-\d{2}$/.test(examDate));
   let examDateTime = '';
-  if (examDate && /^\d{4}-\d{2}-\d{2}$/.test(examDate)) {
+  if (hasExplicitDate) {
     examDateTime = `${examDate}T14:00`;
   } else {
     const defExam = new Date(roundedStart.getTime() + 48 * 3600 * 1000);
@@ -118,6 +119,8 @@ export function defaultSprintConfig({ examDate = '', nowMs = Date.now() } = {}) 
 
   return {
     examDateTime,
+    examDateIsDefault: !hasExplicitDate,
+    examDateUpdatedAt: hasExplicitDate ? nowMs : 0,
     startDateTime: formatLocalDateTime(roundedStart.getTime()),
     dailyHours: 6,
     targetTier: 'solid75',
@@ -859,6 +862,8 @@ export function normalizeSprintPlan(raw) {
     updatedAt: Math.max(0, Number(raw.updatedAt) || 0),
     config: {
       examDateTime: String(raw.config?.examDateTime || ''),
+      examDateIsDefault: Boolean(raw.config?.examDateIsDefault),
+      examDateUpdatedAt: Math.max(0, Number(raw.config?.examDateUpdatedAt) || 0),
       startDateTime: String(raw.config?.startDateTime || ''),
       dailyHours: Math.max(1, Math.min(16, Number(raw.config?.dailyHours) || 6)),
       targetTier: TARGET_TIERS[raw.config?.targetTier] ? raw.config.targetTier : 'solid75',

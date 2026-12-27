@@ -34,6 +34,7 @@ import {
   saveDailySummaries,
   mergeEventsAndSummaries
 } from './studyEvents.js';
+import { DISCIPLINE_KEY, mergeDisciplineState } from './disciplineChallenge.js';
 
 export const daysUntil = calendarDaysUntil;
 
@@ -397,9 +398,165 @@ export function mergeSubjectDB(localRaw, remoteRaw) {
     }
   }
 
+  // 10. Closed-book chapter diagnostics deduplication by id
+  const diagMap = new Map();
+  for (const d of [...(out.diagnostics || []), ...(remote.diagnostics || [])]) {
+    if (d && d.id) diagMap.set(d.id, d);
+  }
+  out.diagnostics = [...diagMap.values()].sort((a, b) => (b.finishedAt || 0) - (a.finishedAt || 0)).slice(0, 40);
+
   if (!out.last && remote.last) out.last = remote.last;
   // Local unfinished exam draft (`out.exam`) is ALWAYS preserved untouched
   return out;
+}
+
+const DAILY_PLAN_PREFIX = 'feh-daily-plan-v3';
+const DEFAULT_PLAN_SCOPE_TOKEN = '__default__';
+
+function storageKeyForPlanScope(scopeToken) {
+  return !scopeToken || scopeToken === DEFAULT_PLAN_SCOPE_TOKEN
+    ? DAILY_PLAN_PREFIX
+    : `${DAILY_PLAN_PREFIX}:${scopeToken}`;
+}
+
+function collectAllStoredDailyPlans() {
+  const plans = {};
+  if (typeof localStorage === 'undefined') return plans;
+  try {
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (k === DAILY_PLAN_PREFIX) {
+        const parsed = safeParseJson(safeGetItem(k), null);
+        if (parsed && typeof parsed === 'object' && Array.isArray(parsed.tasks)) {
+          plans[DEFAULT_PLAN_SCOPE_TOKEN] = parsed;
+        }
+      } else if (k && k.startsWith(`${DAILY_PLAN_PREFIX}:`)) {
+        const scopeToken = k.slice(DAILY_PLAN_PREFIX.length + 1);
+        const parsed = safeParseJson(safeGetItem(k), null);
+        if (parsed && typeof parsed === 'object' && Array.isArray(parsed.tasks)) {
+          plans[scopeToken] = parsed;
+        }
+      }
+    }
+  } catch {
+    // ignore
+  }
+  return plans;
+}
+
+function taskOwnsEventItem(t, subjectId, itemId) {
+  if (!t || !subjectId || !itemId) return false;
+  if (t.stage === 'retention' && Array.isArray(t.queueItems)) {
+    return t.queueItems.some((qi) => qi.subjectId === subjectId && qi.itemId === itemId);
+  }
+  return t.subjectId === subjectId && Array.isArray(t.queueIds) && t.queueIds.includes(itemId);
+}
+
+function mergeDailyPlanRecord(localPlan, remotePlan, { onlySubjectId = null, mergedEvents = [] } = {}) {
+  if (!remotePlan || typeof remotePlan !== 'object' || !Array.isArray(remotePlan.tasks)) {
+    return localPlan || null;
+  }
+
+  let nextPlan = null;
+  if (!localPlan || !Array.isArray(localPlan.tasks)) {
+    if (onlySubjectId) return null;
+    nextPlan = JSON.parse(JSON.stringify(remotePlan));
+  } else if ((remotePlan.dateKey || '') > (localPlan.dateKey || '')) {
+    if (onlySubjectId) return localPlan;
+    nextPlan = JSON.parse(JSON.stringify(remotePlan));
+  } else if ((remotePlan.dateKey || '') < (localPlan.dateKey || '')) {
+    nextPlan = JSON.parse(JSON.stringify(localPlan));
+  } else {
+    // Same-day merge across devices (Phone & PC)
+    const base = onlySubjectId
+      ? localPlan
+      : (remotePlan.updatedAt || 0) >= (localPlan.updatedAt || 0)
+        ? remotePlan
+        : localPlan;
+    const other = base === remotePlan ? localPlan : remotePlan;
+
+    const findPartnerTask = (t) => {
+      const byId = (other.tasks || []).find((x) => x.id === t.id);
+      if (byId) return byId;
+      return (other.tasks || []).find((x) => x.subjectId === t.subjectId && x.stage === t.stage);
+    };
+
+    const mergedTasks = (base.tasks || []).map((t) => {
+      if (onlySubjectId && t.subjectId !== onlySubjectId) return { ...t };
+      const ot = findPartnerTask(t);
+      if (!ot) return { ...t };
+      const unionIds = [...new Set([...(t.completedIds || []), ...(ot.completedIds || [])])];
+      const validUnionIds = Array.isArray(t.queueIds) && t.stage !== 'retention'
+        ? unionIds.filter((tok) => {
+            const prefix = `${t.subjectId}:`;
+            return !tok.startsWith(prefix) || t.queueIds.includes(tok.slice(prefix.length));
+          })
+        : unionIds;
+      const doneCount = Math.min(t.targetCount || 0, Math.max(t.doneCount || 0, ot.doneCount || 0, validUnionIds.length));
+      const extraCount = Math.max(t.extraCount || 0, ot.extraCount || 0);
+      const status =
+        doneCount >= (t.targetCount || 0) && (t.targetCount || 0) > 0
+          ? 'done'
+          : t.status === 'deferred' && ot.status === 'deferred'
+            ? 'deferred'
+            : doneCount > 0
+              ? 'in_progress'
+              : t.status === 'deferred' || ot.status === 'deferred'
+                ? 'deferred'
+                : 'pending';
+      return { ...t, completedIds: validUnionIds, doneCount, extraCount, status };
+    });
+
+    nextPlan = {
+      ...base,
+      tasks: mergedTasks,
+      deferredForDate: base.deferredForDate || other.deferredForDate || undefined,
+      deferredTasks:
+        Array.isArray(base.deferredTasks) && base.deferredTasks.length
+          ? base.deferredTasks
+          : Array.isArray(other.deferredTasks)
+            ? other.deferredTasks
+            : undefined,
+      extraDoneCount: Math.max(localPlan.extraDoneCount || 0, remotePlan.extraDoneCount || 0),
+      updatedAt: Math.max(localPlan.updatedAt || 0, remotePlan.updatedAt || 0)
+    };
+  }
+
+  // Reconcile any answered attempt events from the same date into task progress
+  if (nextPlan && Array.isArray(nextPlan.tasks) && Array.isArray(mergedEvents) && mergedEvents.length) {
+    const dayEvents = mergedEvents.filter(
+      (ev) =>
+        ev &&
+        ev.type === 'attempt' &&
+        ev.dateKey === nextPlan.dateKey &&
+        ev.outcome !== OUTCOMES.SKIPPED &&
+        ev.outcome !== OUTCOMES.REVEALED_ONLY &&
+        ev.subjectId &&
+        ev.itemId &&
+        (!onlySubjectId || ev.subjectId === onlySubjectId)
+    );
+    for (const ev of dayEvents) {
+      const token = `${ev.subjectId}:${ev.itemId}`;
+      for (const t of nextPlan.tasks) {
+        if (!taskOwnsEventItem(t, ev.subjectId, ev.itemId)) continue;
+        t.completedIds = Array.isArray(t.completedIds) ? t.completedIds : [];
+        if (!t.completedIds.includes(token)) {
+          t.completedIds.push(token);
+          if ((t.doneCount || 0) < (t.targetCount || 0)) {
+            t.doneCount = (t.doneCount || 0) + 1;
+          }
+          t.status = t.doneCount >= (t.targetCount || 0) && (t.targetCount || 0) > 0 ? 'done' : t.doneCount > 0 ? 'in_progress' : t.status;
+        }
+        break;
+      }
+    }
+  }
+
+  if (nextPlan && Array.isArray(nextPlan.tasks)) {
+    // Strict completion: deferred tasks are NOT completed
+    nextPlan.allCompleted = nextPlan.tasks.length > 0 && nextPlan.tasks.every((t) => t.status === 'done');
+  }
+  return nextPlan;
 }
 
 export function buildTransferBundle(scopeSubjectId = null) {
@@ -411,20 +568,54 @@ export function buildTransferBundle(scopeSubjectId = null) {
   }
   const allEvents = loadStudyEvents();
   const scopedEvents = scopeSubjectId ? allEvents.filter((e) => e.subjectId === scopeSubjectId) : allEvents;
+  const allPlans = collectAllStoredDailyPlans();
+
+  let scopedDailyPlans = allPlans;
+  let scopedSummaries = loadDailySummaries();
+  let scopedPlannerConfig = safeParseJson(safeGetItem('feh-planner-config-v3'), null);
+  let scopedHub = loadHubMeta();
+
+  if (scopeSubjectId) {
+    // Keep single-subject exports strictly scoped so importing one subject never overwrites other subjects' config/dates
+    const singleExamDate = scopedHub.examDates?.[scopeSubjectId];
+    const singleExamMeta = scopedHub.examDateMeta?.[scopeSubjectId];
+    scopedHub = {
+      ...scopedHub,
+      examDates: singleExamDate !== undefined ? { [scopeSubjectId]: singleExamDate } : {},
+      examDateMeta: singleExamMeta ? { [scopeSubjectId]: singleExamMeta } : {}
+    };
+    scopedSummaries = {};
+    scopedPlannerConfig = scopedPlannerConfig?.subjects?.[scopeSubjectId]
+      ? {
+          partialSubjectId: scopeSubjectId,
+          updatedAt: scopedPlannerConfig.updatedAt || 0,
+          subjects: { [scopeSubjectId]: scopedPlannerConfig.subjects[scopeSubjectId] }
+        }
+      : null;
+    scopedDailyPlans = {};
+    for (const [scopeToken, plan] of Object.entries(allPlans)) {
+      const subTasks = (plan.tasks || []).filter((t) => t.subjectId === scopeSubjectId);
+      if (subTasks.length) {
+        scopedDailyPlans[scopeToken] = { ...plan, tasks: subTasks, partialSubjectId: scopeSubjectId };
+      }
+    }
+  }
 
   return {
     format: 'final-exam-hub-bundle',
     version: 3,
     exportedAt: Date.now(),
     scope: scopeSubjectId || 'all',
-    hub: loadHubMeta(),
+    hub: scopedHub,
     subjects,
     v3: {
       events: scopedEvents.slice(-1500),
-      dailySummaries: loadDailySummaries(),
-      plannerConfig: safeParseJson(safeGetItem('feh-planner-config-v3'), null),
-      dailyPlan: safeParseJson(safeGetItem('feh-daily-plan-v3'), null),
-      achievements: safeParseJson(safeGetItem('feh-achievements-v3'), null)
+      dailySummaries: scopedSummaries,
+      plannerConfig: scopedPlannerConfig,
+      dailyPlan: scopeSubjectId ? null : allPlans[DEFAULT_PLAN_SCOPE_TOKEN] || null,
+      dailyPlans: scopedDailyPlans,
+      achievements: scopeSubjectId ? null : safeParseJson(safeGetItem('feh-achievements-v3'), null),
+      discipline: scopeSubjectId ? null : safeParseJson(safeGetItem(DISCIPLINE_KEY), null)
     }
   };
 }
@@ -483,15 +674,71 @@ export function previewAndMergeBundle(bundle) {
       localSummaries,
       bundle.v3.dailySummaries || {}
     );
+
+    const onlySubjectId = bundle.scope && bundle.scope !== 'all' ? bundle.scope : null;
+    const localPlans = collectAllStoredDailyPlans();
+    const incomingPlans = {};
+    if (bundle.v3.dailyPlans && typeof bundle.v3.dailyPlans === 'object') {
+      for (const [scopeToken, rPlan] of Object.entries(bundle.v3.dailyPlans)) {
+        if (rPlan && typeof rPlan === 'object' && Array.isArray(rPlan.tasks)) {
+          incomingPlans[scopeToken] = rPlan;
+        }
+      }
+    }
+    // Backward compatibility with legacy single unscoped `dailyPlan`
+    if (bundle.v3.dailyPlan && typeof bundle.v3.dailyPlan === 'object' && Array.isArray(bundle.v3.dailyPlan.tasks)) {
+      const legacyScope = bundle.v3.dailyPlan.scopeId || DEFAULT_PLAN_SCOPE_TOKEN;
+      if (!incomingPlans[legacyScope]) incomingPlans[legacyScope] = bundle.v3.dailyPlan;
+      if (!incomingPlans[DEFAULT_PLAN_SCOPE_TOKEN]) incomingPlans[DEFAULT_PLAN_SCOPE_TOKEN] = bundle.v3.dailyPlan;
+    }
+
+    const mergedPlans = {};
+    let plansChanged = false;
+    const allScopes = new Set([...Object.keys(localPlans), ...Object.keys(incomingPlans)]);
+    for (const scopeToken of allScopes) {
+      const localP = localPlans[scopeToken] || null;
+      const remoteP = incomingPlans[scopeToken] || null;
+      if (remoteP) {
+        const nextP = mergeDailyPlanRecord(localP, remoteP, {
+          onlySubjectId: remoteP.partialSubjectId || onlySubjectId,
+          mergedEvents: mergedES.events
+        });
+        if (nextP) {
+          mergedPlans[scopeToken] = nextP;
+          if (JSON.stringify(localP) !== JSON.stringify(nextP)) plansChanged = true;
+        }
+      } else if (localP && mergedES.events.length > localEvents.length) {
+        // Even if remote didn't carry this scope's plan, reflect newly merged events into local plan
+        const nextP = mergeDailyPlanRecord(localP, localP, {
+          onlySubjectId,
+          mergedEvents: mergedES.events
+        });
+        if (nextP && JSON.stringify(localP) !== JSON.stringify(nextP)) {
+          mergedPlans[scopeToken] = nextP;
+          plansChanged = true;
+        }
+      }
+    }
+
+    const localDiscipline = safeParseJson(safeGetItem(DISCIPLINE_KEY), null);
+    const mergedDiscipline = bundle.v3.discipline ? mergeDisciplineState(localDiscipline, bundle.v3.discipline) : null;
+    const disciplineChanged =
+      Boolean(mergedDiscipline) && JSON.stringify(localDiscipline) !== JSON.stringify(mergedDiscipline);
+
     eventsChanged =
       mergedES.events.length !== localEvents.length ||
-      JSON.stringify(mergedES.summaries) !== JSON.stringify(localSummaries);
+      JSON.stringify(mergedES.summaries) !== JSON.stringify(localSummaries) ||
+      plansChanged ||
+      disciplineChanged;
+
     mergedV3 = {
       events: mergedES.events,
       dailySummaries: mergedES.summaries,
       plannerConfig: bundle.v3.plannerConfig || null,
-      dailyPlan: bundle.v3.dailyPlan || null,
-      achievements: bundle.v3.achievements || null
+      dailyPlan: mergedPlans[DEFAULT_PLAN_SCOPE_TOKEN] || bundle.v3.dailyPlan || null,
+      dailyPlans: mergedPlans,
+      achievements: bundle.v3.achievements || null,
+      discipline: mergedDiscipline
     };
   }
 
@@ -545,7 +792,20 @@ export function commitMergedBundle(bundle, mergedMap, mergedV3 = null) {
     }
     if (mergedV3.plannerConfig) {
       const localCfg = safeParseJson(safeGetItem('feh-planner-config-v3'), null);
-      if (!localCfg || (mergedV3.plannerConfig.updatedAt || 0) > (localCfg.updatedAt || 0)) {
+      if (mergedV3.plannerConfig.partialSubjectId) {
+        const sid = mergedV3.plannerConfig.partialSubjectId;
+        if (localCfg && mergedV3.plannerConfig.subjects?.[sid]) {
+          const nextCfg = {
+            ...localCfg,
+            subjects: { ...(localCfg.subjects || {}), [sid]: mergedV3.plannerConfig.subjects[sid] }
+          };
+          const r3 = safeSetItem('feh-planner-config-v3', nextCfg);
+          if (!r3.ok) {
+            failedKeys.push('plannerConfig');
+            lastError = r3.error;
+          }
+        }
+      } else if (!localCfg || (mergedV3.plannerConfig.updatedAt || 0) > (localCfg.updatedAt || 0)) {
         const r3 = safeSetItem('feh-planner-config-v3', mergedV3.plannerConfig);
         if (!r3.ok) {
           failedKeys.push('plannerConfig');
@@ -553,45 +813,20 @@ export function commitMergedBundle(bundle, mergedMap, mergedV3 = null) {
         }
       }
     }
-    if (mergedV3.dailyPlan) {
-      const localPlan = safeParseJson(safeGetItem('feh-daily-plan-v3'), null);
-      const remotePlan = mergedV3.dailyPlan;
-      let nextPlan = null;
-
-      if (!localPlan || remotePlan.dateKey > (localPlan.dateKey || '')) {
-        nextPlan = remotePlan;
-      } else if (remotePlan.dateKey === localPlan.dateKey) {
-        // Defect #13 Fix: Losslessly merge same-day task completion across Phone & PC
-        const base = (remotePlan.updatedAt || 0) >= (localPlan.updatedAt || 0) ? remotePlan : localPlan;
-        const other = base === remotePlan ? localPlan : remotePlan;
-        const otherById = new Map((other.tasks || []).map((t) => [t.id, t]));
-        const mergedTasks = (base.tasks || []).map((t) => {
-          const ot = otherById.get(t.id);
-          if (!ot) return t;
-          const unionIds = [...new Set([...(t.completedIds || []), ...(ot.completedIds || [])])];
-          const doneCount = Math.min(t.targetCount || 0, Math.max(t.doneCount || 0, ot.doneCount || 0, unionIds.length));
-          const extraCount = Math.max(t.extraCount || 0, ot.extraCount || 0);
-          const status =
-            t.status === 'deferred' || ot.status === 'deferred'
-              ? 'deferred'
-              : doneCount >= (t.targetCount || 0)
-                ? 'done'
-                : doneCount > 0
-                  ? 'in_progress'
-                  : 'pending';
-          return { ...t, completedIds: unionIds, doneCount, extraCount, status };
-        });
-        nextPlan = {
-          ...base,
-          tasks: mergedTasks,
-          extraDoneCount: Math.max(localPlan.extraDoneCount || 0, remotePlan.extraDoneCount || 0),
-          allCompleted: mergedTasks.length > 0 && mergedTasks.every((t) => t.status === 'done' || t.status === 'deferred'),
-          updatedAt: Math.max(localPlan.updatedAt || 0, remotePlan.updatedAt || 0)
-        };
+    if (mergedV3.dailyPlans && Object.keys(mergedV3.dailyPlans).length > 0) {
+      for (const [scopeToken, nextPlan] of Object.entries(mergedV3.dailyPlans)) {
+        if (!nextPlan) continue;
+        const r4 = safeSetItem(storageKeyForPlanScope(scopeToken), nextPlan);
+        if (!r4.ok) {
+          failedKeys.push(`dailyPlan:${scopeToken}`);
+          lastError = r4.error;
+        }
       }
-
+    } else if (mergedV3.dailyPlan) {
+      const localPlan = safeParseJson(safeGetItem(DAILY_PLAN_PREFIX), null);
+      const nextPlan = mergeDailyPlanRecord(localPlan, mergedV3.dailyPlan, { mergedEvents: mergedV3.events });
       if (nextPlan) {
-        const r4 = safeSetItem('feh-daily-plan-v3', nextPlan);
+        const r4 = safeSetItem(DAILY_PLAN_PREFIX, nextPlan);
         if (!r4.ok) {
           failedKeys.push('dailyPlan');
           lastError = r4.error;
@@ -607,6 +842,13 @@ export function commitMergedBundle(bundle, mergedMap, mergedV3 = null) {
         }
       }
       safeSetItem('feh-achievements-v3', nextAch);
+    }
+    if (mergedV3.discipline) {
+      const r5 = safeSetItem(DISCIPLINE_KEY, mergedV3.discipline);
+      if (!r5.ok) {
+        failedKeys.push('discipline');
+        lastError = r5.error;
+      }
     }
   }
 
