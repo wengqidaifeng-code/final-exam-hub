@@ -114,13 +114,13 @@ export function createSubjectController({
   const TABS = [
     { id: 'overview', label: '课程主页' },
     { id: 'home', label: '刷题总览' },
+    { id: 'chapters', label: cfg.tabLabels?.chapters || '📚 知识精读' },
     { id: 'sprint', label: '🚀 冲刺规划' },
     ...(specialMeta ? [{ id: 'special', label: specialMeta.label }] : []),
     { id: 'types', label: cfg.tabLabels?.types || '分题型汇总' },
     { id: 'examples', label: cfg.tabLabels?.examples || '重点例题' },
     { id: 'subjective', label: cfg.tabLabels?.subjective || '大题默写' },
     { id: 'cards', label: cfg.tabLabels?.cards || '速记闪卡' },
-    { id: 'chapters', label: cfg.tabLabels?.chapters || '章节要点' },
     { id: 'errors', label: '错题收藏' },
     { id: 'exams', label: '仿真模考' },
     { id: 'backup', label: '数据同步' }

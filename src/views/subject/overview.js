@@ -17,7 +17,6 @@ export function renderOverviewView(ctx) {
   const { wiki, hasDraft } = mergeWikiWithDraft(data.wiki, meta.id);
   const grade = getGradeMeta(meta.gradeId);
   const college = getCollegeMeta(meta.collegeId);
-  const handbookUrl = cfg.handbookUrl || meta.handbookUrl || '';
 
   const profileFields = [
     { label: '授课教师', value: wiki.teacher, icon: '👨‍🏫', empty: '暂未填写，欢迎补充' },
@@ -50,17 +49,11 @@ export function renderOverviewView(ctx) {
         </div>
         <div class="row" style="margin-top:16px">
           <button type="button" class="cta" id="btnPortalStudy">${n > 0 ? '继续刷题复习 →' : '进入刷题自习室 →'}</button>
+          <button type="button" class="ghost" id="btnPortalGuide">📚 知识精读手册</button>
           <button type="button" class="ghost" id="btnPortalSprint">🚀 冲刺规划</button>
           ${
             ctx.specialMeta
               ? `<button type="button" class="ghost" id="btnPortalSpecial">${esc(ctx.specialMeta.cta)}</button>`
-              : ''
-          }
-          ${
-            handbookUrl
-              ? `<a class="ghost" style="text-decoration:none;display:inline-flex;align-items:center" href="${esc(handbookUrl)}" target="_blank" rel="noopener noreferrer">${esc(
-                  cfg.handbookLabel || '📘 打开原版复习手册'
-                )} ↗</a>`
               : ''
           }
           <button type="button" class="ghost" id="btnPortalExam">进入仿真模考</button>
@@ -148,6 +141,7 @@ export function renderOverviewView(ctx) {
         <small>点击直达对应刷题或背诵工具</small>
       </div>
       <div class="portalModuleGrid">
+        <button type="button" class="portalModBtn" data-jump-tab="chapters"><strong>📚 知识精读</strong><small>全书 ${CHAPTERS.length} 章考点精讲、挖空背诵与打卡</small></button>
         <button type="button" class="portalModBtn" data-jump-tab="home"><strong>📊 刷题总览</strong><small>今日配额、到期复习与薄弱章分析</small></button>
         <button type="button" class="portalModBtn" data-jump-tab="sprint"><strong>🚀 冲刺规划</strong><small>自主定制冲刺清单、ROI排序与智能建议</small></button>
         <button type="button" class="portalModBtn" data-jump-tab="types"><strong>📖 ${esc(cfg.tabLabels?.types || '分题型汇总')}</strong><small>全库 ${Q.length} 题 · 遮罩自测与笔记</small></button>
@@ -176,6 +170,7 @@ export function renderOverviewView(ctx) {
     });
 
   root.querySelector('#btnPortalStudy')?.addEventListener('click', () => go('home'));
+  root.querySelector('#btnPortalGuide')?.addEventListener('click', () => go('chapters'));
   root.querySelector('#btnPortalSprint')?.addEventListener('click', () => go('sprint'));
   root.querySelector('#btnPortalSpecial')?.addEventListener('click', () => go('special'));
   root.querySelector('#btnPortalExam')?.addEventListener('click', () => go('exams'));

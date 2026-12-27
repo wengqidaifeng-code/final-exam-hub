@@ -87,6 +87,28 @@ export function renderRichHtml(html) {
   return s;
 }
 
+/**
+ * Render sanitized semantic HTML for integrated chapter study guides.
+ * Protects <pre> and <code> blocks so shell variables ($1, $?, $HOME) and code
+ * snippets are never misinterpreted as KaTeX math delimiters.
+ */
+export function renderGuideHtml(html) {
+  const raw = String(html ?? '');
+  if (!raw) return '';
+  const stash = [];
+  const hold = (m) => {
+    const idx = stash.length;
+    stash.push(m);
+    return `\u0000G${idx}\u0000`;
+  };
+  let s = raw.replace(/<pre\b[\s\S]*?<\/pre>/gi, hold);
+  s = s.replace(/<code\b[\s\S]*?<\/code>/gi, hold);
+  s = s.replace(/\$\$([\s\S]+?)\$\$/g, (_, tex) => `<span class="mathBlock">${renderTex(tex, true)}</span>`);
+  s = s.replace(/(?<!\\)\$(?!\s)([^$\n<>]+?)(?<!\s)\$/g, (_, tex) => `<span class="mathInline">${renderTex(tex, false)}</span>`);
+  s = s.replace(/\u0000G(\d+)\u0000/g, (_, i) => stash[Number(i)]);
+  return s;
+}
+
 export function renderImageGallery(images = [], text = '') {
   if (!images || !images.length) return '';
   const referenced = new Set();

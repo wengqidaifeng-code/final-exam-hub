@@ -32,9 +32,7 @@ function renderCourseCard({ meta, prog, examDate, days, wikiInfo, gradeMeta, maj
 
   const midAction = meta.hasSpecial
     ? `<button type="button" class="courseSecBtn" data-enter="${esc(meta.id)}" data-tab="special">专项工作台</button>`
-    : meta.handbookUrl
-      ? `<a class="courseSecBtn courseLinkAction" href="${esc(meta.handbookUrl)}" target="_blank" rel="noopener noreferrer">📘 原版手册 ↗</a>`
-      : `<button type="button" class="courseSecBtn" data-enter="${esc(meta.id)}" data-tab="exams">仿真模考</button>`;
+    : `<button type="button" class="courseSecBtn" data-enter="${esc(meta.id)}" data-tab="chapters">📚 知识精读</button>`;
 
   return `
     <article class="courseCard" style="--c-brand:${meta.theme.brand};--c-dark:${meta.theme.brandDark};--c-soft:${meta.theme.brandSoft};--c-border:${meta.theme.brandBorder}">

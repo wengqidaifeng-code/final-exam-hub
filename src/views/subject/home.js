@@ -26,17 +26,23 @@ export function renderHomeView(ctx) {
     shuffle,
     bar,
     getDb,
+    stat,
     done,
     wrong,
     due,
+    mastered,
     isStarred,
+    getNote,
     countDone,
     countMastered,
     chapterAccuracy,
     view,
     go,
     start,
-    typeState
+    typeState,
+    errState,
+    chState,
+    onNotify
   } = ctx;
 
   const db = getDb();
@@ -51,9 +57,15 @@ export function renderHomeView(ctx) {
   );
   const dueQs = buckets.dueAllIds.map(get).filter(Boolean);
   const wrongQs = Q.filter(wrong);
+  const repeatWrongQs = Q.filter((x) => (stat(x).errors || 0) >= 2).sort((a, b) => stat(b).errors - stat(a).errors);
   const starredQs = Q.filter((x) => isStarred(x.id));
+  const notedQs = Q.filter((x) => Boolean(getNote(x.id)));
+  const chNotesCount = Object.values(db.chNotes || {}).filter((v) => String(v || '').trim()).length;
+  const totalNotesCount = notedQs.length + chNotesCount;
   const unseenQs = buckets.unseenIds.map(get).filter(Boolean);
   const next = (db.last && get(db.last) && !done(get(db.last)) ? get(db.last) : unseenQs[0]) || Q[0];
+
+  const homeUi = (ctx.specialState._homeUi ||= { mode: 'practice', showRandPicker: false, randOnlyWeak: true });
 
   const examDate = getExamDate(meta.id);
   const days = daysUntil(examDate);
@@ -96,7 +108,6 @@ export function renderHomeView(ctx) {
   const hasKaoyan = Q.some((x) => x.ky);
   const grade = getGradeMeta(meta.gradeId);
   const college = getCollegeMeta(meta.collegeId);
-  const handbookUrl = cfg.handbookUrl || meta.handbookUrl || '';
   const scopeTag = [grade?.name, college?.shortName, meta.majorLabel].filter(Boolean).join(' · ');
 
   view(`
@@ -108,17 +119,13 @@ export function renderHomeView(ctx) {
           hasKaoyan ? `（含 ${Q.filter((x) => x.ky).length} 道考研真题）` : ''
         } · 已练 ${n} 题 · 稳定掌握 ${m} 题${starredQs.length ? ` · 收藏 ${starredQs.length} 题` : ''}</p>
         <div class="row">
-          ${
-            handbookUrl
-              ? `<a class="ghost" style="text-decoration:none;display:inline-flex;align-items:center" href="${esc(handbookUrl)}" target="_blank" rel="noopener noreferrer">📘 原版复习手册 ↗</a>`
-              : ''
-          }
+          <button type="button" class="cta" id="btnGoGuide">📚 知识精读手册 →</button>
           ${
             ctx.specialMeta
-              ? `<button type="button" class="cta" id="btnGoSpecial">${esc(ctx.specialMeta.cta)} →</button>`
+              ? `<button type="button" class="ghost" id="btnGoSpecial">${esc(ctx.specialMeta.cta)} →</button>`
               : ''
           }
-          <button type="button" class="${ctx.specialMeta ? 'ghost' : 'cta'}" id="btnGoTypes">按题型浏览汇总 →</button>
+          <button type="button" class="ghost" id="btnGoTypes">按题型浏览汇总 →</button>
           <button type="button" class="ghost" id="btnGoSprint">🚀 冲刺规划</button>
           <button type="button" class="ghost" id="btnOpenCheat" title="快捷键 Shift+C">📐 考场速查表</button>
           <button type="button" class="ghost" id="btnOpenCram">🖨️ 考前急救打印</button>
@@ -215,6 +222,54 @@ export function renderHomeView(ctx) {
         : ''
     }
 
+    <section class="quickDockSection">
+      <div class="quickPracticeDock">
+        <button type="button" class="quickDockTile" id="dockStarred">
+          <span class="qdIcon star">★</span>
+          <strong>收藏的题</strong>
+          <small>${starredQs.length} 题</small>
+        </button>
+        <button type="button" class="quickDockTile" id="dockAllWrong">
+          <span class="qdIcon bad">✕</span>
+          <strong>所有错题</strong>
+          <small>${wrongQs.length} 题</small>
+        </button>
+        <button type="button" class="quickDockTile" id="dockRepeatWrong">
+          <span class="qdIcon repeat">🔁</span>
+          <strong>反复错题</strong>
+          <small>${repeatWrongQs.length} 题 (错≥2次)</small>
+        </button>
+        <button type="button" class="quickDockTile ${homeUi.showRandPicker ? 'on' : ''}" id="dockRandPick">
+          <span class="qdIcon rand">🔀</span>
+          <strong>随机几题</strong>
+          <small>自选 5–30 题</small>
+        </button>
+        <button type="button" class="quickDockTile" id="dockNotes">
+          <span class="qdIcon note">📒</span>
+          <strong>笔记 / 词条</strong>
+          <small>${totalNotesCount} 条</small>
+        </button>
+      </div>
+      ${
+        homeUi.showRandPicker
+          ? `<div class="quickRandDrawer">
+              <div class="between" style="flex-wrap:wrap;gap:8px">
+                <div class="row">
+                  <b>🔀 随机抽题速练：</b>
+                  ${[5, 10, 15, 20, 30]
+                    .map((cnt) => `<button type="button" class="miniBtn primary" data-rand-cnt="${cnt}">${cnt} 题</button>`)
+                    .join('')}
+                </div>
+                <label class="row" style="font-size:13px;cursor:pointer;margin:0">
+                  <input type="checkbox" id="chkRandOnlyWeak" ${homeUi.randOnlyWeak ? 'checked' : ''} style="width:auto;min-height:auto">
+                  <span>优先抽未掌握 / 错题</span>
+                </label>
+              </div>
+            </div>`
+          : ''
+      }
+    </section>
+
     <section>
       <div class="between">
         <h2>按考试题型快速直达</h2>
@@ -249,46 +304,112 @@ export function renderHomeView(ctx) {
     </section>
 
     <section>
-      <div class="between">
-        <h2>全书 ${CHAPTERS.length} 章学习进度与独立正确率诊断</h2>
-        <small>独立首答正确率仅统计揭示答案前的真实作答，红色标记建议优先补强</small>
+      <div class="between" style="flex-wrap:wrap;gap:10px;margin-bottom:10px">
+        <div>
+          <h2 style="margin:0 0 2px">全书 ${CHAPTERS.length} 章 · 刷题与知识点双视角</h2>
+          <small>${
+            homeUi.mode === 'knowledge'
+              ? '按章速览核心知识点与背诵进度，点击直达「知识点精读」开启一键挖空背诵'
+              : '带「结」表示本章已全部练完，(已练/总题) 显示当前进度，红色标记建议优先补强'
+          }</small>
+        </div>
+        <div class="segTabs">
+          <button type="button" class="${homeUi.mode === 'practice' ? 'on' : ''}" data-home-chmode="practice">📝 基础知识（刷题）</button>
+          <button type="button" class="${homeUi.mode === 'knowledge' ? 'on' : ''}" data-home-chmode="knowledge">📚 知识点（背诵精读）</button>
+        </div>
       </div>
-      <div class="grid">
-        ${CHAPTERS.map((c) => {
-          const a = byCh(c.ch);
-          const d = countDone(a);
-          const wCnt = a.filter(wrong).length;
-          const acc = chapterAccuracy(c.ch);
-          const accBadge =
-            acc === null
-              ? ''
-              : `<span class="pill ${acc < 65 ? 'warn' : acc >= 85 ? 'ok' : 'blue'}">独立正确率 ${acc}%</span>`;
-          return `
-            <section class="chapterCard ${wCnt >= 3 || (acc !== null && acc < 65) ? 'weakHighlight' : ''}">
-              <div class="between">
-                <div class="row">
-                  <span class="pill">${esc(c.code)}</span>
-                  ${accBadge}
-                  ${wCnt ? `<span class="pill warn">待巩固 ${wCnt}</span>` : ''}
-                </div>
-                <small>共 ${a.length} 题 · 已练 ${d}</small>
-              </div>
-              <h3 style="margin:8px 0 6px">${esc(c.title)}</h3>
-              ${bar(d, a.length)}
-              <div class="row">
-                <button type="button" class="primary" data-ch-start="${c.ch}" ${!a.length ? 'disabled' : ''}>刷本章题</button>
-                ${wCnt ? `<button type="button" data-ch-wrong="${c.ch}">攻本章错题 (${wCnt})</button>` : ''}
-                <button type="button" data-ch-view="${c.ch}">本章要点</button>
-              </div>
-            </section>`;
-        }).join('')}
-      </div>
+
+      ${
+        homeUi.mode === 'knowledge'
+          ? `<div class="grid">
+              ${CHAPTERS.map((c, idx) => {
+                const secs = Array.isArray(c.studySections) ? c.studySections : [];
+                const keys = secs.length
+                  ? secs.map((s) => s.id)
+                  : [...(c.focus || []).map((_, i) => `ch${c.ch}-f${i}`), ...(c.difficult || []).map((_, i) => `ch${c.ch}-d${i}`)];
+                const kpMarks = db.kpMarks || {};
+                const kpDone = keys.filter((k) => kpMarks[k] === 'done').length;
+                const kpTotal = keys.length;
+                const kpFinished = kpTotal > 0 && kpDone >= kpTotal;
+                const statusTag = kpFinished
+                  ? '<span class="chStatusBadge done">结</span>'
+                  : kpDone > 0
+                  ? `<span class="chStatusBadge prog">(${kpDone}/${kpTotal})</span>`
+                  : `<span class="chStatusBadge idle">${kpTotal} 考点</span>`;
+                const previewTitles = secs.length
+                  ? secs.slice(0, 3).map((s) => s.title)
+                  : (c.focus || []).slice(0, 3);
+                return `
+                  <section class="chapterCard">
+                    <div class="between">
+                      <div class="row">
+                        ${statusTag}
+                        <span class="pill">${esc(c.code)}</span>
+                        ${secs.length ? `<span class="pill blue">${secs.length} 节精讲</span>` : ''}
+                      </div>
+                      <small>已背 ${kpDone}/${kpTotal}</small>
+                    </div>
+                    <h3 style="margin:8px 0 6px">${esc(c.title)}</h3>
+                    ${
+                      previewTitles.length
+                        ? `<div class="homeKpPreview">${previewTitles
+                            .map((t) => `<span class="homeKpChip">${esc(t.slice(0, 26))}${t.length > 26 ? '…' : ''}</span>`)
+                            .join('')}</div>`
+                        : ''
+                    }
+                    ${bar(kpDone, Math.max(1, kpTotal))}
+                    <div class="row">
+                      <button type="button" class="primary" data-ch-view="${idx}">📖 进入本章精读 →</button>
+                      <button type="button" data-ch-cloze="${idx}">🙈 直接挖空背诵</button>
+                    </div>
+                  </section>`;
+              }).join('')}
+            </div>`
+          : `<div class="grid">
+              ${CHAPTERS.map((c, idx) => {
+                const a = byCh(c.ch);
+                const d = countDone(a);
+                const wCnt = a.filter(wrong).length;
+                const acc = chapterAccuracy(c.ch);
+                const finished = a.length > 0 && d >= a.length;
+                const statusTag = finished
+                  ? '<span class="chStatusBadge done">结</span>'
+                  : d > 0
+                  ? `<span class="chStatusBadge prog">(${d}/${a.length})</span>`
+                  : '';
+                const accBadge =
+                  acc === null
+                    ? ''
+                    : `<span class="pill ${acc < 65 ? 'warn' : acc >= 85 ? 'ok' : 'blue'}">独立正确率 ${acc}%</span>`;
+                return `
+                  <section class="chapterCard ${wCnt >= 3 || (acc !== null && acc < 65) ? 'weakHighlight' : ''}">
+                    <div class="between">
+                      <div class="row">
+                        ${statusTag}
+                        <span class="pill">${esc(c.code)}</span>
+                        ${accBadge}
+                        ${wCnt ? `<span class="pill warn">待巩固 ${wCnt}</span>` : ''}
+                      </div>
+                      <small>共 ${a.length} 题 · 已练 ${d}</small>
+                    </div>
+                    <h3 style="margin:8px 0 6px">${esc(c.title)}</h3>
+                    ${bar(d, a.length)}
+                    <div class="row">
+                      <button type="button" class="primary" data-ch-start="${c.ch}" ${!a.length ? 'disabled' : ''}>刷本章题</button>
+                      ${wCnt ? `<button type="button" data-ch-wrong="${c.ch}">攻本章错题 (${wCnt})</button>` : ''}
+                      <button type="button" data-ch-view="${idx}">📖 精读本章</button>
+                    </div>
+                  </section>`;
+              }).join('')}
+            </div>`
+      }
     </section>
   `);
 
   root.querySelector('#btnResumeSubSession')?.addEventListener('click', () => {
     if (resumable) ctx.resumeSession(resumable);
   });
+  root.querySelector('#btnGoGuide')?.addEventListener('click', () => go('chapters'));
   root.querySelector('#btnGoSpecial')?.addEventListener('click', () => go('special'));
   root.querySelector('#btnGoSprint')?.addEventListener('click', () => go('sprint'));
   root.querySelector('#btnGoTypes')?.addEventListener('click', () => go('types'));
@@ -349,9 +470,71 @@ export function renderHomeView(ctx) {
   root.querySelectorAll('[data-ch-wrong]').forEach((b) => {
     b.addEventListener('click', () => start(ids(byCh(Number(b.dataset.chWrong)).filter(wrong))));
   });
+  root.querySelector('#dockStarred')?.addEventListener('click', () => {
+    if (!starredQs.length) {
+      onNotify('收藏夹还是空的，刷题时按 S 或点 ★ 即可收藏重点题');
+      errState.filter = 'starred';
+      go('errors');
+      return;
+    }
+    start(ids(starredQs), 0, { taskTitle: `${meta.shortName} · 收藏夹巩固` });
+  });
+  root.querySelector('#dockAllWrong')?.addEventListener('click', () => {
+    errState.filter = 'all';
+    go('errors');
+  });
+  root.querySelector('#dockRepeatWrong')?.addEventListener('click', () => {
+    if (!repeatWrongQs.length) {
+      onNotify('太棒了！目前没有反复做错（错≥2次）的题目');
+      errState.filter = 'repeat';
+      go('errors');
+      return;
+    }
+    start(ids(repeatWrongQs), 0, { taskTitle: `${meta.shortName} · 反复错题攻坚` });
+  });
+  root.querySelector('#dockRandPick')?.addEventListener('click', () => {
+    homeUi.showRandPicker = !homeUi.showRandPicker;
+    renderHomeView(ctx);
+  });
+  root.querySelector('#chkRandOnlyWeak')?.addEventListener('change', (e) => {
+    homeUi.randOnlyWeak = Boolean(e.target.checked);
+  });
+  root.querySelectorAll('[data-rand-cnt]').forEach((b) => {
+    b.addEventListener('click', () => {
+      const cnt = Number(b.dataset.randCnt) || 10;
+      const pool = homeUi.randOnlyWeak ? Q.filter((x) => !mastered(x)) : Q;
+      const src = pool.length >= Math.min(cnt, Q.length) ? pool : Q;
+      const pick = shuffle(ids(src)).slice(0, Math.min(cnt, src.length));
+      if (!pick.length) {
+        onNotify('当前暂无可抽题目');
+        return;
+      }
+      homeUi.showRandPicker = false;
+      start(pick, 0, { taskTitle: `${meta.shortName} · 随机 ${pick.length} 题速练` });
+    });
+  });
+  root.querySelector('#dockNotes')?.addEventListener('click', () => {
+    errState.filter = 'noted';
+    go('errors');
+  });
+  root.querySelectorAll('[data-home-chmode]').forEach((b) => {
+    b.addEventListener('click', () => {
+      homeUi.mode = b.dataset.homeChmode;
+      renderHomeView(ctx);
+    });
+  });
   root.querySelectorAll('[data-ch-view]').forEach((b) => {
     b.addEventListener('click', () => {
-      ctx.chState.ch = Number(b.dataset.chView);
+      chState.ch = Number(b.dataset.chView);
+      chState.subView = 'guide';
+      go('chapters');
+    });
+  });
+  root.querySelectorAll('[data-ch-cloze]').forEach((b) => {
+    b.addEventListener('click', () => {
+      chState.ch = Number(b.dataset.chCloze);
+      chState.subView = 'guide';
+      chState.cloze = true;
       go('chapters');
     });
   });

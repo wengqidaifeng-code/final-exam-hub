@@ -331,6 +331,15 @@ export function mergeSubjectDB(localRaw, remoteRaw) {
   for (const [k, v] of Object.entries(remote.chMarks || {})) {
     if ((rank[v] || 0) >= (rank[out.chMarks[k] || ''] || 0)) out.chMarks[k] = v;
   }
+  for (const [k, v] of Object.entries(remote.kpMarks || {})) {
+    if ((rank[v] || 0) >= (rank[out.kpMarks[k] || ''] || 0)) out.kpMarks[k] = v;
+  }
+  for (const [k, v] of Object.entries(remote.chNotes || {})) {
+    const clean = String(v || '').trim();
+    if (clean && (!out.chNotes[k] || clean.length >= String(out.chNotes[k]).length)) {
+      out.chNotes[k] = clean;
+    }
+  }
   for (const [k, v] of Object.entries(remote.subMarks || {})) {
     if ((rank[v] || 0) >= (rank[out.subMarks[k] || ''] || 0)) out.subMarks[k] = v;
   }
