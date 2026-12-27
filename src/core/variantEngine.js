@@ -498,7 +498,7 @@ const STAT_VARIANTS = {
     const low = Number((c.xbar - half).toFixed(3));
     const high = Number((c.xbar + half).toFixed(3));
     return {
-      title: '统计母题 2 · 方差未知均值 $t$ 置信区间（换数训练）',
+      title: '统计母题 2 · 方差未知均值 t 置信区间（换数训练）',
       prompt: `从正态总体 $N(\\mu,\\sigma^2)$（$\\sigma^2$ 未知）随机抽取 $n=${c.n}$ 个样本，测得 $\\bar{x}=${c.xbar},\\;s=${c.s}$。\n求 $\\mu$ 的 $95\\%$ 置信区间（参考：$t_{0.025}(${c.df})=${c.tcrit}$）。`,
       blanks: [
         { label: '自由度 $\\mathrm{df}$', answer: String(c.df), aliases: [String(c.df)] },
@@ -520,7 +520,7 @@ const STAT_VARIANTS = {
     const tAbs = Number((c.diff / (c.s / Math.sqrt(c.n))).toFixed(3));
     const reject = tAbs >= c.tcrit;
     return {
-      title: '统计母题 3 · 单正态双侧 $T$ 假设检验（换数训练）',
+      title: '统计母题 3 · 单正态双侧 T 假设检验（换数训练）',
       prompt: `正态总体 $X\\sim N(\\mu,\\sigma^2)$ 方差未知，抽 $n=${c.n}$ 个样本测得 $\\bar{x}=${xbar},\\;s=${c.s}$。\n在 $\\alpha=0.05$ 下检验 $H_0:\\mu=${c.mu0}$ vs $H_1:\\mu\\ne ${c.mu0}$（参考：$t_{0.025}(${c.df})=${c.tcrit}$）。\n请算出 $|t|$ 观测值并作判断（填“拒绝”或“接受”）。`,
       blanks: [
         { label: '检验统计量 $|t|$', answer: String(tAbs), aliases: makeNumericAliases(tAbs, '', 2) },

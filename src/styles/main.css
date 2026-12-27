@@ -4184,6 +4184,176 @@ body.focus-mode-strict main {
 .collegePortalMajorRow .collegeCourseChips {
   margin: 0;
 }
+
+/* ================= USER IDENTITY BANNER & MODAL ================= */
+.identityChip.hasProfile {
+  background: var(--brand-soft);
+  color: var(--brand-dark);
+  border-color: var(--brand-border);
+  font-weight: 700;
+}
+.identityBanner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 14px 0 18px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: linear-gradient(120deg, #fffbeb 0%, #fef3c7 100%);
+  border: 1px solid #fcd34d;
+}
+.identityBanner.isSet {
+  background: var(--brand-soft);
+  border-color: var(--brand-border);
+}
+.identityBannerMain {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px 12px;
+}
+.identityBannerMain strong {
+  display: block;
+  font-size: 14.5px;
+  color: var(--ink);
+}
+.identityBannerMain small {
+  display: block;
+  margin-top: 2px;
+}
+
+.identityDialog {
+  width: min(640px, 94vw);
+  max-height: 90vh;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--card, #fff);
+  color: var(--ink);
+  box-shadow: 0 24px 60px rgba(15, 23, 42, 0.25);
+  overflow: hidden;
+}
+.identityDialog::backdrop {
+  background: rgba(15, 23, 42, 0.55);
+  backdrop-filter: blur(3px);
+}
+.identityDlgHead {
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--line);
+  background: var(--bg);
+}
+.identityDlgBody {
+  padding: 16px 20px;
+  overflow-y: auto;
+  max-height: calc(90vh - 140px);
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.idStepLabel {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink);
+  margin-bottom: 8px;
+}
+.idOptionGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 10px;
+}
+.idOptionCard {
+  text-align: left;
+  padding: 11px 13px;
+  border-radius: 12px;
+  border: 1.5px solid var(--line);
+  background: var(--card, #fff);
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  transition: border-color 0.15s, background 0.15s, box-shadow 0.15s;
+}
+.idOptionCard strong {
+  font-size: 14px;
+  color: var(--ink);
+}
+.idOptionCard small {
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1.4;
+}
+.idOptionCard:hover {
+  border-color: var(--brand-border);
+  background: var(--brand-soft);
+}
+.idOptionCard.on {
+  border-color: var(--brand);
+  background: var(--brand-soft);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--brand) 22%, transparent);
+}
+.idNoMajorHint {
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--bg);
+  border: 1px dashed var(--line);
+  font-size: 13px;
+  color: var(--muted);
+}
+.idPreviewBox {
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+}
+.idPreviewTitle {
+  font-size: 12.5px;
+  color: var(--muted);
+  margin-bottom: 8px;
+}
+.idPreviewChips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+.idPreviewChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  background: var(--card, #fff);
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--chip-c, var(--brand));
+}
+.idPreviewChip small {
+  color: var(--muted);
+  font-size: 11px;
+}
+.identityDlgFoot {
+  padding: 12px 20px;
+  border-top: 1px solid var(--line);
+  background: var(--bg);
+}
+
+:root[data-color-mode="dark"] .identityBanner {
+  background: rgba(245, 158, 11, 0.14);
+  border-color: rgba(245, 158, 11, 0.35);
+}
+:root[data-color-mode="dark"] .identityBanner.isSet {
+  background: rgba(56, 189, 248, 0.12);
+  border-color: rgba(56, 189, 248, 0.32);
+}
+:root[data-color-mode="dark"] .identityDialog,
+:root[data-color-mode="dark"] .idOptionCard,
+:root[data-color-mode="dark"] .idPreviewChip {
+  background: #1a2232;
+}
+:root[data-color-mode="dark"] .idOptionCard.on {
+  background: rgba(56, 189, 248, 0.14);
+}
 :root[data-color-mode="dark"] .lobbyFilterPanel {
   background: rgba(255, 255, 255, 0.03);
 }

@@ -1,9 +1,14 @@
 import { GRADES, COLLEGES, SUBJECTS, REPO_CONFIG, getSubjectsByCollege } from '../subjects/registry.js';
+import {
+  hasUserProfile,
+  formatProfileFull,
+  getScopedSubjectsForCollege
+} from '../core/userProfile.js';
 import { getSubjectProgressSummary, getExamDate, daysUntil } from '../core/storage.js';
 import { formatExamCountdown } from '../core/dateUtils.js';
 import { esc } from '../core/render.js';
 
-export function renderCollegeHome(root, { onOpenCollege, onOpenSubject, onOpenSync }) {
+export function renderCollegeHome(root, { profile = null, onOpenCollege, onOpenSubject, onOpenIdentity, onOpenSync }) {
   const collegeStats = COLLEGES.map((college) => {
     const subjects = getSubjectsByCollege(college.id);
     const summaries = subjects.map((s) => ({
@@ -46,6 +51,9 @@ export function renderCollegeHome(root, { onOpenCollege, onOpenSubject, onOpenSy
     '### 所属学院\n人工智能与低空技术学院 / 数学与信息学院\n\n### 适用年级与专业\n大二上 / 具体专业\n\n### 科目名称\n\n### 题库或重点说明\n'
   )}`;
 
+  const hasId = hasUserProfile(profile);
+  const mySubjects = hasId ? getScopedSubjectsForCollege(profile.collegeId, profile) : [];
+
   root.innerHTML = `
     <section class="lobbyMasthead collegeMasthead">
       <div class="lobbyMastMain">
@@ -74,6 +82,33 @@ export function renderCollegeHome(root, { onOpenCollege, onOpenSubject, onOpenSy
         </div>
         <button type="button" class="lobbySyncBtn" id="homeSyncBtn">↻ 跨设备同步进度</button>
       </div>
+    </section>
+
+    <section class="identityBanner ${hasId ? 'isSet' : ''}">
+      ${
+        hasId
+          ? `<div class="identityBannerMain">
+              <span class="pill ok">🎓 已绑定我的学生身份</span>
+              <div>
+                <strong>${esc(formatProfileFull(profile))}</strong>
+                <small class="muted">已自动为你匹配 ${mySubjects.length} 门课程：${mySubjects.map((s) => esc(s.shortName)).join('、')}</small>
+              </div>
+            </div>
+            <div class="row">
+              <button type="button" class="miniBtn" id="homeEditIdentityBtn">修改年级 / 专业</button>
+              <button type="button" class="primary" id="homeEnterMyCollegeBtn">直接进入我的专属大厅 →</button>
+            </div>`
+          : `<div class="identityBannerMain">
+              <span class="pill gold">🎓 推荐先选身份</span>
+              <div>
+                <strong>选择你的年级、学院与专业</strong>
+                <small class="muted">选好后将自动为你匹配本专业必修课与通用课，隐藏无关专业课程并生成专属每日计划</small>
+              </div>
+            </div>
+            <div class="row">
+              <button type="button" class="primary" id="homePickIdentityBtn">🎓 立即选择我的身份</button>
+            </div>`
+      }
     </section>
 
     <div class="collegeSectionHead">
@@ -227,4 +262,9 @@ export function renderCollegeHome(root, { onOpenCollege, onOpenSubject, onOpenSy
   });
 
   root.querySelector('#homeSyncBtn')?.addEventListener('click', () => onOpenSync(null));
+  root.querySelector('#homePickIdentityBtn')?.addEventListener('click', () => onOpenIdentity?.());
+  root.querySelector('#homeEditIdentityBtn')?.addEventListener('click', () => onOpenIdentity?.());
+  root.querySelector('#homeEnterMyCollegeBtn')?.addEventListener('click', () => {
+    if (profile?.collegeId) onOpenCollege(profile.collegeId, 'today');
+  });
 }

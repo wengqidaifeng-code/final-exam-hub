@@ -12,7 +12,7 @@ import { openVariantModal } from '../variantModal.js';
 const STAT_BLIND_DRILLS = [
   {
     id: 'sb1',
-    stem: '正态总体 $X\\sim N(\\mu,\\sigma^2)$ 中 $\\sigma=2$ **已知**，随机抽 $n=9$ 袋称重，检验均值是否仍等于 $500\\text{ g}$（$\\alpha=0.05$）。应选什么检验统计量与拒绝域？',
+    stem: '正态总体 $X\\sim N(\\mu,\\sigma^2)$ 中 $\\sigma=2$ 【已知】，随机抽 $n=9$ 袋称重，检验均值是否仍等于 $500\\text{ g}$（$\\alpha=0.05$）。应选什么检验统计量与拒绝域？',
     options: [
       '双侧 $U$ 检验：$U=\\frac{\\bar{X}-\\mu_0}{\\sigma/\\sqrt{n}}$，$|U|\\ge u_{0.025}=1.96$',
       '双侧 $T$ 检验：$T=\\frac{\\bar{X}-\\mu_0}{S/\\sqrt{n}}$，$|T|\\ge t_{0.025}(8)$',
@@ -24,7 +24,7 @@ const STAT_BLIND_DRILLS = [
   },
   {
     id: 'sb2',
-    stem: '从正态总体抽 $n=7$ 个样本测得 $\\bar{x}=125,\\;s=2.71$（$\\sigma^2$ **未知**），检验 $H_0:\\mu=124$ vs $H_1:\\mu\\ne 124$（$\\alpha=0.10$）。临界值应查哪一个？',
+    stem: '从正态总体抽 $n=7$ 个样本测得 $\\bar{x}=125,\\;s=2.71$（$\\sigma^2$ 【未知】），检验 $H_0:\\mu=124$ vs $H_1:\\mu\\ne 124$（$\\alpha=0.10$）。临界值应查哪一个？',
     options: [
       '$t_{0.05}(6)$',
       '$t_{0.10}(6)$',
@@ -36,7 +36,7 @@ const STAT_BLIND_DRILLS = [
   },
   {
     id: 'sb3',
-    stem: '原木中抽 $n=100$ 根，测得 $\\bar{x}=11.2,\\;s=2.6$，问能否认为平均直径**不低于** $12\\text{ cm}$（$\\alpha=0.05$）？正确假设与拒绝域是：',
+    stem: '原木中抽 $n=100$ 根，测得 $\\bar{x}=11.2,\\;s=2.6$，问能否认为平均直径【不低于】$12\\text{ cm}$（$\\alpha=0.05$）？正确假设与拒绝域是：',
     options: [
       '$H_0:\\mu\\ge 12,\\;H_1:\\mu<12$，左侧拒绝域 $T\\le -t_{0.05}(99)\\approx -1.645$',
       '$H_0:\\mu=12,\\;H_1:\\mu\\ne 12$，双侧拒绝域 $|T|\\ge 1.96$',
@@ -48,7 +48,7 @@ const STAT_BLIND_DRILLS = [
   },
   {
     id: 'sb4',
-    stem: '正态总体 $X\\sim N(\\mu,\\sigma^2)$ 中**均值 $\\mu$ 已知**，求方差 $\\sigma^2$ 的 $1-\\alpha$ 置信区间，应使用哪个枢轴量？',
+    stem: '正态总体 $X\\sim N(\\mu,\\sigma^2)$ 中【均值 $\\mu$ 已知】，求方差 $\\sigma^2$ 的 $1-\\alpha$ 置信区间，应使用哪个枢轴量？',
     options: [
       '$\\dfrac{\\sum_{i=1}^n(X_i-\\mu)^2}{\\sigma^2}\\sim\\chi^2(n)$（自由度 $n$）',
       '$\\dfrac{(n-1)S^2}{\\sigma^2}\\sim\\chi^2(n-1)$（自由度 $n-1$）',
@@ -75,7 +75,7 @@ const STAT_BLIND_DRILLS = [
       '直接选系数个数最多的那个估计量'
     ],
     ans: 0,
-    why: '有效性仅在**无偏估计量**之间比较！有偏估计（如系数和 $\\ne 1$）即使方差很小也不能评为有效估计。'
+    why: '有效性仅在「无偏估计量」之间比较！有偏估计（如系数和 $\\ne 1$）即使方差很小也不能评为有效估计。'
   }
 ];
 

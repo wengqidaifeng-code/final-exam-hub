@@ -5,6 +5,7 @@ import { getExamDate, daysUntil } from '../../core/storage.js';
 import { formatExamCountdown } from '../../core/dateUtils.js';
 import { partitionSubjectReviewBuckets } from '../../core/reviewScheduler.js';
 import { loadSavedDailyPlan, getOrCreateTodayPlan } from '../../core/studyPlanner.js';
+import { loadUserProfile, getPlanScopeId } from '../../core/userProfile.js';
 import { loadActiveSession } from '../../core/studySession.js';
 
 export function renderHomeView(ctx) {
@@ -66,10 +67,12 @@ export function renderHomeView(ctx) {
           : ' · 考试已结束（已退出自动冲刺，可手动继续复习）';
 
   // Read pinned today's tasks for this subject (P0 #3: fixed per-day targets, no infinite refresh!)
+  const activeScopeId = getPlanScopeId(meta.collegeId, loadUserProfile());
   const todayPlan =
+    loadSavedDailyPlan(activeScopeId) ||
     loadSavedDailyPlan(meta.collegeId) ||
     loadSavedDailyPlan() ||
-    getOrCreateTodayPlan({ subjectDataMap: { [meta.id]: ctx.data }, scopeId: meta.collegeId });
+    getOrCreateTodayPlan({ subjectDataMap: { [meta.id]: ctx.data }, scopeId: activeScopeId });
   const subTasks = (todayPlan?.tasks || []).filter((t) => t.subjectId === meta.id);
   const subTarget = subTasks.reduce((s, t) => s + (t.targetCount || 0), 0);
   const subDone = subTasks.reduce((s, t) => s + Math.min(t.targetCount || 0, t.doneCount || 0), 0);

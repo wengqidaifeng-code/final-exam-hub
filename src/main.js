@@ -10,9 +10,16 @@ import {
   applyTheme
 } from './subjects/registry.js';
 import { getColorMode, setColorMode } from './core/storage.js';
+import {
+  loadUserProfile,
+  hasUserProfile,
+  formatProfileShort,
+  getScopedSubjectsForCollege
+} from './core/userProfile.js';
 import { migrateAllStorageIfNeeded } from './core/dataMigration.js';
 import { buildQuickStartTask } from './core/studyPlanner.js';
 import { initImageLightbox, esc } from './core/render.js';
+import { openIdentityModal } from './views/identityModal.js';
 import { renderCollegeHome } from './views/collegeHome.js';
 import { renderDashboardView } from './views/dashboard.js';
 import { renderLobby } from './views/lobby.js';
@@ -52,6 +59,7 @@ const navEl = document.getElementById('nav');
 const backHubBtn = document.getElementById('backHubBtn');
 const brandIcon = document.getElementById('brandIcon');
 const brandTitle = document.getElementById('brandTitle');
+const identityBtn = document.getElementById('identityBtn');
 const themeToggleBtn = document.getElementById('themeToggleBtn');
 const syncBtn = document.getElementById('syncBtn');
 const netStatus = document.getElementById('netStatus');
@@ -90,6 +98,40 @@ themeToggleBtn?.addEventListener('click', () => {
   notify(`已切换至${COLOR_MODES[nextIdx].label}模式`);
 });
 
+function refreshIdentityBtn() {
+  if (!identityBtn) return;
+  const profile = loadUserProfile();
+  if (hasUserProfile(profile)) {
+    identityBtn.textContent = `🎓 ${formatProfileShort(profile)}`;
+    identityBtn.classList.add('hasProfile');
+  } else {
+    identityBtn.textContent = '🎓 选择身份';
+    identityBtn.classList.remove('hasProfile');
+  }
+}
+
+function triggerIdentityModal() {
+  openIdentityModal({
+    onSaved: (profile) => {
+      refreshIdentityBtn();
+      if (profile.collegeId) {
+        saveLastCollegeId(profile.collegeId);
+        openCollege(profile.collegeId, 'today');
+      } else {
+        renderRoute();
+      }
+    },
+    onCleared: () => {
+      refreshIdentityBtn();
+      renderRoute();
+    },
+    onNotify: notify
+  });
+}
+
+refreshIdentityBtn();
+identityBtn?.addEventListener('click', triggerIdentityModal);
+
 const dataCache = new Map();
 let activeController = null;
 let activeSubjectId = null;
@@ -124,14 +166,14 @@ async function fetchSubjectData(meta) {
   return json;
 }
 
-async function ensureCollegeSubjectsLoaded(collegeId) {
-  const list = collegeId ? getSubjectsByCollege(collegeId) : SUBJECTS;
+async function ensureCollegeSubjectsLoaded(collegeId, profile = loadUserProfile()) {
+  const list = collegeId ? getScopedSubjectsForCollege(collegeId, profile) : SUBJECTS;
   await Promise.allSettled(list.map((s) => fetchSubjectData(s)));
   return Object.fromEntries(list.filter((s) => dataCache.has(s.id)).map((s) => [s.id, dataCache.get(s.id)]));
 }
 
-function getLoadedDataMap(collegeId = null) {
-  const list = collegeId ? getSubjectsByCollege(collegeId) : SUBJECTS;
+function getLoadedDataMap(collegeId = null, profile = loadUserProfile()) {
+  const list = collegeId ? getScopedSubjectsForCollege(collegeId, profile) : SUBJECTS;
   return Object.fromEntries(list.filter((s) => dataCache.has(s.id)).map((s) => [s.id, dataCache.get(s.id)]));
 }
 
@@ -276,8 +318,10 @@ async function renderRoute() {
     if (!fm.getSnapshot().active) clearBodyClasses();
 
     renderCollegeHome(root, {
+      profile: loadUserProfile(),
       onOpenCollege: (cid, tab = 'today') => openCollege(cid, tab),
       onOpenSubject: (id, tab = 'overview') => openSubjectWithLaunch(id, tab),
+      onOpenIdentity: triggerIdentityModal,
       onOpenSync: () => openSync(null)
     });
     window.scrollTo(0, 0);
@@ -307,14 +351,18 @@ async function renderRoute() {
     const fm = getFocusManager(notify);
     if (!fm.getSnapshot().active) clearBodyClasses();
 
+    const profile = loadUserProfile();
+
     if (route.tab === 'courses') {
       renderLobby(root, {
         college,
+        profile,
         onOpenSubject: (id, tab = 'overview') => openSubjectWithLaunch(id, tab),
         onSwitchCollege: (cid) => openCollege(cid, 'courses'),
         onBackColleges: () => {
           location.hash = '#/';
         },
+        onOpenIdentity: triggerIdentityModal,
         onOpenSync: () => openSync(null),
         onNotify: notify
       });
@@ -325,6 +373,8 @@ async function renderRoute() {
     if (route.tab === 'settings') {
       renderSettingsHubView(root, {
         college,
+        profile,
+        onOpenIdentity: triggerIdentityModal,
         onApplyThemeMode: applyColorMode,
         onOpenSync: () => openSync(null),
         onNotify: notify
@@ -333,12 +383,12 @@ async function renderRoute() {
       return;
     }
 
-    // Load ONLY this college's subject JSONs (faster & zero cross-college mixing!)
-    const collegeSubjects = getSubjectsByCollege(college.id);
-    let dataMap = getLoadedDataMap(college.id);
-    if (Object.keys(dataMap).length < collegeSubjects.length) {
+    // Load ONLY this college's (and user's matched major's) subject JSONs
+    const scopedSubjects = getScopedSubjectsForCollege(college.id, profile);
+    let dataMap = getLoadedDataMap(college.id, profile);
+    if (Object.keys(dataMap).length < scopedSubjects.length) {
       root.innerHTML = `<section class="loadingCard">正在加载 ${esc(college.name)} 题库与智能复习数据…</section>`;
-      dataMap = await ensureCollegeSubjectsLoaded(college.id);
+      dataMap = await ensureCollegeSubjectsLoaded(college.id, profile);
       const nowRoute = parseRoute();
       if (nowRoute.view !== 'college' || nowRoute.collegeId !== college.id || nowRoute.tab !== route.tab) return;
     }
@@ -347,6 +397,7 @@ async function renderRoute() {
       const planParam = route.params.get('plan');
       renderDashboardView(root, {
         college,
+        profile,
         subjectDataMap: dataMap,
         initialSubMode: planParam === 'tomorrow' ? 'tomorrow' : planParam === 'config' ? 'config' : 'today',
         onLaunchTask: launchPlanTaskFlow,
@@ -358,11 +409,13 @@ async function renderRoute() {
         onBackColleges: () => {
           location.hash = '#/';
         },
+        onOpenIdentity: triggerIdentityModal,
         onNotify: notify
       });
     } else if (route.tab === 'review') {
       renderReviewCenterView(root, {
         college,
+        profile,
         subjectDataMap: dataMap,
         onStartRetention: (sid, items) =>
           openSubjectWithLaunch(sid, 'home', {
@@ -390,11 +443,12 @@ async function renderRoute() {
     } else if (route.tab === 'stats') {
       renderLearningStatsView(root, {
         college,
+        profile,
         subjectDataMap: dataMap,
         onOpenSubject: (id, tab = 'home') => openSubjectWithLaunch(id, tab)
       });
     } else if (route.tab === 'achievements') {
-      renderAchievementsView(root, { college, subjectDataMap: dataMap });
+      renderAchievementsView(root, { college, profile, subjectDataMap: dataMap });
     }
 
     window.scrollTo(0, 0);
