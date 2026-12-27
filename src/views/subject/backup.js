@@ -129,12 +129,16 @@ export function renderBackupView(ctx) {
     try {
       const parsed = JSON.parse(await file.text());
       const bundle = normalizeIncomingPayload(parsed, meta.id);
-      const { changes, mergedMap } = previewAndMergeBundle(bundle);
-      if (!changes.some((c) => c.changed)) {
+      const { changes, mergedMap, mergedV3, eventsChanged } = previewAndMergeBundle(bundle);
+      if (!changes.some((c) => c.changed) && !eventsChanged) {
         onNotify('当前已是最新进度，无新增合并项');
         return;
       }
-      commitMergedBundle(bundle, mergedMap);
+      const res = commitMergedBundle(bundle, mergedMap, mergedV3);
+      if (!res.ok) {
+        onNotify(`写入失败：${res.error || '存储空间不足'}`);
+        return;
+      }
       setDb(loadSubjectDB(meta.id));
       renderBackupView(ctx);
       onNotify('已合并导入备份！');
