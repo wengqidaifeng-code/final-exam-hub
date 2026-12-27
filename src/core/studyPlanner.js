@@ -1264,6 +1264,88 @@ export function previewTomorrowPlan({ subjectDataMap = {}, now = new Date(), sco
 }
 
 /**
+ * Low-Energy Minimal Task Day Switch (低状态最小任务日).
+ * Shrinks today's remaining unfinished tasks into one achievable micro-task
+ * (e.g. 5 items / <= 10 min) while preserving already-completed work and NOT
+ * creating a punitive tomorrow backlog snowball.
+ */
+export function activateLowEnergyMinimalDay({ now = new Date(), scopeId = null, maxMinutes = 10, maxItems = 5 } = {}) {
+  const plan = loadSavedDailyPlan(scopeId);
+  const todayKey = getLocalDateKey(now);
+  if (!plan || plan.dateKey !== todayKey || !Array.isArray(plan.tasks)) return null;
+
+  const doneTasks = [];
+  const pendingTasks = [];
+  let originalRemaining = 0;
+
+  for (const t of plan.tasks) {
+    if (t.status === 'done') {
+      doneTasks.push(t);
+    } else if (t.status !== 'deferred') {
+      const doneCnt = Math.min(t.targetCount || 0, t.doneCount || 0);
+      const remCnt = Math.max(0, (t.targetCount || 0) - doneCnt);
+      originalRemaining += remCnt;
+      if (doneCnt > 0) {
+        const doneTokens = new Set(t.completedIds || []);
+        const doneIds = (t.queueIds || []).filter((id) => doneTokens.has(`${t.subjectId}:${id}`));
+        doneTasks.push({
+          ...t,
+          targetCount: doneCnt,
+          doneCount: doneCnt,
+          queueIds: doneIds.length ? doneIds : (t.queueIds || []).slice(0, doneCnt),
+          status: 'done'
+        });
+      }
+      pendingTasks.push(t);
+    }
+  }
+
+  // Pick the highest-priority pending task and trim it to <= maxItems & <= maxMinutes
+  const top = pendingTasks.sort((a, b) => (b.priority || 0) - (a.priority || 0))[0] || null;
+  const nextTasks = [...doneTasks];
+  let keptCount = 0;
+
+  if (top) {
+    const doneSet = new Set(top.completedIds || []);
+    const remQueueItems = Array.isArray(top.queueItems)
+      ? top.queueItems.filter((qi) => !doneSet.has(`${qi.subjectId}:${qi.itemId}`)).slice(0, maxItems)
+      : null;
+    const remQueue = remQueueItems
+      ? remQueueItems.map((qi) => qi.itemId)
+      : Array.isArray(top.queueIds)
+        ? top.queueIds.filter((id) => !doneSet.has(`${top.subjectId}:${id}`)).slice(0, maxItems)
+        : [];
+    keptCount = remQueue.length;
+    if (keptCount > 0) {
+      const estMin = Math.max(3, Math.min(maxMinutes, Math.round(keptCount * 1.4)));
+      nextTasks.push({
+        ...top,
+        id: `task-${todayKey}-minimal-${top.subjectId}`,
+        stageLabel: '最小任务日',
+        title: `${top.subjectName} · 低状态最小任务（${keptCount} 题）`,
+        reason: `已切换低状态最小任务日（原剩余 ${originalRemaining} 题已温和收口，不积压至明日，保住学习节奏）`,
+        estMinutes: estMin,
+        targetCount: keptCount,
+        doneCount: 0,
+        completedIds: [],
+        queueIds: remQueue,
+        queueItems: remQueueItems,
+        status: 'pending'
+      });
+    }
+  }
+
+  plan.tasks = nextTasks;
+  plan.overflowTasks = [];
+  plan.minimalDay = true;
+  plan.minimalDayOriginalRemaining = originalRemaining;
+  plan.budgetMinutes = Math.min(plan.budgetMinutes || 45, maxMinutes);
+  recomputePlanTotals(plan);
+  saveDailyPlan(plan, scopeId);
+  return { plan, shrunkFrom: originalRemaining, keptCount };
+}
+
+/**
  * 5-Minute Anti-Procrastination Quick Start ("今天不想学？先学 5 分钟").
  * Picks a low-friction mix: 1-2 short/recent wrong items + 2-3 flashcards or 1 familiar MCQ.
  */

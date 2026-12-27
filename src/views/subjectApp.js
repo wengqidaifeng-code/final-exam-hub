@@ -32,6 +32,7 @@ import { renderStudySummaryView } from './studySummary.js';
 import { openCheatsheetModal } from './cheatsheetModal.js';
 import { openCramPrintModal } from './cramPrintModal.js';
 import { openVariantModal } from './variantModal.js';
+import { openChapterDiagnosticModal } from './diagnosticModal.js';
 import { renderOverviewView } from './subject/overview.js';
 import { renderHomeView } from './subject/home.js';
 import {
@@ -859,6 +860,24 @@ export function createSubjectController({
         db,
         onNotify,
         onRecorded: syncVariantStats
+      }),
+    openChapterDiagnostic: (chapter) =>
+      openChapterDiagnosticModal({
+        subjectMeta: meta,
+        chapter,
+        allQuestions: Q,
+        db,
+        onCompleted: () => {
+          db = loadSubjectDB(meta.id);
+          if (!pState.inPractice) go(tab);
+        },
+        onStartDrill: (qIds, title) => start(qIds, 0, { taskTitle: title }),
+        onOpenGuide: () => {
+          const cIdx = CHAPTERS.findIndex((c) => c.ch === chapter?.ch);
+          if (cIdx >= 0) chState.ch = cIdx;
+          go('chapters');
+        },
+        onNotify
       }),
     beginExamTemplate: (...args) => examApi.beginExamTemplate(...args)
   };
