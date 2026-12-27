@@ -45,10 +45,11 @@ export const COLLEGES = [
     name: '人工智能与低空技术学院',
     shortName: '人工智能与低空技术',
     badge: '智空',
-    tagline: '大二上 4 科已上线：通用课（毛概、大学英语翻译）+ 电子信息科学与技术专业课（概率论、模拟电子技术）',
+    tagline: '大二上 5 科已上线：通用课（毛概、大学英语翻译）+ 电信科（概率论、模电）+ 光电信息（概率论与数理统计 48学时）',
     majors: [
       { id: 'general', name: '通用课程（全专业适用）', shortName: '通用课', isGeneral: true },
-      { id: 'electronic-info', name: '电子信息科学与技术', shortName: '电信科', isGeneral: false }
+      { id: 'electronic-info', name: '电子信息科学与技术', shortName: '电信科', isGeneral: false },
+      { id: 'optoelectronic-info', name: '光电信息科学与工程', shortName: '光电信息', isGeneral: false }
     ],
     theme: {
       brand: '#17594a',
@@ -201,6 +202,47 @@ export const SUBJECTS = [
       ringBg: '#10493e',
       line: '#dae5dd',
       shadowBadge: '#99bda4'
+    }
+  },
+  {
+    id: 'probability-statistics',
+    collegeId: 'ai-low-altitude',
+    gradeId: 'sophomore-fall',
+    majorId: 'optoelectronic-info',
+    majorLabel: '光电信息科学与工程',
+    name: '概率论与数理统计（48学时）',
+    shortName: '概统48',
+    badge: '概统',
+    tagline: '第 1–4 章概率 + 第 6–8 章数理统计 169 题 · 2 套 48 学时原卷 + 习题 6–8 全解与 67 张速记卡',
+    status: 'ready',
+    statusLabel: '完整题库已上线',
+    hasSpecial: true,
+    dataUrl: './data/subjects/probability-statistics.json',
+    storageKey: 'feh-subject-probability-statistics-v1',
+    commentIssue: 14,
+    defaultExamDate: '',
+    statsHint: { questions: 169, chapters: 7, cards: 67 },
+    wikiPreview: {
+      teacher: '',
+      major: '大二上 · 光电信息科学与工程',
+      studyDuration: '48 学时',
+      examTag: '闭卷 120 分钟 · 含抽样分布/参数估计/假设检验'
+    },
+    theme: {
+      bg: '#f2f6f8',
+      bgGlow: '#e1eef4',
+      ink: '#132a38',
+      muted: '#4e6878',
+      brand: '#0f5c7a',
+      brandDark: '#0a4157',
+      brandSoft: '#e5f3f9',
+      brandBorder: '#7dbad1',
+      heroGrad: 'linear-gradient(115deg,#0b354a 0%,#0f5c7a 62%,#187899 100%)',
+      accent: '#a9eeff',
+      accentInk: '#0a3345',
+      ringBg: '#0d4760',
+      line: '#d4e2ea',
+      shadowBadge: '#8cb8cc'
     }
   },
   {

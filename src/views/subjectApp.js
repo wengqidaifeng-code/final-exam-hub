@@ -47,12 +47,14 @@ import { renderAnalogSpecialView } from './subject/specialAnalog.js';
 import { renderEnglishSpecialView } from './subject/specialEnglish.js';
 import { renderMaogaiSpecialView } from './subject/specialMaogai.js';
 import { renderProbabilitySpecialView } from './subject/specialProbability.js';
+import { renderProbStatSpecialView } from './subject/specialProbStat.js';
 
 const SPECIAL_TABS = {
   'analog-electronics': { label: '🎯 蓝圈母题', cta: '🎯 蓝圈 35 题 + 姬清影', render: renderAnalogSpecialView },
   'english-translation': { label: '🎓 Unit导师', cta: '🎓 逐 Unit 互动导师', render: renderEnglishSpecialView },
   maogai: { label: '📝 大题模板', cta: '📝 大题模板 & 50min 冲刺', render: renderMaogaiSpecialView },
-  probability: { label: '🔥 真题母题', cta: '🔥 历年真题母题与盲测', render: renderProbabilitySpecialView }
+  probability: { label: '🔥 真题母题', cta: '🔥 历年真题母题与盲测', render: renderProbabilitySpecialView },
+  'probability-statistics': { label: '📊 概统专项', cta: '📊 48学时统计盲测与变式', render: renderProbStatSpecialView }
 };
 
 function unique(a) {

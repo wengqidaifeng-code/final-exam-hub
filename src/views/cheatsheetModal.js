@@ -48,6 +48,44 @@ function buildProbabilitySheet() {
   `;
 }
 
+function buildProbStatSheet() {
+  const ciRows = [
+    ['均值 $\\mu$（$\\sigma^2$ 已知）', '$U=\\frac{\\bar{X}-\\mu}{\\sigma/\\sqrt{n}}\\sim N(0,1)$', '$\\bar{X}\\pm u_{\\alpha/2}\\frac{\\sigma}{\\sqrt{n}}$'],
+    ['均值 $\\mu$（$\\sigma^2$ 未知）', '$T=\\frac{\\bar{X}-\\mu}{S/\\sqrt{n}}\\sim t(n-1)$', '$\\bar{X}\\pm t_{\\alpha/2}(n-1)\\frac{S}{\\sqrt{n}}$'],
+    ['方差 $\\sigma^2$（$\\mu$ 已知）', '$\\chi^2=\\frac{\\sum(X_i-\\mu)^2}{\\sigma^2}\\sim\\chi^2(n)$', '$\\left[\\frac{\\sum(X_i-\\mu)^2}{\\chi^2_{\\alpha/2}(n)},\\;\\frac{\\sum(X_i-\\mu)^2}{\\chi^2_{1-\\alpha/2}(n)}\\right]$'],
+    ['方差 $\\sigma^2$（$\\mu$ 未知）', '$\\chi^2=\\frac{(n-1)S^2}{\\sigma^2}\\sim\\chi^2(n-1)$', '$\\left[\\frac{(n-1)S^2}{\\chi^2_{\\alpha/2}(n-1)},\\;\\frac{(n-1)S^2}{\\chi^2_{1-\\alpha/2}(n-1)}\\right]$']
+  ];
+  const htRows = [
+    ['均值 $\\mu$（$\\sigma^2$ 已知）', '$U=\\frac{\\bar{X}-\\mu_0}{\\sigma/\\sqrt{n}}$', '$|U|\\ge u_{\\alpha/2}$', '$U\\ge u_\\alpha$ / $U\\le -u_\\alpha$'],
+    ['均值 $\\mu$（$\\sigma^2$ 未知）', '$T=\\frac{\\bar{X}-\\mu_0}{S/\\sqrt{n}}$', '$|T|\\ge t_{\\alpha/2}(n-1)$', '$T\\ge t_\\alpha(n-1)$ / $T\\le -t_\\alpha(n-1)$'],
+    ['方差 $\\sigma^2$（$\\mu$ 已知）', '$\\chi^2=\\frac{\\sum(X_i-\\mu)^2}{\\sigma_0^2}$', '$\\chi^2\\le\\chi^2_{1-\\alpha/2}(n)$ 或 $\\ge\\chi^2_{\\alpha/2}(n)$', '右 $\\ge\\chi^2_\\alpha(n)$ / 左 $\\le\\chi^2_{1-\\alpha}(n)$'],
+    ['方差 $\\sigma^2$（$\\mu$ 未知）', '$\\chi^2=\\frac{(n-1)S^2}{\\sigma_0^2}$', '$\\chi^2\\le\\chi^2_{1-\\alpha/2}(n-1)$ 或 $\\ge\\chi^2_{\\alpha/2}(n-1)$', '右 $\\ge\\chi^2_\\alpha(n-1)$ / 左 $\\le\\chi^2_{1-\\alpha}(n-1)$']
+  ];
+  return `
+    <h3>① 单正态总体区间估计速查（第7章）</h3>
+    <div class="cheatTableWrap">
+      <table class="cheatTable">
+        <thead><tr><th>估计参数与条件</th><th>枢轴量与分布</th><th>${renderRich('$1-\\alpha$ 置信区间')}</th></tr></thead>
+        <tbody>${ciRows.map((r) => `<tr>${r.map((c) => `<td>${renderRich(c)}</td>`).join('')}</tr>`).join('')}</tbody>
+      </table>
+    </div>
+    <h3>② 单正态总体假设检验拒绝域速查（第8章）</h3>
+    <div class="cheatTableWrap">
+      <table class="cheatTable">
+        <thead><tr><th>检验情形</th><th>统计量</th><th>双侧拒绝域</th><th>单侧（右 / 左）拒绝域</th></tr></thead>
+        <tbody>${htRows.map((r) => `<tr>${r.map((c) => `<td>${renderRich(c)}</td>`).join('')}</tr>`).join('')}</tbody>
+      </table>
+    </div>
+    <h3>③ 三大抽样分布与高频临界值</h3>
+    <ul class="cheatList">
+      <li>${renderRich('常用正态临界值：$u_{0.05}=1.645,\\;u_{0.025}=1.96,\\;u_{0.01}=2.326,\\;u_{0.005}=2.576$')}</li>
+      <li>${renderRich('三大分布性质：$E(\\chi^2(n))=n,\\;D=2n$；$T\\sim t(n)\\Rightarrow T^2\\sim F(1,n)$；$F_{1-\\alpha}(n_1,n_2)=\\frac{1}{F_\\alpha(n_2,n_1)}$')}</li>
+      <li>${renderRich('任意总体无偏结论：$E(\\bar{X})=\\mu,\\;D(\\bar{X})=\\frac{\\sigma^2}{n},\\;E(S^2)=\\sigma^2$')}</li>
+    </ul>
+    ${buildProbabilitySheet()}
+  `;
+}
+
 function buildAnalogSheet() {
   const bjtRows = [
     ['共射（CE）', '反相（负号）', '大（电流电压均放大）', '中（$R_b\\parallel r_{be}$）', '中大（$R_c$）', '主放大级'],
@@ -191,6 +229,7 @@ export function openCheatsheetModal({ meta, data }) {
 
   let bodyHtml = '';
   if (meta.id === 'probability') bodyHtml = buildProbabilitySheet();
+  else if (meta.id === 'probability-statistics') bodyHtml = buildProbStatSheet();
   else if (meta.id === 'analog-electronics') bodyHtml = buildAnalogSheet();
   else if (meta.id === 'english-translation') bodyHtml = buildEnglishSheet(data.questions || []);
   else if (meta.id === 'maogai') bodyHtml = buildMaogaiSheet();

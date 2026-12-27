@@ -8,7 +8,8 @@ import { getStorageHealth } from '../core/dataMigration.js';
 import { formatExamCountdown } from '../core/dateUtils.js';
 import { precacheAllResources, getOfflineCacheStatus } from '../core/offlineCache.js';
 
-export function renderSettingsHubView(root, { onApplyThemeMode, onOpenSync, onNotify }) {
+export function renderSettingsHubView(root, { college = null, onApplyThemeMode, onOpenSync, onNotify }) {
+  const visibleColleges = college ? [college] : COLLEGES;
   function draw() {
     const mode = getColorMode();
     const health = getStorageHealth();
@@ -44,8 +45,8 @@ export function renderSettingsHubView(root, { onApplyThemeMode, onOpenSync, onNo
       </div>
 
       <section>
-        <h2>📅 各科目考试日期统一设置（按学院分类）</h2>
-        ${COLLEGES.map((col) => {
+        <h2>📅 ${college ? `${esc(college.name)} · 考试日期设置` : '各科目考试日期统一设置（按学院分类）'}</h2>
+        ${visibleColleges.map((col) => {
           const list = SUBJECTS.filter((s) => s.collegeId === col.id);
           if (!list.length) return '';
           return `

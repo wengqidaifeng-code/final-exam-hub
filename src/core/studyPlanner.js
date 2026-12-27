@@ -47,7 +47,7 @@ export function estimateQuestionMinutes(subjectId, q, avgSecCache = {}) {
     if (mode === 'subjective' || q.t === '电路分析题') baseMin = 5.5;
     else if (mode === 'fill') baseMin = 2.0;
     else baseMin = 1.2;
-  } else if (subjectId === 'probability') {
+  } else if (subjectId === 'probability' || subjectId === 'probability-statistics') {
     if (mode === 'subjective' || q.t === '计算与解答题') baseMin = 5.0;
     else if (mode === 'fill') baseMin = 2.2;
     else baseMin = 1.3;
@@ -140,14 +140,20 @@ export function savePlannerConfig(cfg) {
   return next;
 }
 
-export function loadSavedDailyPlan() {
-  return safeParseJson(safeGetItem(DAILY_PLAN_KEY), null);
+function planStorageKey(scopeId = null) {
+  return scopeId ? `${DAILY_PLAN_KEY}:${scopeId}` : DAILY_PLAN_KEY;
 }
 
-export function saveDailyPlan(plan) {
+export function loadSavedDailyPlan(scopeId = null) {
+  return safeParseJson(safeGetItem(planStorageKey(scopeId)), null);
+}
+
+export function saveDailyPlan(plan, scopeId = null) {
   if (!plan) return false;
+  const resolvedScope = scopeId ?? plan.scopeId ?? null;
+  plan.scopeId = resolvedScope;
   plan.updatedAt = Date.now();
-  return safeSetItem(DAILY_PLAN_KEY, plan).ok;
+  return safeSetItem(planStorageKey(resolvedScope), plan).ok;
 }
 
 function getLastStudiedDaysAgo(subjectId, events, todayKey) {
@@ -331,14 +337,15 @@ export function generateDailyPlan({
   const tasks = [];
   let remainingBudget = totalBudgetMin;
 
-  // Step 0: Collect all subject DBs & detect ended/paused subjects so retention excludes them
+  // Step 0: Collect all subject DBs & detect ended/paused/out-of-scope subjects so retention excludes them
+  const loadedSubjectIds = new Set(Object.keys(subjectDataMap || {}));
   const subjectDBs = {};
   const excludeSubjectIds = [];
   for (const s of SUBJECTS) {
     subjectDBs[s.id] = loadSubjectDB(s.id);
     const sc = config.subjects?.[s.id];
     const d = daysUntil(getExamDate(s.id), now);
-    if ((sc && (!sc.enabled || sc.paused)) || (d !== null && d < 0)) {
+    if ((sc && (!sc.enabled || sc.paused)) || (d !== null && d < 0) || (loadedSubjectIds.size > 0 && !loadedSubjectIds.has(s.id))) {
       excludeSubjectIds.push(s.id);
     }
   }
@@ -603,9 +610,9 @@ export function generateDailyPlan({
  * Never auto-regenerates when tasks are completed; only regenerates on new calendar day
  * or explicit `forceRegenerate: true`.
  */
-export function getOrCreateTodayPlan({ subjectDataMap = {}, forceRegenerate = false, now = new Date() } = {}) {
+export function getOrCreateTodayPlan({ subjectDataMap = {}, forceRegenerate = false, now = new Date(), scopeId = null } = {}) {
   const todayKey = getLocalDateKey(now);
-  const saved = loadSavedDailyPlan();
+  const saved = loadSavedDailyPlan(scopeId);
 
   if (!forceRegenerate && saved && saved.dateKey === todayKey && Array.isArray(saved.tasks)) {
     // Re-check if all tasks are done cleanly without adding new targets
@@ -624,17 +631,12 @@ export function getOrCreateTodayPlan({ subjectDataMap = {}, forceRegenerate = fa
     targetDateKey: todayKey,
     deferredTasks: deferredForToday
   });
-  saveDailyPlan(fresh);
+  fresh.scopeId = scopeId;
+  saveDailyPlan(fresh, scopeId);
   return fresh;
 }
 
-/**
- * Record progress on a daily plan task (or extra practice once today's goal is done).
- * Never inflates targetCount! Only counts authentic answered items (not skipped).
- */
-export function markPlanTaskProgress({ taskId = null, subjectId = null, itemId = null, isCard = false, now = new Date() } = {}) {
-  const plan = loadSavedDailyPlan();
-  const todayKey = getLocalDateKey(now);
+function applyTaskProgressToPlan(plan, { taskId, subjectId, itemId, isCard, todayKey }) {
   if (!plan || plan.dateKey !== todayKey) return null;
 
   let matchedTask = null;
@@ -679,25 +681,45 @@ export function markPlanTaskProgress({ taskId = null, subjectId = null, itemId =
   }
 
   plan.allCompleted = plan.tasks.length > 0 && plan.tasks.every((t) => t.status === 'done' || t.status === 'deferred');
-  saveDailyPlan(plan);
   return plan;
 }
 
-export function reorderPlanTask(taskId, direction = -1) {
-  const plan = loadSavedDailyPlan();
+/**
+ * Record progress on a daily plan task (or extra practice once today's goal is done).
+ * Never inflates targetCount! Only counts authentic answered items (not skipped).
+ */
+export function markPlanTaskProgress({ taskId = null, subjectId = null, itemId = null, isCard = false, now = new Date(), scopeId = null } = {}) {
+  const todayKey = getLocalDateKey(now);
+  const inferredScope = scopeId || (subjectId ? getSubjectMeta(subjectId)?.collegeId || null : null);
+  const scopes = [...new Set([null, inferredScope])];
+  let primaryResult = null;
+  for (const sc of scopes) {
+    const plan = loadSavedDailyPlan(sc);
+    const updated = applyTaskProgressToPlan(plan, { taskId, subjectId, itemId, isCard, todayKey });
+    if (updated) {
+      saveDailyPlan(updated, sc);
+      if (sc === inferredScope || !primaryResult) primaryResult = updated;
+    }
+  }
+  return primaryResult;
+}
+
+export function reorderPlanTask(taskId, direction = -1, scopeId = null) {
+  const plan = loadSavedDailyPlan(scopeId);
   if (!plan || !Array.isArray(plan.tasks)) return null;
   const idx = plan.tasks.findIndex((t) => t.id === taskId);
   const nextIdx = idx + direction;
   if (idx < 0 || nextIdx < 0 || nextIdx >= plan.tasks.length) return plan;
   [plan.tasks[idx], plan.tasks[nextIdx]] = [plan.tasks[nextIdx], plan.tasks[idx]];
-  saveDailyPlan(plan);
+  saveDailyPlan(plan, scopeId);
   return plan;
 }
 
-export function deferRemainingTasksToTomorrow(now = new Date()) {
-  const plan = loadSavedDailyPlan();
+export function deferRemainingTasksToTomorrow(now = new Date(), scopeId = null) {
+  const plan = loadSavedDailyPlan(scopeId);
+  if (!plan || !Array.isArray(plan.tasks)) return null;
   const todayKey = getLocalDateKey(now);
-  if (!plan || plan.dateKey !== todayKey) return null;
+  if (plan.dateKey !== todayKey) return null;
   const tomorrowKey = shiftLocalDateKey(todayKey, 1);
   const remaining = [];
   for (const t of plan.tasks) {
@@ -730,14 +752,14 @@ export function deferRemainingTasksToTomorrow(now = new Date()) {
   plan.deferredForDate = tomorrowKey;
   plan.deferredTasks = remaining;
   plan.allCompleted = plan.tasks.length > 0 && plan.tasks.every((t) => t.status === 'done' || t.status === 'deferred');
-  saveDailyPlan(plan);
+  saveDailyPlan(plan, scopeId);
   return { plan, deferredCount: remaining.length, tomorrowKey };
 }
 
-export function previewTomorrowPlan({ subjectDataMap = {}, now = new Date() } = {}) {
+export function previewTomorrowPlan({ subjectDataMap = {}, now = new Date(), scopeId = null } = {}) {
   const tomorrowDate = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 9, 0, 0);
   const tomorrowKey = getLocalDateKey(tomorrowDate);
-  const saved = loadSavedDailyPlan();
+  const saved = loadSavedDailyPlan(scopeId);
   const deferred = saved && saved.deferredForDate === tomorrowKey ? saved.deferredTasks : [];
   return generateDailyPlan({
     subjectDataMap,

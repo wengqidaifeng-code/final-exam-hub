@@ -463,20 +463,96 @@ const PROB_VARIANTS = {
   }
 };
 
+/* ==================== STATISTICS (48H PROBABILITY & STATISTICS VARIANTS) ==================== */
+
+const STAT_VARIANTS = {
+  'mle-param': () => {
+    const k = pick([1, 2, 3]); // Gamma(k, lambda) -> E(X) = k / lambda, MLE = k / xbar
+    const xbar = pick([0.5, 1, 2, 4, 5]);
+    const est = Number((k / xbar).toFixed(4));
+    const density =
+      k === 1
+        ? '\\lambda e^{-\\lambda x}'
+        : k === 2
+        ? '\\lambda^2 x e^{-\\lambda x}'
+        : '\\frac{\\lambda^3}{2} x^2 e^{-\\lambda x}';
+    return {
+      title: '统计母题 1 · 矩估计与最大似然估计（换数训练）',
+      prompt: `设总体 $X$ 的概率密度为 $f(x)=\\begin{cases}${density}, & x>0\\\\ 0, & x\\le 0\\end{cases}\\;(\\lambda>0)$，测得样本均值 $\\bar{x}=${xbar}$。\n求：（1）总体期望 $E(X)$ 中 $\\frac{c}{\\lambda}$ 的分子常数 $c$；（2）未知参数 $\\lambda$ 的最大似然估计值 $\\hat{\\lambda}$。`,
+      blanks: [
+        { label: '分子常数 $c$（满足 $E(X)=c/\\lambda$）', answer: String(k), aliases: [String(k)] },
+        { label: '$\\hat{\\lambda}$', answer: String(est), aliases: makeNumericAliases(est, '', 3) }
+      ],
+      solution: `由 Gamma 分布积分得 $E(X)=\\frac{${k}}{\\lambda}$；对数似然 $\\ln L(\\lambda)=${k}n\\ln\\lambda-\\lambda\\sum x_i+C$，求导令 $0$ 得 $\\hat{\\lambda}=\\frac{${k}}{\\bar{x}}=\\frac{${k}}{${xbar}}=${est}$。`
+    };
+  },
+
+  'ci-mean-t': () => {
+    const cases = [
+      { n: 9, df: 8, tcrit: 2.306, xbar: pick([100, 120, 150]), s: pick([3, 6, 9]) },
+      { n: 16, df: 15, tcrit: 2.131, xbar: pick([80, 200, 500]), s: pick([4, 8, 12]) },
+      { n: 25, df: 24, tcrit: 2.064, xbar: pick([50, 100, 300]), s: pick([5, 10, 15]) }
+    ];
+    const c = pick(cases);
+    const half = Number(((c.tcrit * c.s) / Math.sqrt(c.n)).toFixed(3));
+    const low = Number((c.xbar - half).toFixed(3));
+    const high = Number((c.xbar + half).toFixed(3));
+    return {
+      title: '统计母题 2 · 方差未知均值 $t$ 置信区间（换数训练）',
+      prompt: `从正态总体 $N(\\mu,\\sigma^2)$（$\\sigma^2$ 未知）随机抽取 $n=${c.n}$ 个样本，测得 $\\bar{x}=${c.xbar},\\;s=${c.s}$。\n求 $\\mu$ 的 $95\\%$ 置信区间（参考：$t_{0.025}(${c.df})=${c.tcrit}$）。`,
+      blanks: [
+        { label: '自由度 $\\mathrm{df}$', answer: String(c.df), aliases: [String(c.df)] },
+        { label: '区间下限', answer: String(low), aliases: makeNumericAliases(low, '', 2) },
+        { label: '区间上限', answer: String(high), aliases: makeNumericAliases(high, '', 2) }
+      ],
+      solution: `方差未知采用 $T$ 枢轴量，自由度 $n-1=${c.df}$。半宽 $=t_{0.025}(${c.df})\\frac{s}{\\sqrt{n}}=${c.tcrit}\\times\\frac{${c.s}}{${Math.sqrt(c.n)}}=${half}$，置信区间为 $[${low},\\;${high}]$。`
+    };
+  },
+
+  'hyp-test-t': () => {
+    const cases = [
+      { n: 9, df: 8, tcrit: 2.306, mu0: 10, s: 1.2, diff: pick([0.6, 0.8, 1.2]) },
+      { n: 16, df: 15, tcrit: 2.131, mu0: 50, s: 4, diff: pick([1.5, 2.5, 3.0]) },
+      { n: 25, df: 24, tcrit: 2.064, mu0: 100, s: 5, diff: pick([1.5, 2.5]) }
+    ];
+    const c = pick(cases);
+    const xbar = Number((c.mu0 + c.diff).toFixed(2));
+    const tAbs = Number((c.diff / (c.s / Math.sqrt(c.n))).toFixed(3));
+    const reject = tAbs >= c.tcrit;
+    return {
+      title: '统计母题 3 · 单正态双侧 $T$ 假设检验（换数训练）',
+      prompt: `正态总体 $X\\sim N(\\mu,\\sigma^2)$ 方差未知，抽 $n=${c.n}$ 个样本测得 $\\bar{x}=${xbar},\\;s=${c.s}$。\n在 $\\alpha=0.05$ 下检验 $H_0:\\mu=${c.mu0}$ vs $H_1:\\mu\\ne ${c.mu0}$（参考：$t_{0.025}(${c.df})=${c.tcrit}$）。\n请算出 $|t|$ 观测值并作判断（填“拒绝”或“接受”）。`,
+      blanks: [
+        { label: '检验统计量 $|t|$', answer: String(tAbs), aliases: makeNumericAliases(tAbs, '', 2) },
+        { label: '检验结论（拒绝/接受）', answer: reject ? '拒绝' : '接受', aliases: reject ? ['拒绝', '拒绝H0', '拒绝 H0'] : ['接受', '接受H0', '接受 H0'] }
+      ],
+      solution: `$|t|=\\frac{|${xbar}-${c.mu0}|}{${c.s}/\\sqrt{${c.n}}}=${tAbs}$，与双侧临界值 $t_{0.025}(${c.df})=${c.tcrit}$ 比较：$|t|${reject ? '\\ge' : '<'}${c.tcrit}$，故**${reject ? '拒绝' : '接受'}** $H_0$。`
+    };
+  }
+};
+
 export function hasVariantGenerator(subjectId, key) {
   if (subjectId === 'analog-electronics') return Boolean(ANALOG_VARIANTS[key]);
   if (subjectId === 'probability') return Boolean(PROB_VARIANTS[key]);
+  if (subjectId === 'probability-statistics') return Boolean(STAT_VARIANTS[key] || (key !== 'clt' && PROB_VARIANTS[key]));
   return false;
 }
 
 export function listVariantKeys(subjectId) {
   if (subjectId === 'analog-electronics') return Object.keys(ANALOG_VARIANTS);
   if (subjectId === 'probability') return Object.keys(PROB_VARIANTS);
+  if (subjectId === 'probability-statistics') {
+    return [...Object.keys(STAT_VARIANTS), ...Object.keys(PROB_VARIANTS).filter((k) => k !== 'clt')];
+  }
   return [];
 }
 
 export function generateVariant(subjectId, key) {
   if (subjectId === 'analog-electronics' && ANALOG_VARIANTS[key]) return ANALOG_VARIANTS[key]();
   if (subjectId === 'probability' && PROB_VARIANTS[key]) return PROB_VARIANTS[key]();
+  if (subjectId === 'probability-statistics') {
+    if (STAT_VARIANTS[key]) return STAT_VARIANTS[key]();
+    if (key !== 'clt' && PROB_VARIANTS[key]) return PROB_VARIANTS[key]();
+  }
   return null;
 }
