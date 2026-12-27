@@ -67,6 +67,7 @@ async function fetchCloudComments(subjectId) {
       body: String(r.body || ''),
       createdAt: r.created_at || new Date().toISOString(),
       baseLikes: Number(r.likes || 0),
+      pinned: Boolean(r.pinned),
       source: 'cloud'
     }));
     return { items, status: 'cloud' };
@@ -111,8 +112,10 @@ async function createCloudComment(subjectId, post) {
         body: String(row.body || post.body),
         createdAt: row.created_at || post.createdAt,
         baseLikes: Number(row.likes || 0),
+        pinned: Boolean(row.pinned),
         source: 'cloud'
       },
+      pending: Boolean(row.pending || row.status === 'pending'),
       deleteToken: row.delete_token || ''
     };
   } catch {
@@ -221,6 +224,7 @@ export function mountCourseComments(container, { meta, onNotify }) {
 
     const filtered = activeTag === 'all' ? roots : roots.filter((r) => r.tag === activeTag);
     filtered.sort((a, b) => {
+      if (Boolean(b.pinned) !== Boolean(a.pinned)) return b.pinned ? 1 : -1;
       if (sortBy === 'hot') {
         const diff = likeCount(b) - likeCount(a);
         if (diff !== 0) return diff;
@@ -276,12 +280,13 @@ export function mountCourseComments(container, { meta, onNotify }) {
       const tagMeta = TAGS.find((t) => t.id === p.tag) || TAGS[0];
       const isReplying = replyingTarget?.rootId === p.id;
       return `
-        <article class="cmtCard">
+        <article class="cmtCard ${p.pinned ? 'isPinned' : ''}">
           <div class="cmtAvatar">${esc(initials(p.author))}</div>
           <div class="cmtMain">
             <div class="cmtCardHead between">
               <div class="cmtMetaRow">
                 <strong>${esc(p.author)}</strong>
+                ${p.pinned ? '<span class="pill gold" style="font-size:11px;padding:1px 7px">📌 置顶</span>' : ''}
                 <span class="cmtTag ${tagMeta.cls}">${esc(tagMeta.label)}</span>
                 <small>${esc(formatTime(p.createdAt))}</small>
               </div>
@@ -451,13 +456,18 @@ export function mountCourseComments(container, { meta, onNotify }) {
           return;
         }
         if (res?.item) {
+          backendStatus = 'cloud';
+          if (res.pending) {
+            onNotify?.('✓ 评论已提交，管理员审核通过后将公开展示！');
+            render();
+            return;
+          }
           cloudItems.unshift(res.item);
           if (res.deleteToken) {
             const store = loadLocalStore(subjectId);
             store.tokens[res.item.id] = res.deleteToken;
             saveLocalStore(subjectId, store);
           }
-          backendStatus = 'cloud';
           onNotify?.('评论已发布到全站！');
           render();
           return;
@@ -588,13 +598,18 @@ export function mountCourseComments(container, { meta, onNotify }) {
           return;
         }
         if (res?.item) {
+          replyingTarget = null;
+          if (res.pending) {
+            onNotify?.('✓ 回复已提交，管理员审核通过后将公开展示！');
+            render();
+            return;
+          }
           cloudItems.push(res.item);
           if (res.deleteToken) {
             const store = loadLocalStore(subjectId);
             store.tokens[res.item.id] = res.deleteToken;
             saveLocalStore(subjectId, store);
           }
-          replyingTarget = null;
           onNotify?.('回复已发布到全站！');
           render();
           return;

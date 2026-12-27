@@ -1,14 +1,25 @@
 /**
- * Cloudflare Worker + D1 Comments API for Final Exam Hub
- * Zero-login, zero-GitHub shared comments with likes, threaded replies,
- * per-author delete tokens, CORS allowlist, and per-IP rate limiting.
+ * Cloudflare Worker + D1 API for Final Exam Hub
+ *
+ * Features:
+ * - Course comments (likes, threaded replies, author delete tokens, moderation status & pinning)
+ * - Real-time online presence heartbeats & per-subject activity breakdown
+ * - No-login course wiki submissions & live approved wiki overrides
+ * - One-click practice question errata reports
+ * - Secret-protected Admin Review Console (/admin/*) with live site settings
  */
 
 const ALLOWED_TAGS = new Set(['经验分享', '老师评价', '复习答疑', '题库勘误', '回复']);
+const ALLOWED_REPORT_CATS = new Set(['答案有误', '解析笔误', '题干/图片有误', '公式渲染异常', '其他建议']);
+const ALLOWED_COMMENT_STATUS = new Set(['approved', 'pending', 'hidden']);
+const ALLOWED_REPORT_STATUS = new Set(['open', 'resolved', 'ignored']);
 const SUBJECT_ID_RE = /^[a-z0-9-]{1,48}$/;
-const MAX_BODY_BYTES = 16 * 1024;
+const CLIENT_ID_RE = /^[a-zA-Z0-9_-]{8,64}$/;
+const MAX_BODY_BYTES = 24 * 1024;
 const RATE_WINDOW_MS = 10 * 60 * 1000;
-const RATE_MAX_POSTS = 20;
+const RATE_MAX_POSTS = 25;
+const ONLINE_WINDOW_MS = 3 * 60 * 1000; // Active within last 3 minutes = online
+const PRESENCE_RETENTION_MS = 48 * 60 * 60 * 1000;
 
 function isAllowedOrigin(origin) {
   if (!origin) return false;
@@ -22,8 +33,8 @@ function corsHeaders(request) {
   const allowOrigin = isAllowedOrigin(origin) ? origin : 'https://wengqidaifeng-code.github.io';
   return {
     'Access-Control-Allow-Origin': allowOrigin,
-    'Access-Control-Allow-Methods': 'GET, POST, DELETE, OPTIONS',
-    'Access-Control-Allow-Headers': 'Content-Type, X-Delete-Token',
+    'Access-Control-Allow-Methods': 'GET, POST, PATCH, DELETE, OPTIONS',
+    'Access-Control-Allow-Headers': 'Content-Type, X-Delete-Token, Authorization',
     'Access-Control-Max-Age': '86400',
     Vary: 'Origin'
   };
@@ -69,9 +80,31 @@ function timingSafeEqual(a, b) {
   return diff === 0;
 }
 
-async function checkRateLimit(env, request) {
+function requireAdmin(request, env) {
+  const expected = String(env.ADMIN_TOKEN || '').trim();
+  if (!expected) {
+    return { ok: false, status: 503, error: '管理员密钥未配置（请在 Worker 设置 ADMIN_TOKEN）' };
+  }
+  const auth = request.headers.get('Authorization') || '';
+  const m = auth.match(/^Bearer\s+(.+)$/i);
+  const supplied = m ? m[1].trim() : '';
+  if (!timingSafeEqual(expected, supplied)) {
+    return { ok: false, status: 401, error: '管理员口令错误或未登录' };
+  }
+  return { ok: true };
+}
+
+function getChinaDayKey(ms = Date.now()) {
+  const d = new Date(ms + 8 * 3600 * 1000);
+  const y = d.getUTCFullYear();
+  const m = String(d.getUTCMonth() + 1).padStart(2, '0');
+  const day = String(d.getUTCDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+async function checkRateLimit(env, request, scope = 'post', maxCount = RATE_MAX_POSTS) {
   const ip = request.headers.get('CF-Connecting-IP') || 'unknown';
-  const ipHash = await sha256Hex(`feh-rl:${ip}`);
+  const ipHash = await sha256Hex(`feh-rl:${scope}:${ip}`);
   const now = Date.now();
   const row = await env.DB.prepare('SELECT window_start, count FROM rate_limits WHERE ip_hash = ?')
     .bind(ipHash)
@@ -86,7 +119,7 @@ async function checkRateLimit(env, request) {
     return true;
   }
 
-  if (Number(row.count) >= RATE_MAX_POSTS) {
+  if (Number(row.count) >= maxCount) {
     return false;
   }
 
@@ -94,6 +127,102 @@ async function checkRateLimit(env, request) {
     .bind(ipHash)
     .run();
   return true;
+}
+
+async function getSiteSettings(env) {
+  const defaults = {
+    comment_moderation_mode: 'post_review', // 'post_review' | 'pre_review'
+    show_public_online: true
+  };
+  try {
+    const { results } = await env.DB.prepare('SELECT key, value FROM site_settings').all();
+    for (const row of results || []) {
+      if (row.key === 'comment_moderation_mode' && ['post_review', 'pre_review'].includes(row.value)) {
+        defaults.comment_moderation_mode = row.value;
+      }
+      if (row.key === 'show_public_online') {
+        defaults.show_public_online = row.value === 'true';
+      }
+    }
+  } catch {
+    // Graceful fallback if table not yet migrated
+  }
+  return defaults;
+}
+
+async function setSiteSetting(env, key, value) {
+  const nowIso = new Date().toISOString();
+  await env.DB.prepare(
+    'INSERT INTO site_settings (key, value, updated_at) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at'
+  )
+    .bind(key, String(value), nowIso)
+    .run();
+}
+
+async function getOnlineSummary(env, now = Date.now()) {
+  const cutoff = now - ONLINE_WINDOW_MS;
+  const todayKey = getChinaDayKey(now);
+  const totalRow = await env.DB.prepare('SELECT COUNT(*) AS cnt FROM active_presence WHERE last_seen >= ?')
+    .bind(cutoff)
+    .first();
+  const dauRow = await env.DB.prepare('SELECT COUNT(*) AS cnt FROM active_presence WHERE day_key = ?')
+    .bind(todayKey)
+    .first();
+  const { results: bySub } = await env.DB.prepare(
+    `SELECT COALESCE(NULLIF(subject_id, ''), '_hub') AS subject_id, COUNT(*) AS cnt
+     FROM active_presence
+     WHERE last_seen >= ?
+     GROUP BY COALESCE(NULLIF(subject_id, ''), '_hub')
+     ORDER BY cnt DESC`
+  )
+    .bind(cutoff)
+    .all();
+
+  return {
+    onlineTotal: Number(totalRow?.cnt || 0),
+    dauToday: Number(dauRow?.cnt || 0),
+    onlineBySubject: (bySub || []).map((r) => ({ subject_id: r.subject_id, count: Number(r.cnt || 0) }))
+  };
+}
+
+function sanitizeWikiPatch(raw) {
+  const obj = raw && typeof raw === 'object' ? raw : {};
+  const cleanStr = (v, max = 1200) => String(v || '').trim().slice(0, max);
+  const out = {
+    teacher: cleanStr(obj.teacher, 120),
+    major: cleanStr(obj.major, 120),
+    studyDuration: cleanStr(obj.studyDuration, 120),
+    difficulty: cleanStr(obj.difficulty, 160),
+    examFormat: cleanStr(obj.examFormat, 600),
+    scopeSummary: cleanStr(obj.scopeSummary, 1200)
+  };
+  if (obj.newTip && typeof obj.newTip === 'object' && String(obj.newTip.content || '').trim()) {
+    out.newTip = {
+      title: cleanStr(obj.newTip.title, 80) || '复习经验分享',
+      tag: cleanStr(obj.newTip.tag, 24) || '学长学姐经验',
+      content: cleanStr(obj.newTip.content, 2000),
+      author: cleanStr(obj.newTip.author, 32) || '匿名同学',
+      date: cleanStr(obj.newTip.date, 16) || getChinaDayKey()
+    };
+  }
+  return out;
+}
+
+function mergeWikiOverride(existing, patch, author) {
+  const base = existing && typeof existing === 'object' ? { ...existing } : {};
+  for (const field of ['teacher', 'major', 'studyDuration', 'difficulty', 'examFormat', 'scopeSummary']) {
+    if (patch[field]) base[field] = patch[field];
+  }
+  const tips = Array.isArray(base.tips) ? [...base.tips] : [];
+  if (patch.newTip && patch.newTip.content) {
+    tips.unshift(patch.newTip);
+  }
+  base.tips = tips.slice(0, 50);
+  const contributors = new Set(Array.isArray(base.contributors) ? base.contributors : []);
+  if (author && author !== '匿名同学') contributors.add(author);
+  base.contributors = [...contributors].slice(0, 50);
+  base.updatedAt = getChinaDayKey();
+  return base;
 }
 
 export default {
@@ -107,20 +236,83 @@ export default {
 
     try {
       if (request.method === 'GET' && path === '/health') {
-        return jsonResponse(request, { ok: true, service: 'final-exam-hub-comments' });
+        return jsonResponse(request, { ok: true, service: 'final-exam-hub-comments', version: 2 });
       }
 
-      // GET /comments?subject_id=xxx
+      // ==================== Presence (Online Heartbeat) ====================
+      if (request.method === 'POST' && path === '/presence/ping') {
+        const parsed = await readJsonLimited(request);
+        if (parsed.error) return jsonResponse(request, { error: parsed.error }, parsed.status);
+        const payload = parsed.data || {};
+        const clientId = String(payload.client_id || '').trim();
+        if (!CLIENT_ID_RE.test(clientId)) {
+          return jsonResponse(request, { error: 'Invalid client_id' }, 400);
+        }
+        const rawSub = String(payload.subject_id || '').trim();
+        const subjectId = rawSub && SUBJECT_ID_RE.test(rawSub) ? rawSub : '';
+        const page = String(payload.page || '').trim().slice(0, 64);
+        const now = Date.now();
+        const dayKey = getChinaDayKey(now);
+
+        await env.DB.prepare(
+          `INSERT INTO active_presence (client_id, subject_id, page, first_seen, last_seen, day_key)
+           VALUES (?, ?, ?, ?, ?, ?)
+           ON CONFLICT(client_id) DO UPDATE SET
+             subject_id = excluded.subject_id,
+             page = excluded.page,
+             last_seen = excluded.last_seen,
+             day_key = excluded.day_key`
+        )
+          .bind(clientId, subjectId, page, now, now, dayKey)
+          .run();
+
+        // Opportunistic cleanup of stale presence rows (>48h old)
+        if (Math.random() < 0.05) {
+          await env.DB.prepare('DELETE FROM active_presence WHERE last_seen < ?')
+            .bind(now - PRESENCE_RETENTION_MS)
+            .run();
+        }
+
+        const settings = await getSiteSettings(env);
+        let onlineCount = null;
+        if (settings.show_public_online) {
+          const row = await env.DB.prepare('SELECT COUNT(*) AS cnt FROM active_presence WHERE last_seen >= ?')
+            .bind(now - ONLINE_WINDOW_MS)
+            .first();
+          onlineCount = Number(row?.cnt || 0);
+        }
+        return jsonResponse(request, {
+          ok: true,
+          showPublicOnline: settings.show_public_online,
+          onlineCount
+        });
+      }
+
+      if (request.method === 'GET' && path === '/presence/public') {
+        const settings = await getSiteSettings(env);
+        if (!settings.show_public_online) {
+          return jsonResponse(request, { showPublicOnline: false, onlineCount: null });
+        }
+        const row = await env.DB.prepare('SELECT COUNT(*) AS cnt FROM active_presence WHERE last_seen >= ?')
+          .bind(Date.now() - ONLINE_WINDOW_MS)
+          .first();
+        return jsonResponse(request, {
+          showPublicOnline: true,
+          onlineCount: Number(row?.cnt || 0)
+        });
+      }
+
+      // ==================== Public Comments ====================
       if (request.method === 'GET' && path === '/comments') {
         const subjectId = (url.searchParams.get('subject_id') || '').trim();
         if (!SUBJECT_ID_RE.test(subjectId)) {
           return jsonResponse(request, { error: 'Invalid subject_id' }, 400);
         }
         const { results } = await env.DB.prepare(
-          `SELECT id, subject_id, parent_id, reply_to, author, tag, body, likes, created_at
+          `SELECT id, subject_id, parent_id, reply_to, author, tag, body, likes, pinned, created_at
            FROM course_comments
-           WHERE subject_id = ?
-           ORDER BY created_at DESC
+           WHERE subject_id = ? AND status = 'approved'
+           ORDER BY pinned DESC, created_at DESC
            LIMIT 200`
         )
           .bind(subjectId)
@@ -128,7 +320,6 @@ export default {
         return jsonResponse(request, results || []);
       }
 
-      // POST /comments
       if (request.method === 'POST' && path === '/comments') {
         const parsed = await readJsonLimited(request);
         if (parsed.error) return jsonResponse(request, { error: parsed.error }, parsed.status);
@@ -150,14 +341,14 @@ export default {
         const parentId = payload.parent_id ? String(payload.parent_id).trim().slice(0, 64) : null;
         const replyTo = String(payload.reply_to || '').trim().slice(0, 24);
 
-        const allowed = await checkRateLimit(env, request);
+        const allowed = await checkRateLimit(env, request, 'comment', 20);
         if (!allowed) {
           return jsonResponse(request, { error: '发言过于频繁，请稍后再试' }, 429);
         }
 
         if (parentId) {
           const parentRow = await env.DB.prepare(
-            'SELECT id FROM course_comments WHERE id = ? AND subject_id = ?'
+            "SELECT id FROM course_comments WHERE id = ? AND subject_id = ? AND status = 'approved'"
           )
             .bind(parentId, subjectId)
             .first();
@@ -166,19 +357,21 @@ export default {
           }
         }
 
+        const settings = await getSiteSettings(env);
+        const status = settings.comment_moderation_mode === 'pre_review' ? 'pending' : 'approved';
         const id = crypto.randomUUID();
         const deleteToken = crypto.randomUUID();
         const createdAt = new Date().toISOString();
 
         await env.DB.prepare(
           `INSERT INTO course_comments
-            (id, subject_id, parent_id, reply_to, author, tag, body, likes, delete_token, created_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?, ?)`
+            (id, subject_id, parent_id, reply_to, author, tag, body, likes, delete_token, status, pinned, created_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?, ?, 0, ?)`
         )
-          .bind(id, subjectId, parentId, replyTo, author, tag, body, deleteToken, createdAt)
+          .bind(id, subjectId, parentId, replyTo, author, tag, body, deleteToken, status, createdAt)
           .run();
 
-        console.log(JSON.stringify({ event: 'comment_created', subjectId, hasParent: Boolean(parentId) }));
+        console.log(JSON.stringify({ event: 'comment_created', subjectId, status, hasParent: Boolean(parentId) }));
 
         return jsonResponse(
           request,
@@ -191,6 +384,9 @@ export default {
             tag,
             body,
             likes: 0,
+            pinned: 0,
+            status,
+            pending: status === 'pending',
             created_at: createdAt,
             delete_token: deleteToken
           },
@@ -198,7 +394,6 @@ export default {
         );
       }
 
-      // POST /comments/:id/like
       const likeMatch = path.match(/^\/comments\/([a-zA-Z0-9-]+)\/like$/);
       if (request.method === 'POST' && likeMatch) {
         const id = likeMatch[1];
@@ -209,7 +404,7 @@ export default {
         const updated = await env.DB.prepare(
           `UPDATE course_comments
            SET likes = MAX(0, likes + ?)
-           WHERE id = ?
+           WHERE id = ? AND status = 'approved'
            RETURNING id, likes`
         )
           .bind(step, id)
@@ -221,7 +416,6 @@ export default {
         return jsonResponse(request, updated);
       }
 
-      // DELETE /comments/:id
       const delMatch = path.match(/^\/comments\/([a-zA-Z0-9-]+)$/);
       if (request.method === 'DELETE' && delMatch) {
         const id = delMatch[1];
@@ -240,6 +434,398 @@ export default {
           .run();
         console.log(JSON.stringify({ event: 'comment_deleted', id }));
         return jsonResponse(request, { ok: true, id });
+      }
+
+      // ==================== Public Wiki Overrides & Submissions ====================
+      if (request.method === 'GET' && path === '/wiki') {
+        const subjectId = (url.searchParams.get('subject_id') || '').trim();
+        if (!SUBJECT_ID_RE.test(subjectId)) {
+          return jsonResponse(request, { error: 'Invalid subject_id' }, 400);
+        }
+        const row = await env.DB.prepare('SELECT subject_id, wiki_json, updated_at FROM wiki_overrides WHERE subject_id = ?')
+          .bind(subjectId)
+          .first();
+        if (!row) {
+          return jsonResponse(request, { subject_id: subjectId, wiki: null, updated_at: null });
+        }
+        let wiki = null;
+        try {
+          wiki = JSON.parse(row.wiki_json);
+        } catch {
+          wiki = null;
+        }
+        return jsonResponse(request, { subject_id: subjectId, wiki, updated_at: row.updated_at });
+      }
+
+      if (request.method === 'POST' && path === '/wiki/submissions') {
+        const parsed = await readJsonLimited(request);
+        if (parsed.error) return jsonResponse(request, { error: parsed.error }, parsed.status);
+        const payload = parsed.data || {};
+        const subjectId = String(payload.subject_id || '').trim();
+        if (!SUBJECT_ID_RE.test(subjectId)) {
+          return jsonResponse(request, { error: 'Invalid subject_id' }, 400);
+        }
+
+        const patch = sanitizeWikiPatch(payload.patch);
+        const hasAnyContent =
+          patch.teacher ||
+          patch.major ||
+          patch.studyDuration ||
+          patch.difficulty ||
+          patch.examFormat ||
+          patch.scopeSummary ||
+          patch.newTip?.content;
+        if (!hasAnyContent) {
+          return jsonResponse(request, { error: '请至少填写一项课程百科信息或经验内容' }, 400);
+        }
+
+        const allowed = await checkRateLimit(env, request, 'wiki', 15);
+        if (!allowed) {
+          return jsonResponse(request, { error: '提交过于频繁，请稍后再试' }, 429);
+        }
+
+        const id = crypto.randomUUID();
+        const author = String(payload.author || '').trim().slice(0, 32) || '匿名同学';
+        const createdAt = new Date().toISOString();
+
+        await env.DB.prepare(
+          `INSERT INTO wiki_submissions (id, subject_id, author, payload_json, status, review_note, created_at, reviewed_at)
+           VALUES (?, ?, ?, ?, 'pending', '', ?, '')`
+        )
+          .bind(id, subjectId, author, JSON.stringify(patch), createdAt)
+          .run();
+
+        console.log(JSON.stringify({ event: 'wiki_submitted', subjectId, id }));
+        return jsonResponse(request, { ok: true, id, status: 'pending', created_at: createdAt }, 201);
+      }
+
+      // ==================== Public Question Errata Reports ====================
+      if (request.method === 'POST' && path === '/reports') {
+        const parsed = await readJsonLimited(request);
+        if (parsed.error) return jsonResponse(request, { error: parsed.error }, parsed.status);
+        const payload = parsed.data || {};
+        const subjectId = String(payload.subject_id || '').trim();
+        const questionId = String(payload.question_id || '').trim().slice(0, 64);
+        const detail = String(payload.detail || '').trim().slice(0, 1200);
+        if (!SUBJECT_ID_RE.test(subjectId) || !questionId) {
+          return jsonResponse(request, { error: '缺少有效的科目或题目编号' }, 400);
+        }
+        if (detail.length < 2) {
+          return jsonResponse(request, { error: '请简要描述发现的问题（至少 2 个字）' }, 400);
+        }
+
+        const allowed = await checkRateLimit(env, request, 'report', 20);
+        if (!allowed) {
+          return jsonResponse(request, { error: '提交过于频繁，请稍后再试' }, 429);
+        }
+
+        const rawCat = String(payload.category || '答案有误').trim();
+        const category = ALLOWED_REPORT_CATS.has(rawCat) ? rawCat : '其他建议';
+        const questionLabel = String(payload.question_label || '').trim().slice(0, 80);
+        const questionSnippet = String(payload.question_snippet || '').trim().slice(0, 180);
+        const reporter = String(payload.reporter || '').trim().slice(0, 24) || '匿名同学';
+        const id = crypto.randomUUID();
+        const createdAt = new Date().toISOString();
+
+        await env.DB.prepare(
+          `INSERT INTO question_reports
+            (id, subject_id, question_id, question_label, question_snippet, category, detail, reporter, status, review_note, created_at, reviewed_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'open', '', ?, '')`
+        )
+          .bind(id, subjectId, questionId, questionLabel, questionSnippet, category, detail, reporter, createdAt)
+          .run();
+
+        console.log(JSON.stringify({ event: 'report_created', subjectId, questionId, category }));
+        return jsonResponse(request, { ok: true, id, status: 'open', created_at: createdAt }, 201);
+      }
+
+      // ==================== Admin Console Routes (/admin/*) ====================
+      if (path.startsWith('/admin')) {
+        const auth = requireAdmin(request, env);
+        if (!auth.ok) return jsonResponse(request, { error: auth.error }, auth.status);
+
+        // GET /admin/overview
+        if (request.method === 'GET' && path === '/admin/overview') {
+          const [presence, settings, cStat, wStat, rStat] = await Promise.all([
+            getOnlineSummary(env),
+            getSiteSettings(env),
+            env.DB.prepare(
+              `SELECT
+                 COUNT(*) AS total,
+                 SUM(CASE WHEN status = 'pending' THEN 1 ELSE 0 END) AS pending,
+                 SUM(CASE WHEN status = 'hidden' THEN 1 ELSE 0 END) AS hidden
+               FROM course_comments`
+            ).first(),
+            env.DB.prepare(
+              `SELECT
+                 COUNT(*) AS total,
+                 SUM(CASE WHEN status = 'pending' THEN 1 ELSE 0 END) AS pending
+               FROM wiki_submissions`
+            ).first(),
+            env.DB.prepare(
+              `SELECT
+                 COUNT(*) AS total,
+                 SUM(CASE WHEN status = 'open' THEN 1 ELSE 0 END) AS open_cnt
+               FROM question_reports`
+            ).first()
+          ]);
+
+          return jsonResponse(request, {
+            ok: true,
+            serverTime: new Date().toISOString(),
+            ...presence,
+            settings,
+            counts: {
+              commentsTotal: Number(cStat?.total || 0),
+              commentsPending: Number(cStat?.pending || 0),
+              commentsHidden: Number(cStat?.hidden || 0),
+              wikiTotal: Number(wStat?.total || 0),
+              wikiPending: Number(wStat?.pending || 0),
+              reportsTotal: Number(rStat?.total || 0),
+              reportsOpen: Number(rStat?.open_cnt || 0)
+            }
+          });
+        }
+
+        // PATCH /admin/settings
+        if (request.method === 'PATCH' && path === '/admin/settings') {
+          const parsed = await readJsonLimited(request);
+          if (parsed.error) return jsonResponse(request, { error: parsed.error }, parsed.status);
+          const payload = parsed.data || {};
+          if (payload.comment_moderation_mode != null) {
+            const mode = String(payload.comment_moderation_mode);
+            if (!['post_review', 'pre_review'].includes(mode)) {
+              return jsonResponse(request, { error: '无效的评论审核模式' }, 400);
+            }
+            await setSiteSetting(env, 'comment_moderation_mode', mode);
+          }
+          if (payload.show_public_online != null) {
+            await setSiteSetting(env, 'show_public_online', Boolean(payload.show_public_online) ? 'true' : 'false');
+          }
+          const settings = await getSiteSettings(env);
+          console.log(JSON.stringify({ event: 'admin_settings_updated', settings }));
+          return jsonResponse(request, { ok: true, settings });
+        }
+
+        // GET /admin/comments
+        if (request.method === 'GET' && path === '/admin/comments') {
+          const status = (url.searchParams.get('status') || 'all').trim();
+          const subjectId = (url.searchParams.get('subject_id') || '').trim();
+          const q = (url.searchParams.get('q') || '').trim();
+
+          const wheres = [];
+          const binds = [];
+          if (status !== 'all' && ALLOWED_COMMENT_STATUS.has(status)) {
+            wheres.push('status = ?');
+            binds.push(status);
+          }
+          if (subjectId && SUBJECT_ID_RE.test(subjectId)) {
+            wheres.push('subject_id = ?');
+            binds.push(subjectId);
+          }
+          if (q) {
+            wheres.push('(body LIKE ? OR author LIKE ?)');
+            binds.push(`%${q}%`, `%${q}%`);
+          }
+          const whereSql = wheres.length ? `WHERE ${wheres.join(' AND ')}` : '';
+          const { results } = await env.DB.prepare(
+            `SELECT id, subject_id, parent_id, reply_to, author, tag, body, likes, status, pinned, created_at
+             FROM course_comments
+             ${whereSql}
+             ORDER BY CASE WHEN status = 'pending' THEN 0 ELSE 1 END, pinned DESC, created_at DESC
+             LIMIT 200`
+          )
+            .bind(...binds)
+            .all();
+          return jsonResponse(request, results || []);
+        }
+
+        // PATCH /admin/comments/:id
+        const adminCommentMatch = path.match(/^\/admin\/comments\/([a-zA-Z0-9-]+)$/);
+        if (request.method === 'PATCH' && adminCommentMatch) {
+          const id = adminCommentMatch[1];
+          const parsed = await readJsonLimited(request);
+          if (parsed.error) return jsonResponse(request, { error: parsed.error }, parsed.status);
+          const payload = parsed.data || {};
+          const existing = await env.DB.prepare('SELECT id, status, pinned FROM course_comments WHERE id = ?')
+            .bind(id)
+            .first();
+          if (!existing) return jsonResponse(request, { error: '评论不存在' }, 404);
+
+          const nextStatus =
+            payload.status != null && ALLOWED_COMMENT_STATUS.has(String(payload.status))
+              ? String(payload.status)
+              : existing.status;
+          const nextPinned = payload.pinned != null ? (payload.pinned ? 1 : 0) : Number(existing.pinned || 0);
+
+          await env.DB.prepare('UPDATE course_comments SET status = ?, pinned = ? WHERE id = ?')
+            .bind(nextStatus, nextPinned, id)
+            .run();
+          console.log(JSON.stringify({ event: 'admin_comment_updated', id, nextStatus, nextPinned }));
+          return jsonResponse(request, { ok: true, id, status: nextStatus, pinned: nextPinned });
+        }
+
+        // DELETE /admin/comments/:id
+        if (request.method === 'DELETE' && adminCommentMatch) {
+          const id = adminCommentMatch[1];
+          await env.DB.prepare('DELETE FROM course_comments WHERE id = ? OR parent_id = ?')
+            .bind(id, id)
+            .run();
+          console.log(JSON.stringify({ event: 'admin_comment_deleted', id }));
+          return jsonResponse(request, { ok: true, id });
+        }
+
+        // GET /admin/wiki-submissions
+        if (request.method === 'GET' && path === '/admin/wiki-submissions') {
+          const status = (url.searchParams.get('status') || 'pending').trim();
+          const whereSql =
+            status !== 'all' && ['pending', 'approved', 'rejected'].includes(status) ? 'WHERE status = ?' : '';
+          const stmt = env.DB.prepare(
+            `SELECT id, subject_id, author, payload_json, status, review_note, created_at, reviewed_at
+             FROM wiki_submissions
+             ${whereSql}
+             ORDER BY created_at DESC
+             LIMIT 100`
+          );
+          const { results } = whereSql ? await stmt.bind(status).all() : await stmt.all();
+          const items = (results || []).map((r) => {
+            let patch = {};
+            try {
+              patch = JSON.parse(r.payload_json || '{}');
+            } catch {
+              patch = {};
+            }
+            return { ...r, patch };
+          });
+          return jsonResponse(request, items);
+        }
+
+        // POST /admin/wiki-submissions/:id/review
+        const adminWikiMatch = path.match(/^\/admin\/wiki-submissions\/([a-zA-Z0-9-]+)\/review$/);
+        if (request.method === 'POST' && adminWikiMatch) {
+          const id = adminWikiMatch[1];
+          const parsed = await readJsonLimited(request);
+          if (parsed.error) return jsonResponse(request, { error: parsed.error }, parsed.status);
+          const payload = parsed.data || {};
+          const action = String(payload.action || '').trim();
+          if (!['approve', 'reject'].includes(action)) {
+            return jsonResponse(request, { error: 'action 必须为 approve 或 reject' }, 400);
+          }
+
+          const sub = await env.DB.prepare(
+            'SELECT id, subject_id, author, payload_json, status FROM wiki_submissions WHERE id = ?'
+          )
+            .bind(id)
+            .first();
+          if (!sub) return jsonResponse(request, { error: '投稿不存在' }, 404);
+
+          const nowIso = new Date().toISOString();
+          const reviewNote = String(payload.review_note || '').trim().slice(0, 300);
+
+          if (action === 'approve') {
+            let patch = {};
+            try {
+              patch = JSON.parse(sub.payload_json || '{}');
+            } catch {
+              patch = {};
+            }
+            const existingRow = await env.DB.prepare('SELECT wiki_json FROM wiki_overrides WHERE subject_id = ?')
+              .bind(sub.subject_id)
+              .first();
+            let existingWiki = null;
+            if (existingRow?.wiki_json) {
+              try {
+                existingWiki = JSON.parse(existingRow.wiki_json);
+              } catch {
+                existingWiki = null;
+              }
+            }
+            const nextWiki = mergeWikiOverride(existingWiki, patch, sub.author);
+            await env.DB.prepare(
+              `INSERT INTO wiki_overrides (subject_id, wiki_json, updated_at)
+               VALUES (?, ?, ?)
+               ON CONFLICT(subject_id) DO UPDATE SET wiki_json = excluded.wiki_json, updated_at = excluded.updated_at`
+            )
+              .bind(sub.subject_id, JSON.stringify(nextWiki), nowIso)
+              .run();
+          }
+
+          const nextStatus = action === 'approve' ? 'approved' : 'rejected';
+          await env.DB.prepare(
+            'UPDATE wiki_submissions SET status = ?, review_note = ?, reviewed_at = ? WHERE id = ?'
+          )
+            .bind(nextStatus, reviewNote, nowIso, id)
+            .run();
+
+          console.log(JSON.stringify({ event: 'admin_wiki_reviewed', id, subjectId: sub.subject_id, nextStatus }));
+          return jsonResponse(request, { ok: true, id, status: nextStatus });
+        }
+
+        // GET /admin/reports
+        if (request.method === 'GET' && path === '/admin/reports') {
+          const status = (url.searchParams.get('status') || 'open').trim();
+          const subjectId = (url.searchParams.get('subject_id') || '').trim();
+          const wheres = [];
+          const binds = [];
+          if (status !== 'all' && ALLOWED_REPORT_STATUS.has(status)) {
+            wheres.push('status = ?');
+            binds.push(status);
+          }
+          if (subjectId && SUBJECT_ID_RE.test(subjectId)) {
+            wheres.push('subject_id = ?');
+            binds.push(subjectId);
+          }
+          const whereSql = wheres.length ? `WHERE ${wheres.join(' AND ')}` : '';
+          const { results } = await env.DB.prepare(
+            `SELECT id, subject_id, question_id, question_label, question_snippet, category, detail, reporter, status, review_note, created_at, reviewed_at
+             FROM question_reports
+             ${whereSql}
+             ORDER BY CASE WHEN status = 'open' THEN 0 ELSE 1 END, created_at DESC
+             LIMIT 200`
+          )
+            .bind(...binds)
+            .all();
+          return jsonResponse(request, results || []);
+        }
+
+        // PATCH /admin/reports/:id
+        const adminReportMatch = path.match(/^\/admin\/reports\/([a-zA-Z0-9-]+)$/);
+        if (request.method === 'PATCH' && adminReportMatch) {
+          const id = adminReportMatch[1];
+          const parsed = await readJsonLimited(request);
+          if (parsed.error) return jsonResponse(request, { error: parsed.error }, parsed.status);
+          const payload = parsed.data || {};
+          const existing = await env.DB.prepare('SELECT id, status, review_note FROM question_reports WHERE id = ?')
+            .bind(id)
+            .first();
+          if (!existing) return jsonResponse(request, { error: '勘误记录不存在' }, 404);
+
+          const nextStatus =
+            payload.status != null && ALLOWED_REPORT_STATUS.has(String(payload.status))
+              ? String(payload.status)
+              : existing.status;
+          const nextNote =
+            payload.review_note != null ? String(payload.review_note).trim().slice(0, 300) : existing.review_note;
+          const nowIso = new Date().toISOString();
+
+          await env.DB.prepare(
+            'UPDATE question_reports SET status = ?, review_note = ?, reviewed_at = ? WHERE id = ?'
+          )
+            .bind(nextStatus, nextNote, nowIso, id)
+            .run();
+          console.log(JSON.stringify({ event: 'admin_report_updated', id, nextStatus }));
+          return jsonResponse(request, { ok: true, id, status: nextStatus, review_note: nextNote });
+        }
+
+        // DELETE /admin/reports/:id
+        if (request.method === 'DELETE' && adminReportMatch) {
+          const id = adminReportMatch[1];
+          await env.DB.prepare('DELETE FROM question_reports WHERE id = ?').bind(id).run();
+          console.log(JSON.stringify({ event: 'admin_report_deleted', id }));
+          return jsonResponse(request, { ok: true, id });
+        }
+
+        return jsonResponse(request, { error: 'Admin endpoint not found' }, 404);
       }
 
       return jsonResponse(request, { error: 'Not found' }, 404);

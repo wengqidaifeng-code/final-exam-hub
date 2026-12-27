@@ -298,7 +298,6 @@ export const SUBJECTS = [
     tagline: '第 1–8、11 章真题 + 课后习题全集 108 题 · SQL / E-R / 规范化 / 事务恢复 + 全书知识点手册',
     status: 'ready',
     statusLabel: '完整题库已上线',
-    handbookUrl: './handbooks/database-principles.html',
     dataUrl: './data/subjects/database-principles.json',
     storageKey: 'feh-subject-database-principles-v1',
     commentIssue: 9,
@@ -308,7 +307,7 @@ export const SUBJECTS = [
       teacher: '',
       major: '数学与信息学院 · 大二上',
       studyDuration: '',
-      examTag: '闭卷 · 第 1–8、11 章考点定制 + 原版手册'
+      examTag: '闭卷 · 第 1–8、11 章全考点精读 + 题库'
     },
     theme: {
       bg: '#f8f4f4',
@@ -339,7 +338,6 @@ export const SUBJECTS = [
     tagline: '华南农大三套完整期末真题 97 题 · 第 1–10 章核心命令、Shell、Makefile、crontab + 复习总手册',
     status: 'ready',
     statusLabel: '完整题库已上线',
-    handbookUrl: './handbooks/linux-os.html',
     dataUrl: './data/subjects/linux-os.json',
     storageKey: 'feh-subject-linux-os-v1',
     commentIssue: 10,
@@ -380,7 +378,6 @@ export const SUBJECTS = [
     tagline: '谢希仁第 8 版全 7 章考点 245 题（单选/判断/简答/计算）· 30 张协议卡 + SVG 交互式复习手册',
     status: 'ready',
     statusLabel: '完整题库已上线',
-    handbookUrl: './handbooks/computer-networks.html',
     dataUrl: './data/subjects/computer-networks.json',
     storageKey: 'feh-subject-computer-networks-v1',
     commentIssue: 11,
@@ -390,7 +387,7 @@ export const SUBJECTS = [
       teacher: '',
       major: '数学与信息学院 · 大二上',
       studyDuration: '',
-      examTag: '闭卷 · 全 7 章 245 题 + 交互式图解手册'
+      examTag: '闭卷 · 全 7 章考点精读 + 245 题'
     },
     theme: {
       bg: '#f2f7f7',

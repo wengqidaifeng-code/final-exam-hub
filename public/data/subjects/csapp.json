@@ -172,6 +172,20 @@
       "difficult": [
         "无符号减法与 `sizeof()` 返回 `size_t`（无符号）导致的死循环陷阱：`i - sizeof(int) >= 0` 恒成立！",
         "`int` 转 `float` 不溢出但可能舍入（尾数仅 23+1 位）；`int` 转 `double` 精确无损失"
+      ],
+      "studySections": [
+        {
+          "id": "csapp-ch0-s1",
+          "title": "2.1 字节序（大小端）与补码表示、位运算",
+          "badge": "必考计算",
+          "html": "\n<ul>\n<li><strong>大端法（Big Endian）</strong>：最高有效字节（MSB）存在<strong>低地址</strong>（符合人类阅读顺序，网络字节序采用大端）。</li>\n<li><strong>小端法（Little Endian）</strong>：最低有效字节（LSB）存在<strong>低地址</strong>（x86-64 采用小端，如 <code>0x12345678</code> 从低地址到高地址依次存放 <code>78 56 34 12</code>）。</li>\n<li><strong>$w$ 位补码核心公式</strong>：范围 $[-2^{w-1},\\;2^{w-1}-1]$（不对称！$|T_{\\min}| = T_{\\max} + 1$，因此 <code>-TMin == TMin</code>！）。</li>\n<li><strong>补码转无符号（T2U）与逆转换</strong>：当 $x < 0$ 时，$T2U_w(x) = x + 2^w$（位模式不变，只是重新解释最高位权重从 $-2^{w-1}$ 变为 $+2^{w-1}$）。</li>\n<li><strong>C 语言混合运算陷阱</strong>：当有符号数与无符号数一起比较或运算时（如 <code>-1 &lt; 0U</code>），C 语言<strong>隐式将有符号数转换为无符号数</strong>（<code>-1</code> 变为 $2^{32}-1$），结果竟为 <strong>false</strong>！</li>\n</ul>"
+        },
+        {
+          "id": "csapp-ch0-s2",
+          "title": "2.2 IEEE 754 浮点数编码（单精度 32 位 / 双精度 64 位）",
+          "badge": "必考大题",
+          "html": "\n<div class=\"sgTableWrap\"><table>\n<thead><tr><th>类型</th><th>符号位 $s$</th><th>阶码 $exp$（$k$ 位）</th><th>尾数 $frac$（$n$ 位）</th><th>偏置值 $Bias=2^{k-1}-1$</th></tr></thead>\n<tbody>\n<tr><td>单精度 <code>float</code>（32 位）</td><td>1 位</td><td>8 位</td><td>23 位</td><td><strong>127</strong></td></tr>\n<tr><td>双精度 <code>double</code>（64 位）</td><td>1 位</td><td>11 位</td><td>52 位</td><td><strong>1023</strong></td></tr>\n</tbody></table></div>\n<div class=\"sgCallout\"><strong>三类编码值分类（必须背熟）：</strong><br>\n1. <strong>规格化数</strong>（$exp$ 非全 0 且非全 1）：$E = e - Bias$，$M = 1 + f$（隐含前导 1），值 $V = (-1)^s \\times M \\times 2^E$。<br>\n2. <strong>非规格化数</strong>（$exp$ 全 0）：$E = 1 - Bias$（注意是 $1-Bias$ 而非 $-Bias$，保证平滑过渡！），$M = f$（无前导 1），用于表示 $\\pm 0$ 和极小下溢数。<br>\n3. <strong>特殊值</strong>（$exp$ 全 1）：$frac$ 全 0 表示 $\\pm\\infty$；$frac$ 非 0 表示 <code>NaN</code>。</div>\n<p><strong>默认舍入规则</strong>：向偶数舍入（Round-to-Even）——恰好一半（<code>...1000...</code>）时向最低有效位为偶数（0）的方向舍入，消除统计偏差。</p>"
+        }
       ]
     },
     {
@@ -188,6 +202,20 @@
       "difficult": [
         "`cmpq S1, S2` 实际计算 `S2 - S1`！例如 `cmpq %rsi, %rdi; jle .L2` 表示若 `%rdi <= %rsi`（即 `x <= y`）则跳转",
         "循环翻译必掌握“跳到中间（jump to middle）”与 `guarded-do` 两种 GCC 模板"
+      ],
+      "studySections": [
+        {
+          "id": "csapp-ch1-s1",
+          "title": "3.1 x86-64 寄存器约定、寻址模式与 leaq 陷阱",
+          "badge": "必考汇编",
+          "html": "\n<div class=\"sgTableWrap\"><table>\n<thead><tr><th>寄存器</th><th>核心用途</th><th>保存者约定</th></tr></thead>\n<tbody>\n<tr><td><code>%rax</code></td><td><strong>函数返回值</strong></td><td>调用者保存</td></tr>\n<tr><td><code>%rdi, %rsi, %rdx, %rcx, %r8, %r9</code></td><td><strong>第 1 ~ 6 个整型/指针参数</strong>（口诀：Di Si D C 8 9）</td><td>调用者保存</td></tr>\n<tr><td><code>%rsp</code></td><td><strong>栈指针</strong>（始终指向栈顶，栈向低地址增长）</td><td>被调用者保存</td></tr>\n<tr><td><code>%rbx, %rbp, %r12–%r15</code></td><td>跨函数调用持久变量</td><td><strong>被调用者保存</strong></td></tr>\n</tbody></table></div>\n<div class=\"sgWarn\"><strong><code>leaq S, D</code> vs <code>movq S, D</code>（年年必考）：</strong><br>\n<code>movq (%rdi,%rsi,4), %rax</code> 会<strong>访问内存</strong>读取地址 <code>%rdi + 4*%rsi</code> 处的值；<br>\n<code>leaq (%rdi,%rsi,4), %rax</code> <strong>绝不访问内存</strong>，仅做有效地址计算 <code>%rax = %rdi + 4*%rsi</code>，编译器常拿它做快速乘法和加法（如 <code>leaq (%rdi,%rdi,2), %rax</code> 计算 <code>3*x</code>），且<strong>不改变任何条件码</strong>！</div>"
+        },
+        {
+          "id": "csapp-ch1-s2",
+          "title": "3.2 条件码、栈帧结构与结构体内存对齐",
+          "badge": "必考计算",
+          "html": "\n<ul>\n<li><strong>四大条件码</strong>：<code>CF</code>（无符号进/借位）、<code>ZF</code>（结果为零）、<code>SF</code>（结果为负）、<code>OF</code>（有符号补码溢出）。<code>cmpq S1, S2</code> 计算 <strong><code>S2 - S1</code></strong>（AT&amp;T 语法<strong>第二减第一</strong>！），<code>testq S1, S2</code> 计算 <code>S1 &amp; S2</code>。</li>\n<li><strong><code>call</code> 与 <code>ret</code></strong>：<code>call</code> 将下一条指令地址（返回地址）压栈（<code>%rsp -= 8</code>）并跳转；<code>ret</code> 从栈顶弹出返回地址写入 <code>%rip</code>（<code>%rsp += 8</code>）。</li>\n<li><strong>结构体对齐双原则（必考 sizeof）</strong>：\n  <ol>\n  <li>每个成员的起始偏移量必须是<strong>其自身大小（对齐要求）的整数倍</strong>；</li>\n  <li>结构体总大小必须是<strong>其内部最大成员对齐要求的整数倍</strong>（尾部补齐 padding）。</li>\n  </ol>\n</li>\n</ul>"
+        }
       ]
     },
     {
@@ -202,6 +230,14 @@
       ],
       "difficult": [
         "因内存别名使用（memory aliasing）与函数副作用，编译器无法自动消除 `*dest` 访存或含副作用的过程调用"
+      ],
+      "studySections": [
+        {
+          "id": "csapp-ch2-s1",
+          "title": "5.1 妨碍编译器优化的障碍与 CPE 性能指标",
+          "badge": "高频考点",
+          "html": "\n<ul>\n<li><strong>CPE（Cycles Per Element，每元素周期数）</strong>：衡量循环处理数组每个元素的平均时钟周期数，由数据依赖图的<strong>关键路径（Critical Path）</strong>下界和处理器功能单元<strong>吞吐量界限（Throughput Bound）</strong>共同决定。</li>\n<li><strong>两大优化妨碍因素</strong>：\n  <ol>\n  <li><strong>内存别名使用（Memory Aliasing）</strong>：编译器无法确定两个指针是否指向同一内存地址，因而不能随意消除重复内存读写（例：<code>twiddle1</code> 与 <code>twiddle2</code> 当 <code>xp == yp</code> 时结果不同！）；</li>\n  <li><strong>函数副作用（Side Effects）</strong>：循环条件反复调用 <code>strlen(s)</code>，编译器不敢外提，导致 $O(n)$ 退化为 $O(n^2)$！</li>\n  </ol>\n</li>\n<li><strong>五大经典优化手段</strong>：代码移动（外提循环不变量）、减少过程调用、消除不必要内存引用（引入临时局部变量累积）、<strong>循环展开（$k\\times 1$）与多路累积变量（$k\\times k$ 打破关键路径数据相关）</strong>、条件传送 <code>cmov</code> 消除分支预测惩罚。</li>\n</ul>"
+        }
       ]
     },
     {
@@ -217,6 +253,20 @@
       ],
       "difficult": [
         "连续读 $k$ 个扇区只需 1 次寻道 + 1 次旋转 + $k$ 倍单扇区传输时间；随机读 $k$ 个扇区则为单扇区总时间的 $k$ 倍！"
+      ],
+      "studySections": [
+        {
+          "id": "csapp-ch3-s1",
+          "title": "6.1 局部性原理与高速缓存地址划分（t + s + b）",
+          "badge": "必考大题",
+          "html": "\n<div class=\"sgCallout\"><strong>Cache 核心三元组 $(S, E, B)$ 与 $m$ 位物理地址拆分：</strong><br>\n- <strong>总容量</strong> $C = S \\times E \\times B$（不含标记位和有效位！）<br>\n- <strong>块偏移位数</strong> $b = \\log_2 B$（决定块内字节位置）<br>\n- <strong>组索引位数</strong> $s = \\log_2 S$（直接映射 $E=1$；$E$ 路组相联 $S = C/(E\\cdot B)$；全相联 $S=1, s=0$）<br>\n- <strong>标记位数</strong> $t = m - s - b$（位于地址最高位！绝不能把组索引放高位，否则相邻数据会全映射到同一组导致疯狂冲突不命中！）</div>\n<div class=\"sgTip\"><strong>考场四步查 Cache 法：</strong>① 写出二进制地址；② 从低位切出 $b$ 位块偏移、中间 $s$ 位组索引、高位 $t$ 位标记；③ 去第 $s$ 组找 <code>valid == 1</code> 且 <code>tag == t</code> 的行；④ 命中读第 $b$ 字节，不命中则按 LRU 替换。</div>"
+        },
+        {
+          "id": "csapp-ch3-s2",
+          "title": "6.2 写策略、三类不命中与矩阵遍历局部性",
+          "badge": "必考对比",
+          "html": "\n<ul>\n<li><strong>写命中策略</strong>：<strong>直写（Write-through）</strong>立即写回下层（总线流量大）；<strong>写回（Write-back）</strong>推迟到块被替换时才写回，需额外维护 1 位<strong>脏位（Dirty bit）</strong>。</li>\n<li><strong>写不命中策略</strong>：<strong>写分配（Write-allocate）</strong>加载块进 Cache 再写（常配写回）；<strong>非写分配（Not-write-allocate）</strong>直接写低层内存（常配直写）。</li>\n<li><strong>三类不命中（3C）</strong>：冷不命中（强制性，空 Cache 首次访问）、冲突不命中（多块映射到同一组，如数组步长为 2 的幂引发抖动）、容量不命中（工作集超过总容量 $C$）。</li>\n<li><strong>局部性判断</strong>：C 语言二维数组按<strong>行优先（Row-major）</strong>存储，内层循环沿行（步长 1）空间局部性最佳；分块矩阵乘法（Blocking）同时优化时间与空间局部性。</li>\n</ul>"
+        }
       ]
     },
     {
@@ -231,6 +281,14 @@
       ],
       "difficult": [
         "经典 `foo5.c`/`bar5.c` 漏洞：弱符号 `double x` 绑定到强符号 `int x`，写入 8 字节 `-0.0` 会覆盖相邻变量 `y` 的高 4 字节！"
+      ],
+      "studySections": [
+        {
+          "id": "csapp-ch4-s1",
+          "title": "7.1 强弱符号解析三大规则与 ELF 节区",
+          "badge": "必考简答",
+          "html": "\n<div class=\"sgCallout\"><strong>强符号 vs 弱符号：</strong><br>\n- <strong>强符号</strong>：函数、<strong>已初始化的全局变量</strong>（包括初始化为 0 的全局变量 <code>int x = 0;</code>！）。<br>\n- <strong>弱符号</strong>：<strong>未初始化的全局变量</strong>（如 <code>int x;</code>）。</div>\n<p><strong>链接器多重定义符号解析三大铁律（必背）：</strong></p>\n<ol>\n<li><strong>不允许有多个同名的强符号</strong>（直接链接报错 Multiple definition）；</li>\n<li>如果有一个强符号和多个弱符号同名，<strong>选择强符号</strong>；</li>\n<li>如果有多个弱符号同名，<strong>任意选择其中一个</strong>（极易引发跨文件类型不一致覆盖相邻变量的隐蔽 Bug！）。</li>\n</ol>\n<ul>\n<li><strong>ELF 关键节区</strong>：<code>.text</code>（机器代码）、<code>.rodata</code>（只读数据/跳转表）、<code>.data</code>（已初始化全局/静态变量）、<code>.bss</code>（未初始化或初值为 0 的全局/静态变量，<strong>目标文件中不占磁盘空间</strong>）。</li>\n<li><strong>静态库链接顺序坑</strong>：命令行中<strong>把库放在目标文件后面</strong>（<code>gcc main.o libfoo.a</code>），若 <code>liba.a</code> 依赖 <code>libb.a</code> 则 <code>liba.a</code> 放前面！</li>\n</ul>"
+        }
       ]
     },
     {
@@ -246,6 +304,20 @@
       ],
       "difficult": [
         "`n` 次连续无条件 `fork()` 产生 $2^n$ 个进程；注意 `printf` 缓冲或题干说明“立刻清空缓冲区”"
+      ],
+      "studySections": [
+        {
+          "id": "csapp-ch5-s1",
+          "title": "8.1 四类异常分类对比与进程状态",
+          "badge": "必考表格",
+          "html": "\n<div class=\"sgTableWrap\"><table>\n<thead><tr><th>类别</th><th>触发原因</th><th>同步/异步</th><th>返回行为</th></tr></thead>\n<tbody>\n<tr><td><strong>中断（Interrupt）</strong></td><td>来自外部 I/O 设备的硬件信号</td><td><strong>异步</strong></td><td>总是返回到<strong>下一条指令</strong></td></tr>\n<tr><td><strong>陷阱（Trap）</strong></td><td>有意的异常（系统调用 <code>syscall</code>、断点）</td><td>同步</td><td>总是返回到<strong>下一条指令</strong></td></tr>\n<tr><td><strong>故障（Fault）</strong></td><td>潜在可恢复的错误（<strong>缺页异常 Page Fault</strong>）</td><td>同步</td><td>修复后<strong>重新执行当前指令</strong>，否则终止</td></tr>\n<tr><td><strong>终止（Abort）</strong></td><td>不可恢复的致命硬件错误</td><td>同步</td><td>不会返回，直接终止程序</td></tr>\n</tbody></table></div>"
+        },
+        {
+          "id": "csapp-ch5-s2",
+          "title": "8.2 fork()、execve()、waitpid() 与信号处理",
+          "badge": "阅读程序必考",
+          "html": "\n<ul>\n<li><strong><code>fork()</code> 核心特征「调用一次，返回两次」</strong>：在父进程中返回<strong>子进程 PID（&gt;0）</strong>，在子进程中返回 <strong><code>0</code></strong>；父子进程拥有<strong>相同但独立的私有虚拟地址空间</strong>（写时拷贝 Copy-on-Write）并共享打开文件表。</li>\n<li><strong><code>execve()</code> 核心特征「调用一次，从不返回」</strong>（除非出错返回 -1）：在当前进程上下文中加载并运行新程序，覆盖代码/数据/栈，<strong>PID 保持不变</strong>。</li>\n<li><strong>僵尸进程（Zombie）与回收</strong>：子进程终止但父进程尚未调用 <code>wait/waitpid</code> 回收时成为僵尸进程；若父进程先终止，孤儿进程由 <code>init/systemd</code>（PID 1）领养回收。</li>\n<li><strong>待处理信号不排队！</strong>：同种类型的信号最多只记录 1 个 pending 位，因此信号处理程序中必须用 <strong><code>while ((pid = waitpid(-1, ...)) &gt; 0)</code> 循环回收</strong>所有已终止子进程，切忌只 <code>waitpid</code> 一次！</li>\n</ul>"
+        }
       ]
     },
     {
@@ -261,6 +333,20 @@
       ],
       "difficult": [
         "务必先用二进制展开虚拟地址，逐位按 $p$、$\\text{TLBI}$、$\\text{CO}$、$\\text{CI}$ 切分后再转回十六进制，切勿心算错位！"
+      ],
+      "studySections": [
+        {
+          "id": "csapp-ch6-s1",
+          "title": "9.1 虚拟内存地址翻译全流程（TLB + 页表 + Cache）",
+          "badge": "压轴必考",
+          "html": "\n<div class=\"sgCallout\"><strong>地址位拆分公式（考场第一步必写）：</strong><br>\n设页大小 $P = 2^p$，虚拟地址 $n$ 位，物理地址 $m$ 位：<br>\n- <strong>页偏移</strong> $VPO = PPO = p = \\log_2 P$（低 $p$ 位在翻译中<strong>原封不动照抄</strong>！）<br>\n- <strong>虚拟页号</strong> $VPN$ 占高 $n - p$ 位；再拆分为 <strong>TLB 标记（TLBT）</strong> + <strong>TLB 组索引（TLBI）</strong>（低 $\\log_2 S_{\\text{TLB}}$ 位）<br>\n- <strong>物理页号</strong> $PPN$ 占高 $m - p$ 位，查 TLB 或页表得 $PPN$ 后与 $PPO$ 拼接得物理地址 $PA$，再按 $(CT, CI, CO)$ 去查物理高速缓存！</div>\n<div class=\"sgTip\"><strong>翻译三问速检：</strong>① 查 TLB（用 TLBI 和 TLBT）→ 命中直接拿 PPN；② TLB 不命中则用 VPN 查页表（PTE 有效位=1 则拿 PPN，有效位=0 则触发<strong>缺页故障 Page Fault</strong>）；③ 拼出物理地址 $PA = PPN \\Vert PPO$，拆出 $(CT, CI, CO)$ 查 Cache 取字节！</div>"
+        },
+        {
+          "id": "csapp-ch6-s2",
+          "title": "9.2 多级页表、缺页处理与动态内存分配（malloc）",
+          "badge": "高频考点",
+          "html": "\n<ul>\n<li><strong>多级页表（如 x86-64 四级页表）的核心作用</strong>：<strong>压缩页表占用的主存空间</strong>——未分配的虚拟地址区域对应的一级页表项为空，根本不必为其创建二级/下级页表！</li>\n<li><strong>动态内存分配器碎片</strong>：<strong>内部碎片</strong>（已分配块大于有效载荷，由对齐与头部开销导致）；<strong>外部碎片</strong>（空闲内存总量够，但没有单个足够大的连续空闲块）。</li>\n<li><strong>空闲块合并与边界标记（Boundary Tag）</strong>：在每个块的尾部加上与头部相同的脚部（Footer），使 <code>free()</code> 能在 <strong>$O(1)$ 常数时间</strong>内检查并合并前一个物理相邻的空闲块（优化：已分配块其实不需要脚部，只需在下一块头部借 1 bit 记录前块是否已分配）。</li>\n</ul>"
+        }
       ]
     }
   ],

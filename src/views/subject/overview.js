@@ -2,9 +2,10 @@ import { esc, renderRich } from '../../core/render.js';
 import { getGradeMeta, getCollegeMeta } from '../../subjects/registry.js';
 import { getExamDate, daysUntil } from '../../core/storage.js';
 import { mountCourseComments } from '../../core/comments.js';
+import { fetchCloudWikiOverride, mergeOfficialAndCloudWiki } from '../../core/cloudApi.js';
 import { openWikiEditorModal, mergeWikiWithDraft, saveWikiDraft } from '../wikiEditorModal.js';
 
-export function renderOverviewView(ctx) {
+export function renderOverviewView(ctx, cloudWikiOverride = undefined) {
   const { root, meta, data, cfg, Q, CHAPTERS, CARDS, countDone, countMastered, view, go, onNotify } = ctx;
   const n = countDone(Q);
   const m = countMastered(Q);
@@ -14,10 +15,10 @@ export function renderOverviewView(ctx) {
   const dayText =
     days === null ? '未设定考试日' : days > 0 ? `距考试 ${days} 天` : days === 0 ? '今日考试' : '自主复习';
 
-  const { wiki, hasDraft } = mergeWikiWithDraft(data.wiki, meta.id);
+  const effectiveOfficialWiki = mergeOfficialAndCloudWiki(data.wiki, cloudWikiOverride || null);
+  const { wiki, hasDraft } = mergeWikiWithDraft(effectiveOfficialWiki, meta.id);
   const grade = getGradeMeta(meta.gradeId);
   const college = getCollegeMeta(meta.collegeId);
-  const handbookUrl = cfg.handbookUrl || meta.handbookUrl || '';
 
   const profileFields = [
     { label: '授课教师', value: wiki.teacher, icon: '👨‍🏫', empty: '暂未填写，欢迎补充' },
@@ -50,6 +51,7 @@ export function renderOverviewView(ctx) {
         </div>
         <div class="row" style="margin-top:16px">
           <button type="button" class="cta" id="btnPortalStudy">${n > 0 ? '继续刷题复习 →' : '进入刷题自习室 →'}</button>
+          <button type="button" class="ghost" id="btnPortalGuide">📚 知识精读手册</button>
           <button type="button" class="ghost" id="btnPortalSprint">🚀 冲刺规划</button>
           ${
             ctx.specialMeta
@@ -61,13 +63,6 @@ export function renderOverviewView(ctx) {
               ? `<button type="button" class="ghost" id="btnPortalHomework">${esc(
                   cfg.tabLabels?.homework || '📝 课后作业'
                 )}（${ctx.homeworkCount}题）</button>`
-              : ''
-          }
-          ${
-            handbookUrl
-              ? `<a class="ghost" style="text-decoration:none;display:inline-flex;align-items:center" href="${esc(handbookUrl)}" target="_blank" rel="noopener noreferrer">${esc(
-                  cfg.handbookLabel || '📘 打开原版复习手册'
-                )} ↗</a>`
               : ''
           }
           <button type="button" class="ghost" id="btnPortalExam">进入仿真模考</button>
@@ -155,6 +150,7 @@ export function renderOverviewView(ctx) {
         <small>点击直达对应刷题或背诵工具</small>
       </div>
       <div class="portalModuleGrid">
+        <button type="button" class="portalModBtn" data-jump-tab="chapters"><strong>📚 知识精读</strong><small>全书 ${CHAPTERS.length} 章考点精讲、挖空背诵与打卡</small></button>
         <button type="button" class="portalModBtn" data-jump-tab="home"><strong>📊 刷题总览</strong><small>今日配额、到期复习与薄弱章分析</small></button>
         <button type="button" class="portalModBtn" data-jump-tab="sprint"><strong>🚀 冲刺规划</strong><small>自主定制冲刺清单、ROI排序与智能建议</small></button>
         ${
@@ -184,12 +180,13 @@ export function renderOverviewView(ctx) {
   const openEditor = () =>
     openWikiEditorModal({
       meta,
-      officialWiki: data.wiki,
-      onDraftChanged: () => renderOverviewView(ctx),
+      officialWiki: effectiveOfficialWiki,
+      onDraftChanged: () => renderOverviewView(ctx, cloudWikiOverride),
       onNotify
     });
 
   root.querySelector('#btnPortalStudy')?.addEventListener('click', () => go('home'));
+  root.querySelector('#btnPortalGuide')?.addEventListener('click', () => go('chapters'));
   root.querySelector('#btnPortalSprint')?.addEventListener('click', () => go('sprint'));
   root.querySelector('#btnPortalSpecial')?.addEventListener('click', () => go('special'));
   root.querySelector('#btnPortalHomework')?.addEventListener('click', () => go('homework'));
@@ -208,4 +205,13 @@ export function renderOverviewView(ctx) {
   root.querySelectorAll('[data-jump-tab]').forEach((b) => b.addEventListener('click', () => go(b.dataset.jumpTab)));
 
   mountCourseComments(root.querySelector('#courseCommentsMount'), { meta, onNotify });
+
+  // Fetch approved cloud wiki overrides once per overview render and refresh if updates exist
+  if (cloudWikiOverride === undefined) {
+    fetchCloudWikiOverride(meta.id).then((cloudWiki) => {
+      if (cloudWiki && ctx.getTab() === 'overview' && !ctx.pState.inPractice) {
+        renderOverviewView(ctx, cloudWiki);
+      }
+    });
+  }
 }

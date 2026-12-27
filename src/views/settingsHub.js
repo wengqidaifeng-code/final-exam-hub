@@ -126,6 +126,16 @@ export function renderSettingsHubView(root, { college = null, profile = loadUser
           <small class="muted">学习事件采用自动滚动归档 + 按日增量汇总缓存，确保长期使用不卡顿。</small>
         </section>
       </div>
+
+      <section>
+        <div class="between" style="flex-wrap:wrap;gap:10px">
+          <div>
+            <h2 style="margin:0 0 4px">🛡️ 管理员审查后台</h2>
+            <small class="muted">供站点管理员凭口令进入，查看实时在线人数、审核百科投稿、管理评论与处理刷题勘误。</small>
+          </div>
+          <a href="#/admin" class="miniBtn" style="text-decoration:none">进入管理员后台 →</a>
+        </div>
+      </section>
     `;
 
     root.querySelector('#btnSettingsIdentity')?.addEventListener('click', () => onOpenIdentity?.());
