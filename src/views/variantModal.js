@@ -12,7 +12,7 @@ import { recordStudyEvent } from '../core/studyEvents.js';
  * - Logs authentic variant study events for retention & achievement tracking
  * - Checks unit hints on Analog Electronics calculations
  */
-export function openVariantModal({ subjectId, variantKey, img = [], onNotify, onRecorded = null }) {
+export function openVariantModal({ subjectId, variantKey, img = [], db: externalDb = null, onNotify, onRecorded = null, onSaved = null }) {
   const old = document.getElementById('variantDialog');
   if (old) old.remove();
 
@@ -59,8 +59,22 @@ export function openVariantModal({ subjectId, variantKey, img = [], onNotify, on
     if (hasAnyInput) {
       const db = loadSubjectDB(subjectId);
       db.variantStats = db.variantStats || {};
-      db.variantStats[variantKey] = applyVariantOutcome(db.variantStats[variantKey], allCorrect);
+      const nextStat = applyVariantOutcome(db.variantStats[variantKey], allCorrect);
+      db.variantStats[variantKey] = nextStat;
       saveSubjectDB(subjectId, db);
+
+      if (externalDb && typeof externalDb === 'object') {
+        externalDb.variantStats = externalDb.variantStats || {};
+        externalDb.variantStats[variantKey] = { ...nextStat };
+      }
+
+      if (typeof window !== 'undefined' && typeof CustomEvent === 'function') {
+        window.dispatchEvent(
+          new CustomEvent('feh:variant-stats-updated', {
+            detail: { subjectId, variantKey, stat: { ...nextStat } }
+          })
+        );
+      }
 
       recordStudyEvent({
         subjectId,
@@ -71,7 +85,8 @@ export function openVariantModal({ subjectId, variantKey, img = [], onNotify, on
         isVariant: true,
         durationSec: Math.max(5, Math.round((Date.now() - startedAt) / 1000))
       });
-      onRecorded?.({ allCorrect, variantKey });
+      onSaved?.({ allCorrect, variantKey, stat: nextStat });
+      onRecorded?.({ allCorrect, variantKey, stat: nextStat });
     }
     render();
   }

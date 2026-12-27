@@ -1,6 +1,7 @@
 import { esc, renderRich } from '../../core/render.js';
 import { isSubjective } from '../../core/judge.js';
-import { getExamDate, setExamDate } from '../../core/storage.js';
+import { getExamDate, setExamDate, loadHubMeta } from '../../core/storage.js';
+import { reconcileExamDateAcrossSavedPlans } from '../../core/studyPlanner.js';
 import {
   TARGET_TIERS,
   BASELINE_LEVELS,
@@ -166,6 +167,7 @@ export function renderSprintPlanView(ctx) {
   const db = getDb();
   let plan = normalizeSprintPlan(db.sprintPlan);
   const existingExamDate = getExamDate(meta.id);
+  const hubDateMeta = loadHubMeta().examDateMeta?.[meta.id] || null;
 
   // Auto-create an initial smart-suggested sprint plan on first open (student can customize freely)
   if (!plan) {
@@ -178,6 +180,36 @@ export function renderSprintPlanView(ctx) {
     });
     db.sprintPlan = plan;
     save();
+  } else {
+    // Reconcile sprint plan exam date with the single authoritative global exam date store
+    const planDatePart = String(plan.config.examDateTime || '').slice(0, 10);
+    const planTimePart = String(plan.config.examDateTime || '').slice(11, 16) || '14:00';
+    if (existingExamDate && (existingExamDate !== planDatePart || plan.config.examDateIsDefault)) {
+      plan = {
+        ...plan,
+        config: {
+          ...plan.config,
+          examDateTime: `${existingExamDate}T${planTimePart}`,
+          examDateIsDefault: false,
+          examDateUpdatedAt: Math.max(Number(hubDateMeta?.updatedAt) || 0, Number(plan.config.examDateUpdatedAt) || 0, Date.now())
+        }
+      };
+      db.sprintPlan = plan;
+      save();
+    } else if (!existingExamDate && hubDateMeta && hubDateMeta.val === '' && (hubDateMeta.updatedAt || 0) > (plan.config.examDateUpdatedAt || 0)) {
+      const defCfg = defaultSprintConfig({ examDate: '' });
+      plan = {
+        ...plan,
+        config: {
+          ...plan.config,
+          examDateTime: defCfg.examDateTime,
+          examDateIsDefault: true,
+          examDateUpdatedAt: hubDateMeta.updatedAt
+        }
+      };
+      db.sprintPlan = plan;
+      save();
+    }
   }
 
   const persistPlan = (nextPlan) => {
@@ -226,9 +258,13 @@ export function renderSprintPlanView(ctx) {
         </div>
 
         <div class="sprintCountdownBox ${countdown.expired ? 'expired' : ''}">
-          <div class="sprintCdLabel">距离开考（${esc(examLabel)}）</div>
+          <div class="sprintCdLabel">距离开考（${esc(examLabel)}${cfg.examDateIsDefault ? ' · 默认示例' : ''}）</div>
           <div class="sprintCdValue" id="sprintCountdownClock">${esc(countdown.text)}</div>
-          <small class="muted">全库已掌握 ${diagnostics.totalMastered}/${diagnostics.totalQ} 题（${diagnostics.masteryPct}%）</small>
+          <small class="muted">${
+            cfg.examDateIsDefault
+              ? '尚未确认考期（可在下方或课程目录设定）· '
+              : ''
+          }全库已掌握 ${diagnostics.totalMastered}/${diagnostics.totalQ} 题（${diagnostics.masteryPct}%）</small>
         </div>
       </div>
 
@@ -268,7 +304,11 @@ export function renderSprintPlanView(ctx) {
             <input type="text" id="spCfgTitle" value="${esc(cfg.title)}" placeholder="如：44小时考前冲刺规划" />
           </label>
           <label class="sprintField">
-            <span>开考日期与时间（同步更新课程倒计时）</span>
+            <span>开考日期与时间（${
+              cfg.examDateIsDefault
+                ? '默认示例日期，修改后同步全局倒计时'
+                : '仅修改时间时同步更新课程倒计时'
+            }）</span>
             <input type="datetime-local" id="spCfgExam" value="${esc(cfg.examDateTime)}" />
           </label>
           <label class="sprintField">
@@ -690,22 +730,39 @@ export function renderSprintPlanView(ctx) {
   // Helper to read config form inputs
   const readFormConfig = () => {
     const titleVal = root.querySelector('#spCfgTitle')?.value?.trim() || '';
-    const examVal = root.querySelector('#spCfgExam')?.value || cfg.examDateTime;
+    const examInputEl = root.querySelector('#spCfgExam');
+    const examVal = examInputEl ? examInputEl.value : cfg.examDateTime;
     const startVal = root.querySelector('#spCfgStart')?.value || cfg.startDateTime;
     const hoursVal = Math.max(1, Math.min(16, Number(root.querySelector('#spCfgHours')?.value) || cfg.dailyHours));
     const tierVal = root.querySelector('#spCfgTier')?.value || cfg.targetTier;
     const baseVal = root.querySelector('#spCfgBaseline')?.value || cfg.baseline;
     const strategyVal = root.querySelector('#spCfgStrategy')?.value?.trim() || '';
 
-    // Sync YYYY-MM-DD part to global exam date store so dashboard & SRS stay in sync
-    const datePart = String(examVal || '').slice(0, 10);
-    if (/^\d{4}-\d{2}-\d{2}$/.test(datePart)) {
-      setExamDate(meta.id, datePart);
+    // Only write back to authoritative global exam date store if the student explicitly changed the exam date field
+    const examExplicitlyChanged = examVal !== cfg.examDateTime;
+    let examDateIsDefault = Boolean(cfg.examDateIsDefault);
+    let examDateUpdatedAt = Number(cfg.examDateUpdatedAt) || 0;
+
+    if (examExplicitlyChanged) {
+      const datePart = String(examVal || '').slice(0, 10);
+      if (/^\d{4}-\d{2}-\d{2}$/.test(datePart)) {
+        setExamDate(meta.id, datePart);
+        reconcileExamDateAcrossSavedPlans(meta.id);
+        examDateIsDefault = false;
+        examDateUpdatedAt = Date.now();
+      } else if (!String(examVal || '').trim()) {
+        setExamDate(meta.id, '');
+        reconcileExamDateAcrossSavedPlans(meta.id);
+        examDateIsDefault = true;
+        examDateUpdatedAt = Date.now();
+      }
     }
 
     return {
       title: titleVal,
-      examDateTime: examVal,
+      examDateTime: examVal || cfg.examDateTime,
+      examDateIsDefault,
+      examDateUpdatedAt,
       startDateTime: startVal,
       dailyHours: hoursVal,
       targetTier: tierVal,

@@ -21,7 +21,12 @@ import {
 } from '../core/userProfile.js';
 import { getExamDate, daysUntil, getSubjectProgressSummary } from '../core/storage.js';
 import { formatExamCountdown, formatDurationCompact, getLocalDateKey } from '../core/dateUtils.js';
-import { getTodaySummary, loadDailySummaries } from '../core/studyEvents.js';
+import {
+  getTodaySummary,
+  getTodaySummaryForSubjects,
+  getScopedDailySummaries,
+  loadDailySummaries
+} from '../core/studyEvents.js';
 import { computeStreaks } from '../core/learningAnalytics.js';
 import {
   getOrCreateTodayPlan,
@@ -80,8 +85,11 @@ export function renderDashboardView(
     const todayKey = getLocalDateKey();
     const cfg = loadPlannerConfig();
     const plan = getOrCreateTodayPlan({ subjectDataMap, scopeId });
-    const todaySum = getTodaySummary(todayKey);
-    const streaks = computeStreaks(loadDailySummaries(), todayKey);
+    const scopedSubjectIds = scopedSubjects.map((s) => s.id);
+    const todaySum = college ? getTodaySummaryForSubjects(scopedSubjectIds, todayKey) : getTodaySummary(todayKey);
+    const globalTodaySum = getTodaySummary(todayKey);
+    const scopedSummaries = college ? getScopedDailySummaries(scopedSubjectIds) : loadDailySummaries();
+    const streaks = computeStreaks(scopedSummaries, todayKey);
     const activeSessionRaw = loadActiveSession();
     const activeSession =
       activeSessionRaw && (!college || scopedSubjects.some((s) => s.id === activeSessionRaw.subjectId))
@@ -104,11 +112,21 @@ export function renderDashboardView(
 
     const totalTarget = plan.totalTargetCount || 0;
     const totalDone = (plan.tasks || []).reduce((s, t) => s + Math.min(t.targetCount || 0, t.doneCount || 0), 0);
-    const remainingCount = Math.max(0, totalTarget - totalDone);
-    const goalPct = totalTarget > 0 ? Math.min(100, Math.round((totalDone / totalTarget) * 100)) : 0;
     const pendingTasks = (plan.tasks || []).filter((t) => t.status !== 'done' && t.status !== 'deferred');
+    const deferredTasks = (plan.tasks || []).filter((t) => t.status === 'deferred');
+    const activeRemainingCount = pendingTasks.reduce(
+      (s, t) => s + Math.max(0, (t.targetCount || 0) - Math.min(t.targetCount || 0, t.doneCount || 0)),
+      0
+    );
+    const deferredItemCount = deferredTasks.reduce(
+      (s, t) => s + Math.max(0, (t.targetCount || 0) - Math.min(t.targetCount || 0, t.doneCount || 0)),
+      0
+    );
+    const isAllDeferredSettled = (plan.tasks || []).length > 0 && pendingTasks.length === 0 && deferredTasks.length > 0;
+    const goalPct = totalTarget > 0 ? Math.min(100, Math.round((totalDone / totalTarget) * 100)) : 0;
     const topTask = pendingTasks[0] || null;
     const effMin = Math.round((todaySum.effectiveSec || 0) / 60);
+    const showGlobalDiff = Boolean(college && (globalTodaySum.answered || 0) > (todaySum.answered || 0));
 
     root.innerHTML = `
       ${
@@ -145,16 +163,22 @@ export function renderDashboardView(
           <h1 style="margin:4px 0 6px">${
             plan.allCompleted
               ? '今日学习目标已全部完成'
-              : topTask
-                ? `下一步推荐：${esc(topTask.title)}`
-                : '今天准备好高效复习了吗？'
+              : isAllDeferredSettled
+                ? totalDone > 0
+                  ? '今日未完成任务已改期至明日'
+                  : '今日任务已全部改期至明日'
+                : topTask
+                  ? `下一步推荐：${esc(topTask.title)}`
+                  : '今天准备好高效复习了吗？'
           }</h1>
           <p class="dashHeroDesc">${
             plan.allCompleted
               ? `今日已完成固定目标 ${totalDone}/${totalTarget} 题${plan.extraDoneCount ? `（含额外加练 +${plan.extraDoneCount}）` : ''}，累计有效学习 ${formatDurationCompact(todaySum.effectiveSec)}。`
-              : topTask
-                ? esc(topTask.reason)
-                : esc(plan.noWorkReason || '在下方选择每日学习预算，系统会自动按考期与薄弱程度为你分配任务。')
+              : isAllDeferredSettled
+                ? `今日实际完成 ${totalDone}/${totalTarget} 题，有效学习 ${formatDurationCompact(todaySum.effectiveSec)}；已将剩余 ${deferredItemCount} 题改期至明日计划（改期不计为已完成）。`
+                : topTask
+                  ? esc(topTask.reason)
+                  : esc(plan.noWorkReason || '在下方选择每日学习预算，系统会自动按考期与薄弱程度为你分配任务。')
           }</p>
 
           <div class="dashKpiRow">
@@ -167,12 +191,16 @@ export function renderDashboardView(
               <span>今日固定任务进度</span>
             </div>
             <div class="dashKpi">
-              <strong>${remainingCount} 题</strong>
-              <span>今日剩余任务${plan.extraDoneCount ? ` · 加练 +${plan.extraDoneCount}` : ''}</span>
+              <strong>${activeRemainingCount} 题</strong>
+              <span>${
+                deferredItemCount > 0
+                  ? `今日待做 · 已改期 ${deferredItemCount} 题`
+                  : `今日剩余任务${plan.extraDoneCount ? ` · 加练 +${plan.extraDoneCount}` : ''}`
+              }</span>
             </div>
             <div class="dashKpi">
               <strong>${todaySum.answered || 0} 题</strong>
-              <span>今日有效作答</span>
+              <span>今日有效作答${showGlobalDiff ? `（全站 ${globalTodaySum.answered} 题）` : ''}</span>
             </div>
           </div>
 
@@ -297,6 +325,16 @@ export function renderDashboardView(
                   .join('')}
               </div>`
             : `<p class="muted">${esc(plan.noWorkReason || '今日暂无待安排任务。')}</p>`
+        }
+
+        ${
+          plan.overflowTasks?.length
+            ? `<div class="excludedStrip">
+                <small class="muted">超出今日 ${plan.budgetMinutes} 分钟预算的待排改期题（完成今日任务后可继续，不会挤爆当日计划）：${plan.overflowTasks
+                  .map((o) => `${esc(o.subjectName || '')} ${o.targetCount} 题（约 ${o.estMinutes} 分钟）`)
+                  .join(' · ')}</small>
+              </div>`
+            : ''
         }
 
         ${

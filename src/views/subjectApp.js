@@ -17,6 +17,7 @@ import {
 import { isDueStat, isCardId } from '../core/reviewScheduler.js';
 import { recordStudyEvent, recordQuickStartCompletion, replaceStudyEventOutcome } from '../core/studyEvents.js';
 import { markPlanTaskProgress } from '../core/studyPlanner.js';
+import { loadUserProfile, getPlanScopeId } from '../core/userProfile.js';
 import {
   createSessionRecord,
   recordOutcomeInLedger,
@@ -186,6 +187,46 @@ export function createSubjectController({
     return true;
   }
 
+  function syncVariantStats() {
+    const latest = loadSubjectDB(meta.id);
+    if (latest?.variantStats && typeof latest.variantStats === 'object') {
+      db.variantStats = { ...(db.variantStats || {}), ...latest.variantStats };
+    }
+  }
+
+  function onVariantStatsUpdated(ev) {
+    const detail = ev?.detail;
+    if (!detail || detail.subjectId !== meta.id || !detail.variantKey || !detail.stat) return;
+    db.variantStats = db.variantStats || {};
+    db.variantStats[detail.variantKey] = { ...detail.stat };
+  }
+
+  function slotKeyFor(idx, itemId) {
+    return `${idx}:${itemId || ''}`;
+  }
+
+  function syncSlotState() {
+    if (!pState.inPractice || !pState.session) return;
+    const itemId = pState.queue[pState.idx];
+    if (!itemId) return;
+    pState.session.resolvedSlots = pState.session.resolvedSlots || {};
+    pState.session.resolvedSlots[slotKeyFor(pState.idx, itemId)] = {
+      draft: [...pState.draft],
+      shown: Boolean(pState.shown),
+      outcome: pState.outcome,
+      result: pState.result,
+      usedHint: Boolean(pState.usedHint),
+      lastStatSnap: pState.lastStatSnap,
+      lastEventId: pState.lastEventId,
+      cooledDownHint: Boolean(pState.cooledDownHint),
+      mistakeReason: pState.mistakeReason,
+      mistakeReflection: pState.mistakeReflection || ''
+    };
+    pState.session.idx = pState.idx;
+    pState.session.draft = [...pState.draft];
+    saveActiveSession(pState.session);
+  }
+
   function stopTimer() {
     if (examTimer) {
       clearInterval(examTimer);
@@ -260,33 +301,37 @@ export function createSubjectController({
 
     const fm = getFocusManager(onNotify);
     const focusRunning = fm.getSnapshot().active && fm.getSnapshot().running;
+    const attachSession = !opts.detachSession && pState.inPractice && Boolean(pState.session);
+    const activeMode = opts.mode || (attachSession ? pState.session.mode : null) || 'practice';
+    const activeTaskId = opts.taskId !== undefined ? opts.taskId : attachSession ? pState.session.taskId || null : null;
+
     const rawDur =
       opts.durationSec != null
         ? opts.durationSec
-        : pState.session?.itemStartedAt
+        : attachSession && pState.session?.itemStartedAt
           ? Math.max(2, Math.min(600, Math.round((Date.now() - pState.session.itemStartedAt) / 1000)))
           : 20;
 
     const evRes = recordStudyEvent({
       subjectId: meta.id,
       itemId: x.id,
-      itemType: isCardId(x.id) || pState.cardMode ? 'card' : 'question',
+      itemType: isCardId(x.id) || (attachSession && pState.cardMode) ? 'card' : 'question',
       chapter: x.ch ?? null,
       topic: x.chCode || x.cat || '',
-      mode: pState.session?.mode || 'practice',
+      mode: activeMode,
       outcome,
-      usedHint: Boolean(opts.usedHint || pState.usedHint),
+      usedHint: Boolean(opts.usedHint || (attachSession && pState.usedHint)),
       revealedBeforeAnswer: outcome === OUTCOMES.REVEALED_ONLY,
       isVariant: false,
-      isRetention: Boolean(pState.isRetention),
+      isRetention: Boolean(attachSession && pState.isRetention),
       durationSec: outcome === OUTCOMES.SKIPPED ? 0 : rawDur,
       countedInFocusTimer: focusRunning,
-      taskId: pState.session?.taskId || null,
+      taskId: activeTaskId,
       conqueredWrong,
       newlyMastered
     });
 
-    if (pState.session) {
+    if (attachSession && pState.session) {
       recordOutcomeInLedger(pState.session.ledger, {
         outcome,
         subjectId: meta.id,
@@ -301,10 +346,10 @@ export function createSubjectController({
     // Only real answered items (not skipped or revealed_only) advance daily plan targets
     if (outcome !== OUTCOMES.SKIPPED && outcome !== OUTCOMES.REVEALED_ONLY) {
       markPlanTaskProgress({
-        taskId: pState.session?.taskId || null,
+        taskId: activeTaskId,
         subjectId: meta.id,
         itemId: x.id,
-        isCard: isCardId(x.id) || pState.cardMode
+        isCard: isCardId(x.id) || (attachSession && pState.cardMode)
       });
     }
 
@@ -424,11 +469,30 @@ export function createSubjectController({
   let practiceApi;
   let examApi;
 
+  function syncSubjectHash(nextTab, mode = '') {
+    if (typeof history === 'undefined' || typeof location === 'undefined') return;
+    const base = `#/subject/${meta.id}/${nextTab || tab}`;
+    const target = mode ? `${base}?mode=${encodeURIComponent(mode)}` : base;
+    if (location.hash !== target) {
+      try {
+        history.replaceState(null, '', target);
+      } catch {
+        // ignore history errors in restricted environments
+      }
+    }
+  }
+
   function go(id) {
     stopTimer();
     tab = id;
     pState.inPractice = false;
     pState.cardMode = false;
+    // Detach runtime session pointer so mock exams or other tabs never mutate the paused practice session
+    pState.session = null;
+    pState.isRetention = false;
+    pState.isQuick5 = false;
+    pState.paceSec = 0;
+    syncSubjectHash(tab);
     const renderers = {
       overview: () => renderOverviewView(ctx),
       home: () => renderHomeView(ctx),
@@ -453,6 +517,15 @@ export function createSubjectController({
     pState.inPractice = false;
     pState.paceSec = 0;
 
+    // Stop active focus timer & exit strict mode on settlement so timer doesn't keep running without exit controls
+    const fm = getFocusManager(onNotify);
+    if (!focusSnap && fm.getSnapshot().active) {
+      focusSnap = fm.exitFocus({ finishTimer: true });
+      if (typeof document !== 'undefined' && document.fullscreenElement) {
+        document.exitFullscreen?.().catch(() => {});
+      }
+    }
+
     if (sess?.isQuick5 && (sess.ledger?.answered || 0) >= 1) {
       recordQuickStartCompletion(meta.id);
     }
@@ -473,10 +546,16 @@ export function createSubjectController({
     clearActiveSession();
     saveLastSummary(summaryObj);
     pState.session = null;
+    syncSubjectHash(tab, 'summary');
+
+    const activeScopeId = getPlanScopeId(meta.collegeId, loadUserProfile());
+    const collegeTodayHash = meta.collegeId ? `#/college/${meta.collegeId}` : '#/';
+    const collegeTomorrowHash = meta.collegeId ? `#/college/${meta.collegeId}?plan=tomorrow` : '#/today?plan=tomorrow';
 
     renderNav();
     renderStudySummaryView(root, {
       summary: summaryObj,
+      scopeId: activeScopeId,
       subjectDataMap: { ...subjectDataMap, [meta.id]: data },
       onRetryWrong: (wrongIds) => {
         if (wrongIds.length) start(wrongIds, 0, { taskTitle: `${meta.shortName} · 本轮错题复练` });
@@ -488,16 +567,16 @@ export function createSubjectController({
       },
       onQuick5More: () => {
         if (typeof onLaunchQuick5 === 'function') onLaunchQuick5();
-        else location.hash = '#/';
+        else location.hash = collegeTodayHash;
       },
       onGoTodayPlan: () => {
-        location.hash = '#/';
+        location.hash = collegeTodayHash;
       },
       onGoTomorrowPlan: () => {
-        location.hash = '#/today?plan=tomorrow';
+        location.hash = collegeTomorrowHash;
       },
       onFinishToday: () => {
-        location.hash = '#/';
+        location.hash = collegeTodayHash;
       },
       onBackSubject: () => go(tab)
     });
@@ -509,39 +588,76 @@ export function createSubjectController({
       onNotify('当前没有可练的题目');
       return;
     }
+    if (i && typeof i === 'object') {
+      opts = i;
+      i = 0;
+    }
+    const safeOpts = opts && typeof opts === 'object' ? opts : {};
     stopTimer();
     const validIds = qIds.filter((id) => Boolean(byId(id)));
     if (!validIds.length) {
       onNotify('当前队列暂无有效题目');
       return;
     }
+    const rawIdx = Number(i);
+    const startIdx = Number.isFinite(rawIdx) ? Math.max(0, Math.min(Math.floor(rawIdx), validIds.length - 1)) : 0;
+
     pState.inPractice = true;
     pState.queue = [...validIds];
-    pState.cardMode = opts.cardMode != null ? Boolean(opts.cardMode) : !get(pState.queue[0]);
-    pState.paceSec = Number(opts.paceSec || 0);
-    pState.isRetention = Boolean(opts.isRetention);
-    pState.isQuick5 = Boolean(opts.isQuick5);
+    pState.cardMode = safeOpts.cardMode != null ? Boolean(safeOpts.cardMode) : !get(pState.queue[startIdx]);
+    pState.paceSec = Number(safeOpts.paceSec || 0);
+    pState.isRetention = Boolean(safeOpts.isRetention);
+    pState.isQuick5 = Boolean(safeOpts.isQuick5);
 
     pState.session = createSessionRecord({
       subjectId: meta.id,
       queue: pState.queue,
-      idx: Math.max(0, Math.min(i, pState.queue.length - 1)),
-      mode: opts.mode || (opts.isRetention ? 'retention' : opts.isQuick5 ? 'quick5' : 'practice'),
-      taskId: opts.taskId || null,
-      taskTitle: opts.taskTitle || '',
+      idx: startIdx,
+      mode: safeOpts.mode || (safeOpts.isRetention ? 'retention' : safeOpts.isQuick5 ? 'quick5' : 'practice'),
+      taskId: safeOpts.taskId || null,
+      taskTitle: safeOpts.taskTitle || '',
       isRetention: pState.isRetention,
       isQuick5: pState.isQuick5,
       paceSec: pState.paceSec,
       cardMode: pState.cardMode
     });
+    pState.session.resolvedSlots = {};
     saveActiveSession(pState.session);
+    syncSubjectHash(tab, 'practice');
 
     const fm = getFocusManager(onNotify);
     if (fm.getSnapshot().active) {
-      fm.timer.setSubject(meta.id, opts.taskId || null);
+      fm.timer.setSubject(meta.id, safeOpts.taskId || null);
     }
 
-    move(Math.max(0, Math.min(i, pState.queue.length - 1)), { skipCurrentOnLeave: false });
+    move(startIdx, { skipCurrentOnLeave: false });
+  }
+
+  function applySlotState(slotState, fallbackDraft = []) {
+    if (slotState && slotState.shown) {
+      pState.draft = Array.isArray(slotState.draft) ? [...slotState.draft] : [...fallbackDraft];
+      pState.shown = true;
+      pState.outcome = slotState.outcome ?? null;
+      pState.result = slotState.result ?? null;
+      pState.usedHint = Boolean(slotState.usedHint);
+      pState.lastStatSnap = slotState.lastStatSnap ?? null;
+      pState.lastEventId = slotState.lastEventId ?? null;
+      pState.cooledDownHint = Boolean(slotState.cooledDownHint);
+      pState.mistakeReason = slotState.mistakeReason ?? null;
+      pState.mistakeReflection = slotState.mistakeReflection || '';
+      return true;
+    }
+    pState.draft = Array.isArray(fallbackDraft) ? [...fallbackDraft] : [];
+    pState.shown = false;
+    pState.outcome = null;
+    pState.result = null;
+    pState.usedHint = false;
+    pState.lastStatSnap = null;
+    pState.lastEventId = null;
+    pState.mistakeReason = null;
+    pState.mistakeReflection = '';
+    pState.cooledDownHint = false;
+    return false;
   }
 
   function resumeSession(savedSession) {
@@ -553,27 +669,36 @@ export function createSubjectController({
       onNotify('上次会话题目已不可用，已重置');
       return;
     }
+    const rawIdx = Number(savedSession.idx);
+    const safeIdx = Number.isFinite(rawIdx) ? Math.max(0, Math.min(Math.floor(rawIdx), validIds.length - 1)) : 0;
+
     pState.inPractice = true;
     pState.queue = validIds;
-    pState.idx = Math.max(0, Math.min(savedSession.idx || 0, validIds.length - 1));
-    pState.draft = Array.isArray(savedSession.draft) ? [...savedSession.draft] : [];
+    pState.idx = safeIdx;
     pState.cardMode = !get(pState.queue[pState.idx]);
     pState.paceSec = Number(savedSession.paceSec || 0);
     pState.isRetention = Boolean(savedSession.isRetention);
     pState.isQuick5 = Boolean(savedSession.isQuick5);
-    pState.shown = false;
-    pState.outcome = null;
-    pState.result = null;
-    pState.usedHint = false;
-    pState.mistakeReason = null;
-    pState.mistakeReflection = '';
+    pState.clozeMode = false;
+    pState.bilingualMode = false;
+    pState.paceLeft = pState.paceSec;
+
+    const resolvedSlots =
+      savedSession.resolvedSlots && typeof savedSession.resolvedSlots === 'object'
+        ? { ...savedSession.resolvedSlots }
+        : {};
+    const curSlot = resolvedSlots[slotKeyFor(pState.idx, pState.queue[pState.idx])] || null;
+    applySlotState(curSlot, Array.isArray(savedSession.draft) ? savedSession.draft : []);
+
     pState.session = {
       ...savedSession,
       queue: validIds,
       idx: pState.idx,
+      resolvedSlots,
       itemStartedAt: Date.now()
     };
     saveActiveSession(pState.session);
+    syncSubjectHash(tab, 'practice');
     practiceApi.renderPracticeView(true);
     startPaceCountdown();
   }
@@ -605,8 +730,9 @@ export function createSubjectController({
   }
 
   function move(i, { skipCurrentOnLeave = true } = {}) {
+    const safeNextIdx = Number.isFinite(Number(i)) ? Math.floor(Number(i)) : 0;
     // P0 #4 Fix: moving forward without answering records an explicit SKIPPED event (never completed!)
-    if (skipCurrentOnLeave && pState.inPractice && i > pState.idx && !pState.shown && pState.outcome === null) {
+    if (skipCurrentOnLeave && pState.inPractice && safeNextIdx > pState.idx && !pState.shown && pState.outcome === null) {
       const curItem = byId(pState.queue[pState.idx]);
       if (curItem) {
         logAttempt(curItem, OUTCOMES.SKIPPED, { durationSec: 0 });
@@ -614,36 +740,29 @@ export function createSubjectController({
     }
 
     stopTimer();
-    pState.idx = i;
+    pState.idx = Math.max(0, safeNextIdx);
     if (pState.idx >= pState.queue.length) {
       showSessionSummary();
       return;
     }
 
-    pState.draft = [];
-    pState.shown = false;
-    pState.outcome = null;
-    pState.result = null;
-    pState.usedHint = false;
-    pState.lastStatSnap = null;
-    pState.lastEventId = null;
-    pState.mistakeReason = null;
-    pState.mistakeReflection = '';
-    pState.cooledDownHint = false;
+    const curItemId = pState.queue[pState.idx];
+    const savedSlot = pState.session?.resolvedSlots?.[slotKeyFor(pState.idx, curItemId)] || null;
+    applySlotState(savedSlot, []);
     pState.clozeMode = false;
     pState.bilingualMode = false;
     pState.paceLeft = pState.paceSec;
 
-    const cur = byId(pState.queue[pState.idx]);
+    const cur = byId(curItemId);
     // Support mixed question + flashcard queues (e.g. 5-min quick start!)
-    pState.cardMode = !get(pState.queue[pState.idx]);
+    pState.cardMode = !get(curItemId);
     if (!pState.cardMode && cur) {
       db.last = cur.id;
       save();
     }
     if (pState.session) {
       pState.session.idx = pState.idx;
-      pState.session.draft = [];
+      pState.session.draft = [...pState.draft];
       pState.session.cardMode = pState.cardMode;
       pState.session.itemStartedAt = Date.now();
       saveActiveSession(pState.session);
@@ -680,6 +799,8 @@ export function createSubjectController({
       db = next;
     },
     save,
+    syncVariantStats,
+    syncSlotState,
     stopTimer,
     setExamTimer: (t) => {
       examTimer = t;
@@ -730,7 +851,15 @@ export function createSubjectController({
     onOpenSync,
     openCheatsheet: () => openCheatsheetModal({ meta, data }),
     openCramPrint: () => openCramPrintModal({ meta, data, db, isWrong: wrong, onNotify }),
-    openVariant: (q) => openVariantModal({ subjectId: meta.id, variantKey: q.id, img: q.img || [], onNotify }),
+    openVariant: (q) =>
+      openVariantModal({
+        subjectId: meta.id,
+        variantKey: q.id,
+        img: q.img || [],
+        db,
+        onNotify,
+        onRecorded: syncVariantStats
+      }),
     beginExamTemplate: (...args) => examApi.beginExamTemplate(...args)
   };
 
@@ -830,6 +959,9 @@ export function createSubjectController({
   return {
     mount() {
       document.addEventListener('keydown', onKeyDown);
+      if (typeof window !== 'undefined') {
+        window.addEventListener('feh:variant-stats-updated', onVariantStatsUpdated);
+      }
       if (launchOptions?.resumeSession) {
         resumeSession(launchOptions.resumeSession);
       } else if (launchOptions?.queueIds?.length) {
@@ -845,6 +977,9 @@ export function createSubjectController({
     destroy() {
       stopTimer();
       document.removeEventListener('keydown', onKeyDown);
+      if (typeof window !== 'undefined') {
+        window.removeEventListener('feh:variant-stats-updated', onVariantStatsUpdated);
+      }
     }
   };
 }

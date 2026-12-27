@@ -241,12 +241,12 @@ export function renderProbStatSpecialView(ctx) {
       btn.addEventListener('click', () => {
         const pid = btn.dataset.psPaper;
         const list = countByPaper(pid);
-        start(list.map((x) => x.id), { mode: 'practice', taskTitle: `${meta.shortName} · ${pid}` });
+        start(list.map((x) => x.id), 0, { mode: 'practice', taskTitle: `${meta.shortName} · ${pid}` });
       });
     });
 
     root.querySelector('#btnPsStatAll')?.addEventListener('click', () => {
-      start(statAll.map((x) => x.id), { mode: 'practice', taskTitle: '第 6–8 章数理统计全集' });
+      start(statAll.map((x) => x.id), 0, { mode: 'practice', taskTitle: '第 6–8 章数理统计全集' });
     });
 
     root.querySelectorAll('[data-blind-opt]').forEach((btn) => {
@@ -275,8 +275,11 @@ export function renderProbStatSpecialView(ctx) {
         openVariantModal({
           subjectId: meta.id,
           variantKey: key,
-          db,
-          onSaved: () => save(),
+          db: ctx.getDb(),
+          onRecorded: () => {
+            ctx.syncVariantStats?.();
+            render();
+          },
           onNotify
         });
       });

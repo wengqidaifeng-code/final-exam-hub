@@ -11,7 +11,8 @@ import {
   loadPlannerConfig,
   savePlannerConfig,
   getOrCreateTodayPlan,
-  previewTomorrowPlan
+  previewTomorrowPlan,
+  reconcileExamDateAcrossSavedPlans
 } from '../core/studyPlanner.js';
 
 export function renderDailyPlanEditor(root, { college = null, profile = loadUserProfile(), subjectDataMap = {}, initialTab = 'config', onBack, onPlanUpdated, onNotify }) {
@@ -235,6 +236,7 @@ export function renderDailyPlanEditor(root, { college = null, profile = loadUser
     root.querySelectorAll('[data-sub-date]').forEach((inp) => {
       inp.addEventListener('change', () => {
         setExamDate(inp.dataset.subDate, inp.value);
+        reconcileExamDateAcrossSavedPlans(inp.dataset.subDate);
         draw();
       });
     });

@@ -905,7 +905,7 @@ export function renderStudyGuideView(ctx, { renderSummaryCard, bindSummaryIntera
 
   root.querySelector('#btnDrillChCards')?.addEventListener('click', () => {
     if (chCards.length) {
-      start(chCards.map((x) => x.id), { cardMode: true, taskTitle: `${c.code} 关联速记闪卡` });
+      start(chCards.map((x) => x.id), 0, { cardMode: true, taskTitle: `${c.code} 关联速记闪卡` });
     }
   });
 
@@ -929,7 +929,7 @@ export function renderStudyGuideView(ctx, { renderSummaryCard, bindSummaryIntera
   root.querySelector('#btnChWeak')?.addEventListener('click', () => start(ids(qWeakOrNew)));
   root.querySelector('#btnChAll')?.addEventListener('click', () => start(ids(qs)));
   root.querySelector('#btnFooterPractice')?.addEventListener('click', () =>
-    start(ids(qWeakOrNew.length ? qWeakOrNew : qs), { taskTitle: `${c.code} 精读后即测` })
+    start(ids(qWeakOrNew.length ? qWeakOrNew : qs), 0, { taskTitle: `${c.code} 精读后即测` })
   );
   root.querySelector('#btnChObj')?.addEventListener('click', () => start(ids(qs.filter((x) => !isSubjective(x)))));
   root.querySelector('#btnChSub')?.addEventListener('click', () => start(ids(qs.filter(isSubjective))));

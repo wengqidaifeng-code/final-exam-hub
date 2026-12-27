@@ -224,15 +224,16 @@ function parseRoute() {
   }
 
   // Legacy hub routes redirect into last visited college (or portal if none)
-  if (['#/courses', '#/review', '#/stats', '#/achievements', '#/settings'].includes(pathPart)) {
+  if (['#/today', '#/courses', '#/review', '#/stats', '#/achievements', '#/settings'].includes(pathPart)) {
     return { view: 'legacy-hub', tab: pathPart.slice(2), params };
   }
 
   return { view: 'portal', params };
 }
 
-function openCollege(collegeId, tab = 'today') {
-  const target = tab && tab !== 'today' ? `#/college/${collegeId}/${tab}` : `#/college/${collegeId}`;
+function openCollege(collegeId, tab = 'today', query = '') {
+  const base = tab && tab !== 'today' ? `#/college/${collegeId}/${tab}` : `#/college/${collegeId}`;
+  const target = query ? `${base}?${query}` : base;
   if (location.hash === target) renderRoute();
   else location.hash = target;
 }
@@ -319,7 +320,7 @@ async function renderRoute() {
   if (route.view === 'legacy-hub') {
     const fallbackCollege = loadLastCollegeId() || COLLEGES[0]?.id;
     if (fallbackCollege) {
-      openCollege(fallbackCollege, route.tab);
+      openCollege(fallbackCollege, route.tab, route.params?.toString() || '');
       return;
     }
     location.hash = '#/';
