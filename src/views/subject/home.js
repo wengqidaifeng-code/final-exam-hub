@@ -2,9 +2,9 @@ import { esc, renderRichHtml } from '../../core/render.js';
 import { getGradeMeta, getCollegeMeta } from '../../subjects/registry.js';
 import { isSubjective } from '../../core/judge.js';
 import { getExamDate, daysUntil } from '../../core/storage.js';
-import { formatExamCountdown } from '../../core/dateUtils.js';
+import { formatExamCountdown, getLocalDateKey } from '../../core/dateUtils.js';
 import { partitionSubjectReviewBuckets } from '../../core/reviewScheduler.js';
-import { loadSavedDailyPlan, getOrCreateTodayPlan } from '../../core/studyPlanner.js';
+import { loadSavedDailyPlan, generateDailyPlan } from '../../core/studyPlanner.js';
 import { loadUserProfile, getPlanScopeId } from '../../core/userProfile.js';
 import { loadActiveSession } from '../../core/studySession.js';
 
@@ -78,13 +78,18 @@ export function renderHomeView(ctx) {
           ? ' · 今日考试！已暂停新题，专注错题与收藏速览'
           : ' · 考试已结束（已退出自动冲刺，可手动继续复习）';
 
-  // Read pinned today's tasks for this subject (P0 #3: fixed per-day targets, no infinite refresh!)
+  // Read pinned today's tasks for this subject (P0 #3: fixed per-day targets; NEVER write single-subject plan into college scope!)
+  const todayKey = getLocalDateKey();
   const activeScopeId = getPlanScopeId(meta.collegeId, loadUserProfile());
+  const loadValidToday = (sc) => {
+    const p = loadSavedDailyPlan(sc);
+    return p && p.dateKey === todayKey && Array.isArray(p.tasks) ? p : null;
+  };
   const todayPlan =
-    loadSavedDailyPlan(activeScopeId) ||
-    loadSavedDailyPlan(meta.collegeId) ||
-    loadSavedDailyPlan() ||
-    getOrCreateTodayPlan({ subjectDataMap: { [meta.id]: ctx.data }, scopeId: activeScopeId });
+    loadValidToday(activeScopeId) ||
+    loadValidToday(meta.collegeId) ||
+    loadValidToday(null) ||
+    generateDailyPlan({ subjectDataMap: { [meta.id]: ctx.data } });
   const subTasks = (todayPlan?.tasks || []).filter((t) => t.subjectId === meta.id);
   const subTarget = subTasks.reduce((s, t) => s + (t.targetCount || 0), 0);
   const subDone = subTasks.reduce((s, t) => s + Math.min(t.targetCount || 0, t.doneCount || 0), 0);
@@ -211,7 +216,7 @@ export function renderHomeView(ctx) {
                 ? `<button type="button" id="btnExtraDrill">额外加练一组 →</button>`
                 : `<button type="button" class="primary" id="btnStartDueOrNew">开始复习 →</button>`
           }
-          <a href="#/" class="miniBtn" style="text-decoration:none">查看跨科总计划</a>
+          <a href="${meta.collegeId ? `#/college/${esc(meta.collegeId)}` : '#/'}" class="miniBtn" style="text-decoration:none">查看跨科总计划</a>
         </div>
       </div>
     </section>

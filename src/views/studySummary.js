@@ -9,6 +9,7 @@
  */
 import { esc } from '../core/render.js';
 import { SUBJECTS, getSubjectMeta } from '../subjects/registry.js';
+import { loadUserProfile, getPlanScopeId } from '../core/userProfile.js';
 import { loadSubjectDB } from '../core/storage.js';
 import { formatDurationCompact, getLocalDateKey } from '../core/dateUtils.js';
 import { getTodaySummary, loadDailySummaries, loadStudyEvents } from '../core/studyEvents.js';
@@ -21,6 +22,7 @@ export function renderStudySummaryView(
   root,
   {
     summary,
+    scopeId = null,
     subjectDataMap = {},
     onRetryWrong,
     onContinueExtra,
@@ -36,7 +38,14 @@ export function renderStudySummaryView(
   const streaks = computeStreaks(loadDailySummaries(), todayKey);
   const subjectDBs = Object.fromEntries(SUBJECTS.map((s) => [s.id, loadSubjectDB(s.id)]));
   const retStats = computeRetentionStats(loadStudyEvents(), todayKey, { subjectDBs });
-  const todayPlan = loadSavedDailyPlan();
+  const subMeta = summary?.subjectId ? getSubjectMeta(summary.subjectId) : null;
+  const collegeId = subMeta?.collegeId || null;
+  const resolvedScope = scopeId || (collegeId ? getPlanScopeId(collegeId, loadUserProfile()) : null);
+  const loadValidToday = (sc) => {
+    const p = loadSavedDailyPlan(sc);
+    return p && p.dateKey === todayKey ? p : null;
+  };
+  const todayPlan = loadValidToday(resolvedScope) || (collegeId ? loadValidToday(collegeId) : null) || loadValidToday(null);
   const ach = evaluateAchievements(subjectDataMap);
   const newlyUnlocked = summary?.newlyUnlocked?.length ? summary.newlyUnlocked : ach.newlyUnlocked;
 
@@ -70,7 +79,7 @@ export function renderStudySummaryView(
   const goalPct = planTarget > 0 ? Math.min(100, Math.round((planDone / planTarget) * 100)) : null;
 
   // Tomorrow recommendation (computed from real state)
-  const tmrPlan = Object.keys(subjectDataMap).length ? previewTomorrowPlan({ subjectDataMap }) : null;
+  const tmrPlan = Object.keys(subjectDataMap).length ? previewTomorrowPlan({ subjectDataMap, scopeId: resolvedScope }) : null;
   const tmrTop = tmrPlan?.tasks?.[0] || null;
 
   // Headline strictly reflects REAL outcomes (P0 #4: never congratulate 15 skips!)
@@ -223,12 +232,14 @@ export function renderStudySummaryView(
     </section>
   `;
 
-  root.querySelector('#btnSumHome')?.addEventListener('click', () => (onGoTodayPlan ? onGoTodayPlan() : (location.hash = '#/')));
-  root.querySelector('#btnSumEnterFull')?.addEventListener('click', () => (onGoTodayPlan ? onGoTodayPlan() : (location.hash = '#/')));
-  root.querySelector('#btnSumFinish')?.addEventListener('click', () => (onFinishToday ? onFinishToday() : (location.hash = '#/')));
+  const fallbackTodayHash = collegeId ? `#/college/${collegeId}` : '#/';
+  const fallbackTomorrowHash = collegeId ? `#/college/${collegeId}?plan=tomorrow` : '#/today?plan=tomorrow';
+  root.querySelector('#btnSumHome')?.addEventListener('click', () => (onGoTodayPlan ? onGoTodayPlan() : (location.hash = fallbackTodayHash)));
+  root.querySelector('#btnSumEnterFull')?.addEventListener('click', () => (onGoTodayPlan ? onGoTodayPlan() : (location.hash = fallbackTodayHash)));
+  root.querySelector('#btnSumFinish')?.addEventListener('click', () => (onFinishToday ? onFinishToday() : (location.hash = fallbackTodayHash)));
   root.querySelector('#btnSumQuick5More')?.addEventListener('click', () => onQuick5More?.());
   root.querySelector('#btnSumRetryWrong')?.addEventListener('click', () => onRetryWrong?.(ledger.wrongIds || []));
   root.querySelector('#btnSumExtra')?.addEventListener('click', () => onContinueExtra?.());
-  root.querySelector('#btnSumTomorrow')?.addEventListener('click', () => (onGoTomorrowPlan ? onGoTomorrowPlan() : (location.hash = '#/today?plan=tomorrow')));
+  root.querySelector('#btnSumTomorrow')?.addEventListener('click', () => (onGoTomorrowPlan ? onGoTomorrowPlan() : (location.hash = fallbackTomorrowHash)));
   root.querySelector('#btnSumBackSub')?.addEventListener('click', () => onBackSubject?.());
 }

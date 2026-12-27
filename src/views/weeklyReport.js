@@ -6,8 +6,8 @@ import { esc } from '../core/render.js';
 import { buildWeeklyReport } from '../core/learningAnalytics.js';
 import { formatDurationCompact } from '../core/dateUtils.js';
 
-export function renderWeeklyReportHtml(subjectDataMap = {}) {
-  const rep = buildWeeklyReport({ subjectDataMap });
+export function renderWeeklyReportHtml(subjectDataMap = {}, { summaries, scopedSubjects } = {}) {
+  const rep = buildWeeklyReport({ subjectDataMap, summaries, scopedSubjects });
   const cur = rep.thisWeek;
   const maxSubMin = Math.max(1, ...rep.subjectDistribution.map((s) => s.minutes));
 

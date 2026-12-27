@@ -130,7 +130,7 @@ export function buildHeatmapCalendar({ summaries = loadDailySummaries(), todayKe
 /**
  * Generate a truthful Weekly Study Report from local daily summaries & real subject stats.
  */
-export function buildWeeklyReport({ subjectDataMap = {}, summaries = loadDailySummaries(), now = new Date() } = {}) {
+export function buildWeeklyReport({ subjectDataMap = {}, summaries = loadDailySummaries(), scopedSubjects = null, now = new Date() } = {}) {
   const thisWeekKeys = getWeekRangeKeys(now);
   const prevWeekEnd = shiftLocalDateKey(thisWeekKeys[0], -1);
   const prevWeekKeys = getDayRangeKeys(prevWeekEnd, 7);
@@ -197,8 +197,9 @@ export function buildWeeklyReport({ subjectDataMap = {}, summaries = loadDailySu
   const accuracyDelta =
     cur.accuracy !== null && prev.accuracy !== null ? cur.accuracy - prev.accuracy : null;
 
-  // Subject time distribution
-  const subjectDistribution = SUBJECTS.map((s) => ({
+  // Subject time distribution (scoped to current college/major when provided)
+  const targetSubjects = Array.isArray(scopedSubjects) && scopedSubjects.length ? scopedSubjects : SUBJECTS;
+  const subjectDistribution = targetSubjects.map((s) => ({
     subjectId: s.id,
     name: s.shortName,
     sec: cur.subjectSec[s.id] || 0,

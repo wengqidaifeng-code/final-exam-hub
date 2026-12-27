@@ -470,8 +470,12 @@ export function renderAnalogSpecialView(ctx) {
         subjectId: meta.id,
         variantKey: b.dataset.openVariant,
         img: q?.img || [],
+        db: ctx.getDb(),
         onNotify,
-        onRecorded: () => renderAnalogSpecialView(ctx)
+        onRecorded: () => {
+          ctx.syncVariantStats?.();
+          renderAnalogSpecialView(ctx);
+        }
       });
     });
   });

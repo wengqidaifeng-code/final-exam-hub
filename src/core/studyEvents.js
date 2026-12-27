@@ -381,6 +381,62 @@ export function getTodaySummary(dateKey = getLocalDateKey()) {
     : emptyDailySummary(dateKey);
 }
 
+/**
+ * Build daily summaries strictly scoped to a specific set of subjectIds
+ * (e.g. current college / major) so statistics from different colleges never mix.
+ */
+export function getScopedDailySummaries(subjectIds, { events = loadStudyEvents(), summaries = loadDailySummaries() } = {}) {
+  if (!Array.isArray(subjectIds) || !subjectIds.length) return summaries;
+  const subSet = new Set(subjectIds);
+  const out = {};
+  const datesWithEvents = new Set();
+
+  for (const ev of events || []) {
+    if (!ev || !ev.dateKey) continue;
+    datesWithEvents.add(ev.dateKey);
+    if (!subSet.has(ev.subjectId)) continue;
+    if (!out[ev.dateKey]) out[ev.dateKey] = emptyDailySummary(ev.dateKey);
+    applyEventToSummary(out[ev.dateKey], ev);
+  }
+
+  // Preserve historical summaries for dates older than the raw event window using per-subject rollups
+  for (const [dk, sum] of Object.entries(summaries || {})) {
+    if (datesWithEvents.has(dk) || !sum) continue;
+    let ans = 0;
+    let sec = 0;
+    const subSec = {};
+    const subAns = {};
+    for (const sid of subSet) {
+      if (sum.subjectAnswered?.[sid]) {
+        ans += sum.subjectAnswered[sid];
+        subAns[sid] = sum.subjectAnswered[sid];
+      }
+      if (sum.subjectSec?.[sid]) {
+        sec += sum.subjectSec[sid];
+        subSec[sid] = sum.subjectSec[sid];
+      }
+    }
+    if (ans > 0 || sec > 0) {
+      const base = emptyDailySummary(dk);
+      base.answered = ans;
+      base.effectiveSec = sec;
+      base.staySec = sec;
+      base.subjectAnswered = subAns;
+      base.subjectSec = subSec;
+      base.updatedAt = sum.updatedAt || 0;
+      out[dk] = base;
+    }
+  }
+
+  return out;
+}
+
+export function getTodaySummaryForSubjects(subjectIds, dateKey = getLocalDateKey()) {
+  if (!Array.isArray(subjectIds) || !subjectIds.length) return getTodaySummary(dateKey);
+  const scoped = getScopedDailySummaries(subjectIds);
+  return scoped[dateKey] ? { ...emptyDailySummary(dateKey), ...scoped[dateKey] } : emptyDailySummary(dateKey);
+}
+
 export function getAverageItemDurationSec(subjectId, itemType = 'question') {
   const events = loadStudyEvents();
   const sample = events

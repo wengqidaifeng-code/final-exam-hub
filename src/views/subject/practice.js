@@ -81,7 +81,7 @@ export function createPracticeHandlers(ctx) {
     pState.shown = true;
     const x = byId(pState.queue[pState.idx]);
 
-    if (!pState.cardMode && !isSubjective(x)) {
+    if (!pState.cardMode && !isSubjective(x) && !pState.lastEventId) {
       pState.lastStatSnap = JSON.stringify(stat(x));
       if (isAnswered(x, pState.draft)) {
         const right = judgeObjective(x, pState.draft);
@@ -104,12 +104,13 @@ export function createPracticeHandlers(ctx) {
         pState.lastEventId = res?.eventId || null;
       }
     }
+    ctx.syncSlotState?.();
     renderPracticeView(false);
     root.querySelector('#answerBox')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   }
 
   function selfMark(ok) {
-    if (pState.result !== null) return;
+    if (pState.result !== null || pState.lastEventId) return;
     const x = byId(pState.queue[pState.idx]);
     const isCardOrSub = pState.cardMode || isSubjective(x);
     if (!isCardOrSub) return;
@@ -125,6 +126,7 @@ export function createPracticeHandlers(ctx) {
     const res = logAttempt(x, outcome, { usedHint: pState.usedHint });
     pState.cooledDownHint = Boolean(res?.cooledDown);
     pState.lastEventId = res?.eventId || null;
+    ctx.syncSlotState?.();
     renderPracticeView(false);
   }
 
@@ -144,6 +146,7 @@ export function createPracticeHandlers(ctx) {
         : !isWrongOutcome(nextOutcome);
     pState.cooledDownHint = Boolean(res?.cooledDown);
     pState.lastEventId = res?.eventId || pState.lastEventId;
+    ctx.syncSlotState?.();
     if (nextOutcome === OUTCOMES.GUESSED_CORRECT) {
       onNotify('已更正为「蒙对了」：已剔除独立答对计数并排入隔日复测');
     } else if (nextOutcome === OUTCOMES.PAPER_SELF_CORRECT) {
@@ -602,6 +605,7 @@ export function createPracticeHandlers(ctx) {
         pState.mistakeReason = rid;
         saveQuestionMistake(meta.id, x.id, rid, pState.mistakeReflection);
         if (pState.lastEventId) updateEventMistake(pState.lastEventId, rid, pState.mistakeReflection);
+        ctx.syncSlotState?.();
         renderPracticeView(false);
       });
     });
@@ -612,6 +616,7 @@ export function createPracticeHandlers(ctx) {
       if (!pState.mistakeReason) return;
       saveQuestionMistake(meta.id, x.id, pState.mistakeReason, pState.mistakeReflection);
       if (pState.lastEventId) updateEventMistake(pState.lastEventId, pState.mistakeReason, pState.mistakeReflection);
+      ctx.syncSlotState?.();
       onNotify('错因反思已保存');
     });
     root.querySelector('[data-rec-action]')?.addEventListener('click', (e) => {
