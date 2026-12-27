@@ -7,6 +7,7 @@ import { partitionSubjectReviewBuckets } from '../../core/reviewScheduler.js';
 import { loadSavedDailyPlan, generateDailyPlan } from '../../core/studyPlanner.js';
 import { loadUserProfile, getPlanScopeId } from '../../core/userProfile.js';
 import { loadActiveSession } from '../../core/studySession.js';
+import { isChapterReadyForDiagnostic } from '../../core/chapterDiagnostic.js';
 
 export function renderHomeView(ctx) {
   const {
@@ -393,6 +394,13 @@ export function renderHomeView(ctx) {
                   acc === null
                     ? ''
                     : `<span class="pill ${acc < 65 ? 'warn' : acc >= 85 ? 'ok' : 'blue'}">独立正确率 ${acc}%</span>`;
+                const chDiag = isChapterReadyForDiagnostic(c, a, db);
+                const diagBadge =
+                  chDiag.latestRecord?.independentRate != null
+                    ? `<span class="pill ${chDiag.latestRecord.independentRate >= 80 && !chDiag.latestRecord.roteGapDetected ? 'ok' : 'warn'}">闭卷诊断 ${chDiag.latestRecord.independentRate}%</span>`
+                    : chDiag.recommended
+                      ? '<span class="pill gold">可闭卷诊断</span>'
+                      : '';
                 return `
                   <section class="chapterCard ${wCnt >= 3 || (acc !== null && acc < 65) ? 'weakHighlight' : ''}">
                     <div class="between">
@@ -400,6 +408,7 @@ export function renderHomeView(ctx) {
                         ${statusTag}
                         <span class="pill">${esc(c.code)}</span>
                         ${accBadge}
+                        ${diagBadge}
                         ${wCnt ? `<span class="pill warn">待巩固 ${wCnt}</span>` : ''}
                       </div>
                       <small>共 ${a.length} 题 · 已练 ${d}</small>
@@ -409,6 +418,7 @@ export function renderHomeView(ctx) {
                     <div class="row">
                       <button type="button" class="primary" data-ch-start="${c.ch}" ${!a.length ? 'disabled' : ''}>刷本章题</button>
                       ${wCnt ? `<button type="button" data-ch-wrong="${c.ch}">攻本章错题 (${wCnt})</button>` : ''}
+                      <button type="button" data-ch-diag="${idx}" ${!a.length ? 'disabled' : ''}>🔒 闭卷诊断</button>
                       <button type="button" data-ch-view="${idx}">📖 精读本章</button>
                     </div>
                   </section>`;
@@ -541,6 +551,12 @@ export function renderHomeView(ctx) {
       chState.ch = Number(b.dataset.chView);
       chState.subView = 'guide';
       go('chapters');
+    });
+  });
+  root.querySelectorAll('[data-ch-diag]').forEach((b) => {
+    b.addEventListener('click', () => {
+      const chObj = CHAPTERS[Number(b.dataset.chDiag)];
+      if (chObj) ctx.openChapterDiagnostic?.(chObj);
     });
   });
   root.querySelectorAll('[data-ch-cloze]').forEach((b) => {

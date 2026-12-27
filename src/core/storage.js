@@ -34,6 +34,7 @@ import {
   saveDailySummaries,
   mergeEventsAndSummaries
 } from './studyEvents.js';
+import { DISCIPLINE_KEY, mergeDisciplineState } from './disciplineChallenge.js';
 
 export const daysUntil = calendarDaysUntil;
 
@@ -397,6 +398,13 @@ export function mergeSubjectDB(localRaw, remoteRaw) {
     }
   }
 
+  // 10. Closed-book chapter diagnostics deduplication by id
+  const diagMap = new Map();
+  for (const d of [...(out.diagnostics || []), ...(remote.diagnostics || [])]) {
+    if (d && d.id) diagMap.set(d.id, d);
+  }
+  out.diagnostics = [...diagMap.values()].sort((a, b) => (b.finishedAt || 0) - (a.finishedAt || 0)).slice(0, 40);
+
   if (!out.last && remote.last) out.last = remote.last;
   // Local unfinished exam draft (`out.exam`) is ALWAYS preserved untouched
   return out;
@@ -606,7 +614,8 @@ export function buildTransferBundle(scopeSubjectId = null) {
       plannerConfig: scopedPlannerConfig,
       dailyPlan: scopeSubjectId ? null : allPlans[DEFAULT_PLAN_SCOPE_TOKEN] || null,
       dailyPlans: scopedDailyPlans,
-      achievements: scopeSubjectId ? null : safeParseJson(safeGetItem('feh-achievements-v3'), null)
+      achievements: scopeSubjectId ? null : safeParseJson(safeGetItem('feh-achievements-v3'), null),
+      discipline: scopeSubjectId ? null : safeParseJson(safeGetItem(DISCIPLINE_KEY), null)
     }
   };
 }
@@ -711,10 +720,16 @@ export function previewAndMergeBundle(bundle) {
       }
     }
 
+    const localDiscipline = safeParseJson(safeGetItem(DISCIPLINE_KEY), null);
+    const mergedDiscipline = bundle.v3.discipline ? mergeDisciplineState(localDiscipline, bundle.v3.discipline) : null;
+    const disciplineChanged =
+      Boolean(mergedDiscipline) && JSON.stringify(localDiscipline) !== JSON.stringify(mergedDiscipline);
+
     eventsChanged =
       mergedES.events.length !== localEvents.length ||
       JSON.stringify(mergedES.summaries) !== JSON.stringify(localSummaries) ||
-      plansChanged;
+      plansChanged ||
+      disciplineChanged;
 
     mergedV3 = {
       events: mergedES.events,
@@ -722,7 +737,8 @@ export function previewAndMergeBundle(bundle) {
       plannerConfig: bundle.v3.plannerConfig || null,
       dailyPlan: mergedPlans[DEFAULT_PLAN_SCOPE_TOKEN] || bundle.v3.dailyPlan || null,
       dailyPlans: mergedPlans,
-      achievements: bundle.v3.achievements || null
+      achievements: bundle.v3.achievements || null,
+      discipline: mergedDiscipline
     };
   }
 
@@ -826,6 +842,13 @@ export function commitMergedBundle(bundle, mergedMap, mergedV3 = null) {
         }
       }
       safeSetItem('feh-achievements-v3', nextAch);
+    }
+    if (mergedV3.discipline) {
+      const r5 = safeSetItem(DISCIPLINE_KEY, mergedV3.discipline);
+      if (!r5.ok) {
+        failedKeys.push('discipline');
+        lastError = r5.error;
+      }
     }
   }
 
