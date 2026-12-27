@@ -50,6 +50,7 @@ export function renderOverviewView(ctx) {
         </div>
         <div class="row" style="margin-top:16px">
           <button type="button" class="cta" id="btnPortalStudy">${n > 0 ? '继续刷题复习 →' : '进入刷题自习室 →'}</button>
+          <button type="button" class="ghost" id="btnPortalSprint">🚀 冲刺规划</button>
           ${
             ctx.specialMeta
               ? `<button type="button" class="ghost" id="btnPortalSpecial">${esc(ctx.specialMeta.cta)}</button>`
@@ -148,6 +149,7 @@ export function renderOverviewView(ctx) {
       </div>
       <div class="portalModuleGrid">
         <button type="button" class="portalModBtn" data-jump-tab="home"><strong>📊 刷题总览</strong><small>今日配额、到期复习与薄弱章分析</small></button>
+        <button type="button" class="portalModBtn" data-jump-tab="sprint"><strong>🚀 冲刺规划</strong><small>自主定制冲刺清单、ROI排序与智能建议</small></button>
         <button type="button" class="portalModBtn" data-jump-tab="types"><strong>📖 ${esc(cfg.tabLabels?.types || '分题型汇总')}</strong><small>全库 ${Q.length} 题 · 遮罩自测与笔记</small></button>
         <button type="button" class="portalModBtn" data-jump-tab="cards"><strong>⚡ ${esc(cfg.tabLabels?.cards || '速记闪卡')}</strong><small>${CARDS.length} 张高频卡片考期感知记忆</small></button>
         <button type="button" class="portalModBtn" data-jump-tab="exams"><strong>⏱️ 仿真模考</strong><small>按真实考卷结构限时自测</small></button>
@@ -174,6 +176,7 @@ export function renderOverviewView(ctx) {
     });
 
   root.querySelector('#btnPortalStudy')?.addEventListener('click', () => go('home'));
+  root.querySelector('#btnPortalSprint')?.addEventListener('click', () => go('sprint'));
   root.querySelector('#btnPortalSpecial')?.addEventListener('click', () => go('special'));
   root.querySelector('#btnPortalExam')?.addEventListener('click', () => go('exams'));
   root.querySelector('#btnPortalCheat')?.addEventListener('click', () => ctx.openCheatsheet());

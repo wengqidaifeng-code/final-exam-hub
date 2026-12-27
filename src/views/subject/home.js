@@ -119,6 +119,7 @@ export function renderHomeView(ctx) {
               : ''
           }
           <button type="button" class="${ctx.specialMeta ? 'ghost' : 'cta'}" id="btnGoTypes">按题型浏览汇总 →</button>
+          <button type="button" class="ghost" id="btnGoSprint">🚀 冲刺规划</button>
           <button type="button" class="ghost" id="btnOpenCheat" title="快捷键 Shift+C">📐 考场速查表</button>
           <button type="button" class="ghost" id="btnOpenCram">🖨️ 考前急救打印</button>
           ${
@@ -289,6 +290,7 @@ export function renderHomeView(ctx) {
     if (resumable) ctx.resumeSession(resumable);
   });
   root.querySelector('#btnGoSpecial')?.addEventListener('click', () => go('special'));
+  root.querySelector('#btnGoSprint')?.addEventListener('click', () => go('sprint'));
   root.querySelector('#btnGoTypes')?.addEventListener('click', () => go('types'));
   root.querySelector('#btnOpenCheat')?.addEventListener('click', () => ctx.openCheatsheet());
   root.querySelector('#btnOpenCram')?.addEventListener('click', () => ctx.openCramPrint());

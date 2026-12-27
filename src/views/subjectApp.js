@@ -43,6 +43,7 @@ import { createPracticeHandlers } from './subject/practice.js';
 import { renderCardsView, renderErrorsView } from './subject/cardsAndErrors.js';
 import { createExamHandlers } from './subject/exams.js';
 import { renderBackupView } from './subject/backup.js';
+import { renderSprintPlanView } from './subject/sprintPlan.js';
 import { renderAnalogSpecialView } from './subject/specialAnalog.js';
 import { renderEnglishSpecialView } from './subject/specialEnglish.js';
 import { renderMaogaiSpecialView } from './subject/specialMaogai.js';
@@ -113,6 +114,7 @@ export function createSubjectController({
   const TABS = [
     { id: 'overview', label: '课程主页' },
     { id: 'home', label: '刷题总览' },
+    { id: 'sprint', label: '🚀 冲刺规划' },
     ...(specialMeta ? [{ id: 'special', label: specialMeta.label }] : []),
     { id: 'types', label: cfg.tabLabels?.types || '分题型汇总' },
     { id: 'examples', label: cfg.tabLabels?.examples || '重点例题' },
@@ -128,6 +130,7 @@ export function createSubjectController({
   let tab = TABS.some((t) => t.id === initialTab) ? initialTab : 'overview';
   let examTimer = null;
   let paceTimer = null;
+  let sprintTimer = null;
   let unsubFocusBar = null;
 
   const pState = {
@@ -167,6 +170,7 @@ export function createSubjectController({
   const chState = { ch: 0 };
   const errState = { filter: 'all' };
   const specialState = {};
+  const sprintState = {};
 
   function save() {
     if (!saveSubjectDB(meta.id, db)) {
@@ -184,6 +188,10 @@ export function createSubjectController({
     if (paceTimer) {
       clearInterval(paceTimer);
       paceTimer = null;
+    }
+    if (sprintTimer) {
+      clearInterval(sprintTimer);
+      sprintTimer = null;
     }
     if (unsubFocusBar) {
       unsubFocusBar();
@@ -418,6 +426,7 @@ export function createSubjectController({
     const renderers = {
       overview: () => renderOverviewView(ctx),
       home: () => renderHomeView(ctx),
+      sprint: () => renderSprintPlanView(ctx),
       special: () => (specialMeta ? specialMeta.render(ctx) : renderHomeView(ctx)),
       types: () => renderTypesView(ctx),
       examples: () => renderExamplesView(ctx),
@@ -567,6 +576,10 @@ export function createSubjectController({
       clearInterval(paceTimer);
       paceTimer = null;
     }
+    if (sprintTimer) {
+      clearInterval(sprintTimer);
+      sprintTimer = null;
+    }
     if (!pState.paceSec || pState.shown) return;
     pState.paceLeft = pState.paceSec;
     paceTimer = setInterval(() => {
@@ -664,6 +677,10 @@ export function createSubjectController({
     setExamTimer: (t) => {
       examTimer = t;
     },
+    setSprintTimer: (t) => {
+      if (sprintTimer) clearInterval(sprintTimer);
+      sprintTimer = t;
+    },
     setFocusBarUnsub: (fn) => {
       if (unsubFocusBar) unsubFocusBar();
       unsubFocusBar = fn;
@@ -697,6 +714,7 @@ export function createSubjectController({
     chState,
     errState,
     specialState,
+    sprintState,
     specialMeta,
     onNotify,
     onOpenSync,

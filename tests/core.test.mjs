@@ -594,3 +594,119 @@ test('User identity profile scopes courses by grade + college + major (+ general
   assert.equal(loadUserProfile().collegeId, '');
 });
 
+test('Sprint Planner: smart advice, ROI ordering, student self-authoring & sync merge', async () => {
+  const {
+    generateSprintPlan,
+    createBlankSprintPlan,
+    buildSubjectDiagnostics,
+    buildRoiTiers,
+    generateSprintAdvice,
+    formatCountdown,
+    computeSprintProgress,
+    toggleSprintItem,
+    resetSprintProgress,
+    addSprintPhase,
+    updateSprintPhase,
+    deleteSprintPhase,
+    addSprintItem,
+    updateSprintItem,
+    moveSprintItem,
+    deleteSprintItem,
+    appendSuggestedTaskToPlan,
+    addNoteListItem,
+    deleteNoteListItem,
+    normalizeSprintPlan
+  } = await import('../src/core/sprintPlanner.js');
+
+  const aeData = JSON.parse(
+    fs.readFileSync(new URL('../public/data/subjects/analog-electronics.json', import.meta.url), 'utf8')
+  );
+  const nowMs = new Date(2026, 11, 26, 18, 0, 0).getTime();
+  const examDateTime = '2026-12-28T14:00'; // 44 hours away
+
+  const cd = formatCountdown(examDateTime, nowMs);
+  assert.equal(cd.valid, true);
+  assert.equal(cd.expired, false);
+  assert.equal(cd.hoursLeft, 44);
+
+  // Simulate 2 wrong items in ch 1 so diagnostics & advice pick them up
+  const mockDb = loadSubjectDB('analog-electronics');
+  const ch1Qs = aeData.questions.filter((q) => q.ch === 1);
+  mockDb.stats[ch1Qs[0].id] = { tries: 2, errors: 2, streak: 0, due: nowMs - 1000, lastAt: nowMs - 5000 };
+  mockDb.stats[ch1Qs[1].id] = { tries: 1, errors: 1, streak: 0, due: nowMs - 1000, lastAt: nowMs - 5000 };
+
+  const diag = buildSubjectDiagnostics({ subjectMeta: { id: 'analog-electronics', name: '模拟电子技术' }, subjectData: aeData, subjectDb: mockDb });
+  assert.equal(diag.totalQ, 200);
+  assert.equal(diag.wrongCount, 2);
+
+  const plan = generateSprintPlan({
+    subjectMeta: { id: 'analog-electronics', name: '模拟电子技术' },
+    subjectData: aeData,
+    subjectDb: mockDb,
+    config: { examDateTime, startDateTime: '2026-12-26T18:00', dailyHours: 7, targetTier: 'high85', baseline: 'review' },
+    nowMs
+  });
+  assert.ok(plan.phases.length >= 3, 'Generated sprint plan should have multiple phases');
+  assert.ok(plan.survivalItems.length >= 3);
+  assert.ok(plan.skipItems.length >= 2);
+  assert.ok(plan.examTimeNote.includes('120'));
+
+  const roi = buildRoiTiers({ diagnostics: diag, config: plan.config });
+  assert.equal(roi.length, 4);
+
+  const advice = generateSprintAdvice({ diagnostics: diag, config: plan.config, nowMs });
+  assert.equal(advice.urgencyLevel, 'urgent');
+  assert.ok(advice.tips.some((t) => t.id === 'adv-wrong'), 'Advice must highlight wrong questions');
+
+  // Student self-authoring flow from blank + appending smart suggestion
+  let custom = createBlankSprintPlan({
+    subjectMeta: { id: 'analog-electronics', name: '模拟电子技术' },
+    subjectData: aeData,
+    subjectDb: mockDb,
+    config: { examDateTime, dailyHours: 5, targetTier: 'pass60', baseline: 'zero' },
+    nowMs
+  });
+  assert.equal(custom.mode, 'custom');
+  custom = addSprintPhase(custom, { badge: '阶段二', title: '考前查漏补缺', goal: '清零错题' });
+  assert.equal(custom.phases.length, 2);
+  const p2 = custom.phases[1].id;
+  custom = updateSprintPhase(custom, p2, { title: '考前错题清零' });
+  assert.equal(custom.phases[1].title, '考前错题清零');
+
+  custom = addSprintItem(custom, p2, { time: '09:00-10:00', title: '任务A', detail: '做10题' });
+  custom = addSprintItem(custom, p2, { time: '10:00-11:00', title: '任务B', detail: '看错题' });
+  assert.equal(custom.phases[1].items.length, 2);
+
+  const itemBId = custom.phases[1].items[1].id;
+  custom = moveSprintItem(custom, p2, itemBId, -1);
+  assert.equal(custom.phases[1].items[0].id, itemBId);
+  custom = updateSprintItem(custom, p2, itemBId, { title: '任务B-修订' });
+  assert.equal(custom.phases[1].items[0].title, '任务B-修订');
+
+  custom = toggleSprintItem(custom, p2, itemBId);
+  assert.equal(computeSprintProgress(custom).done, 1);
+  custom = resetSprintProgress(custom);
+  assert.equal(computeSprintProgress(custom).done, 0);
+
+  // Append a smart suggestion directly into student's own plan
+  const beforeCnt = computeSprintProgress(custom).total;
+  custom = appendSuggestedTaskToPlan(custom, advice.tips[0].suggestedItem);
+  assert.equal(computeSprintProgress(custom).total, beforeCnt + 1);
+
+  custom = addNoteListItem(custom, 'survivalItems', { title: '虚短虚断', detail: '$u_+=u_-$' });
+  const addedSurv = custom.survivalItems[custom.survivalItems.length - 1];
+  assert.equal(addedSurv.title, '虚短虚断');
+  custom = deleteNoteListItem(custom, 'survivalItems', addedSurv.id);
+  custom = deleteSprintItem(custom, p2, itemBId);
+  custom = deleteSprintPhase(custom, p2);
+  assert.equal(custom.phases.length, 1);
+  assert.ok(normalizeSprintPlan(custom));
+
+  // Verify mergeSubjectDB keeps newer sprintPlan
+  const localDb = { ...mockDb, sprintPlan: { ...plan, updatedAt: 1000 } };
+  const remoteDb = { ...mockDb, sprintPlan: { ...custom, updatedAt: 2000 } };
+  const merged = mergeSubjectDB(localDb, remoteDb);
+  assert.equal(merged.sprintPlan.updatedAt, 2000);
+  assert.equal(merged.sprintPlan.mode, 'custom');
+});
+

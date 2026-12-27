@@ -75,7 +75,8 @@ export function normalizeSubjectDB(raw) {
     noteMeta: {},
     mistakes: {},
     vocabMarks: {},
-    templates: []
+    templates: [],
+    sprintPlan: null
   };
 
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
@@ -101,7 +102,8 @@ export function normalizeSubjectDB(raw) {
     noteMeta: raw.noteMeta && typeof raw.noteMeta === 'object' ? { ...raw.noteMeta } : {},
     mistakes: raw.mistakes && typeof raw.mistakes === 'object' ? { ...raw.mistakes } : {},
     vocabMarks: raw.vocabMarks && typeof raw.vocabMarks === 'object' ? { ...raw.vocabMarks } : {},
-    templates: Array.isArray(raw.templates) ? raw.templates.filter((t) => t && t.id) : []
+    templates: Array.isArray(raw.templates) ? raw.templates.filter((t) => t && t.id) : [],
+    sprintPlan: raw.sprintPlan && typeof raw.sprintPlan === 'object' && Array.isArray(raw.sprintPlan.phases) ? raw.sprintPlan : null
   };
 
   // Sanitize stats entries against malformed/corrupted objects

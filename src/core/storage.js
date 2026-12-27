@@ -379,6 +379,15 @@ export function mergeSubjectDB(localRaw, remoteRaw) {
   }
   out.templates = [...tplMap.values()];
 
+  // 9. Sprint plan sync (latest updatedAt wins)
+  if (remote.sprintPlan && typeof remote.sprintPlan === 'object' && Array.isArray(remote.sprintPlan.phases)) {
+    const localAt = Number(out.sprintPlan?.updatedAt) || 0;
+    const remoteAt = Number(remote.sprintPlan.updatedAt) || 0;
+    if (!out.sprintPlan || remoteAt > localAt) {
+      out.sprintPlan = remote.sprintPlan;
+    }
+  }
+
   if (!out.last && remote.last) out.last = remote.last;
   // Local unfinished exam draft (`out.exam`) is ALWAYS preserved untouched
   return out;
