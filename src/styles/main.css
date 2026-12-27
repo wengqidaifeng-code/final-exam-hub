@@ -4174,6 +4174,16 @@ body.focus-mode-strict main {
   color: #334155;
   border-color: #cbd5e1;
 }
+.collegePortalMajorRow {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.collegePortalMajorRow .collegeCourseChips {
+  margin: 0;
+}
 :root[data-color-mode="dark"] .lobbyFilterPanel {
   background: rgba(255, 255, 255, 0.03);
 }

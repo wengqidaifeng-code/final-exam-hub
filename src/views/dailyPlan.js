@@ -2,7 +2,7 @@
  * Smart Study Plan Configuration & Tomorrow Plan Preview (P1 #1 & #3).
  */
 import { esc } from '../core/render.js';
-import { COLLEGES, SUBJECTS } from '../subjects/registry.js';
+import { COLLEGES, SUBJECTS, getSubjectsByCollege } from '../subjects/registry.js';
 import { getExamDate, setExamDate, daysUntil } from '../core/storage.js';
 import { formatExamCountdown } from '../core/dateUtils.js';
 import {
@@ -13,12 +13,15 @@ import {
   previewTomorrowPlan
 } from '../core/studyPlanner.js';
 
-export function renderDailyPlanEditor(root, { subjectDataMap = {}, initialTab = 'config', onBack, onPlanUpdated, onNotify }) {
+export function renderDailyPlanEditor(root, { college = null, subjectDataMap = {}, initialTab = 'config', onBack, onPlanUpdated, onNotify }) {
   let tab = initialTab === 'tomorrow' ? 'tomorrow' : 'config';
   let cfg = loadPlannerConfig();
+  const scopeId = college?.id || null;
+  const visibleColleges = college ? [college] : COLLEGES;
+  const scopedSubjects = college ? getSubjectsByCollege(college.id) : SUBJECTS;
 
   function draw() {
-    const tmrPlan = tab === 'tomorrow' ? previewTomorrowPlan({ subjectDataMap }) : null;
+    const tmrPlan = tab === 'tomorrow' ? previewTomorrowPlan({ subjectDataMap, scopeId }) : null;
 
     root.innerHTML = `
       <section>
@@ -60,15 +63,17 @@ export function renderDailyPlanEditor(root, { subjectDataMap = {}, initialTab = 
 
             <section>
               <div class="between" style="margin-bottom:10px;flex-wrap:wrap;gap:8px">
-                <h2 style="margin:0">② 参与计划的科目、考试日期与薄弱章节（大二上 · 按学院/专业分类）</h2>
+                <h2 style="margin:0">② 参与计划的科目、考试日期与薄弱章节（${college ? esc(college.name) : '大二上'}）</h2>
                 <div class="row">
-                  <button type="button" class="miniBtn" data-only-preset="ai-general">仅选 智空通用课</button>
-                  <button type="button" class="miniBtn" data-only-preset="ai-ee">仅选 电信科（含通用）</button>
-                  <button type="button" class="miniBtn" data-only-preset="math-info">仅选 数学与信息</button>
-                  <button type="button" class="miniBtn" data-only-preset="all">全选</button>
+                  ${
+                    college?.majors?.length
+                      ? `<button type="button" class="miniBtn" data-only-preset="college-general">仅选 通用课</button>
+                         <button type="button" class="miniBtn" data-only-preset="college-all">全选本院</button>`
+                      : `<button type="button" class="miniBtn" data-only-preset="college-all">全选本院</button>`
+                  }
                 </div>
               </div>
-              ${COLLEGES.map((col) => {
+              ${visibleColleges.map((col) => {
                 const colSubs = SUBJECTS.filter((s) => s.collegeId === col.id);
                 if (!colSubs.length) return '';
                 return `
@@ -209,11 +214,9 @@ export function renderDailyPlanEditor(root, { subjectDataMap = {}, initialTab = 
     root.querySelectorAll('[data-only-preset]').forEach((b) => {
       b.addEventListener('click', () => {
         const preset = b.dataset.onlyPreset;
-        for (const s of SUBJECTS) {
-          if (preset === 'all') cfg.subjects[s.id].enabled = true;
-          else if (preset === 'ai-general') cfg.subjects[s.id].enabled = s.collegeId === 'ai-low-altitude' && s.majorId === 'general';
-          else if (preset === 'ai-ee') cfg.subjects[s.id].enabled = s.collegeId === 'ai-low-altitude';
-          else if (preset === 'math-info') cfg.subjects[s.id].enabled = s.collegeId === 'math-info';
+        for (const s of scopedSubjects) {
+          if (preset === 'college-general') cfg.subjects[s.id].enabled = s.majorId === 'general';
+          else cfg.subjects[s.id].enabled = true;
         }
         draw();
       });
@@ -263,7 +266,7 @@ export function renderDailyPlanEditor(root, { subjectDataMap = {}, initialTab = 
     });
     root.querySelector('#btnSaveAndRegen')?.addEventListener('click', () => {
       savePlannerConfig(cfg);
-      getOrCreateTodayPlan({ subjectDataMap, forceRegenerate: true });
+      getOrCreateTodayPlan({ subjectDataMap, forceRegenerate: true, scopeId });
       onNotify?.('已根据最新配置重新生成今日固定计划');
       onPlanUpdated?.();
     });

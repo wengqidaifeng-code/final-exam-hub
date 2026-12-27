@@ -1,5 +1,6 @@
-import { COLLEGES, SUBJECTS, REPO_CONFIG, getSubjectsByCollege } from '../subjects/registry.js';
+import { GRADES, COLLEGES, SUBJECTS, REPO_CONFIG, getSubjectsByCollege } from '../subjects/registry.js';
 import { getSubjectProgressSummary, getExamDate, daysUntil } from '../core/storage.js';
+import { formatExamCountdown } from '../core/dateUtils.js';
 import { esc } from '../core/render.js';
 
 export function renderCollegeHome(root, { onOpenCollege, onOpenSubject, onOpenSync }) {
@@ -42,17 +43,17 @@ export function renderCollegeHome(root, { onOpenCollege, onOpenSubject, onOpenSy
   const contributeUrl = `${REPO_CONFIG.url}/issues/new?title=${encodeURIComponent(
     '[科目共建] 补充学院课程题库'
   )}&body=${encodeURIComponent(
-    '### 所属学院\n数学与信息学院 / 人工智能与低空技术学院\n\n### 科目名称\n\n### 题库或重点说明\n'
+    '### 所属学院\n人工智能与低空技术学院 / 数学与信息学院\n\n### 适用年级与专业\n大二上 / 具体专业\n\n### 科目名称\n\n### 题库或重点说明\n'
   )}`;
 
   root.innerHTML = `
     <section class="lobbyMasthead collegeMasthead">
       <div class="lobbyMastMain">
         <div class="lobbyTitleRow">
-          <h1>期末自习室 · 学院入口</h1>
-          <span class="lobbyVerPill">${COLLEGES.length} 个学院 · ${SUBJECTS.length} 科题库</span>
+          <h1>期末自习室 · 学院入口大厅</h1>
+          <span class="lobbyVerPill">${GRADES.map((g) => g.name).join(' / ')} · ${COLLEGES.length} 个学院 · ${SUBJECTS.length} 科已上线</span>
         </div>
-        <p class="lobbySubtitle">先选择你所在的学院，再进入对应学院的期末复习大厅。每个学院独立维护课程题库、课程百科与同学讨论区。</p>
+        <p class="lobbySubtitle">请先选择你所在的学院，进入该学院专属的独立学习大厅（今日学习、分专业课程目录、复习中心、学习统计与自律成就均按学院独立隔离，互不干扰）。</p>
         <div class="lobbyMetrics">
           <div class="metricItem"><strong>${COLLEGES.length}</strong><span>已接入学院</span></div>
           <div class="metricDivider"></div>
@@ -76,21 +77,61 @@ export function renderCollegeHome(root, { onOpenCollege, onOpenSubject, onOpenSy
     </section>
 
     <div class="collegeSectionHead">
-      <h2>选择所属学院</h2>
-      <small>点击学院卡片进入对应学科自习大厅，或直接点选下方科目快捷直达</small>
+      <h2>选择所属学院 · 进入专属学习界面</h2>
+      <small>当前所有题库面向 <b>大二上</b> 学期；各学院拥有独立的今日学习计划与分专业课程空间</small>
     </div>
 
     <div class="collegeGrid">
       ${collegeStats
         .map(({ college, subjects, summaries, totalQ, totalCards, readyCount, pct, upcoming }) => {
           const hasSubjects = subjects.length > 0;
+          const majors = college.majors || [];
+
+          const chipsHtml = majors.length
+            ? majors
+                .map((m) => {
+                  const subList = summaries.filter((x) => x.meta.majorId === m.id);
+                  if (!subList.length) return '';
+                  return `
+                    <div class="collegePortalMajorRow">
+                      <span class="courseMajorPill ${m.isGeneral ? 'isGeneral' : ''}">${esc(m.shortName)}</span>
+                      <div class="collegeCourseChips">
+                        ${subList
+                          .map(
+                            ({ meta, prog }) =>
+                              `<button type="button" class="collegeCourseChip" data-quick-subject="${esc(meta.id)}">
+                                <b>${esc(meta.shortName)}</b>
+                                <span>${prog.total} 题</span>
+                              </button>`
+                          )
+                          .join('')}
+                      </div>
+                    </div>
+                  `;
+                })
+                .join('')
+            : `<div class="collegeCourseChips">
+                ${summaries
+                  .map(
+                    ({ meta, prog }) =>
+                      `<button type="button" class="collegeCourseChip" data-quick-subject="${esc(meta.id)}">
+                        <b>${esc(meta.shortName)}</b>
+                        <span>${prog.total} 题</span>
+                      </button>`
+                  )
+                  .join('')}
+              </div>`;
+
           return `
             <article class="collegeCard ${hasSubjects ? '' : 'isPlaceholder'}" style="--c-brand:${college.theme.brand};--c-dark:${college.theme.brandDark};--c-soft:${college.theme.brandSoft};--c-border:${college.theme.brandBorder}">
               <div class="collegeCardHead" data-open-college="${esc(college.id)}" role="button" tabindex="0">
                 <div class="collegeIdent">
                   <div class="collegeBadge">${esc(college.badge)}</div>
                   <div class="collegeTitleWrap">
-                    <h3>${esc(college.name)}</h3>
+                    <div class="row" style="gap:6px">
+                      <h3>${esc(college.name)}</h3>
+                      <span class="courseGradePill">大二上</span>
+                    </div>
                     <div class="courseSubRow">
                       <span class="liveDot ${hasSubjects ? 'ready' : 'building'}"></span>
                       <span class="courseStatusText">${
@@ -98,9 +139,9 @@ export function renderCollegeHome(root, { onOpenCollege, onOpenSubject, onOpenSy
                       }</span>
                       ${
                         upcoming
-                          ? `<span class="courseExamHint">近期考试：${esc(upcoming.meta.shortName)} ${
-                              upcoming.days === 0 ? '今天' : `剩 ${upcoming.days} 天`
-                            }</span>`
+                          ? `<span class="courseExamHint">近期考试：${esc(upcoming.meta.shortName)} ${esc(
+                              formatExamCountdown(upcoming.days)
+                            )}</span>`
                           : ''
                       }
                     </div>
@@ -114,20 +155,8 @@ export function renderCollegeHome(root, { onOpenCollege, onOpenSubject, onOpenSy
 
                 ${
                   hasSubjects
-                    ? `<div class="collegeCourseChips">
-                        ${summaries
-                          .map(
-                            ({ meta, prog }) =>
-                              `<button type="button" class="collegeCourseChip" data-quick-subject="${esc(meta.id)}">
-                                <b>${esc(meta.shortName)}</b>
-                                <span>${prog.total} 题</span>
-                              </button>`
-                          )
-                          .join('')}
-                      </div>`
-                    : `<div class="collegeEmptyHint">
-                        当前暂无已录入科目，欢迎数学与信息学院同学提交试卷、重点或共同完善本院题库。
-                      </div>`
+                    ? chipsHtml
+                    : `<div class="collegeEmptyHint">当前暂无已录入科目，欢迎提交试卷与重点共同完善。</div>`
                 }
 
                 <div class="courseStatBar">
@@ -151,18 +180,12 @@ export function renderCollegeHome(root, { onOpenCollege, onOpenSubject, onOpenSy
               </div>
 
               <div class="collegeCardFoot">
-                ${
-                  hasSubjects
-                    ? `<button type="button" class="coursePriBtn collegeEnterFull" data-open-college="${esc(
-                        college.id
-                      )}">进入${esc(college.shortName)}学院大厅 →</button>`
-                    : `<button type="button" class="courseSecBtn" data-open-college="${esc(
-                        college.id
-                      )}">查看学院大厅</button>
-                       <a class="coursePriBtn collegeLinkBtn" href="${esc(
-                         contributeUrl
-                       )}" target="_blank" rel="noopener noreferrer">提交本院科目共建 ↗</a>`
-                }
+                <button type="button" class="courseSecBtn" data-open-college="${esc(college.id)}" data-open-tab="courses">
+                  本院课程目录
+                </button>
+                <button type="button" class="coursePriBtn" data-open-college="${esc(college.id)}" data-open-tab="today">
+                  进入${esc(college.shortName)}大厅 →
+                </button>
               </div>
             </article>
           `;
@@ -172,16 +195,19 @@ export function renderCollegeHome(root, { onOpenCollege, onOpenSubject, onOpenSy
 
     <footer class="lobbyFooter">
       <div class="lobbyFooterItems">
-        <div><strong>按学院模块化管理</strong><span>各学院独立展示本院课程与考情，互不干扰、随时一键切换</span></div>
-        <div><strong>课程百科与讨论区</strong><span>每门课均内置课程百科、避坑攻略、点赞与楼中楼评论</span></div>
-        <div><strong>离线 PWA · 多端同步</strong><span>刷题记录保存在本地，可通过压缩进度码跨设备无冲突合并</span></div>
+        <div><strong>分学院独立空间</strong><span>每个学院独立展示今日学习计划、本院课程与统计分析，随时一键切换学院</span></div>
+        <div><strong>分年级 · 分专业</strong><span>当前面向大二上学生，清晰区分通识通用课与专业必修课</span></div>
+        <div><strong>离线 PWA · 多端同步</strong><span>刷题记录保存在本地，支持压缩进度码跨设备无冲突合并</span></div>
       </div>
-      <a class="lobbyRepoLink" href="${esc(REPO_CONFIG.url)}" target="_blank" rel="noopener noreferrer">GitHub 仓库 ↗</a>
+      <div class="row">
+        <a class="lobbyRepoLink" href="${esc(contributeUrl)}" target="_blank" rel="noopener noreferrer">提交新科目共建 ↗</a>
+        <a class="lobbyRepoLink" href="${esc(REPO_CONFIG.url)}" target="_blank" rel="noopener noreferrer">GitHub 仓库 ↗</a>
+      </div>
     </footer>
   `;
 
   root.querySelectorAll('[data-open-college]').forEach((el) => {
-    const goCollege = () => onOpenCollege(el.dataset.openCollege);
+    const goCollege = () => onOpenCollege(el.dataset.openCollege, el.dataset.openTab || 'today');
     el.addEventListener('click', goCollege);
     if (el.getAttribute('role') === 'button') {
       el.addEventListener('keydown', (e) => {

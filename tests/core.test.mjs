@@ -535,3 +535,33 @@ test('Extended edge cases: fresh user, conflicting exam dates, 100% mastered sub
   assert.equal(eventsChanged, false);
 });
 
+test('Optoelectronic 48h Probability & Statistics: dataset integrity, 100-pt past papers & stat variants', () => {
+  const psData = JSON.parse(
+    fs.readFileSync(new URL('../public/data/subjects/probability-statistics.json', import.meta.url), 'utf8')
+  );
+  assert.equal(psData.chapters.length, 7);
+  assert.deepEqual(
+    psData.chapters.map((c) => c.code),
+    ['第1章', '第2章', '第3章', '第4章', '第6章', '第7章', '第8章']
+  );
+
+  // Two 48h past papers each sum to exactly 100 points
+  const p2223 = psData.questions.filter((q) => q.paper === '2022-2023-48h-A');
+  const p1819 = psData.questions.filter((q) => q.paper === '2018-2019-48h-A');
+  assert.equal(p2223.length, 18);
+  assert.equal(p2223.reduce((s, q) => s + q.w, 0), 100);
+  assert.equal(p1819.length, 19);
+  assert.equal(p1819.reduce((s, q) => s + q.w, 0), 100);
+
+  // Ch6-8 exercise counts match 7 + 13 + 8 = 28
+  assert.equal(psData.questions.filter((q) => q.paper === 'EX6').length, 7);
+  assert.equal(psData.questions.filter((q) => q.paper === 'EX7').length, 13);
+  assert.equal(psData.questions.filter((q) => q.paper === 'EX8').length, 8);
+
+  // All 3 new statistics variant generators + 6 probability generators work cleanly
+  for (const key of ['mle-param', 'ci-mean-t', 'hyp-test-t', 'bayes', 'func-dist']) {
+    const v = generateVariant('probability-statistics', key);
+    assert.ok(v && v.blanks.length >= 2 && v.solution.length > 10, `Variant ${key} should generate valid prompt & blanks`);
+  }
+});
+

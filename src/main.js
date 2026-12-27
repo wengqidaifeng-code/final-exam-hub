@@ -1,10 +1,19 @@
 import 'katex/dist/katex.min.css';
 import './styles/main.css';
-import { SUBJECTS, HUB_THEME, getSubjectMeta, applyTheme } from './subjects/registry.js';
+import {
+  COLLEGES,
+  SUBJECTS,
+  HUB_THEME,
+  getCollegeMeta,
+  getSubjectsByCollege,
+  getSubjectMeta,
+  applyTheme
+} from './subjects/registry.js';
 import { getColorMode, setColorMode } from './core/storage.js';
 import { migrateAllStorageIfNeeded } from './core/dataMigration.js';
 import { buildQuickStartTask } from './core/studyPlanner.js';
 import { initImageLightbox, esc } from './core/render.js';
+import { renderCollegeHome } from './views/collegeHome.js';
 import { renderDashboardView } from './views/dashboard.js';
 import { renderLobby } from './views/lobby.js';
 import { renderReviewCenterView } from './views/retentionReview.js';
@@ -17,6 +26,26 @@ import { getFocusManager, clearBodyClasses } from './views/focusMode.js';
 
 // Run idempotent v1/v2 -> v3 storage migration before any view reads localStorage
 migrateAllStorageIfNeeded();
+
+const LAST_COLLEGE_KEY = 'feh-last-college-v1';
+
+function loadLastCollegeId() {
+  try {
+    const v = localStorage.getItem(LAST_COLLEGE_KEY);
+    if (v && getCollegeMeta(v)) return v;
+  } catch {
+    // ignore
+  }
+  return null;
+}
+
+function saveLastCollegeId(id) {
+  try {
+    if (id) localStorage.setItem(LAST_COLLEGE_KEY, id);
+  } catch {
+    // ignore
+  }
+}
 
 const root = document.getElementById('root');
 const navEl = document.getElementById('nav');
@@ -34,13 +63,13 @@ const COLOR_MODES = [
   { id: 'dark', label: '🌙 夜间' }
 ];
 
-const HUB_TABS = [
-  { id: 'today', hash: '#/', label: '今日学习' },
-  { id: 'courses', hash: '#/courses', label: '全部课程' },
-  { id: 'review', hash: '#/review', label: '复习中心' },
-  { id: 'stats', hash: '#/stats', label: '学习统计' },
-  { id: 'achievements', hash: '#/achievements', label: '自律与成就' },
-  { id: 'settings', hash: '#/settings', label: '设置与同步' }
+const COLLEGE_TABS = [
+  { id: 'today', label: '今日学习' },
+  { id: 'courses', label: '本院课程' },
+  { id: 'review', label: '复习中心' },
+  { id: 'stats', label: '学习统计' },
+  { id: 'achievements', label: '自律与成就' },
+  { id: 'settings', label: '设置与同步' }
 ];
 
 function applyColorMode(mode) {
@@ -62,9 +91,9 @@ themeToggleBtn?.addEventListener('click', () => {
 });
 
 const dataCache = new Map();
-let allDataPromise = null;
 let activeController = null;
 let activeSubjectId = null;
+let activeCollegeId = loadLastCollegeId();
 let pendingLaunch = null;
 let toastTimer = null;
 
@@ -95,28 +124,37 @@ async function fetchSubjectData(meta) {
   return json;
 }
 
-async function ensureAllSubjectsLoaded() {
-  if (SUBJECTS.every((s) => dataCache.has(s.id))) {
-    return Object.fromEntries(SUBJECTS.map((s) => [s.id, dataCache.get(s.id)]));
-  }
-  if (!allDataPromise) {
-    allDataPromise = Promise.allSettled(SUBJECTS.map((s) => fetchSubjectData(s))).then(() => {
-      allDataPromise = null;
-      return Object.fromEntries(SUBJECTS.filter((s) => dataCache.has(s.id)).map((s) => [s.id, dataCache.get(s.id)]));
-    });
-  }
-  return allDataPromise;
+async function ensureCollegeSubjectsLoaded(collegeId) {
+  const list = collegeId ? getSubjectsByCollege(collegeId) : SUBJECTS;
+  await Promise.allSettled(list.map((s) => fetchSubjectData(s)));
+  return Object.fromEntries(list.filter((s) => dataCache.has(s.id)).map((s) => [s.id, dataCache.get(s.id)]));
 }
 
-function getLoadedDataMap() {
-  return Object.fromEntries(SUBJECTS.filter((s) => dataCache.has(s.id)).map((s) => [s.id, dataCache.get(s.id)]));
+function getLoadedDataMap(collegeId = null) {
+  const list = collegeId ? getSubjectsByCollege(collegeId) : SUBJECTS;
+  return Object.fromEntries(list.filter((s) => dataCache.has(s.id)).map((s) => [s.id, dataCache.get(s.id)]));
 }
 
-function renderHubNav(activeTabId) {
+function buildCollegeTheme(college) {
+  if (!college?.theme) return HUB_THEME;
+  return {
+    ...HUB_THEME,
+    brand: college.theme.brand,
+    brandDark: college.theme.brandDark,
+    brandSoft: college.theme.brandSoft,
+    brandBorder: college.theme.brandBorder,
+    heroGrad: `linear-gradient(120deg,${college.theme.brandDark} 0%,${college.theme.brand} 72%,${college.theme.brand} 100%)`
+  };
+}
+
+function renderCollegeNav(collegeId, activeTabId) {
   navEl.hidden = false;
-  navEl.innerHTML = HUB_TABS.map(
-    (t) => `<button type="button" class="${activeTabId === t.id ? 'on' : ''}" data-hub-hash="${esc(t.hash)}">${esc(t.label)}</button>`
-  ).join('');
+  navEl.innerHTML = COLLEGE_TABS.map((t) => {
+    const hash = t.id === 'today' ? `#/college/${collegeId}` : `#/college/${collegeId}/${t.id}`;
+    return `<button type="button" class="${activeTabId === t.id ? 'on' : ''}" data-hub-hash="${esc(hash)}">${esc(
+      t.label
+    )}</button>`;
+  }).join('');
   navEl.querySelectorAll('[data-hub-hash]').forEach((b) => {
     b.addEventListener('click', () => {
       location.hash = b.dataset.hubHash;
@@ -132,12 +170,24 @@ function parseRoute() {
   const subMatch = pathPart.match(/^#\/subject\/([a-z0-9-]+)(?:\/([a-z0-9-]+))?/i);
   if (subMatch) return { view: 'subject', subjectId: subMatch[1], tab: subMatch[2] || 'overview', params };
 
-  if (pathPart === '#/courses') return { view: 'hub', hubTab: 'courses', params };
-  if (pathPart === '#/review') return { view: 'hub', hubTab: 'review', params };
-  if (pathPart === '#/stats') return { view: 'hub', hubTab: 'stats', params };
-  if (pathPart === '#/achievements') return { view: 'hub', hubTab: 'achievements', params };
-  if (pathPart === '#/settings') return { view: 'hub', hubTab: 'settings', params };
-  return { view: 'hub', hubTab: 'today', params };
+  const colMatch = pathPart.match(/^#\/college\/([a-z0-9-]+)(?:\/([a-z0-9-]+))?/i);
+  if (colMatch) {
+    const tab = COLLEGE_TABS.some((t) => t.id === colMatch[2]) ? colMatch[2] : 'today';
+    return { view: 'college', collegeId: colMatch[1], tab, params };
+  }
+
+  // Legacy hub routes redirect into last visited college (or portal if none)
+  if (['#/courses', '#/review', '#/stats', '#/achievements', '#/settings'].includes(pathPart)) {
+    return { view: 'legacy-hub', tab: pathPart.slice(2), params };
+  }
+
+  return { view: 'portal', params };
+}
+
+function openCollege(collegeId, tab = 'today') {
+  const target = tab && tab !== 'today' ? `#/college/${collegeId}/${tab}` : `#/college/${collegeId}`;
+  if (location.hash === target) renderRoute();
+  else location.hash = target;
 }
 
 function openSubjectWithLaunch(subjectId, tab = 'home', options = null) {
@@ -150,8 +200,8 @@ function openSubjectWithLaunch(subjectId, tab = 'home', options = null) {
   }
 }
 
-async function launchQuick5Flow() {
-  const map = await ensureAllSubjectsLoaded();
+async function launchQuick5Flow(collegeId = activeCollegeId) {
+  const map = await ensureCollegeSubjectsLoaded(collegeId);
   const q5 = buildQuickStartTask({ subjectDataMap: map });
   if (!q5.queueIds.length) {
     notify('暂无可用快速启动题目，请进入任意科目刷题');
@@ -171,8 +221,6 @@ function launchPlanTaskFlow(task) {
   if (!task) return;
   const doneSet = new Set(task.completedIds || []);
 
-  // Defect #3 Fix: Filter pending items for multi-subject retention tasks so clicking "继续"
-  // advances cleanly to the remaining subject(s) and reaches 100% completion!
   if (task.stage === 'retention' && Array.isArray(task.queueItems) && task.queueItems.length) {
     const pendingItems = task.queueItems.filter((x) => !doneSet.has(`${x.subjectId}:${x.itemId}`));
     const pool = pendingItems.length ? pendingItems : task.queueItems;
@@ -204,22 +252,69 @@ async function renderRoute() {
   const route = parseRoute();
   cleanupController();
 
-  if (route.view === 'hub') {
+  if (route.view === 'legacy-hub') {
+    const fallbackCollege = loadLastCollegeId() || COLLEGES[0]?.id;
+    if (fallbackCollege) {
+      openCollege(fallbackCollege, route.tab);
+      return;
+    }
+    location.hash = '#/';
+    return;
+  }
+
+  // 1. Top-level College Entry Portal (#/)
+  if (route.view === 'portal') {
     activeSubjectId = null;
     applyTheme(HUB_THEME);
-    document.title = '期末自习室 · Final Exam Hub v3.0';
+    document.title = '期末自习室 · 学院入口大厅';
     backHubBtn.hidden = true;
+    navEl.hidden = true;
     brandIcon.textContent = '研';
     brandTitle.textContent = '期末自习室';
-    renderHubNav(route.hubTab);
 
-    // Ensure focus strict class doesn't trap hub views
     const fm = getFocusManager(notify);
     if (!fm.getSnapshot().active) clearBodyClasses();
 
-    if (route.hubTab === 'courses') {
+    renderCollegeHome(root, {
+      onOpenCollege: (cid, tab = 'today') => openCollege(cid, tab),
+      onOpenSubject: (id, tab = 'overview') => openSubjectWithLaunch(id, tab),
+      onOpenSync: () => openSync(null)
+    });
+    window.scrollTo(0, 0);
+    return;
+  }
+
+  // 2. Dedicated Per-College Workspace (#/college/<collegeId>/<tab>)
+  if (route.view === 'college') {
+    const college = getCollegeMeta(route.collegeId);
+    if (!college) {
+      notify('未找到该学院，已返回学院入口大厅');
+      location.hash = '#/';
+      return;
+    }
+
+    activeSubjectId = null;
+    activeCollegeId = college.id;
+    saveLastCollegeId(college.id);
+    applyTheme(buildCollegeTheme(college));
+    document.title = `${college.name} · 期末自习室`;
+    backHubBtn.hidden = false;
+    backHubBtn.textContent = '‹ 切换学院';
+    brandIcon.textContent = college.badge;
+    brandTitle.textContent = college.name;
+    renderCollegeNav(college.id, route.tab);
+
+    const fm = getFocusManager(notify);
+    if (!fm.getSnapshot().active) clearBodyClasses();
+
+    if (route.tab === 'courses') {
       renderLobby(root, {
+        college,
         onOpenSubject: (id, tab = 'overview') => openSubjectWithLaunch(id, tab),
+        onSwitchCollege: (cid) => openCollege(cid, 'courses'),
+        onBackColleges: () => {
+          location.hash = '#/';
+        },
         onOpenSync: () => openSync(null),
         onNotify: notify
       });
@@ -227,8 +322,9 @@ async function renderRoute() {
       return;
     }
 
-    if (route.hubTab === 'settings') {
+    if (route.tab === 'settings') {
       renderSettingsHubView(root, {
+        college,
         onApplyThemeMode: applyColorMode,
         onOpenSync: () => openSync(null),
         onNotify: notify
@@ -237,29 +333,36 @@ async function renderRoute() {
       return;
     }
 
-    // Tabs needing real cross-subject data (today / review / stats / achievements)
-    let dataMap = getLoadedDataMap();
-    if (Object.keys(dataMap).length < SUBJECTS.length) {
-      root.innerHTML = `<section class="loadingCard">正在加载全科题库与智能复习数据…</section>`;
-      dataMap = await ensureAllSubjectsLoaded();
-      // Abort if user switched route while fetching
+    // Load ONLY this college's subject JSONs (faster & zero cross-college mixing!)
+    const collegeSubjects = getSubjectsByCollege(college.id);
+    let dataMap = getLoadedDataMap(college.id);
+    if (Object.keys(dataMap).length < collegeSubjects.length) {
+      root.innerHTML = `<section class="loadingCard">正在加载 ${esc(college.name)} 题库与智能复习数据…</section>`;
+      dataMap = await ensureCollegeSubjectsLoaded(college.id);
       const nowRoute = parseRoute();
-      if (nowRoute.view !== 'hub' || nowRoute.hubTab !== route.hubTab) return;
+      if (nowRoute.view !== 'college' || nowRoute.collegeId !== college.id || nowRoute.tab !== route.tab) return;
     }
 
-    if (route.hubTab === 'today') {
+    if (route.tab === 'today') {
       const planParam = route.params.get('plan');
       renderDashboardView(root, {
+        college,
         subjectDataMap: dataMap,
         initialSubMode: planParam === 'tomorrow' ? 'tomorrow' : planParam === 'config' ? 'config' : 'today',
         onLaunchTask: launchPlanTaskFlow,
         onResumeSession: (sess) => openSubjectWithLaunch(sess.subjectId, 'home', { resumeSession: sess }),
-        onLaunchQuick5: launchQuick5Flow,
+        onLaunchQuick5: () => launchQuick5Flow(college.id),
         onOpenSubject: (id, tab = 'home') => openSubjectWithLaunch(id, tab),
+        onOpenCourses: () => openCollege(college.id, 'courses'),
+        onSwitchCollege: (cid) => openCollege(cid, 'today'),
+        onBackColleges: () => {
+          location.hash = '#/';
+        },
         onNotify: notify
       });
-    } else if (route.hubTab === 'review') {
+    } else if (route.tab === 'review') {
       renderReviewCenterView(root, {
+        college,
         subjectDataMap: dataMap,
         onStartRetention: (sid, items) =>
           openSubjectWithLaunch(sid, 'home', {
@@ -284,31 +387,38 @@ async function renderRoute() {
         onOpenSubject: (id, tab = 'home') => openSubjectWithLaunch(id, tab),
         onNotify: notify
       });
-    } else if (route.hubTab === 'stats') {
+    } else if (route.tab === 'stats') {
       renderLearningStatsView(root, {
+        college,
         subjectDataMap: dataMap,
         onOpenSubject: (id, tab = 'home') => openSubjectWithLaunch(id, tab)
       });
-    } else if (route.hubTab === 'achievements') {
-      renderAchievementsView(root, { subjectDataMap: dataMap });
+    } else if (route.tab === 'achievements') {
+      renderAchievementsView(root, { college, subjectDataMap: dataMap });
     }
 
     window.scrollTo(0, 0);
     return;
   }
 
-  // Subject route: #/subject/<id>/<tab>
+  // 3. Subject route: #/subject/<id>/<tab>
   const meta = getSubjectMeta(route.subjectId);
   if (!meta) {
-    notify('未找到该科目模块，已返回首页');
+    notify('未找到该科目模块，已返回学院入口');
     location.hash = '#/';
     return;
   }
 
+  const subjectCollege = getCollegeMeta(meta.collegeId);
   activeSubjectId = meta.id;
+  if (subjectCollege) {
+    activeCollegeId = subjectCollege.id;
+    saveLastCollegeId(subjectCollege.id);
+  }
   applyTheme(meta.theme);
   document.title = `${meta.name} · 期末自习室`;
   backHubBtn.hidden = false;
+  backHubBtn.textContent = subjectCollege ? `‹ ${subjectCollege.shortName}` : '‹ 学院大厅';
   navEl.hidden = false;
   brandIcon.textContent = meta.badge;
   brandTitle.textContent = `${meta.shortName} · 期末自习室`;
@@ -328,14 +438,14 @@ async function renderRoute() {
       data,
       initialTab: route.tab,
       launchOptions,
-      subjectDataMap: getLoadedDataMap(),
+      subjectDataMap: getLoadedDataMap(meta.collegeId),
       onNotify: notify,
       onOpenSync: () => openSync(meta.id),
-      onLaunchQuick5: launchQuick5Flow
+      onLaunchQuick5: () => launchQuick5Flow(meta.collegeId)
     });
     activeController.mount();
   } catch (err) {
-    root.innerHTML = `<section><h2>加载失败</h2><p class="muted">${esc(err.message)}</p><button type="button" class="primary" onclick="location.hash='#/'">返回首页</button></section>`;
+    root.innerHTML = `<section><h2>加载失败</h2><p class="muted">${esc(err.message)}</p><button type="button" class="primary" onclick="location.hash='#/'">返回学院入口</button></section>`;
   }
 }
 
@@ -354,6 +464,14 @@ function openSync(subjectId = activeSubjectId) {
 }
 
 backHubBtn.addEventListener('click', () => {
+  const route = parseRoute();
+  if (route.view === 'subject') {
+    const meta = getSubjectMeta(route.subjectId);
+    if (meta?.collegeId) {
+      openCollege(meta.collegeId, 'courses');
+      return;
+    }
+  }
   location.hash = '#/';
 });
 

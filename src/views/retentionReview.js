@@ -2,7 +2,7 @@
  * Review Center View (P1 Next-Day Retention Review + P2 Mistake-Driven Drills & Weak Knowledge Map).
  */
 import { esc } from '../core/render.js';
-import { SUBJECTS, getSubjectMeta } from '../subjects/registry.js';
+import { SUBJECTS, getSubjectMeta, getSubjectsByCollege } from '../subjects/registry.js';
 import { loadSubjectDB } from '../core/storage.js';
 import { loadStudyEvents, loadDailySummaries } from '../core/studyEvents.js';
 import { buildRetentionQueue, computeRetentionStats } from '../core/reviewScheduler.js';
@@ -15,11 +15,13 @@ import { openVariantModal } from './variantModal.js';
 
 export function renderReviewCenterView(
   root,
-  { subjectDataMap = {}, onStartRetention, onStartKnowledgeDrill, onStartMistakeDrill, onOpenSubject, onNotify }
+  { college = null, subjectDataMap = {}, onStartRetention, onStartKnowledgeDrill, onStartMistakeDrill, onOpenSubject, onNotify }
 ) {
   let subFilter = 'all';
   let masteryFilter = 'all';
   let typeFilter = 'all';
+  const scopedSubjects = college ? getSubjectsByCollege(college.id) : SUBJECTS;
+  const scopedIdSet = new Set(scopedSubjects.map((s) => s.id));
 
   function draw() {
     const todayKey = getLocalDateKey();
@@ -31,7 +33,7 @@ export function renderReviewCenterView(
       subjectDBs[s.id] = loadSubjectDB(s.id);
       const sc = cfg.subjects?.[s.id];
       const d = daysUntil(getExamDate(s.id));
-      if ((sc && (!sc.enabled || sc.paused)) || (d !== null && d < 0)) excludeSubjectIds.push(s.id);
+      if (!scopedIdSet.has(s.id) || (sc && (!sc.enabled || sc.paused)) || (d !== null && d < 0)) excludeSubjectIds.push(s.id);
     }
 
     const retQueue = buildRetentionQueue({ events, subjectDBs, todayKey, excludeSubjectIds, maxItems: 12 });
@@ -151,8 +153,8 @@ export function renderReviewCenterView(
           </div>
           <div class="row">
             <select id="kmSubFilter" aria-label="按科目筛选">
-              <option value="all" ${subFilter === 'all' ? 'selected' : ''}>全部科目</option>
-              ${SUBJECTS.map((s) => `<option value="${esc(s.id)}" ${subFilter === s.id ? 'selected' : ''}>${esc(s.shortName)}</option>`).join('')}
+              <option value="all" ${subFilter === 'all' ? 'selected' : ''}>本院全部科目</option>
+              ${scopedSubjects.map((s) => `<option value="${esc(s.id)}" ${subFilter === s.id ? 'selected' : ''}>${esc(s.shortName)}</option>`).join('')}
             </select>
             <select id="kmMasteryFilter" aria-label="按掌握程度筛选">
               <option value="all" ${masteryFilter === 'all' ? 'selected' : ''}>全部掌握度</option>

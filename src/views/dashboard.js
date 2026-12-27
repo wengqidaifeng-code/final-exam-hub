@@ -11,7 +11,7 @@
  * - Subject mastery & countdown overview cards
  */
 import { esc } from '../core/render.js';
-import { COLLEGES, SUBJECTS, getGradeMeta } from '../subjects/registry.js';
+import { COLLEGES, SUBJECTS, getGradeMeta, getMajorMeta, getSubjectsByCollege } from '../subjects/registry.js';
 import { getExamDate, daysUntil, getSubjectProgressSummary } from '../core/storage.js';
 import { formatExamCountdown, formatDurationCompact, getLocalDateKey } from '../core/dateUtils.js';
 import { getTodaySummary, loadDailySummaries } from '../core/studyEvents.js';
@@ -29,21 +29,28 @@ import { renderDailyPlanEditor } from './dailyPlan.js';
 export function renderDashboardView(
   root,
   {
+    college = null,
     subjectDataMap = {},
     initialSubMode = 'today', // 'today' | 'config' | 'tomorrow'
     onLaunchTask,
     onResumeSession,
     onLaunchQuick5,
     onOpenSubject,
+    onOpenCourses,
+    onSwitchCollege,
+    onBackColleges,
     onNotify,
     onRefresh
   }
 ) {
   let subMode = initialSubMode;
+  const scopeId = college?.id || null;
+  const scopedSubjects = college ? getSubjectsByCollege(college.id) : SUBJECTS;
 
   function draw() {
     if (subMode === 'config' || subMode === 'tomorrow') {
       renderDailyPlanEditor(root, {
+        college,
         subjectDataMap,
         initialTab: subMode,
         onBack: () => {
@@ -61,14 +68,18 @@ export function renderDashboardView(
 
     const todayKey = getLocalDateKey();
     const cfg = loadPlannerConfig();
-    const plan = getOrCreateTodayPlan({ subjectDataMap });
+    const plan = getOrCreateTodayPlan({ subjectDataMap, scopeId });
     const todaySum = getTodaySummary(todayKey);
     const streaks = computeStreaks(loadDailySummaries(), todayKey);
-    const activeSession = loadActiveSession();
+    const activeSessionRaw = loadActiveSession();
+    const activeSession =
+      activeSessionRaw && (!college || scopedSubjects.some((s) => s.id === activeSessionRaw.subjectId))
+        ? activeSessionRaw
+        : null;
     const fm = getFocusManager(onNotify);
     const focusSnap = fm.getSnapshot();
 
-    const subjectsMeta = SUBJECTS.map((s) => {
+    const subjectsMeta = scopedSubjects.map((s) => {
       const totalHint = subjectDataMap[s.id]?.questions?.length || s.statsHint.questions;
       const prog = getSubjectProgressSummary(s.id, totalHint);
       const examDate = getExamDate(s.id);
@@ -89,6 +100,21 @@ export function renderDashboardView(
     const effMin = Math.round((todaySum.effectiveSec || 0) / 60);
 
     root.innerHTML = `
+      ${
+        college
+          ? `<div class="collegeSwitchBar">
+              <button type="button" class="miniBtn" id="btnDashAllColleges">‹ 全部学院入口</button>
+              <div class="collegeSwitchPills" role="tablist" aria-label="快捷切换学院">
+                ${COLLEGES.map((c) => {
+                  const cnt = getSubjectsByCollege(c.id).length;
+                  return `<button type="button" class="collegeSwitchPill ${c.id === college.id ? 'on' : ''}" data-dash-switch-college="${esc(
+                    c.id
+                  )}">${esc(c.name)} <span>(${cnt})</span></button>`;
+                }).join('')}
+              </div>
+            </div>`
+          : ''
+      }
       <section class="dashHero">
         <div class="dashHeroMain">
           <div class="row" style="margin-bottom:6px">
@@ -272,71 +298,89 @@ export function renderDashboardView(
 
       <section>
         <div class="between" style="margin-bottom:10px">
-          <h2 style="margin:0">各学院科目掌握进度一览（大二上）</h2>
-          <a href="#/courses" class="miniBtn" style="text-decoration:none">进入分年级/学院目录 →</a>
+          <div class="row" style="gap:8px">
+            <h2 style="margin:0">${college ? `${esc(college.name)} · 科目掌握进度` : '科目掌握进度一览'}</h2>
+            <span class="courseGradePill">大二上</span>
+          </div>
+          <button type="button" class="miniBtn" id="btnOpenCoursesList">进入本院课程目录 →</button>
         </div>
-        ${COLLEGES.map((col) => {
-          const colSubs = subjectsMeta.filter((x) => x.meta.collegeId === col.id);
-          if (!colSubs.length) return '';
-          return `
-            <div class="dashCollegeGroup">
-              <div class="dashCollegeTitle">
-                <span class="courseCollegePill" style="--col-bg:${col.theme.brandSoft};--col-fg:${col.theme.brandDark};--col-bd:${col.theme.brandBorder}">${esc(col.badge)}</span>
-                <strong>${esc(col.name)}</strong>
-                <span class="courseGradePill">大二上</span>
-                <small class="muted">（${colSubs.length} 科）</small>
-              </div>
-              <div class="dashSubjectGrid">
-                ${colSubs
-                  .map(({ meta, prog, days }) => {
-                    const grade = getGradeMeta(meta.gradeId);
-                    return `
-                    <article class="dashSubCard" style="--c-brand:${meta.theme.brand};--c-soft:${meta.theme.brandSoft}">
-                      <div class="between">
-                        <div class="row" style="gap:6px">
-                          <span class="courseBadge sm">${esc(meta.badge)}</span>
-                          <b>${esc(meta.shortName)}</b>
-                          ${
-                            meta.majorLabel
-                              ? `<span class="courseMajorPill ${meta.majorId === 'general' ? 'isGeneral' : ''}">${esc(
-                                  meta.majorId === 'electronic-info' ? '电信科' : meta.majorLabel
-                                )}</span>`
-                              : grade
-                                ? `<span class="courseGradePill">${esc(grade.shortName)}</span>`
-                                : ''
-                          }
-                        </div>
-                        <span class="pill ${days !== null && days >= 0 && days <= 3 ? 'warn' : days === 0 ? 'gold' : 'blue'}">${esc(
-                          formatExamCountdown(days)
-                        )}</span>
-                      </div>
-                      <div class="dashSubStats">
-                        <span>已练 <b>${prog.done}/${prog.total}</b></span>
-                        <span>掌握 <b>${prog.masteryPct}%</b></span>
-                        <span>独立正确率 <b>${prog.accuracy !== null ? `${prog.accuracy}%` : '—'}</b></span>
-                        <span>到期 <b>${prog.due}</b></span>
-                      </div>
-                      <div class="bar" style="margin:6px 0 8px"><div style="width:${prog.pct}%"></div></div>
-                      <div class="row">
-                        <button type="button" class="miniBtn primary" data-dash-open="${esc(meta.id)}" data-dash-tab="home">刷题总览</button>
-                        ${
-                          meta.hasSpecial
-                            ? `<button type="button" class="miniBtn" data-dash-open="${esc(meta.id)}" data-dash-tab="special">专项工作台</button>`
-                            : meta.handbookUrl
-                              ? `<a class="miniBtn" style="text-decoration:none" href="${esc(meta.handbookUrl)}" target="_blank" rel="noopener noreferrer">📘 手册 ↗</a>`
-                              : `<button type="button" class="miniBtn" data-dash-open="${esc(meta.id)}" data-dash-tab="exams">仿真模考</button>`
-                        }
-                      </div>
-                    </article>`;
-                  })
-                  .join('')}
-              </div>
-            </div>
-          `;
-        }).join('')}
+        ${(() => {
+          const majors = college?.majors || [];
+          const renderCard = ({ meta, prog, days }) => {
+            const grade = getGradeMeta(meta.gradeId);
+            return `
+              <article class="dashSubCard" style="--c-brand:${meta.theme.brand};--c-soft:${meta.theme.brandSoft}">
+                <div class="between">
+                  <div class="row" style="gap:6px">
+                    <span class="courseBadge sm">${esc(meta.badge)}</span>
+                    <b>${esc(meta.shortName)}</b>
+                    ${
+                      meta.majorLabel
+                        ? `<span class="courseMajorPill ${meta.majorId === 'general' ? 'isGeneral' : ''}">${esc(
+                            getMajorMeta(meta.collegeId, meta.majorId)?.shortName || meta.majorLabel
+                          )}</span>`
+                        : grade
+                          ? `<span class="courseGradePill">${esc(grade.shortName)}</span>`
+                          : ''
+                    }
+                  </div>
+                  <span class="pill ${days !== null && days >= 0 && days <= 3 ? 'warn' : days === 0 ? 'gold' : 'blue'}">${esc(
+                    formatExamCountdown(days)
+                  )}</span>
+                </div>
+                <div class="dashSubStats">
+                  <span>已练 <b>${prog.done}/${prog.total}</b></span>
+                  <span>掌握 <b>${prog.masteryPct}%</b></span>
+                  <span>独立正确率 <b>${prog.accuracy !== null ? `${prog.accuracy}%` : '—'}</b></span>
+                  <span>到期 <b>${prog.due}</b></span>
+                </div>
+                <div class="bar" style="margin:6px 0 8px"><div style="width:${prog.pct}%"></div></div>
+                <div class="row">
+                  <button type="button" class="miniBtn primary" data-dash-open="${esc(meta.id)}" data-dash-tab="home">刷题总览</button>
+                  ${
+                    meta.hasSpecial
+                      ? `<button type="button" class="miniBtn" data-dash-open="${esc(meta.id)}" data-dash-tab="special">专项工作台</button>`
+                      : meta.handbookUrl
+                        ? `<a class="miniBtn" style="text-decoration:none" href="${esc(meta.handbookUrl)}" target="_blank" rel="noopener noreferrer">📘 手册 ↗</a>`
+                        : `<button type="button" class="miniBtn" data-dash-open="${esc(meta.id)}" data-dash-tab="exams">仿真模考</button>`
+                  }
+                </div>
+              </article>`;
+          };
+
+          if (majors.length) {
+            return majors
+              .map((m) => {
+                const subList = subjectsMeta.filter((x) => x.meta.majorId === m.id);
+                if (!subList.length) return '';
+                return `
+                  <div class="dashCollegeGroup">
+                    <div class="dashCollegeTitle">
+                      <span class="courseMajorPill ${m.isGeneral ? 'isGeneral' : ''}">${m.isGeneral ? '📌 通用' : '⚡ 专业'}</span>
+                      <strong>${esc(m.name)}</strong>
+                      <small class="muted">（${subList.length} 科）</small>
+                    </div>
+                    <div class="dashSubjectGrid">${subList.map(renderCard).join('')}</div>
+                  </div>
+                `;
+              })
+              .join('');
+          }
+          return `<div class="dashSubjectGrid">${subjectsMeta.map(renderCard).join('')}</div>`;
+        })()}
       </section>
     `;
 
+    root.querySelector('#btnDashAllColleges')?.addEventListener('click', () => onBackColleges?.());
+    root.querySelectorAll('[data-dash-switch-college]').forEach((b) => {
+      b.addEventListener('click', () => {
+        if (b.dataset.dashSwitchCollege !== college?.id) onSwitchCollege?.(b.dataset.dashSwitchCollege);
+      });
+    });
+    root.querySelector('#btnOpenCoursesList')?.addEventListener('click', () => {
+      if (onOpenCourses) onOpenCourses();
+      else location.hash = college ? `#/college/${college.id}/courses` : '#/courses';
+    });
     root.querySelector('#btnQuickSetExam')?.addEventListener('click', () => {
       subMode = 'config';
       draw();
@@ -350,7 +394,8 @@ export function renderDashboardView(
       draw();
     });
     root.querySelector('#btnOpenCoursesFromHero')?.addEventListener('click', () => {
-      location.hash = '#/courses';
+      if (onOpenCourses) onOpenCourses();
+      else location.hash = college ? `#/college/${college.id}/courses` : '#/courses';
     });
     root.querySelector('#btnStartTopTask')?.addEventListener('click', () => {
       if (topTask) onLaunchTask?.(topTask);
@@ -375,7 +420,7 @@ export function renderDashboardView(
     });
     root.querySelector('#btnDeferRemaining')?.addEventListener('click', () => {
       if (!confirm('将今日尚未完成的剩余任务改期到明日计划吗？')) return;
-      const res = deferRemainingTasksToTomorrow();
+      const res = deferRemainingTasksToTomorrow(new Date(), scopeId);
       onNotify?.(`已将 ${res?.deferredCount || 0} 项剩余任务改期至明日（${res?.tomorrowKey || ''}）`);
       draw();
     });
@@ -385,13 +430,13 @@ export function renderDashboardView(
     });
     root.querySelectorAll('[data-move-up]').forEach((b) => {
       b.addEventListener('click', () => {
-        reorderPlanTask(b.dataset.moveUp, -1);
+        reorderPlanTask(b.dataset.moveUp, -1, scopeId);
         draw();
       });
     });
     root.querySelectorAll('[data-move-dn]').forEach((b) => {
       b.addEventListener('click', () => {
-        reorderPlanTask(b.dataset.moveDn, 1);
+        reorderPlanTask(b.dataset.moveDn, 1, scopeId);
         draw();
       });
     });

@@ -4,7 +4,7 @@
  * mistake distribution, and automated weekly report.
  */
 import { esc } from '../core/render.js';
-import { SUBJECTS } from '../subjects/registry.js';
+import { SUBJECTS, getSubjectsByCollege } from '../subjects/registry.js';
 import { getSubjectProgressSummary } from '../core/storage.js';
 import { loadDailySummaries, loadStudyEvents } from '../core/studyEvents.js';
 import { computeRetentionStats } from '../core/reviewScheduler.js';
@@ -12,7 +12,8 @@ import { getMistakeReasonMeta } from '../core/mistakeAnalysis.js';
 import { formatDurationCompact, getDayRangeKeys } from '../core/dateUtils.js';
 import { renderWeeklyReportHtml } from './weeklyReport.js';
 
-export function renderLearningStatsView(root, { subjectDataMap = {}, onOpenSubject }) {
+export function renderLearningStatsView(root, { college = null, subjectDataMap = {}, onOpenSubject }) {
+  const scopedSubjects = college ? getSubjectsByCollege(college.id) : SUBJECTS;
   const summaries = loadDailySummaries();
   const events = loadStudyEvents();
   const retStats = computeRetentionStats(events);
@@ -135,9 +136,9 @@ export function renderLearningStatsView(root, { subjectDataMap = {}, onOpenSubje
     </div>
 
     <section>
-      <h2>各科目掌握度与独立正确率对比</h2>
+      <h2>${college ? `${esc(college.name)} · 各科目掌握度与独立正确率对比` : '各科目掌握度与独立正确率对比'}</h2>
       <div class="grid">
-        ${SUBJECTS.map((s) => {
+        ${scopedSubjects.map((s) => {
           const totalHint = subjectDataMap[s.id]?.questions?.length || s.statsHint.questions;
           const p = getSubjectProgressSummary(s.id, totalHint);
           return `<article class="kmCard">
