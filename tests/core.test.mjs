@@ -710,3 +710,70 @@ test('Sprint Planner: smart advice, ROI ordering, student self-authoring & sync 
   assert.equal(merged.sprintPlan.mode, 'custom');
 });
 
+test('Maogai 2023 sprint notes: all 10 chapters carry structured studySections with bold cloze terms', () => {
+  const mg = JSON.parse(
+    fs.readFileSync(new URL('../public/data/subjects/maogai.json', import.meta.url), 'utf8')
+  );
+  assert.equal(mg.chapters.length, 10);
+  assert.ok(mg.meta.studyGuideNotice && mg.meta.studyGuideNotice.includes('徐涛'));
+  let totalSec = 0;
+  let totalStrong = 0;
+  for (const ch of mg.chapters) {
+    assert.ok(Array.isArray(ch.studySections) && ch.studySections.length >= 2, `${ch.code} should have >=2 studySections`);
+    for (const sec of ch.studySections) {
+      totalSec++;
+      assert.ok(sec.id && sec.title && sec.badge && sec.html);
+      const strongs = sec.html.match(/<strong>[^<]+<\/strong>/g) || [];
+      assert.ok(strongs.length >= 2, `${sec.id} should contain bolded cloze key terms`);
+      totalStrong += strongs.length;
+    }
+  }
+  assert.equal(totalSec, 26);
+  assert.ok(totalStrong >= 100, 'Maogai sprint notes should provide >=100 clozeable key phrases');
+});
+
+
+test('Integrated Study Guides: external handbook URLs removed, 5 Math&Info guides embedded safely, kpMarks/chNotes merge', async () => {
+  const { SUBJECTS } = await import('../src/subjects/registry.js');
+  const { renderGuideHtml } = await import('../src/core/render.js');
+
+  // 1. No external handbookUrl remains in registry or subject JSONs
+  for (const s of SUBJECTS) {
+    assert.equal(s.handbookUrl, undefined, `${s.id} should not keep external handbookUrl`);
+    const data = JSON.parse(
+      fs.readFileSync(new URL(`../public/data/subjects/${s.id}.json`, import.meta.url), 'utf8')
+    );
+    assert.equal(data.meta?.handbookUrl, undefined, `${s.id}.json should not keep external handbookUrl`);
+  }
+
+  // 2. All 5 Math & Info subjects have rich integrated studySections without raw <script>
+  for (const sid of ['computer-networks', 'linux-os', 'database-principles', 'oop-java', 'csapp']) {
+    const data = JSON.parse(
+      fs.readFileSync(new URL(`../public/data/subjects/${sid}.json`, import.meta.url), 'utf8')
+    );
+    const totalSections = data.chapters.reduce((n, ch) => n + (ch.studySections?.length || 0), 0);
+    assert.ok(totalSections >= 12, `${sid} should have >=12 integrated studySections, got ${totalSections}`);
+    for (const ch of data.chapters) {
+      assert.ok((ch.studySections?.length || 0) >= 1, `${sid} ${ch.code} should have at least 1 studySection`);
+      for (const sec of ch.studySections) {
+        assert.ok(sec.id && sec.title && sec.html.length > 40);
+        assert.equal(/<script\b/i.test(sec.html), false, `${sid} ${sec.id} must not contain <script>`);
+      }
+    }
+  }
+
+  // 3. renderGuideHtml protects shell variables inside <code> while rendering math outside <code>
+  const html = renderGuideHtml('<p>变量 <code>$1</code> 与 <code>$?</code>，复杂度 $O(\\log n)$</p>');
+  assert.ok(html.includes('<code>$1</code>') && html.includes('<code>$?</code>'));
+  assert.ok(html.includes('katex'), 'Math outside code should be rendered by KaTeX');
+
+  // 4. kpMarks & chNotes persist and merge cleanly across devices
+  const local = { kpMarks: { 'java-ch0-s1': 'review', 'java-ch0-s2': 'done' }, chNotes: { 0: '初记' } };
+  const remote = { kpMarks: { 'java-ch0-s1': 'done', 'java-ch1-s1': 'done' }, chNotes: { 0: '更完整的老师划重点笔记', 2: 'switch穿透' } };
+  const merged = mergeSubjectDB(local, remote);
+  assert.equal(merged.kpMarks['java-ch0-s1'], 'done');
+  assert.equal(merged.kpMarks['java-ch0-s2'], 'done');
+  assert.equal(merged.kpMarks['java-ch1-s1'], 'done');
+  assert.equal(merged.chNotes[0], '更完整的老师划重点笔记');
+  assert.equal(merged.chNotes[2], 'switch穿透');
+});

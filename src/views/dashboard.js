@@ -351,12 +351,11 @@ export function renderDashboardView(
                 <div class="bar" style="margin:6px 0 8px"><div style="width:${prog.pct}%"></div></div>
                 <div class="row">
                   <button type="button" class="miniBtn primary" data-dash-open="${esc(meta.id)}" data-dash-tab="home">刷题总览</button>
+                  <button type="button" class="miniBtn" data-dash-open="${esc(meta.id)}" data-dash-tab="chapters">📚 知识精读</button>
                   ${
                     meta.hasSpecial
-                      ? `<button type="button" class="miniBtn" data-dash-open="${esc(meta.id)}" data-dash-tab="special">专项工作台</button>`
-                      : meta.handbookUrl
-                        ? `<a class="miniBtn" style="text-decoration:none" href="${esc(meta.handbookUrl)}" target="_blank" rel="noopener noreferrer">📘 手册 ↗</a>`
-                        : `<button type="button" class="miniBtn" data-dash-open="${esc(meta.id)}" data-dash-tab="exams">仿真模考</button>`
+                      ? `<button type="button" class="miniBtn" data-dash-open="${esc(meta.id)}" data-dash-tab="special">专项</button>`
+                      : ''
                   }
                 </div>
               </article>`;
