@@ -2,7 +2,8 @@
  * Review Center View (P1 Next-Day Retention Review + P2 Mistake-Driven Drills & Weak Knowledge Map).
  */
 import { esc } from '../core/render.js';
-import { SUBJECTS, getSubjectMeta, getSubjectsByCollege } from '../subjects/registry.js';
+import { SUBJECTS, getSubjectMeta } from '../subjects/registry.js';
+import { loadUserProfile, getScopedSubjectsForCollege } from '../core/userProfile.js';
 import { loadSubjectDB } from '../core/storage.js';
 import { loadStudyEvents, loadDailySummaries } from '../core/studyEvents.js';
 import { buildRetentionQueue, computeRetentionStats } from '../core/reviewScheduler.js';
@@ -15,12 +16,12 @@ import { openVariantModal } from './variantModal.js';
 
 export function renderReviewCenterView(
   root,
-  { college = null, subjectDataMap = {}, onStartRetention, onStartKnowledgeDrill, onStartMistakeDrill, onOpenSubject, onNotify }
+  { college = null, profile = loadUserProfile(), subjectDataMap = {}, onStartRetention, onStartKnowledgeDrill, onStartMistakeDrill, onOpenSubject, onNotify }
 ) {
   let subFilter = 'all';
   let masteryFilter = 'all';
   let typeFilter = 'all';
-  const scopedSubjects = college ? getSubjectsByCollege(college.id) : SUBJECTS;
+  const scopedSubjects = college ? getScopedSubjectsForCollege(college.id, profile) : SUBJECTS;
   const scopedIdSet = new Set(scopedSubjects.map((s) => s.id));
 
   function draw() {

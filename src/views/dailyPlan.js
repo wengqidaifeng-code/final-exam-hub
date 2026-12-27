@@ -3,6 +3,7 @@
  */
 import { esc } from '../core/render.js';
 import { COLLEGES, SUBJECTS, getSubjectsByCollege } from '../subjects/registry.js';
+import { loadUserProfile, getScopedSubjectsForCollege, getPlanScopeId } from '../core/userProfile.js';
 import { getExamDate, setExamDate, daysUntil } from '../core/storage.js';
 import { formatExamCountdown } from '../core/dateUtils.js';
 import {
@@ -13,12 +14,12 @@ import {
   previewTomorrowPlan
 } from '../core/studyPlanner.js';
 
-export function renderDailyPlanEditor(root, { college = null, subjectDataMap = {}, initialTab = 'config', onBack, onPlanUpdated, onNotify }) {
+export function renderDailyPlanEditor(root, { college = null, profile = loadUserProfile(), subjectDataMap = {}, initialTab = 'config', onBack, onPlanUpdated, onNotify }) {
   let tab = initialTab === 'tomorrow' ? 'tomorrow' : 'config';
   let cfg = loadPlannerConfig();
-  const scopeId = college?.id || null;
+  const scopeId = getPlanScopeId(college?.id || null, profile);
   const visibleColleges = college ? [college] : COLLEGES;
-  const scopedSubjects = college ? getSubjectsByCollege(college.id) : SUBJECTS;
+  const scopedSubjects = college ? getScopedSubjectsForCollege(college.id, profile) : SUBJECTS;
 
   function draw() {
     const tmrPlan = tab === 'tomorrow' ? previewTomorrowPlan({ subjectDataMap, scopeId }) : null;
@@ -74,7 +75,7 @@ export function renderDailyPlanEditor(root, { college = null, subjectDataMap = {
                 </div>
               </div>
               ${visibleColleges.map((col) => {
-                const colSubs = SUBJECTS.filter((s) => s.collegeId === col.id);
+                const colSubs = scopedSubjects.filter((s) => s.collegeId === col.id);
                 if (!colSubs.length) return '';
                 return `
                   <div class="dashCollegeGroup">

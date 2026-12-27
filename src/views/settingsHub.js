@@ -3,23 +3,45 @@
  */
 import { esc } from '../core/render.js';
 import { COLLEGES, SUBJECTS } from '../subjects/registry.js';
+import {
+  loadUserProfile,
+  hasUserProfile,
+  formatProfileFull,
+  getScopedSubjectsForCollege
+} from '../core/userProfile.js';
 import { getColorMode, setColorMode, getExamDate, setExamDate, daysUntil, buildTransferBundle } from '../core/storage.js';
 import { getStorageHealth } from '../core/dataMigration.js';
 import { formatExamCountdown } from '../core/dateUtils.js';
 import { precacheAllResources, getOfflineCacheStatus } from '../core/offlineCache.js';
 
-export function renderSettingsHubView(root, { college = null, onApplyThemeMode, onOpenSync, onNotify }) {
+export function renderSettingsHubView(root, { college = null, profile = loadUserProfile(), onOpenIdentity, onApplyThemeMode, onOpenSync, onNotify }) {
   const visibleColleges = college ? [college] : COLLEGES;
+  const scopedSubjects = college ? getScopedSubjectsForCollege(college.id, profile) : SUBJECTS;
   function draw() {
     const mode = getColorMode();
     const health = getStorageHealth();
+    const hasId = hasUserProfile(profile);
 
     root.innerHTML = `
       <section class="bookTop">
         <div>
           <span class="pill gold">本地离线优先 · 无强制账号 · 向下兼容旧版备份</span>
           <h1>设置、数据同步与离线资源</h1>
-          <p>管理外观主题、各科考试日期、跨设备进度码同步、PWA 全科离线包与本地存储健康度。</p>
+          <p>管理学生身份（年级/专业）、外观主题、各科考试日期、跨设备进度码同步、PWA 离线包与本地存储健康度。</p>
+        </div>
+      </section>
+
+      <section>
+        <div class="between" style="flex-wrap:wrap;gap:10px">
+          <div>
+            <h2 style="margin:0 0 4px">🎓 我的学生身份（年级 · 学院 · 专业）</h2>
+            <p class="muted" style="margin:0">${
+              hasId
+                ? `当前身份：<b>${esc(formatProfileFull(profile))}</b>（自动匹配 ${scopedSubjects.length} 门课程）`
+                : '尚未设置学生身份。选择你的年级与专业后，系统会自动过滤无关专业课程并生成专属每日学习计划。'
+            }</p>
+          </div>
+          <button type="button" class="primary" id="btnSettingsIdentity">${hasId ? '修改年级 / 专业' : '🎓 立即选择身份'}</button>
         </div>
       </section>
 
@@ -47,7 +69,7 @@ export function renderSettingsHubView(root, { college = null, onApplyThemeMode, 
       <section>
         <h2>📅 ${college ? `${esc(college.name)} · 考试日期设置` : '各科目考试日期统一设置（按学院分类）'}</h2>
         ${visibleColleges.map((col) => {
-          const list = SUBJECTS.filter((s) => s.collegeId === col.id);
+          const list = scopedSubjects.filter((s) => s.collegeId === col.id);
           if (!list.length) return '';
           return `
             <div class="dashCollegeGroup">
@@ -106,6 +128,7 @@ export function renderSettingsHubView(root, { college = null, onApplyThemeMode, 
       </div>
     `;
 
+    root.querySelector('#btnSettingsIdentity')?.addEventListener('click', () => onOpenIdentity?.());
     root.querySelectorAll('[data-set-theme]').forEach((b) => {
       b.addEventListener('click', () => {
         const next = setColorMode(b.dataset.setTheme);
