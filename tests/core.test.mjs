@@ -235,11 +235,12 @@ test('P0 #5: Auto-review only pulls due wrong items (not un-due freshly correcte
 });
 
 /* ==================== 5. Probability Motifs & Variants (P0 #6) ==================== */
-test('P0 #6: Probability motifs accurately separate 6 official papers (5 years) from EX5 & match real func-dist variant', () => {
+test('P0 #6: Probability motifs accurately separate 6 official papers (5 years) from EX5 & HW1-HW4 & match real func-dist variant', () => {
   const analysis = analyzeProbabilityMotifs(probData.questions);
   assert.equal(analysis.officialPapers.length, 6);
   assert.equal(analysis.academicYears.length, 5);
   assert.deepEqual(analysis.supplementaryPapers, ['EX5']);
+  assert.deepEqual(analysis.homeworkPapers, ['HW1', 'HW2', 'HW3', 'HW4']);
 
   const bayes = analysis.motifs.find((m) => m.id === 'bayes');
   assert.ok(bayes.items.length < 15, 'Bayes motif must not blindly include all Ch1 event algebra questions');

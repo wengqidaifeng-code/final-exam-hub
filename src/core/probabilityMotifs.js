@@ -110,18 +110,24 @@ export function isOfficialPastPaper(paper) {
   return typeof paper === 'string' && /^\d{4}-\d{4}-[AB]$/.test(paper);
 }
 
+export function isHomeworkPaper(paper) {
+  return typeof paper === 'string' && /^HW\d+$/i.test(paper);
+}
+
 export function getAcademicYear(paper) {
   if (!isOfficialPastPaper(paper)) return null;
   return paper.slice(0, 9); // e.g. '2023-2024'
 }
 
 export function analyzeProbabilityMotifs(questions = []) {
-  const officialPapers = [...new Set(questions.map((q) => q.paper).filter(isOfficialPastPaper))].sort().reverse();
+  const nonHwQuestions = questions.filter((q) => !isHomeworkPaper(q.paper));
+  const officialPapers = [...new Set(nonHwQuestions.map((q) => q.paper).filter(isOfficialPastPaper))].sort().reverse();
   const academicYears = [...new Set(officialPapers.map(getAcademicYear).filter(Boolean))].sort().reverse();
-  const supplementaryPapers = [...new Set(questions.map((q) => q.paper).filter((p) => p && !isOfficialPastPaper(p)))];
+  const supplementaryPapers = [...new Set(nonHwQuestions.map((q) => q.paper).filter((p) => p && !isOfficialPastPaper(p)))];
+  const homeworkPapers = [...new Set(questions.map((q) => q.paper).filter(isHomeworkPaper))].sort();
 
   const motifs = PROBABILITY_MOTIFS.map((m) => {
-    const matched = questions.filter(m.match);
+    const matched = nonHwQuestions.filter(m.match);
     const officialItems = matched.filter((q) => isOfficialPastPaper(q.paper));
     const supplementaryItems = matched.filter((q) => !isOfficialPastPaper(q.paper));
 
@@ -166,6 +172,7 @@ export function analyzeProbabilityMotifs(questions = []) {
     officialPapers,
     academicYears,
     supplementaryPapers,
+    homeworkPapers,
     motifs
   };
 }

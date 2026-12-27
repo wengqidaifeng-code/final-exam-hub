@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 320" width="360" height="320">
+  <rect width="360" height="320" fill="#ffffff"/>
+  <g stroke="#223330" stroke-width="1.6" fill="none">
+    <!-- Square [8,12] x [8,12] mapped to x: 70..290 (len 220, 55px/hr), y: 260..40 -->
+    <!-- Shaded band |x-y| <= 0.5 => offset = 0.5 * 55 = 27.5px -->
+    <polygon points="70,260 97.5,260 290,67.5 290,40 262.5,40 70,232.5" fill="#cfe8dc" stroke="#116553" stroke-width="1.8"/>
+    <rect x="70" y="40" width="220" height="220" stroke="#1f2d2a" stroke-width="2"/>
+    <!-- Axes arrows -->
+    <line x1="50" y1="260" x2="320" y2="260" stroke="#1f2d2a" stroke-width="1.5"/>
+    <polygon points="320,260 311,256 311,264" fill="#1f2d2a" stroke="none"/>
+    <line x1="70" y1="280" x2="70" y2="18" stroke="#1f2d2a" stroke-width="1.5"/>
+    <polygon points="70,18 66,27 74,27" fill="#1f2d2a" stroke="none"/>
+  </g>
+  <!-- Labels -->
+  <g font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="13" fill="#1b2b28">
+    <text x="58" y="278" text-anchor="middle">8</text>
+    <text x="97.5" y="278" text-anchor="middle" fill="#116553" font-weight="600">8.5</text>
+    <text x="290" y="278" text-anchor="middle">12</text>
+    <text x="328" y="264" font-style="italic" font-weight="700">X</text>
+
+    <text x="60" y="236" text-anchor="end" fill="#116553" font-weight="600">8.5</text>
+    <text x="60" y="45" text-anchor="end">12</text>
+    <text x="70" y="13" text-anchor="middle" font-style="italic" font-weight="700">Y</text>
+
+    <text x="262.5" y="32" text-anchor="middle" fill="#116553" font-weight="600">11.5</text>
+    <text x="296" y="45" text-anchor="start">12</text>
+    <text x="296" y="72" text-anchor="start" fill="#116553" font-weight="600">11.5</text>
+
+    <text x="180" y="155" text-anchor="middle" fill="#0d4f40" font-weight="700" font-size="13.5">|X − Y| ≤ 0.5</text>
+    <text x="180" y="302" text-anchor="middle" fill="#4f6660" font-size="12">会面问题几何区域：阴影面积 = 4² − 3.5² = 3.75</text>
+  </g>
+</svg>
