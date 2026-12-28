@@ -3,7 +3,7 @@
  * Lets a student pick their grade, college, and major once to automatically
  * scope Today's Plan, Course Directory, Review Center, Stats, and Settings.
  */
-import { GRADES, COLLEGES } from '../subjects/registry.js';
+import { GRADES, COLLEGES, getSubjectsByCollege } from '../subjects/registry.js';
 import {
   loadUserProfile,
   saveUserProfile,
@@ -35,6 +35,10 @@ export function openIdentityModal({ onSaved, onCleared, onNotify } = {}) {
       state.majorId = '';
     }
     const previewSubjects = getScopedSubjectsForCollege(state.collegeId, state);
+    const generalShortNames = getSubjectsByCollege(state.collegeId)
+      .filter((s) => s.majorId === 'general')
+      .map((s) => s.shortName)
+      .join('/');
     const hasExisting = hasUserProfile(current);
 
     dlg.innerHTML = `
@@ -86,7 +90,11 @@ export function openIdentityModal({ onSaved, onCleared, onNotify } = {}) {
                       (m) => `
                       <button type="button" class="idOptionCard ${state.majorId === m.id ? 'on' : ''}" data-pick-major="${esc(m.id)}">
                         <strong>${esc(m.name)}</strong>
-                        <small>自动包含本专业课 + 通用课（毛概/大英）</small>
+                        <small>${esc(
+                          generalShortNames
+                            ? `自动包含本专业课 + 通用课（${generalShortNames}）`
+                            : '自动包含本专业课 + 本院通用课'
+                        )}</small>
                       </button>`
                     )
                     .join('')}

@@ -150,6 +150,90 @@ function buildAnalogSheet() {
   `;
 }
 
+function buildAnalogOptoSheet() {
+  const curSrcRows = [
+    ['镜像电流源', '$I_{C1}=\\frac{\\beta}{\\beta+2}I_R\\approx I_R$', '结构最简；小电流需超大电阻'],
+    ['比例电流源', '$I_{C1}\\approx I_R\\frac{R_{e0}}{R_{e1}}$', '调节发射极电阻比值按比例缩放'],
+    ['微电流源', '$I_{C1}\\approx\\frac{U_T}{R_e}\\ln\\frac{I_R}{I_{C1}}$', '小电阻即可产生 $\\mu\\text{A}$ 级微弱电流'],
+    ['威尔逊电流源', '$I_{C2}=\\left(1-\\frac{2}{\\beta^2+2\\beta+2}\\right)I_R$', '误差降至 $O(1/\\beta^2)$，温稳性极高']
+  ];
+  const rectRows = [
+    ['单相桥式（纯阻）', '$0.9U_2$', '$\\frac{1}{2}I_L$', '$\\sqrt{2}U_2$'],
+    ['单相桥式 + 电容滤波（带载）', '$\\approx 1.2U_2$', '导通角 $<180^\\circ$、冲击电流大', '$\\sqrt{2}U_2$'],
+    ['单相桥式 + 电容滤波（空载）', '$\\sqrt{2}U_2$', '$0$', '$\\sqrt{2}U_2$']
+  ];
+  return `
+    <h3>① 光信 1–7 章必背核心公式速查</h3>
+    <ul class="cheatList">
+      <li>${renderRich('**第1章器件：**正偏扩散电容 $C_D$ 主导、反偏势垒电容 $C_B$ 主导；齐纳击穿（$<4\\text{V}$ 负温系）vs 雪崩击穿（$>7\\text{V}$ 正温系）；$r_d=\\frac{26\\text{mV}}{I_D}$；光电三极管仅引出 C、E 极由光强 $E$ 控 $i_C$')}</li>
+      <li>${renderRich('**第2章放大：**$r_{be}=r_{bb\'}+(1+\\beta)\\frac{26\\text{mV}}{I_{EQ}}$；共射 $A_u=-\\frac{\\beta R_L\'}{r_{be}}$（无 $C_e$ 分母加 $(1+\\beta)R_e$）；FET 自给偏压仅出负 $U_{GS}$，分压偏置通用，共源 $A_u=-g_m(R_d\\parallel R_L)$')}</li>
+      <li>${renderRich('**第3章运放差分：**双出 $A_{ud}=-\\frac{\\beta(R_c\\parallel R_L/2)}{R_b+r_{be}}, R_o=2R_c$；单出增益减半 $R_o=R_c$；有源负载差分使单出增益翻倍；OCL $P_{om}=\\frac{V_{CC}^2}{2R_L}, \\eta_{\\max}=78.5\\%$')}</li>
+      <li>${renderRich('**第4章负反馈：**八字口诀“**串增并减 $R_i$，压降流升 $R_o$**”；深度估算 $A_{xf}\\approx 1/F$；稳定性判据：一级/两级不自激，三级易自激，$f_0<f_c$ 起振，$f_0>f_c$ 稳定')}</li>
+      <li>${renderRich('**第5章运算与乘法器：**T 形网络 $A_u=-\\frac{R_2+R_4+R_2R_4/R_3}{R_1}$；对数（管在反馈）vs 指数（管在输入）；模拟乘法器开方须 $u_I$ 与 $k$ 异号，串联乘方不超 3 个')}</li>
+      <li>${renderRich('**第6章波形与转换：**文氏桥 $f_0=\\frac{1}{2\\pi RC}, A_u>3$；LC 三点式“射同余异”；矩形波 $T=2R_3C\\ln(1+\\frac{2R_1}{R_2})$；精密整流消死区；V-F 将直流电压转为频率')}</li>
+      <li>${renderRich('**第7章直流电源：**稳压管限流电阻 $\\frac{U_{I\\max}-U_Z}{I_{Z\\max}+I_{L\\min}} < R < \\frac{U_{I\\min}-U_Z}{I_{Z\\min}+I_{L\\max}}$；串联稳压 $U_O=(1+\\frac{R_1}{R_2})U_Z$；W7800 大 $C_o$ 反并保护二极管')}</li>
+    </ul>
+    <h3>② 五大电流源速查（第3章 3.3.2）</h3>
+    <div class="cheatTableWrap">
+      <table class="cheatTable">
+        <thead><tr><th>类型</th><th>核心公式</th><th>工程特点</th></tr></thead>
+        <tbody>${curSrcRows.map((r) => `<tr>${r.map((c) => `<td>${renderRich(c)}</td>`).join('')}</tr>`).join('')}</tbody>
+      </table>
+    </div>
+    <h3>③ 单相桥式整流与电容滤波速查（第7章）</h3>
+    <div class="cheatTableWrap">
+      <table class="cheatTable">
+        <thead><tr><th>工况</th><th>${renderRich('输出均值 $U_L$')}</th><th>二极管电流特点</th><th>${renderRich('最大反压 $U_{RM}$')}</th></tr></thead>
+        <tbody>${rectRows.map((r) => `<tr>${r.map((c) => `<td>${renderRich(c)}</td>`).join('')}</tr>`).join('')}</tbody>
+      </table>
+    </div>
+  `;
+}
+
+function buildSignalsSheet() {
+  const ctftRows = [
+    ['$\\delta(t)$', '$1$', '$1$', '$2\\pi\\delta(\\omega)$'],
+    ['$u(t)$', '$\\frac{1}{j\\omega}+\\pi\\delta(\\omega)$', '$e^{j\\omega_0 t}$', '$2\\pi\\delta(\\omega-\\omega_0)$'],
+    ['$e^{-at}u(t)\\;(a>0)$', '$\\frac{1}{a+j\\omega}$', '$t^{n-1}\\frac{e^{-at}}{(n-1)!}u(t)$', '$\\frac{1}{(a+j\\omega)^n}$'],
+    ['$e^{-a|t|}\\;(a>0)$', '$\\frac{2a}{a^2+\\omega^2}$', '$\\cos(\\omega_0 t)$', '$\\pi[\\delta(\\omega-\\omega_0)+\\delta(\\omega+\\omega_0)]$'],
+    ['矩形 $|t|<T_1$', '$2T_1\\operatorname{Sa}(\\omega T_1)$', '$\\frac{\\sin(Wt)}{\\pi t}$', '$|\\omega|<W$ 理想低通'],
+    ['$\\sum_{n}\\delta(t-nT)$', '$\\frac{2\\pi}{T}\\sum_k\\delta(\\omega-k\\omega_s)$', '$\\sum_k a_k e^{jk\\omega_0 t}$', '$2\\pi\\sum_k a_k\\delta(\\omega-k\\omega_0)$']
+  ];
+  const laplaceRows = [
+    ['$\\delta(t)$', '$1$', '全 $s$ 平面'],
+    ['$u(t)$ / $-u(-t)$', '$\\frac{1}{s}$', '$\\sigma>0$ / $\\sigma<0$'],
+    ['$e^{-at}u(t)$ / $-e^{-at}u(-t)$', '$\\frac{1}{s+a}$', '$\\sigma>-a$ / $\\sigma<-a$'],
+    ['$\\frac{t^{n-1}}{(n-1)!}e^{-at}u(t)$', '$\\frac{1}{(s+a)^n}$', '$\\sigma>-a$'],
+    ['$e^{-at}\\cos(\\omega_0 t)u(t)$', '$\\frac{s+a}{(s+a)^2+\\omega_0^2}$', '$\\sigma>-a$'],
+    ['$e^{-at}\\sin(\\omega_0 t)u(t)$', '$\\frac{\\omega_0}{(s+a)^2+\\omega_0^2}$', '$\\sigma>-a$']
+  ];
+  return `
+    <h3>① 连续时间傅里叶变换（CTFT）常用变换对速查（表 4.2）</h3>
+    <div class="cheatTableWrap">
+      <table class="cheatTable">
+        <thead><tr><th>${renderRich('$x(t)$')}</th><th>${renderRich('$X(j\\omega)$')}</th><th>${renderRich('$x(t)$')}</th><th>${renderRich('$X(j\\omega)$')}</th></tr></thead>
+        <tbody>${ctftRows.map((r) => `<tr>${r.map((c) => `<td>${renderRich(c)}</td>`).join('')}</tr>`).join('')}</tbody>
+      </table>
+    </div>
+    <h3>② 拉普拉斯变换常用变换对与收敛域（表 9.2）</h3>
+    <div class="cheatTableWrap">
+      <table class="cheatTable">
+        <thead><tr><th>${renderRich('$x(t)$')}</th><th>${renderRich('$X(s)$')}</th><th>收敛域（ROC）</th></tr></thead>
+        <tbody>${laplaceRows.map((r) => `<tr>${r.map((c) => `<td>${renderRich(c)}</td>`).join('')}</tr>`).join('')}</tbody>
+      </table>
+    </div>
+    <h3>③ 全 8 章高频核心性质与判定口诀</h3>
+    <ul class="cheatList">
+      <li>${renderRich('**第1–2章（信号与LTI）：**自变量复合变换“先时移、后尺度/反转”；离散 $e^{j\\omega_0 n}$ 周期 $\\iff \\frac{\\omega_0}{2\\pi}\\in\\mathbb{Q}$；LTI 因果 $\\iff h(t)=0\\;(t<0)$，稳定 $\\iff \\int|h(t)|\\mathrm{d}t<\\infty$；$s(t)=\\int_{-\\infty}^t h(\\tau)\\mathrm{d}\\tau$')}</li>
+      <li>${renderRich('**第3–4章（傅里叶）：**CTFS $a_k=\\frac{1}{T}\\int_T x(t)e^{-jk\\omega_0 t}\\mathrm{d}t$，DTFS 仅 $N$ 项且无 Gibbs；CTFT 尺度 $x(at)\\leftrightarrow\\frac{1}{|a|}X(j\\frac{\\omega}{a})$、对偶 $X(jt)\\leftrightarrow 2\\pi x(-\\omega)$、卷积 $x_1*x_2\\leftrightarrow X_1X_2$、相乘 $x_1x_2\\leftrightarrow\\frac{1}{2\\pi}X_1*X_2$')}</li>
+      <li>${renderRich('**第6章（时频与Bode）：**无失真 $H(j\\omega)=ke^{-j\\omega t_0}$；群时延 $\\tau(\\omega)=-\\frac{\\mathrm{d}}{\\mathrm{d}\\omega}\\angle H(j\\omega)$；一阶 $H(j\\omega)=\\frac{1}{1+j\\omega\\tau}$ 在 $\\omega=1/\\tau$ 处 $-3\\text{dB}$、$-45^\\circ$，高频斜率 $-20\\text{dB/dec}$')}</li>
+      <li>${renderRich('**第7章（采样）：**$X_p(j\\omega)=\\frac{1}{T}\\sum_k X(j(\\omega-k\\omega_s))$；奈奎斯特率 $=2\\omega_M$、奈奎斯特频率 $=\\omega_M$；C/D 映射 $\\Omega=\\omega T$；有理倍重采样“先增采样、再减采样”')}</li>
+      <li>${renderRich('**第8章（通信）：**DSB-SC 同步解调相位差 $\\Delta\\phi$ 乘 $\\cos\\Delta\\phi$；AM 包络检波 $A\\ge|x(t)|_{\\max}$ 且 $\\frac{1}{f_c}\\le RC\\le\\frac{1}{f_M}$；SSB 移相法用 $90^\\circ$ Hilbert；PCM 速率 $R_b=f_s\\cdot b$')}</li>
+      <li>${renderRich('**第9章（拉普拉斯）：**有理 $H(s)$ 因果且稳定 $\\iff$ 全极点严格在左半开平面（警惕非有理反例 $\\frac{e^s}{s+1}$）；初值 $x(0^+)=\\lim_{s\\to\\infty}sX(s)$，终值 $x(\\infty)=\\lim_{s\\to 0}sX(s)$（除 $s=0$ 单极点外其余极点全在左半平面）；单边拉氏微分 $s^2\\mathcal{Y}-sy(0^-)-y\'(0^-)$')}</li>
+    </ul>
+  `;
+}
+
 function buildEnglishSheet(questions = []) {
   const terms = extractUnderlinedTerms(questions);
   return `
@@ -231,6 +315,8 @@ export function openCheatsheetModal({ meta, data }) {
   if (meta.id === 'probability') bodyHtml = buildProbabilitySheet();
   else if (meta.id === 'probability-statistics') bodyHtml = buildProbStatSheet();
   else if (meta.id === 'analog-electronics') bodyHtml = buildAnalogSheet();
+  else if (meta.id === 'analog-electronics-opto') bodyHtml = buildAnalogOptoSheet();
+  else if (meta.id === 'signals-and-systems') bodyHtml = buildSignalsSheet();
   else if (meta.id === 'english-translation') bodyHtml = buildEnglishSheet(data.questions || []);
   else if (meta.id === 'maogai') bodyHtml = buildMaogaiSheet();
   else {

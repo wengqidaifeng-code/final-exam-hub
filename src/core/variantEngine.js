@@ -102,8 +102,9 @@ const ANALOG_VARIANTS = {
     const beta = pick([50, 60, 80, 100]);
     const ibUa = ((vcc - 0.7) / rbK) * 1000;
     const icMa = (beta * ibUa) / 1000;
-    const uc = Math.max(0.3, vcc - icMa * rcK);
-    const isSat = vcc - icMa * rcK <= 0.5;
+    const rawUc = vcc - icMa * rcK;
+    const isSat = rawUc <= 0.5;
+    const uc = isSat ? 0.3 : rawUc;
     return {
       title: '习题 2.6 · 共射电路静态电位与故障三态计算（改数版）',
       prompt: `固定偏置 NPN 共射电路：$V_{CC}=${vcc}\\text{V}$，$R_b=${rbK}\\text{k}\\Omega$，$R_c=${rcK}\\text{k}\\Omega$，$\\beta=${beta}$，$U_{BE}=0.7\\text{V}$，$U_{CES}=0.3\\text{V}$。\n求：(1) 正常时集电极静态电位 $U_C$（$\\text{V}$）；(2) 若 $R_b$ 开路，测得 $U_C$ 为多少 $\\text{V}$？`,
@@ -149,13 +150,23 @@ const ANALOG_VARIANTS = {
   },
 
   'ae-hw-7': () => {
-    const vdd = pick([12, 15, 20]);
-    const uth = pick([1, 2]);
-    const vgg = uth + pick([1, 2]);
-    const ido = pick([1, 2]);
-    const rdK = pick([2, 3, 4]);
-    const idq = ido * (vgg / uth - 1) ** 2;
-    const uds = vdd - idq * rdK;
+    // Only pick engineering-valid parameter combinations strictly inside the constant-current region (U_DSQ >= U_GSQ - U_GS(th) + 2V)
+    const validCombos = [];
+    for (const vdd of [12, 15, 20]) {
+      for (const uth of [1, 2]) {
+        for (const dv of [1, 2]) {
+          const vgg = uth + dv;
+          for (const ido of [1, 2]) {
+            const idq = ido * (vgg / uth - 1) ** 2;
+            for (const rdK of [2, 3, 4]) {
+              const uds = vdd - idq * rdK;
+              if (uds >= dv + 2) validCombos.push({ vdd, uth, vgg, ido, rdK, idq, uds });
+            }
+          }
+        }
+      }
+    }
+    const { vdd, uth, vgg, ido, rdK, idq, uds } = pick(validCombos);
     const gm = (2 / uth) * Math.sqrt(ido * idq);
     const au = -gm * rdK;
     return {
@@ -531,8 +542,216 @@ const STAT_VARIANTS = {
   }
 };
 
+const ANALOG_OPTO_VARIANTS = {
+  'aeo-s-17': () => {
+    const vcc = pick([12, 15, 18]);
+    const irMa = pick([1, 2, 2.5]);
+    const rK = round((vcc - 0.7) / irMa, 2);
+    const beta = pick([50, 80, 100]);
+    const icMirror = round((beta / (beta + 2)) * irMa, 2);
+    const re0 = pick([100, 200, 300]);
+    const ratio = pick([2, 4, 5]);
+    const re1 = re0 * ratio;
+    const icProp = round(irMa / ratio, 2);
+    return {
+      title: '光信第3章 · 镜像与比例电流源输出计算（改数版）',
+      prompt: `硅管电流源供电 $V_{CC}=${vcc}\\text{V}$，基准支路电阻 $R=${rK}\\text{k}\\Omega$（$U_{BE}=0.7\\text{V}$，$\\beta=${beta}$）。\n(1) 构成基本镜像电流源时，精确求输出电流 $I_{C1}$（$\\text{mA}$）；\n(2) 改构成比例电流源，设 $R_{e0}=${re0}\\Omega$，$R_{e1}=${re1}\\Omega$，按 $I_{C1}\\approx I_R\\frac{R_{e0}}{R_{e1}}$ 估算输出电流 $I_{C1}$（$\\text{mA}$）。`,
+      blanks: [
+        { label: '(1) 镜像 $I_{C1}\\;(\\text{mA})$', answer: fmt(icMirror), aliases: makeNumericAliases(icMirror, 'mA', 2) },
+        { label: '(2) 比例 $I_{C1}\\;(\\text{mA})$', answer: fmt(icProp), aliases: makeNumericAliases(icProp, 'mA', 2) }
+      ],
+      solution: `$I_R=\\frac{${vcc}-0.7}{${rK}\\text{k}\\Omega}=${irMa}\\text{mA}$。\n(1) 镜像电流源：$I_{C1}=\\frac{\\beta}{\\beta+2}I_R=\\frac{${beta}}{${beta + 2}}\\times ${irMa}\\approx ${fmt(icMirror)}\\text{mA}$。\n(2) 比例电流源：$I_{C1}\\approx I_R\\frac{R_{e0}}{R_{e1}}=${irMa}\\times\\frac{${re0}}{${re1}}=${fmt(icProp)}\\text{mA}$。`
+    };
+  },
+  'aeo-s-40': () => {
+    const uz = pick([6, 8, 9]);
+    const uiNom = uz * 2;
+    const uiMin = round(uiNom * 0.9, 1);
+    const uiMax = round(uiNom * 1.1, 1);
+    const izMin = 5;
+    const izMax = pick([45, 50, 60]);
+    const ilMax = pick([15, 20]);
+    const rMin = round(((uiMax - uz) / izMax) * 1000, 1);
+    const rMax = round(((uiMin - uz) / (izMin + ilMax)) * 1000, 1);
+    return {
+      title: '光信第7章 · 稳压管限流电阻 R 上下限设计（改数版）',
+      prompt: `稳压管稳压电路参数：$U_Z=${uz}\\text{V}$，$I_{Z\\min}=${izMin}\\text{mA}$，$I_{Z\\max}=${izMax}\\text{mA}$，直流输入 $U_I=${uiNom}\\text{V}\\pm 10\\%$（即 $${uiMin}\\sim ${uiMax}\\text{V}$），负载电流 $I_L=0\\sim ${ilMax}\\text{mA}$。\n求限流电阻 $R$ 的下限 $R_{\\min}$（$\\Omega$）与上限 $R_{\\max}$（$\\Omega$）。`,
+      blanks: [
+        { label: '$R_{\\min}\\;(\\Omega)$', answer: fmt(rMin, 1), aliases: makeNumericAliases(rMin, 'Ω', 1) },
+        { label: '$R_{\\max}\\;(\\Omega)$', answer: fmt(rMax, 1), aliases: makeNumericAliases(rMax, 'Ω', 1) }
+      ],
+      solution: `$R_{\\min}=\\frac{U_{I\\max}-U_Z}{I_{Z\\max}+I_{L\\min}}=\\frac{${uiMax}-${uz}}{${izMax}\\text{mA}}=${fmt(rMin, 1)}\\Omega$；\n$R_{\\max}=\\frac{U_{I\\min}-U_Z}{I_{Z\\min}+I_{L\\max}}=\\frac{${uiMin}-${uz}}{(${izMin}+${ilMax})\\text{mA}}=${fmt(rMax, 1)}\\Omega$。`
+    };
+  }
+};
+
+const ANALOG_OPTO_SHARED_KEYS = new Set([
+  'aeo-hw-1', 'aeo-hw-3', 'aeo-hw-4', 'aeo-hw-5', 'aeo-hw-6', 'aeo-hw-7',
+  'aeo-hw-12', 'aeo-hw-13', 'aeo-hw-21', 'aeo-hw-22', 'aeo-hw-25', 'aeo-hw-30', 'aeo-hw-34'
+]);
+
+function mapOptoToAnalogKey(key) {
+  if (!ANALOG_OPTO_SHARED_KEYS.has(key)) return '';
+  return 'ae-' + key.slice(4);
+}
+
+const SIGNALS_VARIANTS = {
+  'ss-hw1-3': () => {
+    const gcd = (a, b) => (b === 0 ? a : gcd(b, a % b));
+    const [p, q] = pick([
+      [3, 4],
+      [5, 6],
+      [7, 8],
+      [3, 5],
+      [2, 7]
+    ]);
+    const N = (2 * q) / gcd(p, 2 * q);
+    const amp = pick([2, 4, 6, 8]);
+    const pwr = (amp * amp) / 2;
+    return {
+      title: '第1章 · 离散周期判定与连续正弦功率（改数版）',
+      prompt: `(1) 求离散时间信号 $x[n]=\\cos\\left(\\frac{${p}\\pi}{${q}}n\\right)$ 的基波周期 $N$；\n(2) 求连续时间周期信号 $g(t)=${amp}\\cos(5t+\\frac{\\pi}{4})$ 的平均功率 $P_\\infty$。`,
+      blanks: [
+        { label: '(1) 离散基波周期 $N$', answer: String(N), aliases: [String(N)] },
+        { label: '(2) 连续平均功率 $P_\\infty$', answer: String(pwr), aliases: makeNumericAliases(pwr, '', 1) }
+      ],
+      solution: `(1) $\\frac{\\omega_0}{2\\pi}=\\frac{${p}\\pi/${q}}{2\\pi}=\\frac{${p}}{${2 * q}}$，化为既约分数后分母即为基波周期 $N=${N}$。\n(2) 正弦信号 $A\\cos(\\omega_0 t+\\phi)$ 的平均功率为 $P_\\infty=\\frac{A^2}{2}=\\frac{${amp}^2}{2}=${pwr}$。`
+    };
+  },
+  'ss-hw2-1': () => {
+    const b = pick([2, 3, 4]);
+    const c = pick([2, 3, 5]);
+    const d = pick([1, 2, 4]);
+    const y1 = d + b * c;
+    const y2 = b * d;
+    const area = (1 + b) * (c + d);
+    return {
+      title: '第2章 · 离散有限长卷积与面积性质（改数版）',
+      prompt: `已知离散 LTI 系统输入 $x[n]=\\delta[n]+${b}\\delta[n-1]$，单位脉冲响应 $h[n]=${c}\\delta[n]+${d}\\delta[n-1]$，输出 $y[n]=x[n]*h[n]$。\n求 $y[1]$、$y[2]$ 以及输出序列之和 $\\sum_{n=-\\infty}^{\\infty}y[n]$。`,
+      blanks: [
+        { label: '$y[1]$', answer: String(y1), aliases: [String(y1)] },
+        { label: '$y[2]$', answer: String(y2), aliases: [String(y2)] },
+        { label: '面积 $\\sum y[n]$', answer: String(area), aliases: [String(area)] }
+      ],
+      solution: `展开卷积：$y[n]=(1\\cdot ${c})\\delta[n]+(${d}+${b}\\times ${c})\\delta[n-1]+(${b}\\times ${d})\\delta[n-2]=${c}\\delta[n]+${y1}\\delta[n-1]+${y2}\\delta[n-2]$。\n由卷积面积性质：$\\sum y[n]=(\\sum x[n])(\\sum h[n])=(1+${b})(${c}+${d})=${area}$。`
+    };
+  },
+  'ss-hw3-1': () => {
+    const t1 = pick([1, 2]);
+    const dutyDen = pick([2, 4]);
+    const t0 = 2 * t1 * dutyDen;
+    const amp = pick([4, 8, 12]);
+    const a0 = amp / dutyDen;
+    const pwr = (amp * amp) / dutyDen;
+    return {
+      title: '第3章 · 周期矩形脉冲直流分量与平均功率（改数版）',
+      prompt: `周期矩形脉冲 $x(t)$ 周期 $T_0=${t0}$，在 $|t|<${t1}$ 内幅值为 $${amp}$，周期其余区间为 $0$。\n求其傅里叶级数直流系数 $a_0$ 与由 Parseval 关系决定的周期平均功率 $P$。`,
+      blanks: [
+        { label: '直流系数 $a_0$', answer: fmt(a0), aliases: makeNumericAliases(a0, '', 2) },
+        { label: '平均功率 $P$', answer: fmt(pwr), aliases: makeNumericAliases(pwr, '', 2) }
+      ],
+      solution: `占空比 $\\frac{2T_1}{T_0}=\\frac{${2 * t1}}{${t0}}=\\frac{1}{${dutyDen}}$。\n直流分量 $a_0=\\frac{1}{T_0}\\int_{-T_1}^{T_1}${amp}\\,\\mathrm{d}t=${amp}\\times\\frac{1}{${dutyDen}}=${fmt(a0)}$；\n平均功率 $P=\\frac{1}{T_0}\\int_{-T_1}^{T_1}${amp}^2\\,\\mathrm{d}t=${amp * amp}\\times\\frac{1}{${dutyDen}}=${fmt(pwr)}$。`
+    };
+  },
+  'ss-hw4-3': () => {
+    const a = pick([1, 2]);
+    const k = pick([2, 4]);
+    const m = pick([1, 2]);
+    const amp = a * k * m;
+    const x0 = 2 * k * m;
+    const g0 = 2 * m;
+    const energy = k * k * a * m * m;
+    return {
+      title: '第4章 · CTFT 尺度变换与 Parseval 能量（改数版）',
+      prompt: `已知双边指数信号 $x(t)=${amp}e^{-${a}|t|}$。\n(1) 求频谱在零频处的值 $X(j0)$；\n(2) 设 $g(t)=x(${k}t)$，利用尺度变换性质求 $G(j0)$；\n(3) 求信号 $x(t)$ 的总能量 $E=\\int_{-\\infty}^{\\infty}|x(t)|^2\\mathrm{d}t$。`,
+      blanks: [
+        { label: '(1) $X(j0)$', answer: String(x0), aliases: [String(x0)] },
+        { label: '(2) $G(j0)$', answer: String(g0), aliases: [String(g0)] },
+        { label: '(3) 总能量 $E$', answer: String(energy), aliases: [String(energy)] }
+      ],
+      solution: `由 $e^{-a|t|}\\leftrightarrow\\frac{2a}{a^2+\\omega^2}$ 得 $X(j\\omega)=\\frac{${2 * a * amp}}{${a * a}+\\omega^2}$。\n(1) $X(j0)=\\frac{2\\times ${amp}}{${a}}=${x0}$；\n(2) $G(j\\omega)=\\frac{1}{${k}}X(j\\frac{\\omega}{${k}})\\implies G(j0)=\\frac{${x0}}{${k}}=${g0}$；\n(3) $E=2\\int_0^\\infty ${amp}^2 e^{-${2 * a}t}\\mathrm{d}t=\\frac{${amp}^2}{${a}}=${energy}$。`
+    };
+  },
+  'ss-hw5-1': () => {
+    const wc = pick([10, 20, 50, 100]);
+    const tau = round(1 / wc, 3);
+    const kDb = pick([0, 20, 40]);
+    const kGain = Math.pow(10, kDb / 20);
+    const dbAtWc = kDb - 3;
+    const alpha = pick([2, 3, 5, 8]);
+    return {
+      title: '第6章 · 一阶系统 Bode 图与线性相位群时延（改数版）',
+      prompt: `(1) 一阶系统 $H_1(j\\omega)=\\frac{${kGain}}{1+j\\omega(${tau})}$，求其折转角频率 $\\omega_c\\;(\\text{rad/s})$ 及该点处精确幅频增益（$\\text{dB}$，$-3\\text{dB}$ 近似）；\n(2) 某理想延时系统 $H_2(j\\omega)=e^{-j${alpha}\\omega}$，求其群时延 $\\tau(\\omega)$。`,
+      blanks: [
+        { label: '(1) 折转角频率 $\\omega_c$', answer: String(wc), aliases: makeNumericAliases(wc, 'rad/s', 1) },
+        { label: '(1) $\\omega_c$ 处增益 ($\\text{dB}$)', answer: String(dbAtWc), aliases: [String(dbAtWc), `${dbAtWc}dB`, String(round(kDb - 3.01, 2))] },
+        { label: '(2) 群时延 $\\tau(\\omega)$', answer: String(alpha), aliases: [String(alpha)] }
+      ],
+      solution: `(1) $\\omega_c=\\frac{1}{\\tau}=\\frac{1}{${tau}}=${wc}\\text{ rad/s}$；直流增益 $20\\lg ${kGain}=${kDb}\\text{ dB}$，在 $\\omega_c$ 处下降 $3\\text{ dB}$ 得 $${dbAtWc}\\text{ dB}$。\n(2) $\\angle H_2(j\\omega)=-${alpha}\\omega\\implies \\tau(\\omega)=-\\frac{\\mathrm{d}}{\\mathrm{d}\\omega}(-${alpha}\\omega)=${alpha}$。`
+    };
+  },
+  'ss-hw6-2': () => {
+    const fNyq = pick([4, 6, 8, 10]);
+    const fM = fNyq / 2;
+    const k = pick([1, 2]);
+    const f0 = k * fNyq;
+    const nyqMod = (2 * k + 1) * fNyq;
+    const nyqSq = 2 * fNyq;
+    return {
+      title: '第7章 · 调制与平方信号的奈奎斯特率（改数版）',
+      prompt: `已知带限连续信号 $x(t)$ 的**奈奎斯特率**为 $${fNyq}\\text{ kHz}$。\n(1) 求 $x(t)$ 的最高频率（奈奎斯特频率）$f_M\\;(\\text{kHz})$；\n(2) 求调制信号 $y_1(t)=x(t)\\cos(2\\pi\\cdot ${f0}t)$（$f_0=${f0}\\text{ kHz}$）的奈奎斯特率（$\\text{kHz}$）；\n(3) 求平方信号 $y_2(t)=x^2(t)$ 的奈奎斯特率（$\\text{kHz}$）。`,
+      blanks: [
+        { label: '(1) $f_M\\;(\\text{kHz})$', answer: String(fM), aliases: makeNumericAliases(fM, 'kHz', 1) },
+        { label: '(2) $y_1$ 奈奎斯特率 (kHz)', answer: String(nyqMod), aliases: makeNumericAliases(nyqMod, 'kHz', 1) },
+        { label: '(3) $y_2$ 奈奎斯特率 (kHz)', answer: String(nyqSq), aliases: makeNumericAliases(nyqSq, 'kHz', 1) }
+      ],
+      solution: `(1) 奈奎斯特率 $=2f_M=${fNyq}\\implies f_M=${fM}\\text{ kHz}$。\n(2) 调制搬移至 $\\pm ${f0}\\text{ kHz}$，最高频率 ${f0}+${fM}=${f0 + fM}\\text{ kHz}$，奈奎斯特率 $=2(${f0 + fM})=${nyqMod}\\text{ kHz}$。\n(3) 时域相乘对应频域卷积，最高频率加倍为 $2f_M=${fNyq}\\text{ kHz}$，奈奎斯特率 $=2\\times ${fNyq}=${nyqSq}\\text{ kHz}$。`
+    };
+  },
+  'ss-hw7-1': () => {
+    const fM = pick([4, 8]);
+    const fc = pick([50, 80, 100]);
+    const bwDsb = 2 * fM;
+    const fHigh = fc + fM;
+    const fs = 2.5 * fM;
+    const bits = pick([8, 10, 12]);
+    const rb = fs * bits;
+    return {
+      title: '第8章 · DSB-SC 调制频谱与 PCM 比特率（改数版）',
+      prompt: `基带信号 $x(t)$ 最高频率 $f_M=${fM}\\text{ kHz}$，用载波 $f_c=${fc}\\text{ kHz}$ 进行 DSB-SC 调制。\n(1) 求 DSB-SC 已调信号的传输带宽 $B_{\\text{DSB}}\\;(\\text{kHz})$ 与上边带最高频率（$\\text{kHz}$）；\n(2) 若改对 $x(t)$ 以 $f_s=${fs}\\text{ kHz}$ 采样并做 ${bits}\\text{ bit}$ 均匀 PCM 量化编码，求输出比特率 $R_b\\;(\\text{kbit/s})$。`,
+      blanks: [
+        { label: '(1) $B_{\\text{DSB}}\\;(\\text{kHz})$', answer: String(bwDsb), aliases: makeNumericAliases(bwDsb, 'kHz', 1) },
+        { label: '(1) 上边带最高频 (kHz)', answer: String(fHigh), aliases: makeNumericAliases(fHigh, 'kHz', 1) },
+        { label: '(2) PCM $R_b\\;(\\text{kbit/s})$', answer: String(rb), aliases: makeNumericAliases(rb, 'kbit/s', 1) }
+      ],
+      solution: `(1) DSB-SC 频谱分布在 $[f_c-f_M, f_c+f_M]=[${fc - fM},${fHigh}]\\text{ kHz}$，带宽 $B_{\\text{DSB}}=2f_M=${bwDsb}\\text{ kHz}$，上边带最高频为 $${fHigh}\\text{ kHz}$。\n(2) PCM 速率 $R_b=f_s\\cdot b=${fs}\\times ${bits}=${rb}\\text{ kbit/s}$。`
+    };
+  },
+  'ss-hw8-5': () => {
+    const a = pick([2, 3, 4, 5]);
+    const k = pick([1, 2, 3]);
+    const delta = pick([1, 2, 3]);
+    const A = k + delta;
+    const B = a * k;
+    return {
+      title: '第9章 · 初值/终值定理与部分分式反变换（改数版）',
+      prompt: `已知因果信号 $x(t)$ 的拉普拉斯变换为 $X(s)=\\frac{${A}s+${B}}{s(s+${a})}$（ROC：$\\operatorname{Re}\\{s\\}>0$）。\n(1) 核验定理条件后，求初值 $x(0^+)$ 与终值 $\\lim_{t\\to\\infty}x(t)$；\n(2) 将 $X(s)$ 做部分分式展开，写出时域 $x(t)$ 中指数项 $e^{-${a}t}u(t)$ 的系数。`,
+      blanks: [
+        { label: '(1) 初值 $x(0^+)$', answer: String(A), aliases: [String(A)] },
+        { label: '(1) 终值 $x(\\infty)$', answer: String(k), aliases: [String(k)] },
+        { label: `(2) $e^{-${a}t}u(t)$ 系数`, answer: String(delta), aliases: [String(delta)] }
+      ],
+      solution: `极点为 $s=0$（单阶）与 $s=-${a}$（左半平面），且为真分式，满足初/终值定理条件：\n(1) $x(0^+)=\\lim_{s\\to\\infty}\\frac{${A}s+${B}}{s+${a}}=${A}$；$x(\\infty)=\\lim_{s\\to 0}\\frac{${A}s+${B}}{s+${a}}=\\frac{${B}}{${a}}=${k}$。\n(2) $X(s)=\\frac{${k}}{s}+\\frac{${delta}}{s+${a}}\\implies x(t)=(${k}+${delta}e^{-${a}t})u(t)$，故系数为 $${delta}$。`
+    };
+  }
+};
+
 export function hasVariantGenerator(subjectId, key) {
   if (subjectId === 'analog-electronics') return Boolean(ANALOG_VARIANTS[key]);
+  if (subjectId === 'analog-electronics-opto') {
+    return Boolean(ANALOG_OPTO_VARIANTS[key] || ANALOG_VARIANTS[mapOptoToAnalogKey(key)]);
+  }
+  if (subjectId === 'signals-and-systems') return Boolean(SIGNALS_VARIANTS[key]);
   if (subjectId === 'probability') return Boolean(PROB_VARIANTS[key]);
   if (subjectId === 'probability-statistics') return Boolean(STAT_VARIANTS[key] || (key !== 'clt' && PROB_VARIANTS[key]));
   return false;
@@ -540,6 +759,10 @@ export function hasVariantGenerator(subjectId, key) {
 
 export function listVariantKeys(subjectId) {
   if (subjectId === 'analog-electronics') return Object.keys(ANALOG_VARIANTS);
+  if (subjectId === 'analog-electronics-opto') {
+    return [...Object.keys(ANALOG_OPTO_VARIANTS), ...ANALOG_OPTO_SHARED_KEYS];
+  }
+  if (subjectId === 'signals-and-systems') return Object.keys(SIGNALS_VARIANTS);
   if (subjectId === 'probability') return Object.keys(PROB_VARIANTS);
   if (subjectId === 'probability-statistics') {
     return [...Object.keys(STAT_VARIANTS), ...Object.keys(PROB_VARIANTS).filter((k) => k !== 'clt')];
@@ -549,6 +772,12 @@ export function listVariantKeys(subjectId) {
 
 export function generateVariant(subjectId, key) {
   if (subjectId === 'analog-electronics' && ANALOG_VARIANTS[key]) return ANALOG_VARIANTS[key]();
+  if (subjectId === 'analog-electronics-opto') {
+    if (ANALOG_OPTO_VARIANTS[key]) return ANALOG_OPTO_VARIANTS[key]();
+    const mapped = mapOptoToAnalogKey(key);
+    if (mapped && ANALOG_VARIANTS[mapped]) return ANALOG_VARIANTS[mapped]();
+  }
+  if (subjectId === 'signals-and-systems' && SIGNALS_VARIANTS[key]) return SIGNALS_VARIANTS[key]();
   if (subjectId === 'probability' && PROB_VARIANTS[key]) return PROB_VARIANTS[key]();
   if (subjectId === 'probability-statistics') {
     if (STAT_VARIANTS[key]) return STAT_VARIANTS[key]();

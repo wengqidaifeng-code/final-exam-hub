@@ -48,7 +48,11 @@ export function getChapterVariantKeys(subjectId, chapter, chapterQuestions = [])
   const keys = [];
   const chNum = Number(chapter?.ch ?? 0);
 
-  if (subjectId === 'analog-electronics') {
+  if (
+    subjectId === 'analog-electronics' ||
+    subjectId === 'analog-electronics-opto' ||
+    subjectId === 'signals-and-systems'
+  ) {
     for (const q of chapterQuestions) {
       if (q?.id && hasVariantGenerator(subjectId, q.id) && !keys.includes(q.id)) {
         keys.push(q.id);

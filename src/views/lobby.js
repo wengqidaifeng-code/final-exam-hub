@@ -166,12 +166,15 @@ export function renderLobby(
   });
 
   const gradeScoped = lobbyGrade === 'all' ? summaries : summaries.filter((x) => x.meta.gradeId === lobbyGrade);
+  const selectedMajorMeta = availableMajors.find((m) => m.id === lobbyMajor) || null;
   const scoped =
     lobbyMajor === 'all'
       ? gradeScoped
       : lobbyMajor === 'mine'
         ? gradeScoped.filter((x) => x.meta.majorId === profile.majorId || x.meta.majorId === 'general')
-        : gradeScoped.filter((x) => x.meta.majorId === lobbyMajor);
+        : selectedMajorMeta && !selectedMajorMeta.isGeneral
+          ? gradeScoped.filter((x) => x.meta.majorId === lobbyMajor || x.meta.majorId === 'general')
+          : gradeScoped.filter((x) => x.meta.majorId === lobbyMajor);
 
   const totalQ = scoped.reduce((n, x) => n + x.prog.total, 0);
   const totalDone = scoped.reduce((n, x) => n + x.prog.done, 0);
@@ -211,7 +214,10 @@ export function renderLobby(
   let coursesBodyHtml = '';
   if (!visible.length) {
     coursesBodyHtml = `<div class="lobbyEmpty">没有找到匹配的课程，请尝试切换筛选条件或清空搜索关键词。</div>`;
-  } else if (availableMajors.length > 0 && (lobbyMajor === 'all' || lobbyMajor === 'mine')) {
+  } else if (
+    availableMajors.length > 0 &&
+    (lobbyMajor === 'all' || lobbyMajor === 'mine' || (selectedMajorMeta && !selectedMajorMeta.isGeneral))
+  ) {
     const subGroups = availableMajors
       .map((m) => ({
         major: m,
@@ -352,7 +358,9 @@ export function renderLobby(
                   <button type="button" class="${lobbyMajor === 'all' ? 'on' : ''}" data-major="all">全部 (${gradeScoped.length})</button>
                   ${availableMajors
                     .map((m) => {
-                      const cnt = gradeScoped.filter((x) => x.meta.majorId === m.id).length;
+                      const cnt = m.isGeneral
+                        ? gradeScoped.filter((x) => x.meta.majorId === m.id).length
+                        : gradeScoped.filter((x) => x.meta.majorId === m.id || x.meta.majorId === 'general').length;
                       return `<button type="button" class="${lobbyMajor === m.id ? 'on' : ''}" data-major="${esc(
                         m.id
                       )}">${esc(m.name)} (${cnt})</button>`;

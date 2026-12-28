@@ -74,6 +74,11 @@ const BOOK_COVERS = {
     d: '#96472c',
     glyph: '<path d="M14 17h4v-4h4v4h5v-4h4M14 26h5l2-5 3 9 3-9 2 5h4" />'
   },
+  'signals-and-systems': {
+    c: '#7c4da8',
+    d: '#5b3382',
+    glyph: '<path d="M14 22c2-7 4-7 6 0s4 7 6 0 4-7 6 0M14 28h18M23 14v15" />'
+  },
   'english-translation': {
     c: '#417dc4',
     d: '#2c5ca3',

@@ -44,12 +44,16 @@ export function estimateQuestionMinutes(subjectId, q, avgSecCache = {}) {
 
   const mode = getMode(q);
   let baseMin = 1.0;
-  if (subjectId === 'analog-electronics') {
+  if (subjectId === 'analog-electronics' || subjectId === 'analog-electronics-opto') {
     if (mode === 'subjective' || q.t === '电路分析题') baseMin = 5.5;
     else if (mode === 'fill') baseMin = 2.0;
     else baseMin = 1.2;
   } else if (subjectId === 'probability' || subjectId === 'probability-statistics') {
     if (mode === 'subjective' || q.t === '计算与解答题') baseMin = 5.0;
+    else if (mode === 'fill') baseMin = 2.2;
+    else baseMin = 1.3;
+  } else if (subjectId === 'signals-and-systems') {
+    if (mode === 'subjective' || q.t === '计算与分析题') baseMin = 5.5;
     else if (mode === 'fill') baseMin = 2.2;
     else baseMin = 1.3;
   } else if (subjectId === 'maogai') {

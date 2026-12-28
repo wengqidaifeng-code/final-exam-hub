@@ -191,7 +191,12 @@ export function openFocusConfigModal({ subjectId = 'hub', taskId = null, onStart
   let selectedPreset = 'pomodoro_25_5';
   let customFocusMin = 30;
   let customBreakMin = 5;
-  let paperMode = subjectId === 'analog-electronics' || subjectId === 'probability';
+  let paperMode =
+    subjectId === 'analog-electronics' ||
+    subjectId === 'analog-electronics-opto' ||
+    subjectId === 'probability' ||
+    subjectId === 'probability-statistics' ||
+    subjectId === 'signals-and-systems';
   let strictMode = false;
 
   function render() {

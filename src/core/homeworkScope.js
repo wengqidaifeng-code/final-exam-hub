@@ -1,6 +1,6 @@
 /**
  * Pure homework identification & college/major scope guard helpers.
- * Ensures major-exclusive homework banks (e.g., Electronic Information Probability HW1-HW4)
+ * Ensures college/major-scoped homework banks (e.g., AI & Low-Altitude general Probability HW1-HW4)
  * only mount inside their designated college + major subject workspace.
  */
 
