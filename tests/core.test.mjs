@@ -260,7 +260,7 @@ test('P0 #6: Probability motifs accurately separate 6 official papers (5 years) 
   }
 });
 
-test('Probability homework (HW1-HW4) is strictly scoped to AI & Low-Altitude Electronic Info major', async () => {
+test('Probability homework (HW1-HW4) is strictly scoped to AI & Low-Altitude general Probability course', async () => {
   const { SUBJECTS } = await import('../src/subjects/registry.js');
   const { isHomeworkQuestion, isHomeworkAllowedForSubject } = await import('../src/core/homeworkScope.js');
 
@@ -269,21 +269,25 @@ test('Probability homework (HW1-HW4) is strictly scoped to AI & Low-Altitude Ele
   const mathInfoMeta = SUBJECTS.find((s) => s.collegeId === 'math-info');
 
   assert.equal(probMeta.collegeId, 'ai-low-altitude');
-  assert.equal(probMeta.majorId, 'electronic-info');
+  assert.equal(probMeta.majorId, 'general');
   assert.equal(isHomeworkAllowedForSubject(probMeta, probData.meta), true);
   assert.equal(isHomeworkAllowedForSubject(psMeta, probData.meta), false);
   assert.equal(isHomeworkAllowedForSubject(mathInfoMeta, probData.meta), false);
 
-  // Verify zero HW1-HW4 leakage into any other subject JSON (especially optoelectronic 48h Prob&Stat)
+  // Verify homework banks stay strictly scoped to their designated subjects (no cross-subject leakage)
   for (const s of SUBJECTS) {
     const data = JSON.parse(
       fs.readFileSync(new URL(`../public/data/subjects/${s.id}.json`, import.meta.url), 'utf8')
     );
     const hwCount = (data.questions || []).filter(isHomeworkQuestion).length;
     if (s.id === 'probability') {
-      assert.equal(hwCount, 91, 'Electronic Info probability must contain all 91 Ch 1-4 homework questions');
+      assert.equal(hwCount, 91, 'General probability must contain all 91 Ch 1-4 homework questions');
+    } else if (s.id === 'signals-and-systems') {
+      assert.equal(hwCount, 31, 'IC Signals & Systems must contain all 31 Ch 1-4 & 6-9 homework questions');
+      assert.equal(isHomeworkAllowedForSubject(s, data.meta), true);
+      assert.equal(isHomeworkAllowedForSubject(probMeta, data.meta), false);
     } else {
-      assert.equal(hwCount, 0, `Subject "${s.id}" must NOT contain Electronic Info HW1-HW4 questions`);
+      assert.equal(hwCount, 0, `Subject "${s.id}" must NOT contain scoped HW questions`);
     }
   }
 });
@@ -594,25 +598,107 @@ test('Optoelectronic 48h Probability & Statistics: dataset integrity, 100-pt pas
   }
 });
 
+test('Optoelectronic Analog Electronics dataset & 15 parametric variants integrate cleanly', async () => {
+  const { listVariantKeys, generateVariant } = await import('../src/core/variantEngine.js');
+  const aeoData = JSON.parse(
+    fs.readFileSync(new URL('../public/data/subjects/analog-electronics-opto.json', import.meta.url), 'utf8')
+  );
+
+  assert.equal(aeoData.id, 'analog-electronics-opto');
+  assert.equal(aeoData.chapters.length, 7);
+  assert.ok(aeoData.questions.length >= 200);
+  assert.ok(aeoData.chapters.every((c) => Array.isArray(c.studySections) && c.studySections.length >= 3));
+  assert.ok(aeoData.questions.filter((q) => q.paper === 'SLIDE-EX').length >= 50);
+
+  const optoKeys = listVariantKeys('analog-electronics-opto');
+  assert.ok(optoKeys.length >= 15);
+  for (const key of optoKeys) {
+    const v = generateVariant('analog-electronics-opto', key);
+    assert.ok(v && v.title && v.prompt && v.blanks.length >= 1, `opto analog variant ${key} valid`);
+  }
+});
+
+test('IC Signals & Systems dataset, homework scoping & 8 parametric variants integrate cleanly', async () => {
+  const { listVariantKeys, generateVariant } = await import('../src/core/variantEngine.js');
+  const { getChapterVariantKeys } = await import('../src/core/chapterDiagnostic.js');
+  const ssData = JSON.parse(
+    fs.readFileSync(new URL('../public/data/subjects/signals-and-systems.json', import.meta.url), 'utf8')
+  );
+
+  assert.equal(ssData.id, 'signals-and-systems');
+  assert.equal(ssData.chapters.length, 8);
+  assert.deepEqual(
+    ssData.chapters.map((c) => c.code),
+    ['第1章', '第2章', '第3章', '第4章', '第6章', '第7章', '第8章', '第9章']
+  );
+  assert.equal(ssData.questions.length, 98);
+  assert.equal(ssData.cards.length, 42);
+  assert.ok(ssData.chapters.every((c) => Array.isArray(c.studySections) && c.studySections.length >= 2));
+
+  const ssKeys = listVariantKeys('signals-and-systems');
+  assert.equal(ssKeys.length, 8);
+  for (const key of ssKeys) {
+    const v = generateVariant('signals-and-systems', key);
+    assert.ok(v && v.title && v.prompt && v.blanks.length >= 2 && v.solution.length > 10, `signals variant ${key} valid`);
+  }
+  for (const ch of ssData.chapters) {
+    const chQs = ssData.questions.filter((q) => q.ch === ch.ch);
+    const chVarKeys = getChapterVariantKeys('signals-and-systems', ch, chQs);
+    assert.equal(chVarKeys.length, 1, `Chapter ${ch.code} should resolve 1 parametric variant`);
+  }
+});
+
 test('User identity profile scopes courses by grade + college + major (+ general courses)', async () => {
   const {
     saveUserProfile,
     loadUserProfile,
     clearUserProfile,
+    getSelectableMajors,
     getScopedSubjectsForCollege,
     getPlanScopeId
   } = await import('../src/core/userProfile.js');
 
-  // Electronic Info student gets 2 general + 2 EE courses (4 total, excludes Optoelectronic 48h Prob&Stat)
+  // AI & Low-Altitude college exposes all 4 concrete majors
+  const selectableIds = getSelectableMajors('ai-low-altitude').map((m) => m.id);
+  assert.deepEqual(selectableIds, [
+    'electronic-info',
+    'optoelectronic-info',
+    'artificial-intelligence',
+    'integrated-circuit'
+  ]);
+
+  // Electronic Info student gets 3 general (maogai, english, probability) + 1 EE course (analog)
   const ee = saveUserProfile({ gradeId: 'sophomore-fall', collegeId: 'ai-low-altitude', majorId: 'electronic-info' });
   const eeIds = getScopedSubjectsForCollege('ai-low-altitude', ee).map((s) => s.id).sort();
   assert.deepEqual(eeIds, ['analog-electronics', 'english-translation', 'maogai', 'probability']);
 
-  // Optoelectronic Info student gets 2 general + 1 Optoelectronic course (3 total, excludes EE Prob & Analog)
+  // Optoelectronic Info student gets 3 general + 2 Optoelectronic courses (keeps 48h Prob&Stat & Opto Analog distinct)
   const opto = saveUserProfile({ gradeId: 'sophomore-fall', collegeId: 'ai-low-altitude', majorId: 'optoelectronic-info' });
   const optoIds = getScopedSubjectsForCollege('ai-low-altitude', opto).map((s) => s.id).sort();
-  assert.deepEqual(optoIds, ['english-translation', 'maogai', 'probability-statistics']);
-  assert.notEqual(getPlanScopeId('ai-low-altitude', ee), getPlanScopeId('ai-low-altitude', opto));
+  assert.deepEqual(optoIds, [
+    'analog-electronics-opto',
+    'english-translation',
+    'maogai',
+    'probability',
+    'probability-statistics'
+  ]);
+
+  // AI student gets the 3 shared general courses; IC student gets 3 general + Signals & Systems
+  const ai = saveUserProfile({ gradeId: 'sophomore-fall', collegeId: 'ai-low-altitude', majorId: 'artificial-intelligence' });
+  const aiIds = getScopedSubjectsForCollege('ai-low-altitude', ai).map((s) => s.id).sort();
+  assert.deepEqual(aiIds, ['english-translation', 'maogai', 'probability']);
+
+  const ic = saveUserProfile({ gradeId: 'sophomore-fall', collegeId: 'ai-low-altitude', majorId: 'integrated-circuit' });
+  const icIds = getScopedSubjectsForCollege('ai-low-altitude', ic).map((s) => s.id).sort();
+  assert.deepEqual(icIds, ['english-translation', 'maogai', 'probability', 'signals-and-systems']);
+
+  const scopeSet = new Set([
+    getPlanScopeId('ai-low-altitude', ee),
+    getPlanScopeId('ai-low-altitude', opto),
+    getPlanScopeId('ai-low-altitude', ai),
+    getPlanScopeId('ai-low-altitude', ic)
+  ]);
+  assert.equal(scopeSet.size, 4);
 
   // Math & Info student (no major split) gets all 5 Math & Info sophomore courses
   const mi = saveUserProfile({ gradeId: 'sophomore-fall', collegeId: 'math-info', majorId: '' });
@@ -854,4 +940,81 @@ test('Integrated Study Guides: external handbook URLs removed, 5 Math&Info guide
   assert.equal(merged.kpMarks['java-ch1-s1'], 'done');
   assert.equal(merged.chNotes[0], '更完整的老师划重点笔记');
   assert.equal(merged.chNotes[2], 'switch穿透');
+});
+
+test('Analog Electronics: blue-circle ordering, contiguous n, safe rich snippets, bold render & valid variant physics', async () => {
+  const { renderRich } = await import('../src/core/render.js');
+  const { sortBlueQuestions, truncateRichSnippet } = await import('../src/views/subject/specialAnalog.js');
+  const { generateVariant } = await import('../src/core/variantEngine.js');
+
+  const ae = JSON.parse(
+    fs.readFileSync(new URL('../public/data/subjects/analog-electronics.json', import.meta.url), 'utf8')
+  );
+
+  // 1. All 66 HW-BLUE questions in JSON are already sorted in canonical textbook order
+  const hw = ae.questions.filter((q) => q.paper === 'HW-BLUE');
+  assert.equal(hw.length, 66);
+  const sortedHw = sortBlueQuestions(hw);
+  assert.deepEqual(
+    hw.map((q) => q.id),
+    sortedHw.map((q) => q.id),
+    'HW-BLUE questions in analog-electronics.json must stay in canonical chapter & exercise order'
+  );
+  for (let i = 1; i < hw.length; i++) {
+    assert.ok(hw[i].ch >= hw[i - 1].ch, `HW-BLUE chapter must be non-decreasing at ${hw[i].id}`);
+  }
+
+  // 2. Per-type sequence numbers `n` are strictly 1..N without duplicates or gaps
+  const byType = new Map();
+  for (const q of ae.questions) {
+    if (!byType.has(q.t)) byType.set(q.t, []);
+    byType.get(q.t).push(q.n);
+  }
+  for (const [t, ns] of byType.entries()) {
+    assert.deepEqual(
+      ns,
+      ns.map((_, i) => i + 1),
+      `Analog Electronics type "${t}" n must be contiguous 1..${ns.length}`
+    );
+  }
+
+  // 3. No raw <b> HTML tags remain in cards/chapters
+  for (const c of ae.cards) {
+    for (const f of [c.ask, c.back, c.tip]) {
+      assert.equal(/<\/?b>/i.test(f || ''), false, `Card ${c.id} must not contain raw <b> tags`);
+    }
+  }
+
+  // 4. HANDBOOK_ROUTE covers all 66 HW-BLUE questions
+  const specialSrc = fs.readFileSync(new URL('../src/views/subject/specialAnalog.js', import.meta.url), 'utf8');
+  const routeIds = new Set([...specialSrc.matchAll(/'(ae-(?:hw|hb)-\d+)'/g)].map((m) => m[1]));
+  for (const q of hw) {
+    assert.ok(routeIds.has(q.id), `HANDBOOK_ROUTE must include HW-BLUE question ${q.id}`);
+  }
+
+  // 5. truncateRichSnippet never leaves unmatched '$' delimiters on any HW-BLUE question
+  for (const q of hw) {
+    const { text } = truncateRichSnippet(q.q, 120);
+    const stripped = text.replace(/\$\$[\s\S]+?\$\$/g, '');
+    const singles = (stripped.match(/(?<!\\)\$/g) || []).length;
+    assert.equal(singles % 2, 0, `Truncated snippet for ${q.id} must not split inline math: ${text}`);
+  }
+
+  // 6. renderRich renders **bold** (including nested math) without touching code blocks
+  const rendered = renderRich('结论：**$U_{BE}$ 倍增电路**与**放大区**，代码 `a**b` 不变');
+  assert.ok(rendered.includes('<strong>') && rendered.includes('放大区</strong>'));
+  assert.ok(rendered.includes('<code class="inlineCode">a**b</code>'));
+  assert.equal(rendered.includes('**放大区**'), false);
+
+  // 7. Parametric variants ae-hw-7 (NMOS constant-current) and aeo-s-40 (Rmin < Rmax) are always physically valid
+  for (let i = 0; i < 120; i++) {
+    const v7 = generateVariant('analog-electronics', 'ae-hw-7');
+    const mUds = v7.solution.match(/U_\{DSQ\}=[^=]+=([+-]?\d+(?:\.\d+)?)\\text\{V\}/);
+    assert.ok(mUds && Number(mUds[1]) >= 2, `ae-hw-7 U_DSQ must stay safely positive in constant-current region: ${v7.solution}`);
+
+    const v40 = generateVariant('analog-electronics-opto', 'aeo-s-40');
+    const rMin = Number(v40.blanks[0].answer);
+    const rMax = Number(v40.blanks[1].answer);
+    assert.ok(rMin > 0 && rMin < rMax, `aeo-s-40 must satisfy 0 < Rmin (${rMin}) < Rmax (${rMax})`);
+  }
 });

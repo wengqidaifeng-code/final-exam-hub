@@ -31,7 +31,7 @@ export function openVariantModal({ subjectId, variantKey, img = [], db: external
   let unitWarning = '';
 
   function detectUnitWarning(blanks, ansArr) {
-    if (subjectId !== 'analog-electronics') return '';
+    if (subjectId !== 'analog-electronics' && subjectId !== 'analog-electronics-opto') return '';
     for (let i = 0; i < blanks.length; i++) {
       const val = String(ansArr[i] || '').trim();
       const lbl = String(blanks[i].label || '');

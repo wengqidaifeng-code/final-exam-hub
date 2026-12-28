@@ -44,17 +44,115 @@ export function renderVideoBannerHtml(video) {
   `;
 }
 
+const CN_NUM_MAP = { '一': 1, '二': 2, '三': 3, '四': 4, '五': 5, '六': 6, '七': 7, '八': 8, '九': 9, '十': 10 };
+const CIRCLED_NUM_MAP = { '①': 1, '②': 2, '③': 3, '④': 4, '⑤': 5, '⑥': 6, '⑦': 7, '⑧': 8, '⑨': 9, '⑩': 10 };
+
+function parseCnOrDigit(s) {
+  if (!s) return 0;
+  if (/^\d+$/.test(s)) return Number(s);
+  return CN_NUM_MAP[s] || CIRCLED_NUM_MAP[s] || 0;
+}
+
+function parseSubItem(tag) {
+  const mCirc = tag.match(/[①②③④⑤⑥⑦⑧⑨⑩]/);
+  if (mCirc) return CIRCLED_NUM_MAP[mCirc[0]] || 0;
+  const mParen = tag.match(/\((\d+)\)/);
+  if (mParen) return Number(mParen[1]);
+  return 0;
+}
+
+/**
+ * Deterministic textbook sort key for blue-circle homework questions:
+ * Chapter asc -> Self-tests (by number & sub-item) -> Textbook exercises (by ch.num & sub-item)
+ * -> Chapter highlights/supplemental/examples.
+ */
+export function parseBlueSortKey(q) {
+  const tag = (q.q?.match(/^（([^）]+)）/)?.[1] || '').trim();
+  const ch = Number(q.ch ?? 99);
+  const sub = parseSubItem(tag);
+
+  // Self-test questions: e.g. 第1章自测题二, 第1章自测题五 T1.5, 第4章自测题一(2), 自测二⑧
+  const mSelf = tag.match(/自测题?([一二三四五六七八九十\d]+)/);
+  if (mSelf) {
+    return [ch, 1, parseCnOrDigit(mSelf[1]), 0, sub, q.t === '单选题' ? 0 : q.t === '填空题' ? 1 : 2];
+  }
+
+  // Standard textbook exercise numbers: e.g. 习题 1.1③, 1.1①, 习题 2.4, 3.4 · 第20页蓝圈, 习题 6.1 & 6.3, 5.13④及接法
+  const mEx = tag.match(/^(?:习题\s*)?(\d+)\.(\d+)/);
+  if (mEx) {
+    const major = Number(mEx[1]);
+    const minor = Number(mEx[2]);
+    // Put combined/supplemental sub-variants slightly after base or in sub-item order
+    const hasAmp = tag.includes('&') ? 1 : 0;
+    const isFollowup = /及接法/.test(tag) ? 1 : 0;
+    // Special alignment: 5.1①② precedes 习题 5.1 (sub=0); 5.3 (原5.3②) sits between 5.3① and 5.3③; 6.1 · 运算选型 precedes 6.1 & 6.3
+    let subRank = sub;
+    if (major === 5 && minor === 1 && tag === '习题 5.1') subRank = 3;
+    else if (major === 5 && minor === 3 && tag === '习题 5.3') subRank = 2;
+    else if (major === 5 && minor === 13 && tag === '习题 5.13') subRank = 1;
+    else if (major === 6 && minor === 1 && !hasAmp) subRank = 0;
+    else if (major === 6 && minor === 1 && hasAmp) subRank = 1;
+    else if (major === 7 && minor === 3 && tag === '习题 7.3') subRank = 1;
+    return [ch, 2, major, minor, subRank, isFollowup];
+  }
+
+  // Chapter focus conceptual questions: 第8章重点
+  if (/重点/.test(tag)) {
+    return [ch, 1, 0, 0, q.t === '单选题' ? 1 : 2, 0];
+  }
+
+  // Supplemental homework / worked examples: 作业 7.2.7, 第8章例 4.3.1
+  const mExtra = tag.match(/(\d+)\.(\d+)\.(\d+)/);
+  if (mExtra) {
+    return [ch, 3, Number(mExtra[1]), Number(mExtra[2]), Number(mExtra[3]), 0];
+  }
+
+  return [ch, 4, 999, 999, 999, 0];
+}
+
+export function sortBlueQuestions(list) {
+  return [...list].sort((a, b) => {
+    const ka = parseBlueSortKey(a);
+    const kb = parseBlueSortKey(b);
+    for (let i = 0; i < Math.max(ka.length, kb.length); i++) {
+      if ((ka[i] || 0) !== (kb[i] || 0)) return (ka[i] || 0) - (kb[i] || 0);
+    }
+    return String(a.id).localeCompare(String(b.id));
+  });
+}
+
+/**
+ * Truncate rich text safely without splitting inside $...$, $$...$$, or 【图N】 tokens.
+ */
+export function truncateRichSnippet(text, maxLen = 120) {
+  const s = String(text ?? '');
+  if (s.length <= maxLen) return { text: s, truncated: false };
+  const tokenRe = /\$\$[\s\S]+?\$\$|(?<!\\)\$(?!\s)[^$\n]+?(?<!\s)\$|【图\d+】/g;
+  let cut = maxLen;
+  for (const m of s.matchAll(tokenRe)) {
+    const start = m.index;
+    const end = start + m[0].length;
+    if (start < cut && end > cut) {
+      cut = start;
+      break;
+    }
+    if (start >= cut) break;
+  }
+  const clean = s.slice(0, Math.max(24, cut)).replace(/[，、；：,\s]+$/, '');
+  return { text: clean, truncated: clean.length < s.length };
+}
+
 const HANDBOOK_ROUTE = [
-  { id: 's1', badge: 'S1', step: '第1次', title: '第1章 器件基础', desc: '全部作业题；重点看 1.6、1.10 和自测五（T1.5）。', target: '能判断二极管、稳压管和三极管的工作状态', qIds: ['ae-hw-1', 'ae-hw-2', 'ae-hb-1', 'ae-hb-2', 'ae-hw-3', 'ae-hw-4', 'ae-hb-3'] },
+  { id: 's1', badge: 'S1', step: '第1次', title: '第1章 器件基础', desc: '全部作业题（自测二/五、1.1①～④、1.2、1.4、1.6、1.10）；重点看 1.6、1.10 和自测五（T1.5）。', target: '能判断二极管、稳压管和三极管的工作状态', qIds: ['ae-hw-2', 'ae-hb-1', 'ae-hw-37', 'ae-hw-38', 'ae-hw-1', 'ae-hw-39', 'ae-hb-2', 'ae-hw-3', 'ae-hw-4', 'ae-hb-3'] },
   { id: 's2', badge: 'S2', step: '第2次', title: '第2章 放大电路（一）', desc: '2.4、2.6、2.7；Q 点、直接耦合戴维南图解法与偏置故障。', target: '能画负载线并准确求 Q 点', qIds: ['ae-hb-4', 'ae-hw-5', 'ae-hb-5'] },
   { id: 's3', badge: 'S3', step: '第3次', title: '第2章 放大电路（二）', desc: '2.12、2.16、2.18；共集射随、场效应管与复合管。', target: '能认组态并写 $A_u, R_i, R_o$', qIds: ['ae-hw-6', 'ae-hw-7', 'ae-hw-8'] },
-  { id: 's4', badge: 'S4', step: '第4次', title: '第3章 集成运放与差分', desc: '自测二、3.3、3.6、作业 7.2.7；差分与多级放大。', target: '分清差模/共模和单端/双端输出', qIds: ['ae-hw-9', 'ae-hw-10', 'ae-hw-11', 'ae-hw-12', 'ae-hw-13'] },
-  { id: 's5', badge: 'S5', step: '第5次', title: '第4章 频率响应', desc: '自测一、三、4.2；截止频率、相位与波特图反推传函。', target: '能读波特图并写传递函数表达式', qIds: ['ae-hw-14', 'ae-hw-15', 'ae-hw-16', 'ae-hw-17', 'ae-hw-18'] },
-  { id: 's6', badge: 'S6', step: '第6次', title: '第5章 反馈（一）', desc: '5.1～5.4、5.7；直流/交流、正/负反馈与四种组态判别。', target: '秒判电压/电流、串联/并联负反馈', qIds: ['ae-hb-6', 'ae-hb-7', 'ae-hw-19', 'ae-hb-8', 'ae-hb-9'] },
-  { id: 's7', badge: 'S7', step: '第7次', title: '第5章 反馈（二）', desc: '5.9～5.11、5.13；深度负反馈估算、故障分析与电路选型。', target: '能写 $F$、$A_{uf}$ 并分析开短路故障', qIds: ['ae-hb-10', 'ae-hw-21', 'ae-hw-22', 'ae-hw-20'] },
-  { id: 's8', badge: 'S8', step: '第8次', title: '第6章 信号运算（一）', desc: '6.1～6.3、6.6；反相/同相比例、限幅、T 型网络与加减法。', target: '熟练用虚短虚断写输入输出关系', qIds: ['ae-hw-23', 'ae-hb-11', 'ae-hw-24'] },
+  { id: 's4', badge: 'S4', step: '第4次', title: '第3章 集成运放与差分', desc: '自测二（含⑧）、3.3、3.4、3.6、作业 7.2.7；差分与多级放大。', target: '分清差模/共模和单端/双端输出', qIds: ['ae-hw-9', 'ae-hw-10', 'ae-hw-44', 'ae-hw-11', 'ae-hw-45', 'ae-hw-12', 'ae-hw-13'] },
+  { id: 's5', badge: 'S5', step: '第5次', title: '第4章 频率响应', desc: '自测一(2)(3)(4)、自测三、4.2；截止频率、相位与波特图反推传函。', target: '能读波特图并写传递函数表达式', qIds: ['ae-hw-16', 'ae-hw-14', 'ae-hw-15', 'ae-hw-17', 'ae-hw-18'] },
+  { id: 's6', badge: 'S6', step: '第6次', title: '第5章 反馈（一）', desc: '5.1（含①②）、5.2、5.3①～④、5.4、5.7；直流/交流、正/负反馈与四种组态判别。', target: '秒判电压/电流、串联/并联负反馈', qIds: ['ae-hw-46', 'ae-hb-6', 'ae-hb-7', 'ae-hw-49', 'ae-hw-19', 'ae-hw-50', 'ae-hw-51', 'ae-hb-8', 'ae-hb-9'] },
+  { id: 's7', badge: 'S7', step: '第7次', title: '第5章 反馈（二）', desc: '5.9～5.11、5.13（含④及接法）；深度负反馈估算、故障分析与电路选型。', target: '能写 $F$、$A_{uf}$ 并分析开短路故障', qIds: ['ae-hb-10', 'ae-hw-21', 'ae-hw-22', 'ae-hw-20', 'ae-hw-55'] },
+  { id: 's8', badge: 'S8', step: '第8次', title: '第6章 信号运算（一）', desc: '6.1～6.3、6.6；反相/同相比例、限幅、T 型网络与加减法。', target: '熟练用虚短虚断写输入输出关系', qIds: ['ae-hw-56', 'ae-hw-23', 'ae-hb-11', 'ae-hw-58', 'ae-hw-24'] },
   { id: 's9', badge: 'S9', step: '第9次', title: '第6章 信号运算（二）', desc: '6.10、6.11、6.18、6.20；多运放、积分波形、乘法器与滤波。', target: '能画积分波形并判断滤波类型与阶数', qIds: ['ae-hb-12', 'ae-hw-25', 'ae-hb-13', 'ae-hw-26'] },
-  { id: 's10', badge: 'S10', step: '第10次', title: '第7章 波形与信号处理', desc: '7.1、7.3、7.14、7.17、7.22；振荡、比较器波形与精密整流。', target: '能画比较器波形并算 $T=(R_1+R_2)C\\ln 3$', qIds: ['ae-hw-27', 'ae-hw-28', 'ae-hw-29', 'ae-hw-31', 'ae-hw-30', 'ae-hb-14'] },
+  { id: 's10', badge: 'S10', step: '第10次', title: '第7章 波形与信号处理', desc: '7.1①～⑥、7.3（含③）、7.14、7.17、7.22；振荡、比较器波形与精密整流。', target: '能画比较器波形并算 $T=(R_1+R_2)C\\ln 3$', qIds: ['ae-hw-64', 'ae-hw-27', 'ae-hw-65', 'ae-hw-66', 'ae-hw-67', 'ae-hw-28', 'ae-hw-29', 'ae-hw-68', 'ae-hw-31', 'ae-hw-30', 'ae-hb-14'] },
   { id: 's11', badge: 'S11', step: '第11次', title: '第8章功放 & 全盘自测', desc: '第 8 章甲乙类 OCL 功放例题 + 遮住答案重刷错题与公式速查。', target: '完整走通 1–8 章考前闭环', qIds: ['ae-hw-32', 'ae-hw-33', 'ae-hw-34', 'ae-hw-35'] }
 ];
 
@@ -118,7 +216,7 @@ const CIRCUIT_STEP_GUIDES = [
 export function renderAnalogSpecialView(ctx) {
   const { root, meta, Q, CHAPTERS, ids, done, mastered, wrong, level, bar, view, start, beginExamTemplate, specialState, getDb, onNotify } = ctx;
   const db = getDb();
-  const hwQs = Q.filter((q) => q.paper === 'HW-BLUE');
+  const hwQs = sortBlueQuestions(Q.filter((q) => q.paper === 'HW-BLUE'));
   const hwMastered = hwQs.filter(mastered).length;
   const hwWrong = hwQs.filter(wrong);
   const hwCalc = hwQs.filter((q) => q.t === '电路分析题');
@@ -172,8 +270,8 @@ export function renderAnalogSpecialView(ctx) {
           <section class="dailyPlanCard">
             <div class="between">
               <div>
-                <h2 style="margin:0 0 4px">🎯 三步通关模电期末（已融合复习手册全 41 张作业题卡）</h2>
-                <small>① 啃透 ${hwQs.length} 道蓝圈母题（含自测题与姬清影分 P） → ② 用「改数重算」验证真实计算能力 → ③ 按 11 轮路线回看错题与 10 大避坑</small>
+                <h2 style="margin:0 0 4px">🎯 三步通关模电期末（已融合复习手册与蓝圈补遗共 ${hwQs.length} 题）</h2>
+                <small>① 按教材顺序啃透 ${hwQs.length} 道蓝圈母题（含自测题与姬清影分 P） → ② 用「改数重算」验证真实计算能力 → ③ 按 11 轮路线回看错题与 10 大避坑</small>
               </div>
             </div>
             ${bar(hwMastered, hwQs.length)}
@@ -182,7 +280,7 @@ export function renderAnalogSpecialView(ctx) {
               <button type="button" id="btnHwCalc">专攻蓝圈 ${hwCalc.length} 道电路计算大题</button>
               <button type="button" id="btnHwWrong" ${!hwWrong.length ? 'disabled' : ''}>重刷蓝圈错题 (${hwWrong.length})</button>
               <button type="button" id="btnHwExam">⏱️ 电信科蓝圈+2道拓展仿真卷</button>
-              <button type="button" id="btnHwBonus">防漏网拓展题池 (${bonusQs.length})</button>
+              <button type="button" id="btnHwBonus">2022重点 & 2017真题 (${bonusQs.length})</button>
             </div>
           </section>
 
@@ -228,6 +326,7 @@ export function renderAnalogSpecialView(ctx) {
                         const varBadge = canVar
                           ? `<span class="pill ${vst?.correct >= 2 ? 'ok' : 'blue'}">变式:${vst ? `${vst.correct}/${vst.tries}` : '0/0'}</span>`
                           : '';
+                        const snip = truncateRichSnippet(q.q, 120);
                         return `
                           <article class="hwRowCard">
                             <div class="between">
@@ -242,14 +341,14 @@ export function renderAnalogSpecialView(ctx) {
                                   vUrl
                                     ? `<a class="extLinkBtn" href="${esc(vUrl)}" target="_blank" rel="noopener noreferrer">📺 P${esc(
                                         q.video.p
-                                      )} (${esc(q.video.duration || '')}) ↗</a>`
+                                      )}${q.video.duration ? ` (${esc(q.video.duration)})` : ''} ↗</a>`
                                     : ''
                                 }
                                 ${canVar ? `<button type="button" class="miniBtn" data-open-variant="${esc(q.id)}">🎲 改数重算</button>` : ''}
                                 <button type="button" class="primary miniBtn" data-hw-solo="${esc(q.id)}">去刷题</button>
                               </div>
                             </div>
-                            <div class="hwSnippet">${renderRich(q.q.slice(0, 120))}${q.q.length > 120 ? '…' : ''}</div>
+                            <div class="hwSnippet">${renderRich(snip.text)}${snip.truncated ? '…' : ''}</div>
                             ${q.video?.tip ? `<div class="videoTipText">💡 ${renderRich(q.video.tip)}</div>` : ''}
                           </article>`;
                       })

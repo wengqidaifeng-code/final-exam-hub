@@ -72,7 +72,8 @@ export function createExamHandlers(ctx) {
         let pool = Q.filter((x) => !pickedIds.has(x.id));
         if (rule.types) pool = pool.filter((x) => rule.types.includes(x.t));
         else if (rule.type) pool = pool.filter((x) => x.t === rule.type);
-        if (rule.paper) pool = pool.filter((x) => x.paper === rule.paper);
+        if (Array.isArray(rule.papers) && rule.papers.length) pool = pool.filter((x) => rule.papers.includes(x.paper));
+        else if (rule.paper) pool = pool.filter((x) => x.paper === rule.paper);
         if (Array.isArray(rule.chapters) && rule.chapters.length) pool = pool.filter((x) => rule.chapters.includes(x.ch));
         if (rule.onlyKaoyan) pool = pool.filter((x) => x.ky);
         if (rule.onlyHighlight) pool = pool.filter((x) => Boolean(x.ex));

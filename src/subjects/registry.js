@@ -45,11 +45,13 @@ export const COLLEGES = [
     name: '人工智能与低空技术学院',
     shortName: '人工智能与低空技术',
     badge: '智空',
-    tagline: '大二上 5 科已上线：通用课（毛概、大学英语翻译）+ 电信科（概率论、模电）+ 光电信息（概率论与数理统计 48学时）',
+    tagline: '大二上 7 科已上线：通用课（毛概、大学英语翻译、概率论）+ 电信科（模电）+ 光电信息（概统 48学时、模电）+ 集成电路（信号与系统）',
     majors: [
       { id: 'general', name: '通用课程（全专业适用）', shortName: '通用课', isGeneral: true },
       { id: 'electronic-info', name: '电子信息科学与技术', shortName: '电信科', isGeneral: false },
-      { id: 'optoelectronic-info', name: '光电信息科学与工程', shortName: '光电信息', isGeneral: false }
+      { id: 'optoelectronic-info', name: '光电信息科学与工程', shortName: '光电信息', isGeneral: false },
+      { id: 'artificial-intelligence', name: '人工智能', shortName: '人工智能', isGeneral: false },
+      { id: 'integrated-circuit', name: '集成电路设计与集成系统', shortName: '集成电路', isGeneral: false }
     ],
     theme: {
       brand: '#17594a',
@@ -167,12 +169,12 @@ export const SUBJECTS = [
     id: 'probability',
     collegeId: 'ai-low-altitude',
     gradeId: 'sophomore-fall',
-    majorId: 'electronic-info',
-    majorLabel: '电子信息科学与技术',
+    majorId: 'general',
+    majorLabel: '通用课',
     name: '概率论',
     shortName: '概率',
     badge: 'P(A)',
-    tagline: '2021–2026 六套真题 + 电信科专属第 1–4 章课后作业全 205 题 · 原生 KaTeX 公式与 40 张速记卡',
+    tagline: '2021–2026 六套真题 + 第 1–4 章课后作业全 205 题（电信科 / 光信 / 人工智能 / 集成电路通用）· 原生 KaTeX 公式与 40 张速记卡',
     status: 'ready',
     statusLabel: '完整题库已上线',
     hasSpecial: true,
@@ -183,7 +185,7 @@ export const SUBJECTS = [
     statsHint: { questions: 205, chapters: 5, cards: 40 },
     wikiPreview: {
       teacher: '',
-      major: '大二上 · 电子信息科学与技术',
+      major: '大二上 · 通用课（电信科 / 光电信息 / 人工智能 / 集成电路）',
       studyDuration: '',
       examTag: '闭卷 120 分钟 · 6 套历年原卷模考'
     },
@@ -267,7 +269,7 @@ export const SUBJECTS = [
       teacher: '',
       major: '大二上 · 电子信息科学与技术',
       studyDuration: '',
-      examTag: '闭卷 120 分钟 · 49 蓝圈全覆盖 + 69 张电路图'
+      examTag: '闭卷 120 分钟 · 66 蓝圈作业与重点 + 69 张电路图'
     },
     theme: {
       bg: '#f7f5f0',
@@ -284,6 +286,86 @@ export const SUBJECTS = [
       ringBg: '#6c390c',
       line: '#e6dccf',
       shadowBadge: '#d1b08a'
+    }
+  },
+  {
+    id: 'analog-electronics-opto',
+    collegeId: 'ai-low-altitude',
+    gradeId: 'sophomore-fall',
+    majorId: 'optoelectronic-info',
+    majorLabel: '光电信息科学与工程',
+    name: '模拟电子技术（光信）',
+    shortName: '光信模电',
+    badge: '模电',
+    tagline: '光信 1–7 章全 19 份课件精讲 + 203 题（73 张纯电路图）· 36 张口诀卡与 15 组改数变式',
+    status: 'ready',
+    statusLabel: '完整题库已上线',
+    dataUrl: './data/subjects/analog-electronics-opto.json',
+    storageKey: 'feh-subject-analog-electronics-opto-v1',
+    commentIssue: 15,
+    defaultExamDate: '',
+    statsHint: { questions: 203, chapters: 7, cards: 36 },
+    wikiPreview: {
+      teacher: '',
+      major: '大二上 · 光电信息科学与工程',
+      studyDuration: '',
+      examTag: '闭卷 120 分钟 · 1–7 章 19 份课件精讲 + 73 张电路图'
+    },
+    theme: {
+      bg: '#f4f5fa',
+      bgGlow: '#e6e9f7',
+      ink: '#1a203b',
+      muted: '#575f7d',
+      brand: '#3b4b99',
+      brandDark: '#26326e',
+      brandSoft: '#eceffd',
+      brandBorder: '#9ba7e0',
+      heroGrad: 'linear-gradient(115deg,#1d2659 0%,#35448f 60%,#4b5ec0 100%)',
+      accent: '#fde08d',
+      accentInk: '#1e2554',
+      ringBg: '#293573',
+      line: '#dce0f2',
+      shadowBadge: '#9ea8d9'
+    }
+  },
+  {
+    id: 'signals-and-systems',
+    collegeId: 'ai-low-altitude',
+    gradeId: 'sophomore-fall',
+    majorId: 'integrated-circuit',
+    majorLabel: '集成电路设计与集成系统',
+    name: '信号与系统',
+    shortName: '信号',
+    badge: 'LTI',
+    tagline: '奥本海姆第 2 版（兼容郑君里）全 8 章课件精讲 + 31 道课后作业原题与 98 题自习库 · 42 张公式闪卡与 8 组改数变式',
+    status: 'ready',
+    statusLabel: '完整题库已上线',
+    dataUrl: './data/subjects/signals-and-systems.json',
+    storageKey: 'feh-subject-signals-and-systems-v1',
+    commentIssue: 16,
+    defaultExamDate: '',
+    statsHint: { questions: 98, chapters: 8, cards: 42 },
+    wikiPreview: {
+      teacher: '',
+      major: '大二上 · 集成电路设计与集成系统',
+      studyDuration: '',
+      examTag: '闭卷 120 分钟 · 第 1–4 & 6–9 章全课件精讲与作业全解'
+    },
+    theme: {
+      bg: '#f7f3f9',
+      bgGlow: '#eee3f5',
+      ink: '#291730',
+      muted: '#6b5375',
+      brand: '#6d2875',
+      brandDark: '#4c1a52',
+      brandSoft: '#f5e8f8',
+      brandBorder: '#c292ca',
+      heroGrad: 'linear-gradient(115deg,#3a1240 0%,#682370 62%,#863490 100%)',
+      accent: '#f7d98c',
+      accentInk: '#36113b',
+      ringBg: '#511c58',
+      line: '#e5d8eb',
+      shadowBadge: '#c09bc7'
     }
   },
   {

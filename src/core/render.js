@@ -67,6 +67,7 @@ export function renderRich(text, images = []) {
 
   s = esc(s);
   s = s.replace(/\\\$/g, '$');
+  s = s.replace(/\*\*([^*\n]+?)\*\*/g, '<strong>$1</strong>');
   s = s.replace(/==([^=\n]+)==/g, '<u class="ulTerm">$1</u>');
   s = s.replace(/\u0000T(\d+)\u0000/g, (_, i) => tokens[Number(i)]);
 
