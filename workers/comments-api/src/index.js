@@ -102,9 +102,29 @@ function getChinaDayKey(ms = Date.now()) {
   return `${y}-${m}-${day}`;
 }
 
-async function checkRateLimit(env, request, scope = 'post', maxCount = RATE_MAX_POSTS) {
-  const ip = request.headers.get('CF-Connecting-IP') || 'unknown';
-  const ipHash = await sha256Hex(`feh-rl:${scope}:${ip}`);
+const PRESENCE_CLIENT_RATE_MAX = 40;
+const PRESENCE_IP_RATE_MAX = 1200;
+const ADMIN_FAIL_RATE_MAX = 15;
+
+async function getRateLimitKey(request, scope, keyPart = null) {
+  const subject = keyPart != null ? keyPart : request.headers.get('CF-Connecting-IP') || 'unknown';
+  return sha256Hex(`feh-rl:${scope}:${subject}`);
+}
+
+async function isRateLimited(env, request, scope = 'post', maxCount = RATE_MAX_POSTS, keyPart = null) {
+  const ipHash = await getRateLimitKey(request, scope, keyPart);
+  const now = Date.now();
+  const row = await env.DB.prepare('SELECT window_start, count FROM rate_limits WHERE ip_hash = ?')
+    .bind(ipHash)
+    .first();
+  if (!row || now - Number(row.window_start) > RATE_WINDOW_MS) {
+    return false;
+  }
+  return Number(row.count) >= maxCount;
+}
+
+async function checkRateLimit(env, request, scope = 'post', maxCount = RATE_MAX_POSTS, keyPart = null) {
+  const ipHash = await getRateLimitKey(request, scope, keyPart);
   const now = Date.now();
   const row = await env.DB.prepare('SELECT window_start, count FROM rate_limits WHERE ip_hash = ?')
     .bind(ipHash)
@@ -116,6 +136,11 @@ async function checkRateLimit(env, request, scope = 'post', maxCount = RATE_MAX_
     )
       .bind(ipHash, now)
       .run();
+    if (Math.random() < 0.05) {
+      await env.DB.prepare('DELETE FROM rate_limits WHERE window_start < ?')
+        .bind(now - RATE_WINDOW_MS * 2)
+        .run();
+    }
     return true;
   }
 
@@ -241,12 +266,26 @@ export default {
 
       // ==================== Presence (Online Heartbeat) ====================
       if (request.method === 'POST' && path === '/presence/ping') {
+        const ipAllowed = await checkRateLimit(env, request, 'presence_ip', PRESENCE_IP_RATE_MAX);
+        if (!ipAllowed) {
+          return jsonResponse(request, { error: '心跳请求过于频繁，请稍后再试' }, 429);
+        }
         const parsed = await readJsonLimited(request);
         if (parsed.error) return jsonResponse(request, { error: parsed.error }, parsed.status);
         const payload = parsed.data || {};
         const clientId = String(payload.client_id || '').trim();
         if (!CLIENT_ID_RE.test(clientId)) {
           return jsonResponse(request, { error: 'Invalid client_id' }, 400);
+        }
+        const clientAllowed = await checkRateLimit(
+          env,
+          request,
+          'presence_client',
+          PRESENCE_CLIENT_RATE_MAX,
+          clientId
+        );
+        if (!clientAllowed) {
+          return jsonResponse(request, { error: '心跳请求过于频繁，请稍后再试' }, 429);
         }
         const rawSub = String(payload.subject_id || '').trim();
         const subjectId = rawSub && SUBJECT_ID_RE.test(rawSub) ? rawSub : '';
@@ -396,6 +435,10 @@ export default {
 
       const likeMatch = path.match(/^\/comments\/([a-zA-Z0-9-]+)\/like$/);
       if (request.method === 'POST' && likeMatch) {
+        const allowed = await checkRateLimit(env, request, 'like', 40);
+        if (!allowed) {
+          return jsonResponse(request, { error: '点赞操作过于频繁，请稍后再试' }, 429);
+        }
         const id = likeMatch[1];
         const parsed = await readJsonLimited(request);
         if (parsed.error) return jsonResponse(request, { error: parsed.error }, parsed.status);
@@ -541,8 +584,28 @@ export default {
 
       // ==================== Admin Console Routes (/admin/*) ====================
       if (path.startsWith('/admin')) {
+        // Enforce failed-login lockout BEFORE validating credentials so locked-out IPs cannot keep guessing
+        let adminLocked = false;
+        try {
+          adminLocked = await isRateLimited(env, request, 'admin_fail', ADMIN_FAIL_RATE_MAX);
+        } catch {
+          // Keep auth behavior intact if DB is unavailable or minimally mocked in tests
+        }
+        if (adminLocked) {
+          return jsonResponse(request, { error: '口令尝试次数过多，请 10 分钟后再试' }, 429);
+        }
+
         const auth = requireAdmin(request, env);
-        if (!auth.ok) return jsonResponse(request, { error: auth.error }, auth.status);
+        if (!auth.ok) {
+          if (auth.status === 401) {
+            try {
+              await checkRateLimit(env, request, 'admin_fail', ADMIN_FAIL_RATE_MAX);
+            } catch {
+              // Keep 401 behavior intact if DB is unavailable or mocked in tests
+            }
+          }
+          return jsonResponse(request, { error: auth.error }, auth.status);
+        }
 
         // GET /admin/overview
         if (request.method === 'GET' && path === '/admin/overview') {
@@ -718,6 +781,13 @@ export default {
             .bind(id)
             .first();
           if (!sub) return jsonResponse(request, { error: '投稿不存在' }, 404);
+          if (sub.status !== 'pending') {
+            return jsonResponse(
+              request,
+              { error: `该投稿已审核（当前状态：${sub.status}），请勿重复操作` },
+              409
+            );
+          }
 
           const nowIso = new Date().toISOString();
           const reviewNote = String(payload.review_note || '').trim().slice(0, 300);
