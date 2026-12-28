@@ -107,8 +107,10 @@ test('v4 UI: no dark-green legacy themes remain in registry, manifest, or icon',
   }
 
   const manifest = fs.readFileSync(path.resolve('public/manifest.webmanifest'), 'utf8').toLowerCase();
+  const iconSvg = fs.readFileSync(path.resolve('public/icon.svg'), 'utf8').toLowerCase();
   for (const hex of forbiddenGreens) {
     assert.equal(manifest.includes(hex), false, `Manifest must not contain legacy green ${hex}`);
+    assert.equal(iconSvg.includes(hex), false, `icon.svg must not contain legacy green ${hex}`);
   }
 });
 
@@ -161,4 +163,12 @@ test('v4 UI: Maogai structured explanations segment textbook citations, distract
   assert.ok(html.includes('2023版教材第2–3页'), 'must preserve textbook page citation');
   assert.ok(html.includes('教材第45页'), 'must preserve distractor page citation');
   assert.ok(html.includes('一九三八六中全'), 'must preserve mnemonic tip');
+
+  // Guard: never split inside unclosed fenced code block or display math
+  const longCode =
+    '结论说明：以下是一段超过 60 个字符的前置说明，包含未闭合代码块，防止被错误折断在代码中间。\n```java\nint x = 1;\n\n' +
+    'int y = 2;\n'.repeat(60) +
+    '```';
+  const codeHtml = formatStructuredExplanation(longCode, renderRich, []);
+  assert.equal(codeHtml.includes('expMoreDetails'), false, 'must not split inside unclosed code fence');
 });

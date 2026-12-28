@@ -519,7 +519,7 @@ export function createSubjectController({
       backup: () => renderBackupView(ctx)
     };
     (renderers[id] || renderers.overview)();
-    if ((restoreScroll || wasInPractice) && typeof window !== 'undefined') {
+    if (restoreScroll && typeof window !== 'undefined') {
       const targetY = id === 'chapters' ? chState.lastScrollY : id === 'errors' ? errState.lastScrollY : 0;
       if (targetY > 0) {
         requestAnimationFrame(() => window.scrollTo(0, targetY));

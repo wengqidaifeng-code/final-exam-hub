@@ -496,7 +496,16 @@ export function createPracticeHandlers(ctx) {
           </div>
         </div>`;
     } else {
+      const cardVerdictHtml = pState.cardMode
+        ? `<div class="selfMarkBar" style="margin-bottom:14px">
+            <strong class="${pState.result ? 'tone-good' : 'tone-bad'}">${pState.result ? '已标记为掌握' : '已记入待巩固'} · ${esc(
+              level(x)
+            )}</strong>
+            <button type="button" class="miniBtn" id="btnFlipMark">更正自评</button>
+          </div>`
+        : '';
       footerBarHtml = `
+        ${cardVerdictHtml}
         <div class="practiceFoot">
           <button type="button" class="secondaryBtn" id="btnPrevQ" ${pState.idx === 0 ? 'disabled' : ''}>上一题</button>
           <button type="button" class="primary" data-next-q="1">${isLast ? '本轮小结' : '下一题'} ${svgIcon('next')}</button>
@@ -536,11 +545,13 @@ export function createPracticeHandlers(ctx) {
         verdictTone = 'tone-good';
       } else if (pState.result === false) {
         verdictTitle =
-          ansLabel && userPicked && !isSubjective(x)
-            ? `正确答案是 ${ansLabel}，你选择了 ${userPicked}`
-            : ansLabel
-              ? `正确答案是 ${ansLabel}（已加入错题）`
-              : '已加入错题本';
+          mode === 'fill'
+            ? '回答有误（已加入错题）'
+            : ansLabel && userPicked && !isSubjective(x)
+              ? `正确答案是 ${ansLabel}，你选择了 ${userPicked}`
+              : ansLabel && !isSubjective(x)
+                ? `正确答案是 ${ansLabel}（已加入错题）`
+                : '已加入错题本';
         verdictTone = 'tone-bad';
       }
 
@@ -565,7 +576,7 @@ export function createPracticeHandlers(ctx) {
           </div>
           ${x.warn ? `<div class="warn" style="margin:0 0 12px"><b>勘误提醒：</b>${renderRich(x.warn)}</div>` : ''}
           ${fillNote}
-          ${ansLabel && (pState.result === null || pState.result === true || isSubjective(x)) ? `<div class="stdAnsLine"><b>标准答案：</b>${renderRich(ansLabel)}${x.jNote ? ` <span class="pill warn">${esc(x.jNote)}</span>` : ''}</div>` : ''}
+          ${ansLabel ? `<div class="stdAnsLine"><b>标准答案：</b>${renderRich(ansLabel)}${x.jNote ? ` <span class="pill warn">${esc(x.jNote)}</span>` : ''}</div>` : ''}
           ${ansBodyHtml}
           ${renderVideoBannerHtml(x.video)}
           ${renderWalkthrough(x.walk, fold)}
@@ -735,6 +746,7 @@ export function createPracticeHandlers(ctx) {
     root.querySelector('#btnJumpChapterGuide')?.addEventListener('click', () => {
       const chIdx = ctx.CHAPTERS.findIndex((c) => c.ch === (x.ch ?? 0));
       if (chIdx >= 0) ctx.chState.ch = chIdx;
+      ctx.chState.lastScrollY = 0;
       go('chapters');
     });
     root.querySelector('#btnPracticeStar')?.addEventListener('click', () => {
@@ -836,6 +848,7 @@ export function createPracticeHandlers(ctx) {
       else if (act === 'chapters') {
         const idx = ctx.CHAPTERS.findIndex((c) => c.ch === (x.ch ?? 0));
         if (idx >= 0) ctx.chState.ch = idx;
+        ctx.chState.lastScrollY = 0;
         go('chapters');
       } else if (act === 'special') go('special');
       else if (act === 'chapter_drill') {

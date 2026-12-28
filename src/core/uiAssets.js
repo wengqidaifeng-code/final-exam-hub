@@ -271,18 +271,23 @@ export function formatStructuredExplanation(text, renderRichFn, images = []) {
   }
 
   // Long general explanation: lead summary sentence + expandable full explanation (preserving 100% original text)
+  // Guard against splitting inside an unclosed fenced code block or $$...$$ math block.
   if (raw.length > 480) {
     const splitIdx = raw.search(/\n\n|[。！？]\s*\n/);
     if (splitIdx > 60 && splitIdx < 240) {
       const head = raw.slice(0, splitIdx + 1).trim();
       const rest = raw.slice(splitIdx + 1).trim();
-      return `<div class="expStructured">
-        <div class="expSegment isConclusion">${renderRichFn(head, images)}</div>
-        <details class="expMoreDetails">
-          <summary>展开完整解析原文</summary>
-          <div class="expMoreBody"><div class="ansText">${renderRichFn(rest, images)}</div></div>
-        </details>
-      </div>`;
+      const codeFencesBalanced = (head.match(/```/g) || []).length % 2 === 0;
+      const mathFencesBalanced = (head.match(/\$\$/g) || []).length % 2 === 0;
+      if (codeFencesBalanced && mathFencesBalanced && rest) {
+        return `<div class="expStructured">
+          <div class="expSegment isConclusion">${renderRichFn(head, images)}</div>
+          <details class="expMoreDetails">
+            <summary>展开完整解析原文</summary>
+            <div class="expMoreBody"><div class="ansText">${renderRichFn(rest, images)}</div></div>
+          </details>
+        </div>`;
+      }
     }
   }
 

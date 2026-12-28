@@ -262,10 +262,16 @@ summary:focus-visible {
 [hidden],
 button[hidden],
 nav[hidden],
+#netStatus[hidden],
 .hubBackBtn[hidden],
 .netPill[hidden],
 .onlineBadge[hidden] {
   display: none;
+}
+
+/* Prevent sticky focus timer bar from sliding under fixed header */
+body:not(.focus-mode-strict) .focusActiveBar {
+  top: 80px;
 }
 
 .headerInner {
@@ -2094,6 +2100,8 @@ dialog.cleanDialog::backdrop {
   }
   .pick .letter { width: 28px; height: 28px; font-size: 14.5px; }
   .readTitle { font-size: 24px; }
+  .courseCardFoot { grid-template-columns: 1fr; }
+  body:not(.focus-mode-strict) .focusActiveBar { top: 64px; }
   .errItemRow {
     grid-template-columns: 32px minmax(0, 1fr) auto 14px;
     gap: 10px;

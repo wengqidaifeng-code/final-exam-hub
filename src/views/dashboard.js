@@ -255,9 +255,12 @@ export function renderDashboardView(
       heroSecondaryLabel = '自由选课';
       heroSecondaryAction = 'go-courses';
     } else if (topTask) {
-      const cleanTitle = String(topTask.title || '')
-        .replace(new RegExp(`^${topSubMeta?.shortName || ''}\\s*[·・\\-]?\\s*`), '')
-        .trim() || topTask.title;
+      const escapedPrefix = String(topSubMeta?.shortName || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const cleanTitle = (
+        escapedPrefix
+          ? String(topTask.title || '').replace(new RegExp(`^${escapedPrefix}\\s*[·・\\-]?\\s*`), '')
+          : String(topTask.title || '')
+      ).trim() || topTask.title;
       heroTitle = cleanTitle;
       const taskDone = Math.min(topTask.targetCount || 0, topTask.doneCount || 0);
       heroMetaHtml = `<span>${taskDone > 0 ? `已答 ${taskDone} / ${topTask.targetCount} 题` : `${topTask.targetCount} 题`}</span><i></i><span>${svgIcon(

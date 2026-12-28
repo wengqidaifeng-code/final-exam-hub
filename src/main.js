@@ -125,6 +125,8 @@ readSettingsBtn?.addEventListener('click', () => {
       notify(`已切换至${info?.label || next}`);
     },
     onFontSizeChange: (px) => {
+      const sel = document.getElementById('selSgReadSize');
+      if (sel) sel.value = String(px);
       notify(`题目与精读字号已调整为 ${px} px`);
     }
   });
@@ -528,6 +530,7 @@ function launchPlanTaskFlow(task) {
 }
 
 async function renderRoute() {
+  document.querySelectorAll('dialog[open]').forEach((d) => d.close());
   const route = parseRoute();
   cleanupController();
 

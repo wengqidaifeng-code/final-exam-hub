@@ -131,7 +131,7 @@ function applyGuideCloze(container, active) {
   });
 }
 
-export function renderStudyGuideView(ctx, { renderSummaryCard, bindSummaryInteractions }) {
+export function renderStudyGuideView(ctx, { renderSummaryCard, bindSummaryInteractions, scrollTop = true }) {
   const {
     root,
     meta,
@@ -579,7 +579,7 @@ export function renderStudyGuideView(ctx, { renderSummaryCard, bindSummaryIntera
         </div>
       </article>
     </div>
-  `);
+  `, scrollTop);
 
   const contentRoot = root.querySelector('#sgContentRoot');
   applyGuideCloze(contentRoot, chState.cloze);
@@ -658,13 +658,16 @@ export function renderStudyGuideView(ctx, { renderSummaryCard, bindSummaryIntera
     renderStudyGuideView(ctx, { renderSummaryCard, bindSummaryInteractions });
   });
 
+  const rerenderInPlace = () =>
+    renderStudyGuideView(ctx, { renderSummaryCard, bindSummaryInteractions, scrollTop: false });
+
   // Chapter & granular mastery marks
   root.querySelectorAll('[data-ch-mark]').forEach((b) => {
     b.addEventListener('click', () => {
       const tag = b.dataset.chMark;
       db.chMarks[c.ch] = db.chMarks[c.ch] === tag ? '' : tag;
       save();
-      renderStudyGuideView(ctx, { renderSummaryCard, bindSummaryInteractions });
+      rerenderInPlace();
     });
   });
   root.querySelectorAll('[data-kp-mark]').forEach((b) => {
@@ -675,7 +678,7 @@ export function renderStudyGuideView(ctx, { renderSummaryCard, bindSummaryIntera
       const val = b.dataset.kpVal;
       db.kpMarks[id] = db.kpMarks[id] === val ? '' : val;
       save();
-      renderStudyGuideView(ctx, { renderSummaryCard, bindSummaryInteractions });
+      rerenderInPlace();
     });
   });
   root.querySelectorAll('[data-kp-toggle]').forEach((b) => {
@@ -683,7 +686,7 @@ export function renderStudyGuideView(ctx, { renderSummaryCard, bindSummaryIntera
       const id = b.dataset.kpToggle;
       db.kpMarks[id] = db.kpMarks[id] === 'done' ? '' : 'done';
       save();
-      renderStudyGuideView(ctx, { renderSummaryCard, bindSummaryInteractions });
+      rerenderInPlace();
     });
   });
 
@@ -693,7 +696,8 @@ export function renderStudyGuideView(ctx, { renderSummaryCard, bindSummaryIntera
     chState.query = e.target.value;
     clearTimeout(searchDebounce);
     searchDebounce = setTimeout(() => {
-      renderStudyGuideView(ctx, { renderSummaryCard, bindSummaryInteractions });
+      if (ctx.getTab() !== 'chapters' || ctx.pState.inPractice) return;
+      rerenderInPlace();
       const inp = root.querySelector('#sgSearchInput');
       if (inp) {
         inp.focus();
@@ -703,7 +707,7 @@ export function renderStudyGuideView(ctx, { renderSummaryCard, bindSummaryIntera
   });
   root.querySelector('#sgSearchScope')?.addEventListener('change', (e) => {
     chState.searchScope = e.target.value;
-    renderStudyGuideView(ctx, { renderSummaryCard, bindSummaryInteractions });
+    rerenderInPlace();
   });
   root.querySelector('#btnClearSgQuery')?.addEventListener('click', () => {
     chState.query = '';
@@ -712,17 +716,17 @@ export function renderStudyGuideView(ctx, { renderSummaryCard, bindSummaryIntera
       prefs.onlyKey = false;
       saveSgPrefs(prefs);
     }
-    renderStudyGuideView(ctx, { renderSummaryCard, bindSummaryInteractions });
+    rerenderInPlace();
   });
   root.querySelector('#btnShowAllFromOmitted')?.addEventListener('click', () => {
     chState.onlyOmitted = false;
-    renderStudyGuideView(ctx, { renderSummaryCard, bindSummaryInteractions });
+    rerenderInPlace();
   });
 
   // Unified reading/recall controls
   root.querySelector('#btnSgShowAll')?.addEventListener('click', () => {
     chState.cloze = false;
-    renderStudyGuideView(ctx, { renderSummaryCard, bindSummaryInteractions });
+    rerenderInPlace();
   });
   root.querySelector('#btnSgCloze')?.addEventListener('click', () => {
     const wasCloze = chState.cloze;
@@ -733,20 +737,20 @@ export function renderStudyGuideView(ctx, { renderSummaryCard, bindSummaryIntera
       return;
     }
     onNotify('已开启挖空回忆模式，点击遮罩逐个揭晓');
-    renderStudyGuideView(ctx, { renderSummaryCard, bindSummaryInteractions });
+    rerenderInPlace();
   });
   root.querySelector('#btnSgOmitted')?.addEventListener('click', () => {
     chState.onlyOmitted = !chState.onlyOmitted;
-    renderStudyGuideView(ctx, { renderSummaryCard, bindSummaryInteractions });
+    rerenderInPlace();
   });
   root.querySelector('#btnToggleOnlyKey')?.addEventListener('click', () => {
     prefs.onlyKey = !prefs.onlyKey;
     saveSgPrefs(prefs);
-    renderStudyGuideView(ctx, { renderSummaryCard, bindSummaryInteractions });
+    rerenderInPlace();
   });
   root.querySelector('#btnSgExpandToggle')?.addEventListener('click', () => {
     chState.expandAll = !chState.expandAll;
-    renderStudyGuideView(ctx, { renderSummaryCard, bindSummaryInteractions });
+    rerenderInPlace();
   });
   root.querySelector('#selSgReadSize')?.addEventListener('change', (e) => {
     const px = setReadFontSize(Number(e.target.value));
@@ -755,13 +759,13 @@ export function renderStudyGuideView(ctx, { renderSummaryCard, bindSummaryIntera
   root.querySelector('#btnToggleClozeStyle')?.addEventListener('click', () => {
     prefs.clozeStyle = prefs.clozeStyle === 'mask' ? 'underline' : 'mask';
     saveSgPrefs(prefs);
-    renderStudyGuideView(ctx, { renderSummaryCard, bindSummaryInteractions });
+    rerenderInPlace();
   });
 
   root.querySelectorAll('[data-sg-sub]').forEach((b) => {
     b.addEventListener('click', () => {
       chState.subView = b.dataset.sgSub;
-      renderStudyGuideView(ctx, { renderSummaryCard, bindSummaryInteractions });
+      rerenderInPlace();
     });
   });
 
@@ -771,7 +775,7 @@ export function renderStudyGuideView(ctx, { renderSummaryCard, bindSummaryIntera
       const cid = cardEl.dataset.flipCard;
       if (chState.flippedCards.has(cid)) chState.flippedCards.delete(cid);
       else chState.flippedCards.add(cid);
-      renderStudyGuideView(ctx, { renderSummaryCard, bindSummaryInteractions });
+      rerenderInPlace();
     };
     cardEl.addEventListener('click', flip);
     cardEl.addEventListener('keydown', (e) => {

@@ -143,20 +143,15 @@ header {
   background: rgba(255, 255, 255, 0.85);
 }
 
-#netStatus {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  font-size: 13px;
-  color: var(--muted);
+#netStatus[hidden] {
+  display: none;
 }
 
-#netStatus:before {
-  content: "";
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--warn);
+#netStatus:not([hidden]) {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
 }
 
 nav {
@@ -876,11 +871,11 @@ section {
 
 .courseCardFoot {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 10px;
   padding: 13px 22px 18px;
-  border-top: 1px solid #f1f3f7;
-  background: #fcfcfd;
+  border-top: 1px solid var(--line);
+  background: var(--bg);
 }
 
 .courseSecBtn, .coursePriBtn {
@@ -1322,17 +1317,18 @@ section {
 .portalBadge {
   display: inline-block;
   font-size: 12.5px;
-  font-weight: 700;
+  font-weight: 600;
   padding: 3px 10px;
   border-radius: 999px;
-  background: var(--accent);
-  color: var(--accent-ink);
+  background: var(--tint);
+  color: var(--brand);
 }
 
 .portalBadge.subtle {
-  background: rgba(255, 255, 255, 0.16);
-  color: #fff;
-  font-weight: 600;
+  background: var(--bg);
+  color: var(--muted);
+  border: 1px solid var(--line);
+  font-weight: 550;
 }
 
 .portalDesc {
@@ -1346,11 +1342,11 @@ section {
   gap: 16px;
   margin-top: 12px;
   font-size: 14px;
-  color: rgba(255, 255, 255, 0.88);
+  color: var(--muted);
 }
 
 .portalStatStrip b {
-  color: #fff;
+  color: var(--ink);
   font-size: 17px;
   margin-right: 3px;
 }
@@ -1769,13 +1765,13 @@ code {
 
 .optItem.ansHit {
   background: var(--ok-soft);
-  border-color: #8cccae;
-  color: #0e5235;
+  border-color: color-mix(in srgb, var(--ok) 45%, var(--line));
+  color: var(--ok);
 }
 
 .ansPanel {
-  background: #f5f9f6;
-  border: 1px solid #cde5d7;
+  background: var(--bg);
+  border: 1px solid var(--line);
   border-radius: 12px;
   padding: 12px 15px;
   margin-top: 10px;
@@ -2674,13 +2670,37 @@ summary {
   color: var(--ink);
 }
 
-:root[data-color-mode="dark"] button,
-:root[data-color-mode="dark"] input,
-:root[data-color-mode="dark"] select,
-:root[data-color-mode="dark"] textarea {
+:where(:root[data-color-mode="dark"]) :is(button, input, select, textarea) {
   background: #252a45;
   color: var(--ink);
   border-color: var(--line);
+}
+
+:root[data-color-mode="dark"] .courseCardHead,
+:root[data-color-mode="dark"] .courseCardFoot,
+:root[data-color-mode="dark"] .reviewNoticeStrip,
+:root[data-color-mode="dark"] .lobbySyncBtn,
+:root[data-color-mode="dark"] .segTabs {
+  background: var(--bg);
+  border-color: var(--line);
+  color: var(--ink);
+}
+
+:root[data-color-mode="dark"] .courseSecBtn {
+  background: var(--paper);
+  border-color: var(--line);
+  color: var(--ink);
+}
+
+:root[data-color-mode="dark"] .courseSecBtn:hover:enabled {
+  background: var(--tint);
+  border-color: var(--brand-border);
+  color: var(--brand);
+}
+
+:root[data-color-mode="dark"] .courseStatusText,
+:root[data-color-mode="dark"] .courseProgNum {
+  color: var(--muted);
 }
 
 :root[data-color-mode="dark"] button.primary,
@@ -5480,7 +5500,7 @@ body.focus-mode-strict main {
 }
 
 .sgCard.isDone .sgCardIdx {
-  background: #16a34a;
+  background: var(--ok);
 }
 
 .sgCardTitle {
@@ -5623,8 +5643,8 @@ body.focus-mode-strict main {
 }
 
 .sgTip {
-  border-left: 4px solid #16a34a;
-  background: color-mix(in srgb, #e6f4ea 50%, var(--paper));
+  border-left: 4px solid var(--ok);
+  background: var(--ok-soft);
 }
 
 .sgWarn {
@@ -5662,22 +5682,22 @@ body.focus-mode-strict main {
   border-radius: 5px;
   padding: 0 5px;
   cursor: pointer;
-  background: color-mix(in srgb, var(--ink) 18%, var(--bg)) !important;
-  color: transparent !important;
-  border: 1px dashed var(--muted) !important;
+  background: color-mix(in srgb, var(--ink) 18%, var(--bg));
+  color: transparent;
+  border: 1px dashed var(--muted);
   user-select: none;
   transition: background 0.15s ease, color 0.15s ease;
 }
 
 .sgClozeTerm:hover {
-  background: color-mix(in srgb, var(--brand) 25%, var(--bg)) !important;
+  background: color-mix(in srgb, var(--brand) 25%, var(--bg));
 }
 
 .sgClozeTerm.revealed {
-  background: color-mix(in srgb, var(--brand-soft) 90%, var(--paper)) !important;
-  color: var(--brand-dark) !important;
-  border-style: solid !important;
-  border-color: var(--brand-border) !important;
+  background: color-mix(in srgb, var(--brand-soft) 90%, var(--paper));
+  color: var(--brand-dark);
+  border-style: solid;
+  border-color: var(--brand-border);
   user-select: text;
 }
 
@@ -5703,15 +5723,15 @@ body.focus-mode-strict main {
 }
 
 .kpTickBtn {
-  width: 22px;
-  height: 22px;
-  min-width: 22px;
-  padding: 0 !important;
+  width: 24px;
+  height: 24px;
+  min-width: 24px;
+  padding: 0;
   margin-top: 2px;
-  border-radius: 50%;
+  border-radius: 6px;
   border: 1.5px solid var(--brand-border);
   background: var(--paper);
-  color: #16a34a;
+  color: var(--ok);
   font-size: 13px;
   font-weight: 800;
   display: inline-grid;
@@ -5878,7 +5898,7 @@ body.focus-mode-strict main {
 }
 
 :root[data-color-mode="dark"] .sgTip {
-  background: rgba(22, 163, 74, 0.12);
+  background: var(--ok-soft);
 }
 
 :root[data-color-mode="dark"] .sgWarn {
