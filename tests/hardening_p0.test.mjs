@@ -1,0 +1,292 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { webcrypto } from 'node:crypto';
+
+if (!globalThis.crypto) globalThis.crypto = webcrypto;
+
+test('P0/P1 Offline Hardening: SW cache aligns with offlineCache, manifest includes lazy chunks, and precacheAllResources caches them', async () => {
+  const { OFFLINE_CACHE_NAME, OFFLINE_MANIFEST_URL, precacheAllResources } = await import(
+    '../src/core/offlineCache.js'
+  );
+  const { offlineManifestPlugin } = await import('../vite.config.js');
+
+  const swSource = fs.readFileSync(new URL('../public/sw.js', import.meta.url), 'utf8');
+  assert.ok(
+    swSource.includes(`const CACHE_NAME = '${OFFLINE_CACHE_NAME}'`),
+    `sw.js CACHE_NAME must match OFFLINE_CACHE_NAME (${OFFLINE_CACHE_NAME})`
+  );
+  assert.ok(
+    swSource.includes("req.mode === 'navigate'"),
+    'sw.js should only fall back to ./index.html for navigate requests'
+  );
+
+  // 1. Vite plugin emits offline-manifest.json containing lazy chunks and excluding sourcemaps
+  const emitted = [];
+  const plugin = offlineManifestPlugin();
+  plugin.generateBundle.call(
+    { emitFile: (f) => emitted.push(f) },
+    {},
+    {
+      'index.html': {},
+      'assets/index-abc.js': {},
+      'assets/subjectApp-def.js': {},
+      'assets/subjectApp-def.js.map': {},
+      'assets/adminDashboard-ghi.js': {},
+      'assets/katex-jkl.js': {}
+    }
+  );
+  assert.equal(emitted.length, 1);
+  assert.equal(emitted[0].fileName, 'offline-manifest.json');
+  const manifestJson = JSON.parse(emitted[0].source);
+  assert.deepEqual(manifestJson.assets, [
+    './assets/adminDashboard-ghi.js',
+    './assets/index-abc.js',
+    './assets/katex-jkl.js',
+    './assets/subjectApp-def.js',
+    './index.html'
+  ]);
+
+  // 2. precacheAllResources fetches offline-manifest.json and caches all lazy-loaded chunks
+  const cachedMap = new Map();
+  const prevCaches = globalThis.caches;
+  const prevFetch = globalThis.fetch;
+  try {
+    globalThis.caches = {
+      async open(name) {
+        assert.equal(name, OFFLINE_CACHE_NAME);
+        return {
+          async put(url, res) {
+            cachedMap.set(url, res);
+          },
+          async keys() {
+            return [...cachedMap.keys()];
+          }
+        };
+      }
+    };
+    globalThis.fetch = async (url) => {
+      if (url === OFFLINE_MANIFEST_URL) {
+        return new Response(
+          JSON.stringify({
+            assets: ['./assets/index-abc.js', './assets/subjectApp-def.js', './assets/settingsHub-xyz.js']
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
+      if (String(url).endsWith('.json')) {
+        return new Response(JSON.stringify({ questions: [{ img: ['./images/demo.png'] }] }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' }
+        });
+      }
+      return new Response('ok', { status: 200 });
+    };
+
+    const result = await precacheAllResources();
+    assert.equal(result.failed, 0);
+    assert.ok(cachedMap.has(OFFLINE_MANIFEST_URL), 'offline-manifest.json itself should be cached');
+    assert.ok(cachedMap.has('./assets/subjectApp-def.js'), 'subjectApp lazy chunk must be precached');
+    assert.ok(cachedMap.has('./assets/settingsHub-xyz.js'), 'settingsHub lazy chunk must be precached');
+    assert.ok(cachedMap.has('./images/demo.png'), 'subject question images must still be precached');
+  } finally {
+    if (prevCaches === undefined) delete globalThis.caches;
+    else globalThis.caches = prevCaches;
+    globalThis.fetch = prevFetch;
+  }
+
+  // 3. Verify src/main.js wraps lazy dynamic imports with error handling
+  const mainSource = fs.readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
+  assert.ok(mainSource.includes('function renderRouteLoadError'), 'main.js should provide lazy route error fallback');
+  assert.ok(mainSource.includes("import('./views/subjectApp.js')"));
+});
+
+test('P0 Worker Hardening: wiki idempotency, pre-auth admin lockout, campus-friendly presence limits, and like throttling', async () => {
+  const worker = (await import('../workers/comments-api/src/index.js')).default;
+  const rateStore = new Map();
+  const activePresence = new Map();
+  const wikiSubs = new Map([
+    [
+      'sub-1',
+      {
+        id: 'sub-1',
+        subject_id: 'probability',
+        author: 'Tester',
+        payload_json: JSON.stringify({
+          newTip: {
+            title: 'T1',
+            content: 'C1',
+            tag: '经验',
+            author: 'Tester',
+            date: '2026-12-28'
+          }
+        }),
+        status: 'pending'
+      }
+    ]
+  ]);
+  const wikiOverrides = new Map();
+
+  const mockDB = {
+    prepare(sql) {
+      let args = [];
+      return {
+        bind(...b) {
+          args = b;
+          return this;
+        },
+        async first() {
+          if (sql.includes('FROM rate_limits')) {
+            return rateStore.get(args[0]) || null;
+          }
+          if (sql.includes('FROM wiki_submissions WHERE id = ?')) {
+            const row = wikiSubs.get(args[0]);
+            return row ? { ...row } : null;
+          }
+          if (sql.includes('FROM wiki_overrides WHERE subject_id = ?')) {
+            const w = wikiOverrides.get(args[0]);
+            return w ? { wiki_json: w } : null;
+          }
+          if (sql.includes('COUNT(*) AS cnt FROM active_presence')) {
+            return { cnt: activePresence.size };
+          }
+          if (sql.includes('FROM course_comments') || sql.includes('FROM wiki_submissions') || sql.includes('FROM question_reports')) {
+            return { total: 0, pending: 0, hidden: 0, open_cnt: 0 };
+          }
+          return null;
+        },
+        async all() {
+          return { results: [] };
+        },
+        async run() {
+          if (sql.includes('INSERT INTO rate_limits')) {
+            rateStore.set(args[0], { window_start: args[1], count: 1 });
+          } else if (sql.includes('UPDATE rate_limits SET count = count + 1')) {
+            const cur = rateStore.get(args[0]);
+            if (cur) cur.count += 1;
+          } else if (sql.includes('INSERT INTO active_presence')) {
+            activePresence.set(args[0], { subject_id: args[1], last_seen: args[4] });
+          } else if (sql.includes('INSERT INTO wiki_overrides')) {
+            wikiOverrides.set(args[0], args[1]);
+          } else if (sql.includes('UPDATE wiki_submissions SET status = ?')) {
+            const row = wikiSubs.get(args[3]);
+            if (row) row.status = args[0];
+          }
+          return { success: true };
+        }
+      };
+    }
+  };
+
+  const env = { ADMIN_TOKEN: 'secret-token-xyz', DB: mockDB };
+
+  // 1. Wiki review is idempotent: first approve succeeds (200), second returns 409 without duplicating tips
+  const approveReq = () =>
+    new Request('https://api.example/admin/wiki-submissions/sub-1/review', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: 'Bearer secret-token-xyz',
+        'CF-Connecting-IP': '1.2.3.4'
+      },
+      body: JSON.stringify({ action: 'approve', review_note: 'ok' })
+    });
+
+  const firstApprove = await worker.fetch(approveReq(), env);
+  assert.equal(firstApprove.status, 200);
+  const secondApprove = await worker.fetch(approveReq(), env);
+  assert.equal(secondApprove.status, 409);
+  const savedWiki = JSON.parse(wikiOverrides.get('probability'));
+  assert.equal(savedWiki.tips.length, 1);
+
+  // 2. Admin brute-force lockout runs BEFORE credential validation:
+  //    after 15 failed attempts, even the CORRECT token from that IP is rejected with 429
+  for (let i = 0; i < 15; i++) {
+    const r = await worker.fetch(
+      new Request('https://api.example/admin/overview', {
+        method: 'GET',
+        headers: { Authorization: 'Bearer wrong', 'CF-Connecting-IP': '9.9.9.9' }
+      }),
+      env
+    );
+    assert.equal(r.status, 401);
+  }
+  const blockedWrong = await worker.fetch(
+    new Request('https://api.example/admin/overview', {
+      method: 'GET',
+      headers: { Authorization: 'Bearer wrong', 'CF-Connecting-IP': '9.9.9.9' }
+    }),
+    env
+  );
+  assert.equal(blockedWrong.status, 429);
+
+  const blockedEvenIfCorrect = await worker.fetch(
+    new Request('https://api.example/admin/overview', {
+      method: 'GET',
+      headers: { Authorization: 'Bearer secret-token-xyz', 'CF-Connecting-IP': '9.9.9.9' }
+    }),
+    env
+  );
+  assert.equal(blockedEvenIfCorrect.status, 429);
+
+  // Different IP with valid token still succeeds
+  const otherIpOk = await worker.fetch(
+    new Request('https://api.example/admin/overview', {
+      method: 'GET',
+      headers: { Authorization: 'Bearer secret-token-xyz', 'CF-Connecting-IP': '2.2.2.2' }
+    }),
+    env
+  );
+  assert.equal(otherIpOk.status, 200);
+
+  // 3. Presence heartbeat supports campus shared NAT (e.g. 15 students x 8 pings = 120 pings on one IP)
+  //    while still throttling a single abusive client_id after 40 pings
+  const ping = (ip, clientId) =>
+    worker.fetch(
+      new Request('https://api.example/presence/ping', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': ip },
+        body: JSON.stringify({ client_id: clientId, subject_id: 'probability', page: 'home' })
+      }),
+      env
+    );
+
+  for (let student = 1; student <= 15; student++) {
+    for (let tick = 0; tick < 8; tick++) {
+      const r = await ping('10.20.30.40', `campus_student_${student}`);
+      assert.equal(r.status, 200, `Shared campus IP ping should succeed (student=${student}, tick=${tick})`);
+    }
+  }
+
+  for (let i = 0; i < 40; i++) {
+    const r = await ping('10.20.30.40', 'abusive_client_001');
+    assert.equal(r.status, 200);
+  }
+  const throttledClient = await ping('10.20.30.40', 'abusive_client_001');
+  assert.equal(throttledClient.status, 429);
+
+  // Another student behind the same campus IP is unaffected by the abusive client
+  const unaffectedStudent = await ping('10.20.30.40', 'campus_student_99');
+  assert.equal(unaffectedStudent.status, 200);
+
+  // 4. Like endpoint enforces rate limiting after 40 requests
+  for (let i = 0; i < 40; i++) {
+    await worker.fetch(
+      new Request('https://api.example/comments/nonexistent/like', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': '8.8.8.8' },
+        body: JSON.stringify({ delta: 1 })
+      }),
+      env
+    );
+  }
+  const blockedLike = await worker.fetch(
+    new Request('https://api.example/comments/nonexistent/like', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': '8.8.8.8' },
+      body: JSON.stringify({ delta: 1 })
+    }),
+    env
+  );
+  assert.equal(blockedLike.status, 429);
+});

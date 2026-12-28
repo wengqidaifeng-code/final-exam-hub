@@ -28,17 +28,9 @@ import {
   applyReadFontSize,
   openReadingSettingsModal
 } from './core/uiAssets.js';
-import { openIdentityModal } from './views/identityModal.js';
 import { renderCollegeHome } from './views/collegeHome.js';
 import { renderDashboardView } from './views/dashboard.js';
 import { renderLobby } from './views/lobby.js';
-import { renderReviewCenterView } from './views/retentionReview.js';
-import { renderLearningStatsView } from './views/learningStats.js';
-import { renderAchievementsView } from './views/achievements.js';
-import { renderSettingsHubView } from './views/settingsHub.js';
-import { renderAdminDashboard } from './views/adminDashboard.js';
-import { createSubjectController } from './views/subjectApp.js';
-import { openTransferModal } from './views/transferModal.js';
 import { getFocusManager, clearBodyClasses } from './views/focusMode.js';
 import { startPresenceHeartbeat } from './core/cloudApi.js';
 
@@ -149,23 +141,28 @@ function refreshIdentityBtn() {
   identityBtn.setAttribute('aria-label', `身份与工作区：${label}`);
 }
 
-function triggerIdentityModal() {
-  openIdentityModal({
-    onSaved: (profile) => {
-      refreshIdentityBtn();
-      if (profile.collegeId) {
-        saveLastCollegeId(profile.collegeId);
-        openCollege(profile.collegeId, 'today');
-      } else {
+async function triggerIdentityModal() {
+  try {
+    const { openIdentityModal } = await import('./views/identityModal.js');
+    openIdentityModal({
+      onSaved: (profile) => {
+        refreshIdentityBtn();
+        if (profile.collegeId) {
+          saveLastCollegeId(profile.collegeId);
+          openCollege(profile.collegeId, 'today');
+        } else {
+          renderRoute();
+        }
+      },
+      onCleared: () => {
+        refreshIdentityBtn();
         renderRoute();
-      }
-    },
-    onCleared: () => {
-      refreshIdentityBtn();
-      renderRoute();
-    },
-    onNotify: notify
-  });
+      },
+      onNotify: notify
+    });
+  } catch {
+    notify('身份设置模块加载失败，请检查网络后重试');
+  }
 }
 
 function openWorkspaceMenuModal() {
@@ -529,7 +526,19 @@ function launchPlanTaskFlow(task) {
   });
 }
 
+let routeSeq = 0;
+
+function renderRouteLoadError(title, err, fallbackHash = '#/') {
+  const msg = esc(err?.message || '当前处于离线状态或网络波动，请联网重试（或在设置中下载完整离线包）');
+  root.innerHTML = `<section><h2>${esc(title)}</h2><p class="muted">${msg}</p><div class="row" style="gap:10px;margin-top:12px"><button type="button" class="primary" id="btnRetryLazyRoute">重试加载</button><button type="button" id="btnFallbackLazyRoute">返回首页</button></div></section>`;
+  root.querySelector('#btnRetryLazyRoute')?.addEventListener('click', () => renderRoute());
+  root.querySelector('#btnFallbackLazyRoute')?.addEventListener('click', () => {
+    location.hash = fallbackHash;
+  });
+}
+
 async function renderRoute() {
+  const seq = ++routeSeq;
   document.querySelectorAll('dialog[open]').forEach((d) => d.close());
   const route = parseRoute();
   cleanupController();
@@ -544,10 +553,18 @@ async function renderRoute() {
     navEl.hidden = true;
     brandTitle.textContent = '管理员后台';
     if (brandLink) brandLink.setAttribute('href', '#/');
-    renderAdminDashboard(root, {
-      onNotify: notify,
-      onPresenceSettingChanged: updateOnlineBadge
-    });
+    root.innerHTML = '<section class="loadingCard">正在加载管理员后台…</section>';
+    try {
+      const { renderAdminDashboard } = await import('./views/adminDashboard.js');
+      if (seq !== routeSeq) return;
+      renderAdminDashboard(root, {
+        onNotify: notify,
+        onPresenceSettingChanged: updateOnlineBadge
+      });
+    } catch (err) {
+      if (seq !== routeSeq) return;
+      renderRouteLoadError('管理员后台加载失败', err, '#/');
+    }
     window.scrollTo(0, 0);
     return;
   }
@@ -631,14 +648,22 @@ async function renderRoute() {
     }
 
     if (route.tab === 'settings') {
-      renderSettingsHubView(root, {
-        college,
-        profile,
-        onOpenIdentity: triggerIdentityModal,
-        onApplyThemeMode: applyColorMode,
-        onOpenSync: () => openSync(null),
-        onNotify: notify
-      });
+      root.innerHTML = '<section class="loadingCard">正在加载设置中心…</section>';
+      try {
+        const { renderSettingsHubView } = await import('./views/settingsHub.js');
+        if (seq !== routeSeq) return;
+        renderSettingsHubView(root, {
+          college,
+          profile,
+          onOpenIdentity: triggerIdentityModal,
+          onApplyThemeMode: applyColorMode,
+          onOpenSync: () => openSync(null),
+          onNotify: notify
+        });
+      } catch (err) {
+        if (seq !== routeSeq) return;
+        renderRouteLoadError('设置中心加载失败', err, `#/college/${college.id}/today`);
+      }
       window.scrollTo(0, 0);
       return;
     }
@@ -650,7 +675,7 @@ async function renderRoute() {
       root.innerHTML = `<section class="loadingCard">正在加载 ${esc(college.name)} 题库与智能复习数据…</section>`;
       dataMap = await ensureCollegeSubjectsLoaded(college.id, profile);
       const nowRoute = parseRoute();
-      if (nowRoute.view !== 'college' || nowRoute.collegeId !== college.id || nowRoute.tab !== route.tab) return;
+      if (seq !== routeSeq || nowRoute.view !== 'college' || nowRoute.collegeId !== college.id || nowRoute.tab !== route.tab) return;
     }
 
     if (route.tab === 'today') {
@@ -674,42 +699,63 @@ async function renderRoute() {
         onNotify: notify
       });
     } else if (route.tab === 'review') {
-      renderReviewCenterView(root, {
-        college,
-        profile,
-        subjectDataMap: dataMap,
-        onStartRetention: (sid, items) =>
-          openSubjectWithLaunch(sid, 'home', {
-            queueIds: items.map((x) => x.itemId),
-            mode: 'retention',
-            isRetention: true,
-            taskTitle: '隔日闭卷复测'
-          }),
-        onStartKnowledgeDrill: (node) =>
-          openSubjectWithLaunch(node.subjectId, 'home', {
-            queueIds: node.drillQueueIds,
-            mode: 'practice',
-            taskTitle: `薄弱专项 · ${node.subjectName} ${node.code}`
-          }),
-        onStartMistakeDrill: (subjectId, queueIds, title, opts = {}) =>
-          openSubjectWithLaunch(subjectId, 'home', {
-            queueIds,
-            mode: 'practice',
-            cardMode: Boolean(opts.cardMode),
-            taskTitle: title
-          }),
-        onOpenSubject: (id, tab = 'home') => openSubjectWithLaunch(id, tab),
-        onNotify: notify
-      });
+      try {
+        const { renderReviewCenterView } = await import('./views/retentionReview.js');
+        if (seq !== routeSeq) return;
+        renderReviewCenterView(root, {
+          college,
+          profile,
+          subjectDataMap: dataMap,
+          onStartRetention: (sid, items) =>
+            openSubjectWithLaunch(sid, 'home', {
+              queueIds: items.map((x) => x.itemId),
+              mode: 'retention',
+              isRetention: true,
+              taskTitle: '隔日闭卷复测'
+            }),
+          onStartKnowledgeDrill: (node) =>
+            openSubjectWithLaunch(node.subjectId, 'home', {
+              queueIds: node.drillQueueIds,
+              mode: 'practice',
+              taskTitle: `薄弱专项 · ${node.subjectName} ${node.code}`
+            }),
+          onStartMistakeDrill: (subjectId, queueIds, title, opts = {}) =>
+            openSubjectWithLaunch(subjectId, 'home', {
+              queueIds,
+              mode: 'practice',
+              cardMode: Boolean(opts.cardMode),
+              taskTitle: title
+            }),
+          onOpenSubject: (id, tab = 'home') => openSubjectWithLaunch(id, tab),
+          onNotify: notify
+        });
+      } catch (err) {
+        if (seq !== routeSeq) return;
+        renderRouteLoadError('复习中心加载失败', err, `#/college/${college.id}/today`);
+      }
     } else if (route.tab === 'stats') {
-      renderLearningStatsView(root, {
-        college,
-        profile,
-        subjectDataMap: dataMap,
-        onOpenSubject: (id, tab = 'home') => openSubjectWithLaunch(id, tab)
-      });
+      try {
+        const { renderLearningStatsView } = await import('./views/learningStats.js');
+        if (seq !== routeSeq) return;
+        renderLearningStatsView(root, {
+          college,
+          profile,
+          subjectDataMap: dataMap,
+          onOpenSubject: (id, tab = 'home') => openSubjectWithLaunch(id, tab)
+        });
+      } catch (err) {
+        if (seq !== routeSeq) return;
+        renderRouteLoadError('学习统计加载失败', err, `#/college/${college.id}/today`);
+      }
     } else if (route.tab === 'achievements') {
-      renderAchievementsView(root, { college, profile, subjectDataMap: dataMap });
+      try {
+        const { renderAchievementsView } = await import('./views/achievements.js');
+        if (seq !== routeSeq) return;
+        renderAchievementsView(root, { college, profile, subjectDataMap: dataMap });
+      } catch (err) {
+        if (seq !== routeSeq) return;
+        renderRouteLoadError('自律与成就加载失败', err, `#/college/${college.id}/today`);
+      }
     }
 
     window.scrollTo(0, 0);
@@ -742,8 +788,11 @@ async function renderRoute() {
   root.innerHTML = `<section class="loadingCard">正在加载 ${esc(meta.name)} 题库与知识点…</section>`;
 
   try {
-    const data = await fetchSubjectData(meta);
-    if (parseRoute().subjectId !== meta.id) return;
+    const [data, { createSubjectController }] = await Promise.all([
+      fetchSubjectData(meta),
+      import('./views/subjectApp.js')
+    ]);
+    if (seq !== routeSeq || parseRoute().subjectId !== meta.id) return;
 
     const launchOptions = pendingLaunch && pendingLaunch.subjectId === meta.id ? pendingLaunch.options : null;
     pendingLaunch = null;
@@ -766,18 +815,23 @@ async function renderRoute() {
   }
 }
 
-function openSync(subjectId = activeSubjectId) {
-  openTransferModal({
-    subjectId,
-    onMerged: () => {
-      notify('学习进度已合并更新');
-      if (activeController) {
-        activeController.reloadFromStorage();
-      } else {
-        renderRoute();
+async function openSync(subjectId = activeSubjectId) {
+  try {
+    const { openTransferModal } = await import('./views/transferModal.js');
+    openTransferModal({
+      subjectId,
+      onMerged: () => {
+        notify('学习进度已合并更新');
+        if (activeController) {
+          activeController.reloadFromStorage();
+        } else {
+          renderRoute();
+        }
       }
-    }
-  });
+    });
+  } catch {
+    notify('跨设备同步模块加载失败，请检查网络后重试');
+  }
 }
 
 backHubBtn?.addEventListener('click', () => {
