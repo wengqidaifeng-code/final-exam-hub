@@ -1,0 +1,4467 @@
+{
+  "id": "english-iv",
+  "version": 1,
+  "meta": {
+    "title": "大英阅读",
+    "subtitle": "报刊英语 Unit 3/8/10 + Into the Wild 全题库 162 题 · 词汇/Facts check/报刊阅读/10 篇英译中/简答与话题讨论",
+    "heroTitle": "大英阅读 · 报刊与荒野自习室",
+    "examNotice": "<b>2025 级《大英阅读》期末考试题型与分值全覆盖（共 162 题 · 44 张速记卡）：</b>选择题 30 分（<b>词汇填空 10×1 + ITW 雨课堂原题 20×1</b>）+ 阅读 40 分（<b>Locating 10×1 + Text A 5×2 + Text B 教师自编 5×2 + 课外新闻 5×2</b>）+ 英译中 15 分（<b>ITW 10 选 3，每段 5 分</b>）+ 简答题 15 分（<b>Ch.3/5/6/7 人物地点事件连线与 60 词英文细节 7 分 + 200 字中文话题讨论 8 分</b>）。",
+    "examStrategyHtml": "<b>《大英阅读》期末高分主线（100 分拿分攻略）：</b><br>1. <b>ITW Facts Check（20 分，全出自雨课堂原题）</b>：共 95 题必须刷到零失误，重点盯防 <b>Ch.3 第 4 题（唯一多选题 BC）</b>。<br>2. <b>英译中（15 分，10 选 3 原段）</b>：10 段电子资料已全部收录，先抓主干再理顺插入语、倒装与部分否定，稳拿 13+ 分。<br>3. <b>英文简答（7 分）+ 话题讨论（8 分）</b>：熟记 Ch.3/5/6/7 四组人物—地点—事件配对与 60 词范文；中文讨论采用“立场 + 两处原文情节 + 回应反方”写满 200 字。<br>4. <b>报刊词汇（10 分）+ 报刊阅读（40 分）</b>：背熟 Unit 3/8/10 核心词汇与 Unit 8 Text A 原题，考前通读三单元 Text B 把握作者立场与引语来源。",
+    "examSummaryLine": "词汇 10(10分) + ITW题库 20(20分) + 报刊阅读 40分 + 英译中 3(15分) + 英文简答(7分) + 话题讨论(8分) = 100分",
+    "types": [
+      "词汇填空",
+      "ITW 题库",
+      "报刊阅读",
+      "英译中",
+      "英文简答",
+      "话题讨论"
+    ],
+    "typeMeta": {
+      "词汇填空": {
+        "exam": "10题 × 1分 = 10分（报刊 U3/8/10 Text A 原句挖空）",
+        "desc": "收录 Unit 3（6 词）、Unit 8（14 词）、Unit 10（8 词）共 28 道四选一练习"
+      },
+      "ITW 题库": {
+        "exam": "20题 × 1分 = 20分（Into the Wild 雨课堂原题）",
+        "desc": "完整收录 14 章共 95 道雨课堂课后测原题（含 Ch.3 唯一多选题 BC）"
+      },
+      "报刊阅读": {
+        "exam": "40分（Locating 10 + Text A 10 + Text B 10 + 新闻 10）",
+        "desc": "含 Unit 8 Text A 雨课堂原题 5 题 + Text B 风格模拟 5 题 + 课外新闻模拟 5 题"
+      },
+      "英译中": {
+        "exam": "3段 × 5分 = 15分（ITW 10 选 3 原段）",
+        "desc": "完整收录全部 10 段必背英文选段、官方参考译文与拆句采分提示"
+      },
+      "英文简答": {
+        "exam": "7分（连线 2 分 + 60 词英文细节 5 分）",
+        "desc": "覆盖 Ch.3、5、6、7 四组核心人物—地点—事件配对与 60+ 词英文范文"
+      },
+      "话题讨论": {
+        "exam": "8分（中文答题，200 字以上）",
+        "desc": "收录 10 道 Into the Wild 思辨讨论题，附核心论据与三段式高分模板"
+      }
+    },
+    "examOverview": [
+      {
+        "type": "词汇填空",
+        "countText": "28 题",
+        "exam": "考试：10题 · 10分"
+      },
+      {
+        "type": "ITW 题库",
+        "countText": "95 题",
+        "exam": "考试：20题 · 20分"
+      },
+      {
+        "type": "报刊阅读",
+        "countText": "15 题",
+        "exam": "考试：4部分 · 40分"
+      },
+      {
+        "type": "英译中",
+        "countText": "10 段",
+        "exam": "考试：10选3 · 15分"
+      },
+      {
+        "type": "英文简答",
+        "countText": "4 组",
+        "exam": "考试：连线+60词 · 7分"
+      },
+      {
+        "type": "话题讨论",
+        "countText": "10 题",
+        "exam": "考试：中文200字+ · 8分"
+      }
+    ],
+    "sourceFilters": [
+      {
+        "id": "all",
+        "label": "全部题库 (162题)"
+      },
+      {
+        "id": "paper:ITW-YKT",
+        "label": "雨课堂 ITW 原题 (95题)"
+      },
+      {
+        "id": "paper:NEWS-VOCAB",
+        "label": "报刊词汇 U3/8/10 (28题)"
+      },
+      {
+        "id": "paper:NEWS-READ",
+        "label": "报刊阅读原题与模拟 (15题)"
+      },
+      {
+        "id": "paper:ITW-TRANS",
+        "label": "ITW 英译中必背 (10段)"
+      },
+      {
+        "id": "paper:ITW-WRITE",
+        "label": "英文简答 + 话题讨论 (14题)"
+      },
+      {
+        "id": "example",
+        "label": "仅重点例题 / 示范"
+      },
+      {
+        "id": "wrong",
+        "label": "仅待巩固错题"
+      }
+    ],
+    "examTemplates": [
+      {
+        "id": "eng4-standard",
+        "badge": "推荐 · 全题型仿真",
+        "title": "《大英阅读》期末全题型仿真卷（90分可测卷）",
+        "desc": "覆盖全部 6 大题型：10 词汇(10分) + 20 ITW原题(20分) + 15 报刊阅读(30分) + 3 英译中(15分) + 1 英文简答(7分) + 1 话题讨论(8分)（另 10 分 Locating 按四级题型自备）。",
+        "cardMin": 110,
+        "rules": [
+          {
+            "type": "词汇填空",
+            "count": 10,
+            "weight": 1
+          },
+          {
+            "type": "ITW 题库",
+            "count": 20,
+            "weight": 1
+          },
+          {
+            "type": "报刊阅读",
+            "count": 15,
+            "weight": 2
+          },
+          {
+            "type": "英译中",
+            "count": 3,
+            "weight": 5
+          },
+          {
+            "type": "英文简答",
+            "count": 1,
+            "weight": 7
+          },
+          {
+            "type": "话题讨论",
+            "count": 1,
+            "weight": 8
+          }
+        ]
+      },
+      {
+        "id": "eng4-itw-20",
+        "badge": "考前速刷 · 稳拿 20 分",
+        "title": "ITW Facts Check 雨课堂原题随机 20 题（20分）",
+        "desc": "从 95 道雨课堂原题中随机抽取 20 题，1:1 模拟期末 Section B，客观题自动判分。",
+        "cardMin": 20,
+        "rules": [
+          {
+            "type": "ITW 题库",
+            "count": 20,
+            "weight": 1
+          }
+        ]
+      },
+      {
+        "id": "eng4-news-vocab",
+        "badge": "报刊专项",
+        "title": "报刊词汇 + 阅读专项测验（25题 · 40分）",
+        "desc": "随机 10 道报刊词汇填空（10分）+ 15 道报刊阅读原题与模拟（30分）。",
+        "cardMin": 35,
+        "rules": [
+          {
+            "type": "词汇填空",
+            "count": 10,
+            "weight": 1
+          },
+          {
+            "type": "报刊阅读",
+            "count": 15,
+            "weight": 2
+          }
+        ]
+      }
+    ],
+    "cardCategories": [
+      "报刊核心词汇",
+      "新闻体裁与阅读技巧",
+      "ITW 人物地点事件",
+      "英译中与讨论锦囊"
+    ],
+    "tabLabels": {
+      "types": "分题型题库",
+      "examples": "考纲与示范",
+      "subjective": "翻译与写作",
+      "cards": "词汇与速记卡",
+      "chapters": "单元与章节"
+    }
+  },
+  "chapters": [
+    {
+      "ch": 0,
+      "code": "Unit 3",
+      "title": "报刊英语 Unit 3 · Immigration（硬新闻与评论）",
+      "summary": "Text A 为德国移民遣返法案硬新闻（Hard News），Text B 为《The Times》特约评论“Why we like migrants but not immigration”。掌握硬新闻倒金字塔结构、标题一般现在时与主动语态，以及区分对移民个体与宏观移民政策的态度反差。",
+      "focus": [
+        "6 个核心词汇：deport（驱逐出境）、asylum（庇护）、proposals（提案）、allegations（尚未证实的指控）、stance（立场）、assailants（袭击者）",
+        "Text A 硬新闻特征：标题 moves 用一般现在时；proposed 不等于已生效；倒金字塔先核心事件再官员引语与背景",
+        "Text B 评论（Peter Kellner, The Times）：区分对身边具体移民的好感与对移民政策/现象的忧虑"
+      ],
+      "difficult": [
+        "审题时区分“已生效法律”与“proposed（拟议提案）”",
+        "Text B 为教师自编四选一，阅读时务必标出作者从个人经历转向公共议题的转折段落"
+      ]
+    },
+    {
+      "ch": 1,
+      "code": "Unit 8",
+      "title": "报刊英语 Unit 8 · Misogyny & Media（解释性报道与观点）",
+      "summary": "收录课件全部 14 个核心词汇与 5 道 Text A 雨课堂原题。Text A 从 Isla Vista 枪击案切入女性日常安全与社交媒体话题争论；Text B（Jessica Valenti）以鲜明标题批判仅用“madman”归因会忽视社会厌女情绪。",
+      "focus": [
+        "14 个必背词汇：misogyny、allegedly、retribution、a killing spree、dismiss、stigmatize、perpetrator、foreseeable、allege、apathy、alpha male、opine、rot、scum",
+        "Text A 雨课堂 5 道原题（受害者人数、女性防护行动、标签遇阻原因、Richmond 对 misogyny 的定义）",
+        "报刊版面术语辨析：headline（标题）、byline（署名行）、deck（副标题/提要）、caption（图注）"
+      ],
+      "difficult": [
+        "区分 allegedly / allege（声称、尚待证实）与事实定论的语气差别",
+        "理解副标题“ignores a stark truth about our society”对单归因于个人精神状态的反驳"
+      ]
+    },
+    {
+      "ch": 2,
+      "code": "Unit 10",
+      "title": "报刊英语 Unit 10 · Snowden & Surveillance（媒体偏向与消息源）",
+      "summary": "围绕 Edward Snowden 棱镜门事件对比 A、B 两篇报道的立场差异。学会从用词色彩（unmask、hiring binge vs. quiet、smart、self-effacing）与引语消息源选择（前 CIA 官员 vs. 采访者）判断媒体偏向。",
+      "focus": [
+        "8 个核心词汇：whistleblower（揭弊者）、classified（机密的）、surveillance（监视）、clandestine（秘密进行的）、bias（偏向）、derogatory（贬损的）、disclosures（披露的内容）、privacy（隐私）",
+        "Text A 立场：侧重泄密损害与起诉风险，较多引用情报部门/前 CIA 官员声音",
+        "Text B 立场：更同情 Snowden，引用采访者“quiet, smart, easy-going and self-effacing”的正面评价"
+      ],
+      "difficult": [
+        "态度题作答要点：区分“采访者的直接评价”与“记者筛选引语所体现的报道倾向”"
+      ]
+    },
+    {
+      "ch": 3,
+      "code": "新闻阅读",
+      "title": "段落信息匹配（Locating）与课外新闻阅读",
+      "summary": "对应期末阅读理解第 1 部分 Locating（10×1 分，四级题型）与第 4 部分课外新闻阅读（5×2 分，四级难度）。训练定位词抓取、同义改写核验与新闻时效/试点政策辨析。",
+      "focus": [
+        "Locating 三步法：先圈人名、时间、数字 → 找同义改写（如 barely changed = little effect）→ 用第二条线索核对因果与否定词",
+        "课外新闻四选一：紧盯宣布时间 vs. 实施时间、资金来源（existing grant）、试点（trial）与永久政策的区分"
+      ],
+      "difficult": [
+        "注意题目说明段落是否允许重复使用（NB: You may choose any paragraph more than once）",
+        "标题概括题严防以偏概全或把“试点”夸大为“永久改革”"
+      ]
+    },
+    {
+      "ch": 4,
+      "code": "ITW Ch.1–4",
+      "title": "Into the Wild · 第 1–4 章（启程、阿拉斯加与流浪）",
+      "summary": "覆盖《Into the Wild》前 4 章 18 道雨课堂原题（含 Ch.3 唯一多选题）、前 3 段英译中长语段以及 Ch.3 Wayne Westerberg（Carthage 粮仓）英文简答。",
+      "focus": [
+        "Ch.1–2：Jim Gallien 搭车送 Chris 到 Stampede Trail；Magic Bus（Fairbanks 142 号废弃巴士）",
+        "Ch.3：Carthage 的 Wayne Westerberg 雇佣 Alex 并高度评价其职业道德；临别赠送《战争与和平》；注意 Ch.3 第 4 题为多选题（BC）",
+        "Ch.4：Detrital Wash（Lake Mead）山洪导致汽车熄火，Chris 弃车烧钱（官方简答题范例！）"
+      ],
+      "difficult": [
+        "英译中第 2–3 段含插入语（as he saw it）与 No longer 前置部分倒装",
+        "Ch.3 与 Ch.7 均发生在 Carthage，英文简答注意区分“初次打工”与“临行弹琴告别”"
+      ]
+    },
+    {
+      "ch": 5,
+      "code": "ITW Ch.5–7",
+      "title": "Into the Wild · 第 5–7 章（布海德城、弗朗兹与迦太基）",
+      "summary": "高分密集区！包含 30 道雨课堂原题、第 4–7 段英译中长语段，以及 Ch.5（George Dreeszen）、Ch.6（Ronald Franz）、Ch.7（Carthage 告别弹琴）三大英文简答核心人物。",
+      "focus": [
+        "Ch.5（Bullhead City）：在麦当劳用真名打工，副经理 George Dreeszen 称赞其可靠；结识 Jan Burres 与 Bob",
+        "Ch.6（Salton City）：81 岁老人 Ronald Franz 教 Alex 制作皮带并提出收养他为孙子，Alex 感到不安而回避",
+        "Ch.7（Carthage）：北上阿拉斯加前重返 Carthage 告别，临行最后一晚弹钢琴惊艳众人"
+      ],
+      "difficult": [
+        "英译中第 4 段口语省略与停顿还原、第 5 段杰克·伦敦文学影响长句拆译、第 6 段 keep ... at arm's length"
+      ]
+    },
+    {
+      "ch": 6,
+      "code": "ITW Ch.10–13",
+      "title": "Into the Wild · 第 10–13 章（身份确认、家庭冲突与双重标准）",
+      "summary": "涵盖 26 道雨课堂原题、Ch.12–13 课堂笔记及第 8–9 段英译中长语段。深入剖析 Chris 成长背景、父亲 Walt 的往事、妹妹 Carine 的回忆及其对家人与朋友的“双重标准”。",
+      "focus": [
+        "Ch.10–11：警方确认死者身份；Chris 优异的学业/长跑表现与好胜倔强的性格",
+        "Ch.12–13：Chris 发现父亲过往的隐秘家庭后深受打击，对父母严苛却包容有缺陷的朋友（话题讨论高频素材！）",
+        "英译中第 8–9 段：部分否定（didn't ... everyone）、地图空白（blank spots on the map）与双重否定强调"
+      ],
+      "difficult": [
+        "人物关系细节易混淆（Walt、Billie、Carine、Loren Johnson 等），结合雨课堂原题逐一核对"
+      ]
+    },
+    {
+      "ch": 7,
+      "code": "ITW Ch.16–18",
+      "title": "Into the Wild · 第 16–18 章（荒野孤旅、渡河受阻与结局）",
+      "summary": "涵盖 21 道雨课堂原题、Ch.16 讽刺手法笔记及第 10 段托尔斯泰幸福观英译中。梳理 Chris 试图重返社会却因 Teklanika 河暴涨受阻、中毒/饥饿致死的悲剧转折。",
+      "focus": [
+        "Ch.16：阿拉斯加荒野生活与多次讽刺（ironies）——距公路与救援小屋并不遥远却因缺乏地图与河水暴涨受困",
+        "Ch.17–18：作者 Krakauer 实地重走与死因探讨（野生马铃薯种子/霉菌毒素 vs. 饥饿）；“Happiness only real when shared”",
+        "英译中第 10 段：托尔斯泰式乡间幸福观（以 such is 收束全段）"
+      ],
+      "difficult": [
+        "Ch.16 试图返回社会的细节是话题讨论“他的想法是否改变”的关键论据"
+      ]
+    },
+    {
+      "ch": 8,
+      "code": "话题讨论",
+      "title": "Into the Wild · 10 大思辨话题讨论（中文 200 字+）",
+      "summary": "对应期末简答题第 2 小题（8 分，中文答题不少于 200 字，无标准答案）。围绕独立与风险、烧钱与打工、孤独与亲密、皮带象征、家庭双重标准、荒野巴士及英雄/鲁莽评价等 10 大议题展开批判性思考。",
+      "focus": [
+        "评分三要素：观点明确 + 原文论据充分（至少 2 处情节）+ 表达清晰且满 200 字",
+        "高频万能论据池：Gallien 劝阻、Detrital Wash 烧钱、麦当劳打工、Franz 制作皮带与收养、Ch.7 临别弹琴、Ch.12 父亲往事、Ch.16 试图返程"
+      ],
+      "difficult": [
+        "避免空泛抒情或只用“死亡结局”简单否定其全部动机；建议“肯定动机 + 批判风险准备”辩证作答"
+      ]
+    }
+  ],
+  "questions": [
+    {
+      "id": "e4-v1",
+      "ch": 0,
+      "chCode": "Unit 3",
+      "paper": "NEWS-VOCAB",
+      "paperLabel": "报刊词汇 Unit 3",
+      "origType": "Vocabulary 原句挖空",
+      "t": "词汇填空",
+      "n": 1,
+      "w": 1,
+      "q": "【Unit 3 词汇填空】Germany moves to make it easier to ___ migrants who commit crimes.",
+      "o": [
+        "defend",
+        "deport",
+        "admit",
+        "welcome"
+      ],
+      "a": [
+        "B"
+      ],
+      "ans": "正确答案：B（deport）。中文释义：驱逐出境。来源：Unit 3 课件标题原句。",
+      "key": "deport = 驱逐出境",
+      "ex": "Unit 3 高频词汇"
+    },
+    {
+      "id": "e4-v2",
+      "ch": 0,
+      "chCode": "Unit 3",
+      "paper": "NEWS-VOCAB",
+      "paperLabel": "报刊词汇 Unit 3",
+      "origType": "Vocabulary 原句挖空",
+      "t": "词汇填空",
+      "n": 2,
+      "w": 1,
+      "q": "【Unit 3 词汇填空】People fleeing persecution may seek ___ in another country.",
+      "o": [
+        "asylum",
+        "coverage",
+        "bias",
+        "evidence"
+      ],
+      "a": [
+        "A"
+      ],
+      "ans": "正确答案：A（asylum）。中文释义：庇护。来源：Unit 3 课件核心词汇（模拟例句，考前请核对教材 Text A 原句）。",
+      "key": "asylum = 庇护",
+      "ex": ""
+    },
+    {
+      "id": "e4-v3",
+      "ch": 0,
+      "chCode": "Unit 3",
+      "paper": "NEWS-VOCAB",
+      "paperLabel": "报刊词汇 Unit 3",
+      "origType": "Vocabulary 原句挖空",
+      "t": "词汇填空",
+      "n": 3,
+      "w": 1,
+      "q": "【Unit 3 词汇填空】The cabinet outlined several ___ for lawmakers to consider.",
+      "o": [
+        "victims",
+        "headlines",
+        "proposals",
+        "suspects"
+      ],
+      "a": [
+        "C"
+      ],
+      "ans": "正确答案：C（proposals）。中文释义：提案。来源：Unit 3 课件核心词汇（模拟例句，考前请核对教材 Text A 原句）。",
+      "key": "proposals = 提案",
+      "ex": ""
+    },
+    {
+      "id": "e4-v4",
+      "ch": 0,
+      "chCode": "Unit 3",
+      "paper": "NEWS-VOCAB",
+      "paperLabel": "报刊词汇 Unit 3",
+      "origType": "Vocabulary 原句挖空",
+      "t": "词汇填空",
+      "n": 4,
+      "w": 1,
+      "q": "【Unit 3 词汇填空】The police investigated the ___ before deciding whether to charge anyone.",
+      "o": [
+        "captions",
+        "allegations",
+        "bylines",
+        "migrants’ rights"
+      ],
+      "a": [
+        "B"
+      ],
+      "ans": "正确答案：B（allegations）。中文释义：尚未证实的指控。来源：Unit 3 课件核心词汇（模拟例句，考前请核对教材 Text A 原句）。",
+      "key": "allegations = 尚未证实的指控",
+      "ex": ""
+    },
+    {
+      "id": "e4-v5",
+      "ch": 0,
+      "chCode": "Unit 3",
+      "paper": "NEWS-VOCAB",
+      "paperLabel": "报刊词汇 Unit 3",
+      "origType": "Vocabulary 原句挖空",
+      "t": "词汇填空",
+      "n": 5,
+      "w": 1,
+      "q": "【Unit 3 词汇填空】The minister refused to change her ___ on immigration.",
+      "o": [
+        "source",
+        "refugee",
+        "border",
+        "stance"
+      ],
+      "a": [
+        "D"
+      ],
+      "ans": "正确答案：D（stance）。中文释义：立场。来源：Unit 3 课件核心词汇（模拟例句，考前请核对教材 Text A 原句）。",
+      "key": "stance = 立场",
+      "ex": ""
+    },
+    {
+      "id": "e4-v6",
+      "ch": 0,
+      "chCode": "Unit 3",
+      "paper": "NEWS-VOCAB",
+      "paperLabel": "报刊词汇 Unit 3",
+      "origType": "Vocabulary 原句挖空",
+      "t": "词汇填空",
+      "n": 6,
+      "w": 1,
+      "q": "【Unit 3 词汇填空】Witnesses said the two ___ attacked a passer-by and ran away.",
+      "o": [
+        "allegations",
+        "assailants",
+        "proposals",
+        "agencies"
+      ],
+      "a": [
+        "B"
+      ],
+      "ans": "正确答案：B（assailants）。中文释义：袭击者。来源：Unit 3 课件核心词汇（模拟例句，考前请核对教材 Text A 原句）。",
+      "key": "assailants = 袭击者",
+      "ex": ""
+    },
+    {
+      "id": "e4-v7",
+      "ch": 1,
+      "chCode": "Unit 8",
+      "paper": "NEWS-VOCAB",
+      "paperLabel": "报刊词汇 Unit 8",
+      "origType": "Vocabulary 原句挖空",
+      "t": "词汇填空",
+      "n": 7,
+      "w": 1,
+      "q": "【Unit 8 词汇填空】The writer used the term ___ to describe hatred directed at women.",
+      "o": [
+        "asylum",
+        "apathy",
+        "privacy",
+        "misogyny"
+      ],
+      "a": [
+        "D"
+      ],
+      "ans": "正确答案：D（misogyny）。中文释义：厌女情绪。来源：Unit 8 课件核心词汇（模拟例句，考前请核对教材 Text A 原句）。",
+      "key": "misogyny = 厌女情绪",
+      "ex": "Unit 8 高频词汇"
+    },
+    {
+      "id": "e4-v8",
+      "ch": 1,
+      "chCode": "Unit 8",
+      "paper": "NEWS-VOCAB",
+      "paperLabel": "报刊词汇 Unit 8",
+      "origType": "Vocabulary 原句挖空",
+      "t": "词汇填空",
+      "n": 8,
+      "w": 1,
+      "q": "【Unit 8 词汇填空】The suspect ___ threatened two people, but the claim remains unproven.",
+      "o": [
+        "undoubtedly",
+        "certainly",
+        "allegedly",
+        "conclusively"
+      ],
+      "a": [
+        "C"
+      ],
+      "ans": "正确答案：C（allegedly）。中文释义：据称，尚待证实。来源：Unit 8 课件核心词汇（模拟例句，考前请核对教材 Text A 原句）。",
+      "key": "allegedly = 据称，尚待证实",
+      "ex": ""
+    },
+    {
+      "id": "e4-v9",
+      "ch": 1,
+      "chCode": "Unit 8",
+      "paper": "NEWS-VOCAB",
+      "paperLabel": "报刊词汇 Unit 8",
+      "origType": "Vocabulary 原句挖空",
+      "t": "词汇填空",
+      "n": 9,
+      "w": 1,
+      "q": "【Unit 8 词汇填空】Afraid of ___ from the gang, witnesses refused to testify.",
+      "o": [
+        "sympathy",
+        "privacy",
+        "retribution",
+        "approval"
+      ],
+      "a": [
+        "C"
+      ],
+      "ans": "正确答案：C（retribution）。中文释义：惩罚，报复。来源：Unit 8 课件核心词汇（模拟例句，考前请核对教材 Text A 原句）。",
+      "key": "retribution = 惩罚，报复",
+      "ex": ""
+    },
+    {
+      "id": "e4-v10",
+      "ch": 1,
+      "chCode": "Unit 8",
+      "paper": "NEWS-VOCAB",
+      "paperLabel": "报刊词汇 Unit 8",
+      "origType": "Vocabulary 原句挖空",
+      "t": "词汇填空",
+      "n": 10,
+      "w": 1,
+      "q": "【Unit 8 词汇填空】Police said the attacker went on ___ that left six people dead.",
+      "o": [
+        "a killing spree",
+        "a hiring binge",
+        "a business trip",
+        "a hunger strike"
+      ],
+      "a": [
+        "A"
+      ],
+      "ans": "正确答案：A（a killing spree）。中文释义：连续杀人暴行。来源：Unit 8 课件核心词汇（模拟例句，考前请核对教材 Text A 原句）。",
+      "key": "a killing spree = 连续杀人暴行",
+      "ex": ""
+    },
+    {
+      "id": "e4-v11",
+      "ch": 1,
+      "chCode": "Unit 8",
+      "paper": "NEWS-VOCAB",
+      "paperLabel": "报刊词汇 Unit 8",
+      "origType": "Vocabulary 原句挖空",
+      "t": "词汇填空",
+      "n": 11,
+      "w": 1,
+      "q": "【Unit 8 词汇填空】It would be dangerous to ___ the warning as a joke.",
+      "o": [
+        "dismiss",
+        "deport",
+        "reveal",
+        "portray"
+      ],
+      "a": [
+        "A"
+      ],
+      "ans": "正确答案：A（dismiss）。中文释义：不予理会。来源：Unit 8 课件核心词汇（模拟例句，考前请核对教材 Text A 原句）。",
+      "key": "dismiss = 不予理会",
+      "ex": ""
+    },
+    {
+      "id": "e4-v12",
+      "ch": 1,
+      "chCode": "Unit 8",
+      "paper": "NEWS-VOCAB",
+      "paperLabel": "报刊词汇 Unit 8",
+      "origType": "Vocabulary 原句挖空",
+      "t": "词汇填空",
+      "n": 12,
+      "w": 1,
+      "q": "【Unit 8 词汇填空】The campaign urged people not to ___ survivors by treating them as a disgrace.",
+      "o": [
+        "praise",
+        "support",
+        "protect",
+        "stigmatize"
+      ],
+      "a": [
+        "D"
+      ],
+      "ans": "正确答案：D（stigmatize）。中文释义：给……贴上负面标签。来源：Unit 8 课件核心词汇（模拟例句，考前请核对教材 Text A 原句）。",
+      "key": "stigmatize = 给……贴上负面标签",
+      "ex": ""
+    },
+    {
+      "id": "e4-v13",
+      "ch": 1,
+      "chCode": "Unit 8",
+      "paper": "NEWS-VOCAB",
+      "paperLabel": "报刊词汇 Unit 8",
+      "origType": "Vocabulary 原句挖空",
+      "t": "词汇填空",
+      "n": 13,
+      "w": 1,
+      "q": "【Unit 8 词汇填空】Police identified the ___ who carried out the attack.",
+      "o": [
+        "disclosure",
+        "agency",
+        "perpetrator",
+        "headline"
+      ],
+      "a": [
+        "C"
+      ],
+      "ans": "正确答案：C（perpetrator）。中文释义：作恶者，行凶者。来源：Unit 8 课件核心词汇（模拟例句，考前请核对教材 Text A 原句）。",
+      "key": "perpetrator = 作恶者，行凶者",
+      "ex": ""
+    },
+    {
+      "id": "e4-v14",
+      "ch": 1,
+      "chCode": "Unit 8",
+      "paper": "NEWS-VOCAB",
+      "paperLabel": "报刊词汇 Unit 8",
+      "origType": "Vocabulary 原句挖空",
+      "t": "词汇填空",
+      "n": 14,
+      "w": 1,
+      "q": "【Unit 8 词汇填空】Experts had predicted the accident, so the risk was clearly ___.",
+      "o": [
+        "unexpected",
+        "foreseeable",
+        "secret",
+        "unpredictable"
+      ],
+      "a": [
+        "B"
+      ],
+      "ans": "正确答案：B（foreseeable）。中文释义：可预见的。来源：Unit 8 课件核心词汇（模拟例句，考前请核对教材 Text A 原句）。",
+      "key": "foreseeable = 可预见的",
+      "ex": ""
+    },
+    {
+      "id": "e4-v15",
+      "ch": 1,
+      "chCode": "Unit 8",
+      "paper": "NEWS-VOCAB",
+      "paperLabel": "报刊词汇 Unit 8",
+      "origType": "Vocabulary 原句挖空",
+      "t": "词汇填空",
+      "n": 15,
+      "w": 1,
+      "q": "【Unit 8 词汇填空】The plaintiffs ___ that the company broke the law, a claim it denies.",
+      "o": [
+        "monitor",
+        "withdraw",
+        "deport",
+        "allege"
+      ],
+      "a": [
+        "D"
+      ],
+      "ans": "正确答案：D（allege）。中文释义：在无确证时声称。来源：Unit 8 课件核心词汇（模拟例句，考前请核对教材 Text A 原句）。",
+      "key": "allege = 在无确证时声称",
+      "ex": ""
+    },
+    {
+      "id": "e4-v16",
+      "ch": 1,
+      "chCode": "Unit 8",
+      "paper": "NEWS-VOCAB",
+      "paperLabel": "报刊词汇 Unit 8",
+      "origType": "Vocabulary 原句挖空",
+      "t": "词汇填空",
+      "n": 16,
+      "w": 1,
+      "q": "【Unit 8 词汇填空】Only two people bothered to vote, a sign of widespread political ___.",
+      "o": [
+        "apathy",
+        "outrage",
+        "participation",
+        "enthusiasm"
+      ],
+      "a": [
+        "A"
+      ],
+      "ans": "正确答案：A（apathy）。中文释义：冷漠。来源：Unit 8 课件核心词汇（模拟例句，考前请核对教材 Text A 原句）。",
+      "key": "apathy = 冷漠",
+      "ex": ""
+    },
+    {
+      "id": "e4-v17",
+      "ch": 1,
+      "chCode": "Unit 8",
+      "paper": "NEWS-VOCAB",
+      "paperLabel": "报刊词汇 Unit 8",
+      "origType": "Vocabulary 原句挖空",
+      "t": "词汇填空",
+      "n": 17,
+      "w": 1,
+      "q": "【Unit 8 词汇填空】The dominant male in the group is often called the ___.",
+      "o": [
+        "refugee",
+        "critic",
+        "whistleblower",
+        "alpha male"
+      ],
+      "a": [
+        "D"
+      ],
+      "ans": "正确答案：D（alpha male）。中文释义：群体中居支配地位的雄性。来源：Unit 8 课件核心词汇（模拟例句，考前请核对教材 Text A 原句）。",
+      "key": "alpha male = 群体中居支配地位的雄性",
+      "ex": ""
+    },
+    {
+      "id": "e4-v18",
+      "ch": 1,
+      "chCode": "Unit 8",
+      "paper": "NEWS-VOCAB",
+      "paperLabel": "报刊词汇 Unit 8",
+      "origType": "Vocabulary 原句挖空",
+      "t": "词汇填空",
+      "n": 18,
+      "w": 1,
+      "q": "【Unit 8 词汇填空】Invited to ___ on the proposal, the critic gave her personal view.",
+      "o": [
+        "opine",
+        "dismiss",
+        "leak",
+        "deport"
+      ],
+      "a": [
+        "A"
+      ],
+      "ans": "正确答案：A（opine）。中文释义：发表意见。来源：Unit 8 课件核心词汇（模拟例句，考前请核对教材 Text A 原句）。",
+      "key": "opine = 发表意见",
+      "ex": ""
+    },
+    {
+      "id": "e4-v19",
+      "ch": 1,
+      "chCode": "Unit 8",
+      "paper": "NEWS-VOCAB",
+      "paperLabel": "报刊词汇 Unit 8",
+      "origType": "Vocabulary 原句挖空",
+      "t": "词汇填空",
+      "n": 19,
+      "w": 1,
+      "q": "【Unit 8 词汇填空】Fruit left in the heat will soon ___.",
+      "o": [
+        "allege",
+        "opine",
+        "rot",
+        "report"
+      ],
+      "a": [
+        "C"
+      ],
+      "ans": "正确答案：C（rot）。中文释义：腐烂，腐朽。来源：Unit 8 课件核心词汇（模拟例句，考前请核对教材 Text A 原句）。",
+      "key": "rot = 腐烂，腐朽",
+      "ex": ""
+    },
+    {
+      "id": "e4-v20",
+      "ch": 1,
+      "chCode": "Unit 8",
+      "paper": "NEWS-VOCAB",
+      "paperLabel": "报刊词汇 Unit 8",
+      "origType": "Vocabulary 原句挖空",
+      "t": "词汇填空",
+      "n": 20,
+      "w": 1,
+      "q": "【Unit 8 词汇填空】A thin layer of green ___ floated on the water.",
+      "o": [
+        "privacy",
+        "apathy",
+        "scum",
+        "bias"
+      ],
+      "a": [
+        "C"
+      ],
+      "ans": "正确答案：C（scum）。中文释义：浮渣，糟粕。来源：Unit 8 课件核心词汇（模拟例句，考前请核对教材 Text A 原句）。",
+      "key": "scum = 浮渣，糟粕",
+      "ex": ""
+    },
+    {
+      "id": "e4-v21",
+      "ch": 2,
+      "chCode": "Unit 10",
+      "paper": "NEWS-VOCAB",
+      "paperLabel": "报刊词汇 Unit 10",
+      "origType": "Vocabulary 原句挖空",
+      "t": "词汇填空",
+      "n": 21,
+      "w": 1,
+      "q": "【Unit 10 词汇填空】A ___ exposed wrongdoing inside the agency.",
+      "o": [
+        "quotation",
+        "whistleblower",
+        "caption",
+        "disclosure"
+      ],
+      "a": [
+        "B"
+      ],
+      "ans": "正确答案：B（whistleblower）。中文释义：揭弊者。来源：Unit 10 课件核心词汇（模拟例句，考前请核对教材 Text A 原句）。",
+      "key": "whistleblower = 揭弊者",
+      "ex": "Unit 10 高频词汇"
+    },
+    {
+      "id": "e4-v22",
+      "ch": 2,
+      "chCode": "Unit 10",
+      "paper": "NEWS-VOCAB",
+      "paperLabel": "报刊词汇 Unit 10",
+      "origType": "Vocabulary 原句挖空",
+      "t": "词汇填空",
+      "n": 22,
+      "w": 1,
+      "q": "【Unit 10 词汇填空】Only authorized officials could read the ___ documents.",
+      "o": [
+        "publicly available",
+        "published",
+        "classified",
+        "unrestricted"
+      ],
+      "a": [
+        "C"
+      ],
+      "ans": "正确答案：C（classified）。中文释义：机密的。来源：Unit 10 课件核心词汇（模拟例句，考前请核对教材 Text A 原句）。",
+      "key": "classified = 机密的",
+      "ex": ""
+    },
+    {
+      "id": "e4-v23",
+      "ch": 2,
+      "chCode": "Unit 10",
+      "paper": "NEWS-VOCAB",
+      "paperLabel": "报刊词汇 Unit 10",
+      "origType": "Vocabulary 原句挖空",
+      "t": "词汇填空",
+      "n": 23,
+      "w": 1,
+      "q": "【Unit 10 词汇填空】The program placed millions of phone users under electronic ___.",
+      "o": [
+        "criticism",
+        "surveillance",
+        "sympathy",
+        "prosecution"
+      ],
+      "a": [
+        "B"
+      ],
+      "ans": "正确答案：B（surveillance）。中文释义：监视。来源：Unit 10 课件核心词汇（模拟例句，考前请核对教材 Text A 原句）。",
+      "key": "surveillance = 监视",
+      "ex": ""
+    },
+    {
+      "id": "e4-v24",
+      "ch": 2,
+      "chCode": "Unit 10",
+      "paper": "NEWS-VOCAB",
+      "paperLabel": "报刊词汇 Unit 10",
+      "origType": "Vocabulary 原句挖空",
+      "t": "词汇填空",
+      "n": 24,
+      "w": 1,
+      "q": "【Unit 10 词汇填空】The operation was ___ and hidden from public view.",
+      "o": [
+        "clandestine",
+        "open",
+        "transparent",
+        "public"
+      ],
+      "a": [
+        "A"
+      ],
+      "ans": "正确答案：A（clandestine）。中文释义：秘密进行的。来源：Unit 10 课件核心词汇（模拟例句，考前请核对教材 Text A 原句）。",
+      "key": "clandestine = 秘密进行的",
+      "ex": ""
+    },
+    {
+      "id": "e4-v25",
+      "ch": 2,
+      "chCode": "Unit 10",
+      "paper": "NEWS-VOCAB",
+      "paperLabel": "报刊词汇 Unit 10",
+      "origType": "Vocabulary 原句挖空",
+      "t": "词汇填空",
+      "n": 25,
+      "w": 1,
+      "q": "【Unit 10 词汇填空】Giving only one side a voice can reveal media ___.",
+      "o": [
+        "identity",
+        "security",
+        "privacy",
+        "bias"
+      ],
+      "a": [
+        "D"
+      ],
+      "ans": "正确答案：D（bias）。中文释义：偏向。来源：Unit 10 课件核心词汇（模拟例句，考前请核对教材 Text A 原句）。",
+      "key": "bias = 偏向",
+      "ex": ""
+    },
+    {
+      "id": "e4-v26",
+      "ch": 2,
+      "chCode": "Unit 10",
+      "paper": "NEWS-VOCAB",
+      "paperLabel": "报刊词汇 Unit 10",
+      "origType": "Vocabulary 原句挖空",
+      "t": "词汇填空",
+      "n": 26,
+      "w": 1,
+      "q": "【Unit 10 词汇填空】Calling the source a fool is an example of ___ language.",
+      "o": [
+        "objective",
+        "neutral",
+        "derogatory",
+        "complimentary"
+      ],
+      "a": [
+        "C"
+      ],
+      "ans": "正确答案：C（derogatory）。中文释义：贬损的。来源：Unit 10 课件核心词汇（模拟例句，考前请核对教材 Text A 原句）。",
+      "key": "derogatory = 贬损的",
+      "ex": ""
+    },
+    {
+      "id": "e4-v27",
+      "ch": 2,
+      "chCode": "Unit 10",
+      "paper": "NEWS-VOCAB",
+      "paperLabel": "报刊词汇 Unit 10",
+      "origType": "Vocabulary 原句挖空",
+      "t": "词汇填空",
+      "n": 27,
+      "w": 1,
+      "q": "【Unit 10 词汇填空】The documents made public by Snowden contained startling ___ about monitoring.",
+      "o": [
+        "suspects",
+        "disclosures",
+        "bylines",
+        "migrants"
+      ],
+      "a": [
+        "B"
+      ],
+      "ans": "正确答案：B（disclosures）。中文释义：披露的内容。来源：Unit 10 课件核心词汇（模拟例句，考前请核对教材 Text A 原句）。",
+      "key": "disclosures = 披露的内容",
+      "ex": ""
+    },
+    {
+      "id": "e4-v28",
+      "ch": 2,
+      "chCode": "Unit 10",
+      "paper": "NEWS-VOCAB",
+      "paperLabel": "报刊词汇 Unit 10",
+      "origType": "Vocabulary 原句挖空",
+      "t": "词汇填空",
+      "n": 28,
+      "w": 1,
+      "q": "【Unit 10 词汇填空】The debate concerned national security and individual ___.",
+      "o": [
+        "tendency",
+        "headline",
+        "quotation",
+        "privacy"
+      ],
+      "a": [
+        "D"
+      ],
+      "ans": "正确答案：D（privacy）。中文释义：隐私。来源：Unit 10 课件核心词汇（模拟例句，考前请核对教材 Text A 原句）。",
+      "key": "privacy = 隐私",
+      "ex": ""
+    },
+    {
+      "id": "e4-itw-1-1",
+      "ch": 4,
+      "chCode": "ITW Ch.1–4",
+      "paper": "ITW-YKT",
+      "paperLabel": "雨课堂 ITW Ch.1",
+      "origType": "雨课堂单选原题",
+      "t": "ITW 题库",
+      "n": 1,
+      "w": 1,
+      "q": "【ITW Ch.1 · 第1题】How did Christopher McCandless arrive to the \"Stampede Trail\"?",
+      "o": [
+        "He took a bus that dropped him off at the trail",
+        "He had a backpacking guide lead him the way to the trail",
+        "He hitchhiked his way to the trail",
+        "He took a cab to the trail"
+      ],
+      "a": [
+        "C"
+      ],
+      "ans": "雨课堂标准答案：C。出自《Into the Wild》Chapter 1 课后测原题。",
+      "key": "ITW Ch.1 Facts Check",
+      "ex": ""
+    },
+    {
+      "id": "e4-itw-1-2",
+      "ch": 4,
+      "chCode": "ITW Ch.1–4",
+      "paper": "ITW-YKT",
+      "paperLabel": "雨课堂 ITW Ch.1",
+      "origType": "雨课堂单选原题",
+      "t": "ITW 题库",
+      "n": 2,
+      "w": 1,
+      "q": "【ITW Ch.1 · 第2题】What is Christopher McCandless doing when he is first introduced to the reader?",
+      "o": [
+        "Writing in his diary",
+        "Hunting a moose",
+        "Hitchhiking",
+        "Reading"
+      ],
+      "a": [
+        "C"
+      ],
+      "ans": "雨课堂标准答案：C。出自《Into the Wild》Chapter 1 课后测原题。",
+      "key": "ITW Ch.1 Facts Check",
+      "ex": ""
+    },
+    {
+      "id": "e4-itw-1-3",
+      "ch": 4,
+      "chCode": "ITW Ch.1–4",
+      "paper": "ITW-YKT",
+      "paperLabel": "雨课堂 ITW Ch.1",
+      "origType": "雨课堂单选原题",
+      "t": "ITW 题库",
+      "n": 3,
+      "w": 1,
+      "q": "【ITW Ch.1 · 第3题】In what season does McCandless go into the wilderness?",
+      "o": [
+        "Summer",
+        "Spring",
+        "Fall",
+        "Winter"
+      ],
+      "a": [
+        "B"
+      ],
+      "ans": "雨课堂标准答案：B。出自《Into the Wild》Chapter 1 课后测原题。",
+      "key": "ITW Ch.1 Facts Check",
+      "ex": ""
+    },
+    {
+      "id": "e4-itw-2-1",
+      "ch": 4,
+      "chCode": "ITW Ch.1–4",
+      "paper": "ITW-YKT",
+      "paperLabel": "雨课堂 ITW Ch.2",
+      "origType": "雨课堂单选原题",
+      "t": "ITW 题库",
+      "n": 4,
+      "w": 1,
+      "q": "【ITW Ch.2 · 第1题】By immediately establishing the fact that Chris McCandless died in the wilderness of Alaska, his decomposed body found months after his death, what tone does Krakauer set up for the reader?",
+      "o": [
+        "Cheerful",
+        "Ominous",
+        "Hopeful",
+        "Curious"
+      ],
+      "a": [
+        "B"
+      ],
+      "ans": "雨课堂标准答案：B。出自《Into the Wild》Chapter 2 课后测原题。",
+      "key": "ITW Ch.2 Facts Check",
+      "ex": ""
+    },
+    {
+      "id": "e4-itw-2-2",
+      "ch": 4,
+      "chCode": "ITW Ch.1–4",
+      "paper": "ITW-YKT",
+      "paperLabel": "雨课堂 ITW Ch.2",
+      "origType": "雨课堂单选原题",
+      "t": "ITW 题库",
+      "n": 5,
+      "w": 1,
+      "q": "【ITW Ch.2 · 第2题】According to the explanation in the book Into the Wild, why was there a bus near the Stampede Trail in the Alaskan Wilderness?",
+      "o": [
+        "The Stampede Trail had been turned into a road and the bus had broken down on the side of the road long ago.",
+        "The bus had been a shelter for construction workers and was then left as a shelter for hunters.",
+        "McCandless drove the bus there, but it broke down.",
+        "None of the answers are correct."
+      ],
+      "a": [
+        "B"
+      ],
+      "ans": "雨课堂标准答案：B。出自《Into the Wild》Chapter 2 课后测原题。",
+      "key": "ITW Ch.2 Facts Check",
+      "ex": ""
+    },
+    {
+      "id": "e4-itw-2-3",
+      "ch": 4,
+      "chCode": "ITW Ch.1–4",
+      "paper": "ITW-YKT",
+      "paperLabel": "雨课堂 ITW Ch.2",
+      "origType": "雨课堂单选原题",
+      "t": "ITW 题库",
+      "n": 6,
+      "w": 1,
+      "q": "【ITW Ch.2 · 第3题】In Into the Wild, why is it surprising that six people came upon the abandoned bus on September 6, 1992?",
+      "o": [
+        "It is difficult to reach.",
+        "No one had come upon it for at least the two and a half weeks prior.",
+        "The six people were from three separate parties.",
+        "All of the answers are correct."
+      ],
+      "a": [
+        "D"
+      ],
+      "ans": "雨课堂标准答案：D。出自《Into the Wild》Chapter 2 课后测原题。",
+      "key": "ITW Ch.2 Facts Check",
+      "ex": ""
+    },
+    {
+      "id": "e4-itw-2-4",
+      "ch": 4,
+      "chCode": "ITW Ch.1–4",
+      "paper": "ITW-YKT",
+      "paperLabel": "雨课堂 ITW Ch.2",
+      "origType": "雨课堂单选原题",
+      "t": "ITW 题库",
+      "n": 7,
+      "w": 1,
+      "q": "【ITW Ch.2 · 第4题】Which of the following is NOT a reason why the couple that first came upon the bus in Into the Wild did not want to look inside?",
+      "o": [
+        "They found McCandless's S.O.S. note.",
+        "They could smell a foul odor coming from the bus.",
+        "There were animals scavenging around the site.",
+        "None of the answers are correct."
+      ],
+      "a": [
+        "C"
+      ],
+      "ans": "雨课堂标准答案：C。出自《Into the Wild》Chapter 2 课后测原题。",
+      "key": "ITW Ch.2 Facts Check",
+      "ex": ""
+    },
+    {
+      "id": "e4-itw-2-5",
+      "ch": 4,
+      "chCode": "ITW Ch.1–4",
+      "paper": "ITW-YKT",
+      "paperLabel": "雨课堂 ITW Ch.2",
+      "origType": "雨课堂单选原题",
+      "t": "ITW 题库",
+      "n": 8,
+      "w": 1,
+      "q": "【ITW Ch.2 · 第5题】How does Christopher McCandless die in the wild?",
+      "o": [
+        "Starvation",
+        "Food poisoning",
+        "Suicide",
+        "Hypothermia"
+      ],
+      "a": [
+        "A"
+      ],
+      "ans": "雨课堂标准答案：A。出自《Into the Wild》Chapter 2 课后测原题。",
+      "key": "ITW Ch.2 Facts Check",
+      "ex": ""
+    },
+    {
+      "id": "e4-itw-2-6",
+      "ch": 4,
+      "chCode": "ITW Ch.1–4",
+      "paper": "ITW-YKT",
+      "paperLabel": "雨课堂 ITW Ch.2",
+      "origType": "雨课堂单选原题",
+      "t": "ITW 题库",
+      "n": 9,
+      "w": 1,
+      "q": "【ITW Ch.2 · 第6题】What kind of vehicle does Christopher McCandless live in during his stay in Denali National Park?",
+      "o": [
+        "A bus",
+        "A motorhome",
+        "A tent",
+        "A railroad car"
+      ],
+      "a": [
+        "A"
+      ],
+      "ans": "雨课堂标准答案：A。出自《Into the Wild》Chapter 2 课后测原题。",
+      "key": "ITW Ch.2 Facts Check",
+      "ex": ""
+    },
+    {
+      "id": "e4-itw-3-1",
+      "ch": 4,
+      "chCode": "ITW Ch.1–4",
+      "paper": "ITW-YKT",
+      "paperLabel": "雨课堂 ITW Ch.3",
+      "origType": "雨课堂单选原题",
+      "t": "ITW 题库",
+      "n": 10,
+      "w": 1,
+      "q": "【ITW Ch.3 · 第1题】Chris McCandless changed his name to ____.",
+      "o": [
+        "Alexander Supertramp",
+        "Jim Gallien",
+        "Wayne Westerberg",
+        "Henry David Thoreau"
+      ],
+      "a": [
+        "A"
+      ],
+      "ans": "雨课堂标准答案：A。出自《Into the Wild》Chapter 3 课后测原题。",
+      "key": "ITW Ch.3 Facts Check",
+      "ex": ""
+    },
+    {
+      "id": "e4-itw-3-2",
+      "ch": 4,
+      "chCode": "ITW Ch.1–4",
+      "paper": "ITW-YKT",
+      "paperLabel": "雨课堂 ITW Ch.3",
+      "origType": "雨课堂单选原题",
+      "t": "ITW 题库",
+      "n": 11,
+      "w": 1,
+      "q": "【ITW Ch.3 · 第2题】Chris McCandless worked in Carthage, South Dakota _____.",
+      "o": [
+        "milking cows",
+        "herd cattle",
+        "working in a grain elevator",
+        "cleaning barns"
+      ],
+      "a": [
+        "C"
+      ],
+      "ans": "雨课堂标准答案：C。出自《Into the Wild》Chapter 3 课后测原题。",
+      "key": "ITW Ch.3 Facts Check",
+      "ex": ""
+    },
+    {
+      "id": "e4-itw-3-3",
+      "ch": 4,
+      "chCode": "ITW Ch.1–4",
+      "paper": "ITW-YKT",
+      "paperLabel": "雨课堂 ITW Ch.3",
+      "origType": "雨课堂单选原题",
+      "t": "ITW 题库",
+      "n": 12,
+      "w": 1,
+      "q": "【ITW Ch.3 · 第3题】Before leaving Carthage, McCandless gives his employer a gift. What is it?",
+      "o": [
+        "A picture of himself",
+        "A leather belt he made",
+        "A copy of War and Peace",
+        "A travel journal"
+      ],
+      "a": [
+        "C"
+      ],
+      "ans": "雨课堂标准答案：C。出自《Into the Wild》Chapter 3 课后测原题。",
+      "key": "ITW Ch.3 Facts Check",
+      "ex": ""
+    },
+    {
+      "id": "e4-itw-3-4",
+      "ch": 4,
+      "chCode": "ITW Ch.1–4",
+      "paper": "ITW-YKT",
+      "paperLabel": "雨课堂 ITW Ch.3",
+      "origType": "雨课堂多选原题",
+      "t": "ITW 题库",
+      "n": 13,
+      "w": 1,
+      "q": "【ITW Ch.3 · 第4题（多选）】McCandless's employer in Carthage characterized McCandless as ______.",
+      "o": [
+        "one of the laziest people he hired",
+        "one of the hardest working people he hired",
+        "one who never quit in the middle of something",
+        "one who slept in late and complained while he worked"
+      ],
+      "a": [
+        "B",
+        "C"
+      ],
+      "ans": "雨课堂标准答案：BC。（注意：本题为第 3 章唯一多选题，须全部选对！）",
+      "key": "ITW Ch.3 Facts Check（多选题）",
+      "ex": "雨课堂唯一多选原题"
+    },
+    {
+      "id": "e4-itw-3-5",
+      "ch": 4,
+      "chCode": "ITW Ch.1–4",
+      "paper": "ITW-YKT",
+      "paperLabel": "雨课堂 ITW Ch.3",
+      "origType": "雨课堂单选原题",
+      "t": "ITW 题库",
+      "n": 14,
+      "w": 1,
+      "q": "【ITW Ch.3 · 第5题】Why did Chris like Carthage?",
+      "o": [
+        "It was rainy",
+        "It reminded him of his parent's home",
+        "No one talked with him",
+        "Life was simple"
+      ],
+      "a": [
+        "D"
+      ],
+      "ans": "雨课堂标准答案：D。出自《Into the Wild》Chapter 3 课后测原题。",
+      "key": "ITW Ch.3 Facts Check",
+      "ex": ""
+    },
+    {
+      "id": "e4-itw-4-1",
+      "ch": 4,
+      "chCode": "ITW Ch.1–4",
+      "paper": "ITW-YKT",
+      "paperLabel": "雨课堂 ITW Ch.4",
+      "origType": "雨课堂单选原题",
+      "t": "ITW 题库",
+      "n": 15,
+      "w": 1,
+      "q": "【ITW Ch.4 · 第1题】What did McCandless do that he felt Thoreau and Tolstoy would take pride in?",
+      "o": [
+        "Abandoned his car",
+        "Burned all his paper currency",
+        "Resumed his odyssey on foot",
+        "Rowed the canoe down the Colorado River"
+      ],
+      "a": [
+        "B"
+      ],
+      "ans": "雨课堂标准答案：B。出自《Into the Wild》Chapter 4 课后测原题。",
+      "key": "ITW Ch.4 Facts Check",
+      "ex": ""
+    },
+    {
+      "id": "e4-itw-4-2",
+      "ch": 4,
+      "chCode": "ITW Ch.1–4",
+      "paper": "ITW-YKT",
+      "paperLabel": "雨课堂 ITW Ch.4",
+      "origType": "雨课堂单选原题",
+      "t": "ITW 题库",
+      "n": 16,
+      "w": 1,
+      "q": "【ITW Ch.4 · 第2题】Once Chris reaches the Colorado River, how does he get to Mexico?",
+      "o": [
+        "Canoe",
+        "he hitchhikes",
+        "train",
+        "bus"
+      ],
+      "a": [
+        "A"
+      ],
+      "ans": "雨课堂标准答案：A。出自《Into the Wild》Chapter 4 课后测原题。",
+      "key": "ITW Ch.4 Facts Check",
+      "ex": ""
+    },
+    {
+      "id": "e4-itw-4-3",
+      "ch": 4,
+      "chCode": "ITW Ch.1–4",
+      "paper": "ITW-YKT",
+      "paperLabel": "雨课堂 ITW Ch.4",
+      "origType": "雨课堂单选原题",
+      "t": "ITW 题库",
+      "n": 17,
+      "w": 1,
+      "q": "【ITW Ch.4 · 第3题】What is the destination of Christopher McCandless’s canoe trip down the Colorado River?",
+      "o": [
+        "Mexico",
+        "The Grand Canyon",
+        "His parents’ home",
+        "Fairbanks, Alaska"
+      ],
+      "a": [
+        "A"
+      ],
+      "ans": "雨课堂标准答案：A。出自《Into the Wild》Chapter 4 课后测原题。",
+      "key": "ITW Ch.4 Facts Check",
+      "ex": ""
+    },
+    {
+      "id": "e4-itw-4-4",
+      "ch": 4,
+      "chCode": "ITW Ch.1–4",
+      "paper": "ITW-YKT",
+      "paperLabel": "雨课堂 ITW Ch.4",
+      "origType": "雨课堂单选原题",
+      "t": "ITW 题库",
+      "n": 18,
+      "w": 1,
+      "q": "【ITW Ch.4 · 第4题】In what way the trip down the Colorado River contributed to the ensuing Alaska adventure?",
+      "o": [
+        "Alex learned how to make out the direction.",
+        "Alex always could get help from local people.",
+        "Alex was convinced that he could survive on meager rations of food.",
+        "Alex can live without ID."
+      ],
+      "a": [
+        "C"
+      ],
+      "ans": "雨课堂标准答案：C。出自《Into the Wild》Chapter 4 课后测原题。",
+      "key": "ITW Ch.4 Facts Check",
+      "ex": ""
+    },
+    {
+      "id": "e4-itw-5-1",
+      "ch": 5,
+      "chCode": "ITW Ch.5–7",
+      "paper": "ITW-YKT",
+      "paperLabel": "雨课堂 ITW Ch.5",
+      "origType": "雨课堂单选原题",
+      "t": "ITW 题库",
+      "n": 19,
+      "w": 1,
+      "q": "【ITW Ch.5 · 第1题】Who was McCandless’ s favorite writer?",
+      "o": [
+        "Dickens",
+        "H. G. Wells",
+        "Mark Twain",
+        "Jack London"
+      ],
+      "a": [
+        "D"
+      ],
+      "ans": "雨课堂标准答案：D。出自《Into the Wild》Chapter 5 课后测原题。",
+      "key": "ITW Ch.5 Facts Check",
+      "ex": ""
+    },
+    {
+      "id": "e4-itw-5-2",
+      "ch": 5,
+      "chCode": "ITW Ch.5–7",
+      "paper": "ITW-YKT",
+      "paperLabel": "雨课堂 ITW Ch.5",
+      "origType": "雨课堂单选原题",
+      "t": "ITW 题库",
+      "n": 20,
+      "w": 1,
+      "q": "【ITW Ch.5 · 第2题】How long did McCandless stay in Bullhead City?",
+      "o": [
+        "one month",
+        "two weeks",
+        "two months",
+        "one year"
+      ],
+      "a": [
+        "C"
+      ],
+      "ans": "雨课堂标准答案：C。出自《Into the Wild》Chapter 5 课后测原题。",
+      "key": "ITW Ch.5 Facts Check",
+      "ex": ""
+    },
+    {
+      "id": "e4-itw-5-3",
+      "ch": 5,
+      "chCode": "ITW Ch.5–7",
+      "paper": "ITW-YKT",
+      "paperLabel": "雨课堂 ITW Ch.5",
+      "origType": "雨课堂单选原题",
+      "t": "ITW 题库",
+      "n": 21,
+      "w": 1,
+      "q": "【ITW Ch.5 · 第3题】When McCandless worked in the MacDonald, how did the assistant manager George Dreeszen think about him?",
+      "o": [
+        "lazy",
+        "dependable",
+        "sly",
+        "diligent"
+      ],
+      "a": [
+        "B"
+      ],
+      "ans": "雨课堂标准答案：B。出自《Into the Wild》Chapter 5 课后测原题。",
+      "key": "ITW Ch.5 Facts Check",
+      "ex": ""
+    },
+    {
+      "id": "e4-itw-5-4",
+      "ch": 5,
+      "chCode": "ITW Ch.5–7",
+      "paper": "ITW-YKT",
+      "paperLabel": "雨课堂 ITW Ch.5",
+      "origType": "雨课堂单选原题",
+      "t": "ITW 题库",
+      "n": 22,
+      "w": 1,
+      "q": "【ITW Ch.5 · 第4题】In first several weeks in Bullhead City, where did McCandless live?",
+      "o": [
+        "in the desert",
+        "in an asylum",
+        "on a trailer",
+        "in the street"
+      ],
+      "a": [
+        "A"
+      ],
+      "ans": "雨课堂标准答案：A。出自《Into the Wild》Chapter 5 课后测原题。",
+      "key": "ITW Ch.5 Facts Check",
+      "ex": ""
+    },
+    {
+      "id": "e4-itw-5-5",
+      "ch": 5,
+      "chCode": "ITW Ch.5–7",
+      "paper": "ITW-YKT",
+      "paperLabel": "雨课堂 ITW Ch.5",
+      "origType": "雨课堂单选原题",
+      "t": "ITW 题库",
+      "n": 23,
+      "w": 1,
+      "q": "【ITW Ch.5 · 第5题】According to Charlie, McCandless had a lot of _____.",
+      "o": [
+        "worries",
+        "complexes",
+        "anxieties",
+        "horrors"
+      ],
+      "a": [
+        "B"
+      ],
+      "ans": "雨课堂标准答案：B。出自《Into the Wild》Chapter 5 课后测原题。",
+      "key": "ITW Ch.5 Facts Check",
+      "ex": ""
+    },
+    {
+      "id": "e4-itw-5-6",
+      "ch": 5,
+      "chCode": "ITW Ch.5–7",
+      "paper": "ITW-YKT",
+      "paperLabel": "雨课堂 ITW Ch.5",
+      "origType": "雨课堂单选原题",
+      "t": "ITW 题库",
+      "n": 24,
+      "w": 1,
+      "q": "【ITW Ch.5 · 第6题】McCandless was big on the following authors except______.",
+      "o": [
+        "Dickens",
+        "H. G. Wells",
+        "Jack London",
+        "T. S. Eliot"
+      ],
+      "a": [
+        "D"
+      ],
+      "ans": "雨课堂标准答案：D。出自《Into the Wild》Chapter 5 课后测原题。",
+      "key": "ITW Ch.5 Facts Check",
+      "ex": ""
+    },
+    {
+      "id": "e4-itw-5-7",
+      "ch": 5,
+      "chCode": "ITW Ch.5–7",
+      "paper": "ITW-YKT",
+      "paperLabel": "雨课堂 ITW Ch.5",
+      "origType": "雨课堂单选原题",
+      "t": "ITW 题库",
+      "n": 25,
+      "w": 1,
+      "q": "【ITW Ch.5 · 第7题】All of the following works of Jack London trigger McCandless’s dream of Alaska except____.",
+      "o": [
+        "The Call of the Wild",
+        "The Adventures of Huckleberry Finn",
+        "An Odyssey of the North",
+        "White Fang"
+      ],
+      "a": [
+        "B"
+      ],
+      "ans": "雨课堂标准答案：B。出自《Into the Wild》Chapter 5 课后测原题。",
+      "key": "ITW Ch.5 Facts Check",
+      "ex": ""
+    },
+    {
+      "id": "e4-itw-5-8",
+      "ch": 5,
+      "chCode": "ITW Ch.5–7",
+      "paper": "ITW-YKT",
+      "paperLabel": "雨课堂 ITW Ch.5",
+      "origType": "雨课堂单选原题",
+      "t": "ITW 题库",
+      "n": 26,
+      "w": 1,
+      "q": "【ITW Ch.5 · 第8题】McCandless talked with people around him about the following except_____",
+      "o": [
+        "books",
+        "his great Alaskan odyssey",
+        "his family",
+        "nature"
+      ],
+      "a": [
+        "C"
+      ],
+      "ans": "雨课堂标准答案：C。出自《Into the Wild》Chapter 5 课后测原题。",
+      "key": "ITW Ch.5 Facts Check",
+      "ex": ""
+    },
+    {
+      "id": "e4-itw-5-9",
+      "ch": 5,
+      "chCode": "ITW Ch.5–7",
+      "paper": "ITW-YKT",
+      "paperLabel": "雨课堂 ITW Ch.5",
+      "origType": "雨课堂单选原题",
+      "t": "ITW 题库",
+      "n": 27,
+      "w": 1,
+      "q": "【ITW Ch.5 · 第9题】McCandless did the following to prepare for his great Alaskan adventure except_____",
+      "o": [
+        "calisthenics",
+        "learning about backcountry survival strategies",
+        "taking all that Burres offered",
+        "saving money"
+      ],
+      "a": [
+        "C"
+      ],
+      "ans": "雨课堂标准答案：C。出自《Into the Wild》Chapter 5 课后测原题。",
+      "key": "ITW Ch.5 Facts Check",
+      "ex": ""
+    },
+    {
+      "id": "e4-itw-5-10",
+      "ch": 5,
+      "chCode": "ITW Ch.5–7",
+      "paper": "ITW-YKT",
+      "paperLabel": "雨课堂 ITW Ch.5",
+      "origType": "雨课堂单选原题",
+      "t": "ITW 题库",
+      "n": 28,
+      "w": 1,
+      "q": "【ITW Ch.5 · 第10题】How did MaCandless break Tracy's heart?",
+      "o": [
+        "He was aware that Tracy had a crush on him.",
+        "He played with her and abandoned her.",
+        "He rebuffed Tracy’s advances.",
+        "He treated her coldly."
+      ],
+      "a": [
+        "C"
+      ],
+      "ans": "雨课堂标准答案：C。出自《Into the Wild》Chapter 5 课后测原题。",
+      "key": "ITW Ch.5 Facts Check",
+      "ex": ""
+    },
+    {
+      "id": "e4-itw-5-11",
+      "ch": 5,
+      "chCode": "ITW Ch.5–7",
+      "paper": "ITW-YKT",
+      "paperLabel": "雨课堂 ITW Ch.5",
+      "origType": "雨课堂单选原题",
+      "t": "ITW 题库",
+      "n": 29,
+      "w": 1,
+      "q": "【ITW Ch.5 · 第11题】McCandless did all the following things to Jan Burres except ______.",
+      "o": [
+        "teasing her",
+        "arguing with her",
+        "making her mad",
+        "helping her with housework"
+      ],
+      "a": [
+        "D"
+      ],
+      "ans": "雨课堂标准答案：D。出自《Into the Wild》Chapter 5 课后测原题。",
+      "key": "ITW Ch.5 Facts Check",
+      "ex": ""
+    },
+    {
+      "id": "e4-itw-5-12",
+      "ch": 5,
+      "chCode": "ITW Ch.5–7",
+      "paper": "ITW-YKT",
+      "paperLabel": "雨课堂 ITW Ch.5",
+      "origType": "雨课堂单选原题",
+      "t": "ITW 题库",
+      "n": 30,
+      "w": 1,
+      "q": "【ITW Ch.5 · 第12题】McCandless accepted ______ from Jan when he left Slabs.",
+      "o": [
+        "long underwear",
+        "warm clothing",
+        "some knives",
+        "a little money"
+      ],
+      "a": [
+        "C"
+      ],
+      "ans": "雨课堂标准答案：C。出自《Into the Wild》Chapter 5 课后测原题。",
+      "key": "ITW Ch.5 Facts Check",
+      "ex": ""
+    },
+    {
+      "id": "e4-itw-6-1",
+      "ch": 5,
+      "chCode": "ITW Ch.5–7",
+      "paper": "ITW-YKT",
+      "paperLabel": "雨课堂 ITW Ch.6",
+      "origType": "雨课堂单选原题",
+      "t": "ITW 题库",
+      "n": 31,
+      "w": 1,
+      "q": "【ITW Ch.6 · 第1题】What did Chris make at Franz's house?",
+      "o": [
+        "Ron Franz",
+        "a bottle of whiskey",
+        "a leather belt with a record of his wanderings",
+        "a machete, an Arctic parka, a collapsible fishing pole, and some other gear"
+      ],
+      "a": [
+        "C"
+      ],
+      "ans": "雨课堂标准答案：C。出自《Into the Wild》Chapter 6 课后测原题。",
+      "key": "ITW Ch.6 Facts Check",
+      "ex": ""
+    },
+    {
+      "id": "e4-itw-6-2",
+      "ch": 5,
+      "chCode": "ITW Ch.5–7",
+      "paper": "ITW-YKT",
+      "paperLabel": "雨课堂 ITW Ch.6",
+      "origType": "雨课堂单选原题",
+      "t": "ITW 题库",
+      "n": 32,
+      "w": 1,
+      "q": "【ITW Ch.6 · 第2题】What did Franz offer to Chris? How did Chris feel about it?",
+      "o": [
+        "He became an atheist.",
+        "Leather work. He learned how to make a belt.",
+        "They were killed by a drunk driver in a car accident.",
+        "To be his grandson; he was uncomfortable with it."
+      ],
+      "a": [
+        "D"
+      ],
+      "ans": "雨课堂标准答案：D。出自《Into the Wild》Chapter 6 课后测原题。",
+      "key": "ITW Ch.6 Facts Check",
+      "ex": ""
+    },
+    {
+      "id": "e4-itw-6-3",
+      "ch": 5,
+      "chCode": "ITW Ch.5–7",
+      "paper": "ITW-YKT",
+      "paperLabel": "雨课堂 ITW Ch.6",
+      "origType": "雨课堂单选原题",
+      "t": "ITW 题库",
+      "n": 33,
+      "w": 1,
+      "q": "【ITW Ch.6 · 第3题】What happened to Franz's family?",
+      "o": [
+        "his wife and only child were killed by a drunk driver in an automobile accident.",
+        "he became an Atheist",
+        "they left",
+        "it's unknown."
+      ],
+      "a": [
+        "A"
+      ],
+      "ans": "雨课堂标准答案：A。出自《Into the Wild》Chapter 6 课后测原题。",
+      "key": "ITW Ch.6 Facts Check",
+      "ex": ""
+    },
+    {
+      "id": "e4-itw-6-4",
+      "ch": 5,
+      "chCode": "ITW Ch.5–7",
+      "paper": "ITW-YKT",
+      "paperLabel": "雨课堂 ITW Ch.6",
+      "origType": "雨课堂单选原题",
+      "t": "ITW 题库",
+      "n": 34,
+      "w": 1,
+      "q": "【ITW Ch.6 · 第4题】Franz reaches out to the magazine, Outside, with a written letter. Why?",
+      "o": [
+        "He wants to get in contact with Jon Krakauer to interview him for an upcoming television series",
+        "He wants a copy of the magazine that ran the story of Chris McCandless",
+        "He wants to determine if there were any copyright infringements",
+        "He wants to get in touch with the McCandless family"
+      ],
+      "a": [
+        "B"
+      ],
+      "ans": "雨课堂标准答案：B。出自《Into the Wild》Chapter 6 课后测原题。",
+      "key": "ITW Ch.6 Facts Check",
+      "ex": ""
+    },
+    {
+      "id": "e4-itw-6-5",
+      "ch": 5,
+      "chCode": "ITW Ch.5–7",
+      "paper": "ITW-YKT",
+      "paperLabel": "雨课堂 ITW Ch.6",
+      "origType": "雨课堂单选原题",
+      "t": "ITW 题库",
+      "n": 35,
+      "w": 1,
+      "q": "【ITW Ch.6 · 第5题】Why does Ronald Franz take Christopher McCandless into his home?",
+      "o": [
+        "McCandless has offered to work in exchange for lodging.",
+        "McCandless persuades him that it is his moral duty.",
+        "McCandless reminds Franz of his own son, who is dead.",
+        "Franz’s wife likes McCandless."
+      ],
+      "a": [
+        "C"
+      ],
+      "ans": "雨课堂标准答案：C。出自《Into the Wild》Chapter 6 课后测原题。",
+      "key": "ITW Ch.6 Facts Check",
+      "ex": ""
+    },
+    {
+      "id": "e4-itw-6-6",
+      "ch": 5,
+      "chCode": "ITW Ch.5–7",
+      "paper": "ITW-YKT",
+      "paperLabel": "雨课堂 ITW Ch.6",
+      "origType": "雨课堂单选原题",
+      "t": "ITW 题库",
+      "n": 36,
+      "w": 1,
+      "q": "【ITW Ch.6 · 第6题】What does Chris do in the Anza-Borrego Desert State Park?",
+      "o": [
+        "Sets up camp",
+        "Earns money",
+        "Looks for his possessions",
+        "Works in a grain elevator"
+      ],
+      "a": [
+        "A"
+      ],
+      "ans": "雨课堂标准答案：A。出自《Into the Wild》Chapter 6 课后测原题。",
+      "key": "ITW Ch.6 Facts Check",
+      "ex": ""
+    },
+    {
+      "id": "e4-itw-6-7",
+      "ch": 5,
+      "chCode": "ITW Ch.5–7",
+      "paper": "ITW-YKT",
+      "paperLabel": "雨课堂 ITW Ch.6",
+      "origType": "雨课堂单选原题",
+      "t": "ITW 题库",
+      "n": 37,
+      "w": 1,
+      "q": "【ITW Ch.6 · 第7题】Why did Alex decide to go to San Diego?",
+      "o": [
+        "To visit Jan and Bob",
+        "To express his love to the 17-year old girl",
+        "To earn money for his Alaska trip.",
+        "To set up camp"
+      ],
+      "a": [
+        "C"
+      ],
+      "ans": "雨课堂标准答案：C。出自《Into the Wild》Chapter 6 课后测原题。",
+      "key": "ITW Ch.6 Facts Check",
+      "ex": ""
+    },
+    {
+      "id": "e4-itw-6-8",
+      "ch": 5,
+      "chCode": "ITW Ch.5–7",
+      "paper": "ITW-YKT",
+      "paperLabel": "雨课堂 ITW Ch.6",
+      "origType": "雨课堂单选原题",
+      "t": "ITW 题库",
+      "n": 38,
+      "w": 1,
+      "q": "【ITW Ch.6 · 第8题】Where did Chris meet Franz?",
+      "o": [
+        "When he was doing laundry.",
+        "As Chris was going back to the bajada",
+        "At the supermarket.",
+        "In the desert."
+      ],
+      "a": [
+        "B"
+      ],
+      "ans": "雨课堂标准答案：B。出自《Into the Wild》Chapter 6 课后测原题。",
+      "key": "ITW Ch.6 Facts Check",
+      "ex": ""
+    },
+    {
+      "id": "e4-itw-6-9",
+      "ch": 5,
+      "chCode": "ITW Ch.5–7",
+      "paper": "ITW-YKT",
+      "paperLabel": "雨课堂 ITW Ch.6",
+      "origType": "雨课堂单选原题",
+      "t": "ITW 题库",
+      "n": 39,
+      "w": 1,
+      "q": "【ITW Ch.6 · 第9题】What was Oh-My-God Hot Springs like?",
+      "o": [
+        "A resort.",
+        "A developed city.",
+        "A vision of post-apocalypse America",
+        "A rest stop off the highway."
+      ],
+      "a": [
+        "C"
+      ],
+      "ans": "雨课堂标准答案：C。出自《Into the Wild》Chapter 6 课后测原题。",
+      "key": "ITW Ch.6 Facts Check",
+      "ex": ""
+    },
+    {
+      "id": "e4-itw-6-10",
+      "ch": 5,
+      "chCode": "ITW Ch.5–7",
+      "paper": "ITW-YKT",
+      "paperLabel": "雨课堂 ITW Ch.6",
+      "origType": "雨课堂单选原题",
+      "t": "ITW 题库",
+      "n": 40,
+      "w": 1,
+      "q": "【ITW Ch.6 · 第10题】How many Okinawan children did Franz take under his wing in total?",
+      "o": [
+        "2",
+        "5",
+        "14",
+        "15"
+      ],
+      "a": [
+        "C"
+      ],
+      "ans": "雨课堂标准答案：C。出自《Into the Wild》Chapter 6 课后测原题。",
+      "key": "ITW Ch.6 Facts Check",
+      "ex": ""
+    },
+    {
+      "id": "e4-itw-6-11",
+      "ch": 5,
+      "chCode": "ITW Ch.5–7",
+      "paper": "ITW-YKT",
+      "paperLabel": "雨课堂 ITW Ch.6",
+      "origType": "雨课堂单选原题",
+      "t": "ITW 题库",
+      "n": 41,
+      "w": 1,
+      "q": "【ITW Ch.6 · 第11题】In a letter written from McCandless to Franz, McCandless encourages Franz to",
+      "o": [
+        "To meet a wife and settle down",
+        "To travel with McCandless to Alaska",
+        "To reconnect with his family and restore his relationship with his brother",
+        "To leave all of his possessions behind and to live life to the fullest"
+      ],
+      "a": [
+        "D"
+      ],
+      "ans": "雨课堂标准答案：D。出自《Into the Wild》Chapter 6 课后测原题。",
+      "key": "ITW Ch.6 Facts Check",
+      "ex": ""
+    },
+    {
+      "id": "e4-itw-6-12",
+      "ch": 5,
+      "chCode": "ITW Ch.5–7",
+      "paper": "ITW-YKT",
+      "paperLabel": "雨课堂 ITW Ch.6",
+      "origType": "雨课堂单选原题",
+      "t": "ITW 题库",
+      "n": 42,
+      "w": 1,
+      "q": "【ITW Ch.6 · 第12题】How did Franz react when he discovered that McCandless died?",
+      "o": [
+        "Franz renounced the Lord",
+        "Franz withdrew his church membership",
+        "Franz became an Atheist",
+        "All of the Above"
+      ],
+      "a": [
+        "D"
+      ],
+      "ans": "雨课堂标准答案：D。出自《Into the Wild》Chapter 6 课后测原题。",
+      "key": "ITW Ch.6 Facts Check",
+      "ex": ""
+    },
+    {
+      "id": "e4-itw-7-1",
+      "ch": 5,
+      "chCode": "ITW Ch.5–7",
+      "paper": "ITW-YKT",
+      "paperLabel": "雨课堂 ITW Ch.7",
+      "origType": "雨课堂单选原题",
+      "t": "ITW 题库",
+      "n": 43,
+      "w": 1,
+      "q": "【ITW Ch.7 · 第1题】How did Chris keep in touch with Jan and Bob?",
+      "o": [
+        "Phone Calls",
+        "Emails",
+        "Letters and postcards",
+        "Snapchat"
+      ],
+      "a": [
+        "C"
+      ],
+      "ans": "雨课堂标准答案：C。出自《Into the Wild》Chapter 7 课后测原题。",
+      "key": "ITW Ch.7 Facts Check",
+      "ex": ""
+    },
+    {
+      "id": "e4-itw-7-2",
+      "ch": 5,
+      "chCode": "ITW Ch.5–7",
+      "paper": "ITW-YKT",
+      "paperLabel": "雨课堂 ITW Ch.7",
+      "origType": "雨课堂单选原题",
+      "t": "ITW 题库",
+      "n": 44,
+      "w": 1,
+      "q": "【ITW Ch.7 · 第2题】Alex impressed the people of Carthage with ______ on his last night in town?",
+      "o": [
+        "piano playing",
+        "dancing",
+        "talking of books",
+        "rice cooking"
+      ],
+      "a": [
+        "A"
+      ],
+      "ans": "雨课堂标准答案：A。出自《Into the Wild》Chapter 7 课后测原题。",
+      "key": "ITW Ch.7 Facts Check",
+      "ex": ""
+    },
+    {
+      "id": "e4-itw-7-3",
+      "ch": 5,
+      "chCode": "ITW Ch.5–7",
+      "paper": "ITW-YKT",
+      "paperLabel": "雨课堂 ITW Ch.7",
+      "origType": "雨课堂单选原题",
+      "t": "ITW 题库",
+      "n": 45,
+      "w": 1,
+      "q": "【ITW Ch.7 · 第3题】In Alex’s mind, his parents were all but ______.",
+      "o": [
+        "irrational",
+        "oppressive",
+        "hypocritical",
+        "conservative"
+      ],
+      "a": [
+        "D"
+      ],
+      "ans": "雨课堂标准答案：D。出自《Into the Wild》Chapter 7 课后测原题。",
+      "key": "ITW Ch.7 Facts Check",
+      "ex": ""
+    },
+    {
+      "id": "e4-itw-7-4",
+      "ch": 5,
+      "chCode": "ITW Ch.5–7",
+      "paper": "ITW-YKT",
+      "paperLabel": "雨课堂 ITW Ch.7",
+      "origType": "雨课堂单选原题",
+      "t": "ITW 题库",
+      "n": 46,
+      "w": 1,
+      "q": "【ITW Ch.7 · 第4题】Alex felt _____ when he left Carthage?",
+      "o": [
+        "sad",
+        "excited",
+        "eager",
+        "light-hearted"
+      ],
+      "a": [
+        "A"
+      ],
+      "ans": "雨课堂标准答案：A。出自《Into the Wild》Chapter 7 课后测原题。",
+      "key": "ITW Ch.7 Facts Check",
+      "ex": ""
+    },
+    {
+      "id": "e4-itw-7-5",
+      "ch": 5,
+      "chCode": "ITW Ch.5–7",
+      "paper": "ITW-YKT",
+      "paperLabel": "雨课堂 ITW Ch.7",
+      "origType": "雨课堂单选原题",
+      "t": "ITW 题库",
+      "n": 47,
+      "w": 1,
+      "q": "【ITW Ch.7 · 第5题】Which of the following statement is TRUE?",
+      "o": [
+        "Alex was sexually intimate with men rather than women.",
+        "Alex was sexual innocent as a monk.",
+        "Alex had been driven by a variety of lust offered by women.",
+        "Alex had never had the idea of getting married or having a family."
+      ],
+      "a": [
+        "B"
+      ],
+      "ans": "雨课堂标准答案：B。出自《Into the Wild》Chapter 7 课后测原题。",
+      "key": "ITW Ch.7 Facts Check",
+      "ex": ""
+    },
+    {
+      "id": "e4-itw-7-6",
+      "ch": 5,
+      "chCode": "ITW Ch.5–7",
+      "paper": "ITW-YKT",
+      "paperLabel": "雨课堂 ITW Ch.7",
+      "origType": "雨课堂单选原题",
+      "t": "ITW 题库",
+      "n": 48,
+      "w": 1,
+      "q": "【ITW Ch.7 · 第6题】McCandless was musical, for he could do the following well except_____",
+      "o": [
+        "dancing",
+        "playing the piano",
+        "singing",
+        "playing the electric organ"
+      ],
+      "a": [
+        "A"
+      ],
+      "ans": "雨课堂标准答案：A。出自《Into the Wild》Chapter 7 课后测原题。",
+      "key": "ITW Ch.7 Facts Check",
+      "ex": ""
+    },
+    {
+      "id": "e4-itw-10-1",
+      "ch": 6,
+      "chCode": "ITW Ch.10–13",
+      "paper": "ITW-YKT",
+      "paperLabel": "雨课堂 ITW Ch.10",
+      "origType": "雨课堂单选原题",
+      "t": "ITW 题库",
+      "n": 49,
+      "w": 1,
+      "q": "【ITW Ch.10 · 第1题】Chris's parents had moved, but his step brother was contacted. After he positively identified Chris, what did he do?",
+      "o": [
+        "Contacted Gallien to get more information.",
+        "Drove to Maryland to inform Chris's parents.",
+        "Told his wife that he always knew Chris would end that way.",
+        "Flew to Alaska to claim to body."
+      ],
+      "a": [
+        "B"
+      ],
+      "ans": "雨课堂标准答案：B。出自《Into the Wild》Chapter 10 课后测原题。",
+      "key": "ITW Ch.10 Facts Check",
+      "ex": ""
+    },
+    {
+      "id": "e4-itw-10-2",
+      "ch": 6,
+      "chCode": "ITW Ch.10–13",
+      "paper": "ITW-YKT",
+      "paperLabel": "雨课堂 ITW Ch.10",
+      "origType": "雨课堂单选原题",
+      "t": "ITW 题库",
+      "n": 50,
+      "w": 1,
+      "q": "【ITW Ch.10 · 第2题】What did Chris's friends on road do when they first heard about the unidentified hiker found in Alaska?",
+      "o": [
+        "They flew to Alaska to identify the body.",
+        "They notified Chris's family and friends.",
+        "They tried to notify the Alaska State Troopers, but the authorities didn't believe them at first because of all the responses from the public.",
+        "They did nothing."
+      ],
+      "a": [
+        "C"
+      ],
+      "ans": "雨课堂标准答案：C。出自《Into the Wild》Chapter 10 课后测原题。",
+      "key": "ITW Ch.10 Facts Check",
+      "ex": ""
+    },
+    {
+      "id": "e4-itw-10-3",
+      "ch": 6,
+      "chCode": "ITW Ch.10–13",
+      "paper": "ITW-YKT",
+      "paperLabel": "雨课堂 ITW Ch.10",
+      "origType": "雨课堂单选原题",
+      "t": "ITW 题库",
+      "n": 51,
+      "w": 1,
+      "q": "【ITW Ch.10 · 第3题】How were authorities eventually able to positively identify the hiker as Chris McCandless?",
+      "o": [
+        "Gallien contacted the authorities.",
+        "Wayne Westerberg flew to Alaska to identify the body.",
+        "Wayne Westerberg provided a social security number, which checked out as belonging to an individual from Virginia.",
+        "Chris's half-brother identified the body."
+      ],
+      "a": [
+        "C"
+      ],
+      "ans": "雨课堂标准答案：C。出自《Into the Wild》Chapter 10 课后测原题。",
+      "key": "ITW Ch.10 Facts Check",
+      "ex": ""
+    },
+    {
+      "id": "e4-itw-10-4",
+      "ch": 6,
+      "chCode": "ITW Ch.10–13",
+      "paper": "ITW-YKT",
+      "paperLabel": "雨课堂 ITW Ch.10",
+      "origType": "雨课堂单选原题",
+      "t": "ITW 题库",
+      "n": 52,
+      "w": 1,
+      "q": "【ITW Ch.10 · 第4题】Who was the first family member to be notified of Chris's death?",
+      "o": [
+        "His mother, Billie",
+        "His sister, Carine",
+        "His father, Walter",
+        "His brother, Sam"
+      ],
+      "a": [
+        "D"
+      ],
+      "ans": "雨课堂标准答案：D。出自《Into the Wild》Chapter 10 课后测原题。",
+      "key": "ITW Ch.10 Facts Check",
+      "ex": ""
+    },
+    {
+      "id": "e4-itw-11-1",
+      "ch": 6,
+      "chCode": "ITW Ch.10–13",
+      "paper": "ITW-YKT",
+      "paperLabel": "雨课堂 ITW Ch.11",
+      "origType": "雨课堂单选原题",
+      "t": "ITW 题库",
+      "n": 53,
+      "w": 1,
+      "q": "【ITW Ch.11 · 第1题】What musical skill did Chris and his father have in common?",
+      "o": [
+        "playing piano",
+        "playing French horn",
+        "singing",
+        "playing drums"
+      ],
+      "a": [
+        "A"
+      ],
+      "ans": "雨课堂标准答案：A。出自《Into the Wild》Chapter 11 课后测原题。",
+      "key": "ITW Ch.11 Facts Check",
+      "ex": ""
+    },
+    {
+      "id": "e4-itw-11-2",
+      "ch": 6,
+      "chCode": "ITW Ch.10–13",
+      "paper": "ITW-YKT",
+      "paperLabel": "雨课堂 ITW Ch.11",
+      "origType": "雨课堂单选原题",
+      "t": "ITW 题库",
+      "n": 54,
+      "w": 1,
+      "q": "【ITW Ch.11 · 第2题】Which of Chris' relatives was a woodsman and part-time hunting guide, which likely left an impression on Chris and encouraged his love of the outdoors?",
+      "o": [
+        "his brother, Sam",
+        "his father, Walt",
+        "his cousin, Jason",
+        "his grandfather, Loren"
+      ],
+      "a": [
+        "D"
+      ],
+      "ans": "雨课堂标准答案：D。出自《Into the Wild》Chapter 11 课后测原题。",
+      "key": "ITW Ch.11 Facts Check",
+      "ex": ""
+    },
+    {
+      "id": "e4-itw-11-3",
+      "ch": 6,
+      "chCode": "ITW Ch.10–13",
+      "paper": "ITW-YKT",
+      "paperLabel": "雨课堂 ITW Ch.11",
+      "origType": "雨课堂单选原题",
+      "t": "ITW 题库",
+      "n": 55,
+      "w": 1,
+      "q": "【ITW Ch.11 · 第3题】What caused Chris, a talented French-horn player, to quit the band?",
+      "o": [
+        "he gave his French horn to a homeless person",
+        "his sister Carine played better than he did and was selected first chair",
+        "he traded his French horn for money to buy his car",
+        "he kept ditching practice to go on hikes in the woods"
+      ],
+      "a": [
+        "B"
+      ],
+      "ans": "雨课堂标准答案：B。出自《Into the Wild》Chapter 11 课后测原题。",
+      "key": "ITW Ch.11 Facts Check",
+      "ex": ""
+    },
+    {
+      "id": "e4-itw-11-4",
+      "ch": 6,
+      "chCode": "ITW Ch.10–13",
+      "paper": "ITW-YKT",
+      "paperLabel": "雨课堂 ITW Ch.11",
+      "origType": "雨课堂单选原题",
+      "t": "ITW 题库",
+      "n": 56,
+      "w": 1,
+      "q": "【ITW Ch.11 · 第4题】What strange past time did Chris develop in high school and invite his friends to participate in?",
+      "o": [
+        "he'd try to sneak in and break up parties his classmates were attending",
+        "he'd break into rich people's houses and steal money to give to the poor",
+        "he'd ditch school to go hiking and mountain climbing",
+        "he go around the bad parts of town, talking to the prostitutes and homeless people and taking them food"
+      ],
+      "a": [
+        "D"
+      ],
+      "ans": "雨课堂标准答案：D。出自《Into the Wild》Chapter 11 课后测原题。",
+      "key": "ITW Ch.11 Facts Check",
+      "ex": ""
+    },
+    {
+      "id": "e4-itw-11-5",
+      "ch": 6,
+      "chCode": "ITW Ch.10–13",
+      "paper": "ITW-YKT",
+      "paperLabel": "雨课堂 ITW Ch.11",
+      "origType": "雨课堂单选原题",
+      "t": "ITW 题库",
+      "n": 57,
+      "w": 1,
+      "q": "【ITW Ch.11 · 第5题】Why was it ironic that Chris believed wealth was \"shameful, corrupting, and inherently evil\"?",
+      "o": [
+        "because he had always been very good and very successful at making money, even as a kid",
+        "because he loved to ski and go on cruises, which were expensive activities",
+        "because he was always encouraging others to go to college so they could get better jobs to make more money",
+        "because he spent so much money himself, buying things that he wanted"
+      ],
+      "a": [
+        "A"
+      ],
+      "ans": "雨课堂标准答案：A。出自《Into the Wild》Chapter 11 课后测原题。",
+      "key": "ITW Ch.11 Facts Check",
+      "ex": ""
+    },
+    {
+      "id": "e4-itw-12-1",
+      "ch": 6,
+      "chCode": "ITW Ch.10–13",
+      "paper": "ITW-YKT",
+      "paperLabel": "雨课堂 ITW Ch.12",
+      "origType": "雨课堂单选原题",
+      "t": "ITW 题库",
+      "n": 58,
+      "w": 1,
+      "q": "【ITW Ch.12 · 第1题】What did Chris do when his father asked about the computer program Chris wrote?",
+      "o": [
+        "He kept silent.",
+        "He refused to talk about it.",
+        "He shared his thoughts eagerly.",
+        "He became very angry."
+      ],
+      "a": [
+        "B"
+      ],
+      "ans": "雨课堂标准答案：B。出自《Into the Wild》Chapter 12 课后测原题。",
+      "key": "ITW Ch.12 Facts Check",
+      "ex": ""
+    },
+    {
+      "id": "e4-itw-12-2",
+      "ch": 6,
+      "chCode": "ITW Ch.10–13",
+      "paper": "ITW-YKT",
+      "paperLabel": "雨课堂 ITW Ch.12",
+      "origType": "雨课堂单选原题",
+      "t": "ITW 题库",
+      "n": 59,
+      "w": 1,
+      "q": "【ITW Ch.12 · 第2题】Which topic is not included in essays written by Chris for school papers?",
+      "o": [
+        "Satirize Jimmy Carter",
+        "Urge vigilance against Soviet Union",
+        "Criticize the Japanese for hunting whales",
+        "Expose affairs of famous stars"
+      ],
+      "a": [
+        "D"
+      ],
+      "ans": "雨课堂标准答案：D。出自《Into the Wild》Chapter 12 课后测原题。",
+      "key": "ITW Ch.12 Facts Check",
+      "ex": ""
+    },
+    {
+      "id": "e4-itw-12-3",
+      "ch": 6,
+      "chCode": "ITW Ch.10–13",
+      "paper": "ITW-YKT",
+      "paperLabel": "雨课堂 ITW Ch.12",
+      "origType": "雨课堂单选原题",
+      "t": "ITW 题库",
+      "n": 60,
+      "w": 1,
+      "q": "【ITW Ch.12 · 第3题】What secret did Chris discover about his father while visiting California?",
+      "o": [
+        "His father had a previous marriage.",
+        "His father had some other children with his first wife.",
+        "His father had a double life in two families.",
+        "His parents were not married."
+      ],
+      "a": [
+        "C"
+      ],
+      "ans": "雨课堂标准答案：C。出自《Into the Wild》Chapter 12 课后测原题。",
+      "key": "ITW Ch.12 Facts Check",
+      "ex": ""
+    },
+    {
+      "id": "e4-itw-12-4",
+      "ch": 6,
+      "chCode": "ITW Ch.10–13",
+      "paper": "ITW-YKT",
+      "paperLabel": "雨课堂 ITW Ch.12",
+      "origType": "雨课堂单选原题",
+      "t": "ITW 题库",
+      "n": 61,
+      "w": 1,
+      "q": "【ITW Ch.12 · 第4题】Which of the following is NOT McCandless's reaction towards this huge discovery of Walt's secret?",
+      "o": [
+        "He confronted them with the discovery angrily.",
+        "His relationship with his parents deteriorated.",
+        "He made it a secret and expressed his rage in silence and withdrawal.",
+        "He harbored his resentment, letting the bad feelings build and build"
+      ],
+      "a": [
+        "A"
+      ],
+      "ans": "雨课堂标准答案：A。出自《Into the Wild》Chapter 12 课后测原题。",
+      "key": "ITW Ch.12 Facts Check",
+      "ex": ""
+    },
+    {
+      "id": "e4-itw-12-5",
+      "ch": 6,
+      "chCode": "ITW Ch.10–13",
+      "paper": "ITW-YKT",
+      "paperLabel": "雨课堂 ITW Ch.12",
+      "origType": "雨课堂单选原题",
+      "t": "ITW 题库",
+      "n": 62,
+      "w": 1,
+      "q": "【ITW Ch.12 · 第5题】What was Christopher McCandless's leadership role at Emory University?",
+      "o": [
+        "Football captain",
+        "Student newspaper assistant editor",
+        "Cross-country captain",
+        "Head of fraternity"
+      ],
+      "a": [
+        "B"
+      ],
+      "ans": "雨课堂标准答案：B。出自《Into the Wild》Chapter 12 课后测原题。",
+      "key": "ITW Ch.12 Facts Check",
+      "ex": ""
+    },
+    {
+      "id": "e4-itw-12-6",
+      "ch": 6,
+      "chCode": "ITW Ch.10–13",
+      "paper": "ITW-YKT",
+      "paperLabel": "雨课堂 ITW Ch.12",
+      "origType": "雨课堂单选原题",
+      "t": "ITW 题库",
+      "n": 63,
+      "w": 1,
+      "q": "【ITW Ch.12 · 第6题】At Chris' high school graduation party, how did Chris behave towards his dad?",
+      "o": [
+        "he told his dad that he wasn't planning on going to college",
+        "he insulted his dad and treated him like he was not as smart as Chris",
+        "he was rude and wouldn't even speak to him",
+        "he told his dad he was grateful for all the things his dad had done for him"
+      ],
+      "a": [
+        "D"
+      ],
+      "ans": "雨课堂标准答案：D。出自《Into the Wild》Chapter 12 课后测原题。",
+      "key": "ITW Ch.12 Facts Check",
+      "ex": ""
+    },
+    {
+      "id": "e4-itw-12-7",
+      "ch": 6,
+      "chCode": "ITW Ch.10–13",
+      "paper": "ITW-YKT",
+      "paperLabel": "雨课堂 ITW Ch.12",
+      "origType": "雨课堂单选原题",
+      "t": "ITW 题库",
+      "n": 64,
+      "w": 1,
+      "q": "【ITW Ch.12 · 第7题】What job did Chris get during the summer between his sophomore and junior years of college?",
+      "o": [
+        "construction worker",
+        "tour guide at a national park",
+        "pizza delivery guy",
+        "computer programmer"
+      ],
+      "a": [
+        "C"
+      ],
+      "ans": "雨课堂标准答案：C。出自《Into the Wild》Chapter 12 课后测原题。",
+      "key": "ITW Ch.12 Facts Check",
+      "ex": ""
+    },
+    {
+      "id": "e4-itw-12-8",
+      "ch": 6,
+      "chCode": "ITW Ch.10–13",
+      "paper": "ITW-YKT",
+      "paperLabel": "雨课堂 ITW Ch.12",
+      "origType": "雨课堂单选原题",
+      "t": "ITW 题库",
+      "n": 65,
+      "w": 1,
+      "q": "【ITW Ch.12 · 第8题】During the summer between his junior and senior years of college, where did Chris travel?",
+      "o": [
+        "Guatemala",
+        "Uganda",
+        "Arizona",
+        "Alaska"
+      ],
+      "a": [
+        "D"
+      ],
+      "ans": "雨课堂标准答案：D。出自《Into the Wild》Chapter 12 课后测原题。",
+      "key": "ITW Ch.12 Facts Check",
+      "ex": ""
+    },
+    {
+      "id": "e4-itw-12-9",
+      "ch": 6,
+      "chCode": "ITW Ch.10–13",
+      "paper": "ITW-YKT",
+      "paperLabel": "雨课堂 ITW Ch.12",
+      "origType": "雨课堂单选原题",
+      "t": "ITW 题库",
+      "n": 66,
+      "w": 1,
+      "q": "【ITW Ch.12 · 第9题】What disturbing event happened to Chris' mom in July of 1992?",
+      "o": [
+        "She picked up a hitchhiker because she thought he was Chris.",
+        "She woke up in the middle of the night because she thought she heard Chris calling for help.",
+        "Her stepson Sam came to the house to tell her and Walt that Chris was dead",
+        "She got a note from Wayne Westerberg in South Dakota that Chris was missing"
+      ],
+      "a": [
+        "B"
+      ],
+      "ans": "雨课堂标准答案：B。出自《Into the Wild》Chapter 12 课后测原题。",
+      "key": "ITW Ch.12 Facts Check",
+      "ex": ""
+    },
+    {
+      "id": "e4-itw-13-1",
+      "ch": 6,
+      "chCode": "ITW Ch.10–13",
+      "paper": "ITW-YKT",
+      "paperLabel": "雨课堂 ITW Ch.13",
+      "origType": "雨课堂单选原题",
+      "t": "ITW 题库",
+      "n": 67,
+      "w": 1,
+      "q": "【ITW Ch.13 · 第1题】Why does Chris' sister regret that her parents didn't allow Chris to take their dog Buckley along on his adventure?",
+      "o": [
+        "she thinks the dog would have enjoyed it",
+        "Chris might have been able to get the dog to go find help after he was too weak to go himself",
+        "things may have turned out differently if he'd had the dog along because he wouldn't have done anything to put the dog in danger",
+        "at least then Chris wouldn't have been alone"
+      ],
+      "a": [
+        "C"
+      ],
+      "ans": "雨课堂标准答案：C。出自《Into the Wild》Chapter 13 课后测原题。",
+      "key": "ITW Ch.13 Facts Check",
+      "ex": ""
+    },
+    {
+      "id": "e4-itw-13-2",
+      "ch": 6,
+      "chCode": "ITW Ch.10–13",
+      "paper": "ITW-YKT",
+      "paperLabel": "雨课堂 ITW Ch.13",
+      "origType": "雨课堂单选原题",
+      "t": "ITW 题库",
+      "n": 68,
+      "w": 1,
+      "q": "【ITW Ch.13 · 第2题】Who told Carine the news that Chris was dead?",
+      "o": [
+        "her half-brother Sam",
+        "her mom",
+        "her dad",
+        "her husband"
+      ],
+      "a": [
+        "D"
+      ],
+      "ans": "雨课堂标准答案：D。出自《Into the Wild》Chapter 13 课后测原题。",
+      "key": "ITW Ch.13 Facts Check",
+      "ex": ""
+    },
+    {
+      "id": "e4-itw-13-3",
+      "ch": 6,
+      "chCode": "ITW Ch.10–13",
+      "paper": "ITW-YKT",
+      "paperLabel": "雨课堂 ITW Ch.13",
+      "origType": "雨课堂单选原题",
+      "t": "ITW 题库",
+      "n": 69,
+      "w": 1,
+      "q": "【ITW Ch.13 · 第3题】How did Carine react to the news that Chris was dead?",
+      "o": [
+        "she screamed and cried hysterically for hours and refused to be comforted",
+        "she fainted and had to be taken to the hospital",
+        "she was so calm that people worried that she didn't understand what was happening",
+        "she absolutely refused to believe it and denied it for days and days, until the dental records confirmed his identity"
+      ],
+      "a": [
+        "A"
+      ],
+      "ans": "雨课堂标准答案：A。出自《Into the Wild》Chapter 13 课后测原题。",
+      "key": "ITW Ch.13 Facts Check",
+      "ex": ""
+    },
+    {
+      "id": "e4-itw-13-4",
+      "ch": 6,
+      "chCode": "ITW Ch.10–13",
+      "paper": "ITW-YKT",
+      "paperLabel": "雨课堂 ITW Ch.13",
+      "origType": "雨课堂单选原题",
+      "t": "ITW 题库",
+      "n": 70,
+      "w": 1,
+      "q": "【ITW Ch.13 · 第4题】Which family members flew to Alaska to pick up Chris' remains and belongings?",
+      "o": [
+        "Carine and her husband",
+        "Carine and her half-brother Sam",
+        "the entire family: Chris' parents, Carine, and all the half-siblings",
+        "Chris' parents"
+      ],
+      "a": [
+        "B"
+      ],
+      "ans": "雨课堂标准答案：B。出自《Into the Wild》Chapter 13 课后测原题。",
+      "key": "ITW Ch.13 Facts Check",
+      "ex": ""
+    },
+    {
+      "id": "e4-itw-13-5",
+      "ch": 6,
+      "chCode": "ITW Ch.10–13",
+      "paper": "ITW-YKT",
+      "paperLabel": "雨课堂 ITW Ch.13",
+      "origType": "雨课堂单选原题",
+      "t": "ITW 题库",
+      "n": 71,
+      "w": 1,
+      "q": "【ITW Ch.13 · 第5题】What name was printed on the box of Chris' ashes?",
+      "o": [
+        "the name he had given to many of the people he had met: Alexander McCandless",
+        "the pseudonym he had used to refer to himself: Alexander Supertramp",
+        "his real name: Christopher J. McCandless",
+        "his name with the wrong middle initial: Christopher R. McCandless"
+      ],
+      "a": [
+        "D"
+      ],
+      "ans": "雨课堂标准答案：D。出自《Into the Wild》Chapter 13 课后测原题。",
+      "key": "ITW Ch.13 Facts Check",
+      "ex": ""
+    },
+    {
+      "id": "e4-itw-13-6",
+      "ch": 6,
+      "chCode": "ITW Ch.10–13",
+      "paper": "ITW-YKT",
+      "paperLabel": "雨课堂 ITW Ch.13",
+      "origType": "雨课堂单选原题",
+      "t": "ITW 题库",
+      "n": 72,
+      "w": 1,
+      "q": "【ITW Ch.13 · 第6题】What quality of Chris's does Carine not share?",
+      "o": [
+        "Having had a bad relationship with their parents",
+        "Distaste for wealth",
+        "High-achiever",
+        "Intensity"
+      ],
+      "a": [
+        "B"
+      ],
+      "ans": "雨课堂标准答案：B。出自《Into the Wild》Chapter 13 课后测原题。",
+      "key": "ITW Ch.13 Facts Check",
+      "ex": ""
+    },
+    {
+      "id": "e4-itw-13-7",
+      "ch": 6,
+      "chCode": "ITW Ch.10–13",
+      "paper": "ITW-YKT",
+      "paperLabel": "雨课堂 ITW Ch.13",
+      "origType": "雨课堂单选原题",
+      "t": "ITW 题库",
+      "n": 73,
+      "w": 1,
+      "q": "【ITW Ch.13 · 第7题】Why didn't the authority contact Chris' parents in the first place?",
+      "o": [
+        "They were not at home.",
+        "They would be too sad to get the news.",
+        "They didn't have a telephone.",
+        "They moved to another state."
+      ],
+      "a": [
+        "D"
+      ],
+      "ans": "雨课堂标准答案：D。出自《Into the Wild》Chapter 13 课后测原题。",
+      "key": "ITW Ch.13 Facts Check",
+      "ex": ""
+    },
+    {
+      "id": "e4-itw-13-8",
+      "ch": 6,
+      "chCode": "ITW Ch.10–13",
+      "paper": "ITW-YKT",
+      "paperLabel": "雨课堂 ITW Ch.13",
+      "origType": "雨课堂单选原题",
+      "t": "ITW 题库",
+      "n": 74,
+      "w": 1,
+      "q": "【ITW Ch.13 · 第8题】Who had a strong appetite for food after Chris' death out of anxiety?",
+      "o": [
+        "his father",
+        "his mother",
+        "his dog",
+        "his sister"
+      ],
+      "a": [
+        "A"
+      ],
+      "ans": "雨课堂标准答案：A。出自《Into the Wild》Chapter 13 课后测原题。",
+      "key": "ITW Ch.13 Facts Check",
+      "ex": ""
+    },
+    {
+      "id": "e4-itw-16-1",
+      "ch": 7,
+      "chCode": "ITW Ch.16–18",
+      "paper": "ITW-YKT",
+      "paperLabel": "雨课堂 ITW Ch.16",
+      "origType": "雨课堂单选原题",
+      "t": "ITW 题库",
+      "n": 75,
+      "w": 1,
+      "q": "【ITW Ch.16 · 第1题】When Alex catches a ride with Gaylord Stuckey to Fairbanks, Alex expresses__________.",
+      "o": [
+        "His opinion about the government and its corruption",
+        "His desire to return home and plans for a reconciliation with the family",
+        "His father’s past infidelities and his excitement about living alone in the woods",
+        "His fondness for his college days and reminisces about the past"
+      ],
+      "a": [
+        "C"
+      ],
+      "ans": "雨课堂标准答案：C。出自《Into the Wild》Chapter 16 课后测原题。",
+      "key": "ITW Ch.16 Facts Check",
+      "ex": ""
+    },
+    {
+      "id": "e4-itw-16-2",
+      "ch": 7,
+      "chCode": "ITW Ch.16–18",
+      "paper": "ITW-YKT",
+      "paperLabel": "雨课堂 ITW Ch.16",
+      "origType": "雨课堂单选原题",
+      "t": "ITW 题库",
+      "n": 76,
+      "w": 1,
+      "q": "【ITW Ch.16 · 第2题】Gaylord Stuckey warns McCandless that ____________.",
+      "o": [
+        "The snow is still thick",
+        "There will be few plants and berries to eat",
+        "Both A and B",
+        "A storm front is approaching quickly"
+      ],
+      "a": [
+        "C"
+      ],
+      "ans": "雨课堂标准答案：C。出自《Into the Wild》Chapter 16 课后测原题。",
+      "key": "ITW Ch.16 Facts Check",
+      "ex": ""
+    },
+    {
+      "id": "e4-itw-16-3",
+      "ch": 7,
+      "chCode": "ITW Ch.16–18",
+      "paper": "ITW-YKT",
+      "paperLabel": "雨课堂 ITW Ch.16",
+      "origType": "雨课堂单选原题",
+      "t": "ITW 题库",
+      "n": 77,
+      "w": 1,
+      "q": "【ITW Ch.16 · 第3题】One of the purchases McCandless makes prior to entering the forest is __________.",
+      "o": [
+        "A backpacker's stove",
+        "A diary",
+        "The latest guide to survival in the Alaskan bush",
+        "A guide to edible plants"
+      ],
+      "a": [
+        "D"
+      ],
+      "ans": "雨课堂标准答案：D。出自《Into the Wild》Chapter 16 课后测原题。",
+      "key": "ITW Ch.16 Facts Check",
+      "ex": ""
+    },
+    {
+      "id": "e4-itw-16-4",
+      "ch": 7,
+      "chCode": "ITW Ch.16–18",
+      "paper": "ITW-YKT",
+      "paperLabel": "雨课堂 ITW Ch.16",
+      "origType": "雨课堂单选原题",
+      "t": "ITW 题库",
+      "n": 78,
+      "w": 1,
+      "q": "【ITW Ch.16 · 第4题】At one point, McCandless ventures west away from the forest, but turns around because ________.",
+      "o": [
+        "He doesn't have the right clothing to trek in that direction",
+        "He gets bogged down by the terrain’s thawing muck",
+        "He forgets the map",
+        "He forgets the compass"
+      ],
+      "a": [
+        "B"
+      ],
+      "ans": "雨课堂标准答案：B。出自《Into the Wild》Chapter 16 课后测原题。",
+      "key": "ITW Ch.16 Facts Check",
+      "ex": ""
+    },
+    {
+      "id": "e4-itw-16-5",
+      "ch": 7,
+      "chCode": "ITW Ch.16–18",
+      "paper": "ITW-YKT",
+      "paperLabel": "雨课堂 ITW Ch.16",
+      "origType": "雨课堂单选原题",
+      "t": "ITW 题库",
+      "n": 79,
+      "w": 1,
+      "q": "【ITW Ch.16 · 第5题】In June, McCandless shoots a moose. He feels ________.",
+      "o": [
+        "proud at first",
+        "regretful",
+        "traumatized",
+        "All of the above"
+      ],
+      "a": [
+        "D"
+      ],
+      "ans": "雨课堂标准答案：D。出自《Into the Wild》Chapter 16 课后测原题。",
+      "key": "ITW Ch.16 Facts Check",
+      "ex": ""
+    },
+    {
+      "id": "e4-itw-16-6",
+      "ch": 7,
+      "chCode": "ITW Ch.16–18",
+      "paper": "ITW-YKT",
+      "paperLabel": "雨课堂 ITW Ch.16",
+      "origType": "雨课堂单选原题",
+      "t": "ITW 题库",
+      "n": 80,
+      "w": 1,
+      "q": "【ITW Ch.16 · 第6题】Chris is unable to cross the Teklenika river because _________.",
+      "o": [
+        "The water is too high from melting snow",
+        "He doesn't know the way to get back to the river",
+        "His boots drag him down",
+        "He cannot swim"
+      ],
+      "a": [
+        "A"
+      ],
+      "ans": "雨课堂标准答案：A。出自《Into the Wild》Chapter 16 课后测原题。",
+      "key": "ITW Ch.16 Facts Check",
+      "ex": ""
+    },
+    {
+      "id": "e4-itw-16-7",
+      "ch": 7,
+      "chCode": "ITW Ch.16–18",
+      "paper": "ITW-YKT",
+      "paperLabel": "雨课堂 ITW Ch.16",
+      "origType": "雨课堂单选原题",
+      "t": "ITW 题库",
+      "n": 81,
+      "w": 1,
+      "q": "【ITW Ch.16 · 第7题】What do we know McCandless comes to regret deeply?",
+      "o": [
+        "Not bringing more food with him into the wilderness",
+        "Killing the moose",
+        "Trying to shoot a bear with his small gun",
+        "Not telling his parents where he is"
+      ],
+      "a": [
+        "B"
+      ],
+      "ans": "雨课堂标准答案：B。出自《Into the Wild》Chapter 16 课后测原题。",
+      "key": "ITW Ch.16 Facts Check",
+      "ex": ""
+    },
+    {
+      "id": "e4-itw-16-8",
+      "ch": 7,
+      "chCode": "ITW Ch.16–18",
+      "paper": "ITW-YKT",
+      "paperLabel": "雨课堂 ITW Ch.16",
+      "origType": "雨课堂单选原题",
+      "t": "ITW 题库",
+      "n": 82,
+      "w": 1,
+      "q": "【ITW Ch.16 · 第8题】What prevents McCandless from leaving the wilderness on his first attempt?",
+      "o": [
+        "He can't find his way",
+        "He gets too weak from food poisoning",
+        "The Teklanika River is uncrossable",
+        "He decides he can't handle readjusting to society"
+      ],
+      "a": [
+        "C"
+      ],
+      "ans": "雨课堂标准答案：C。出自《Into the Wild》Chapter 16 课后测原题。",
+      "key": "ITW Ch.16 Facts Check",
+      "ex": ""
+    },
+    {
+      "id": "e4-itw-17-1",
+      "ch": 7,
+      "chCode": "ITW Ch.16–18",
+      "paper": "ITW-YKT",
+      "paperLabel": "雨课堂 ITW Ch.17",
+      "origType": "雨课堂单选原题",
+      "t": "ITW 题库",
+      "n": 83,
+      "w": 1,
+      "q": "【ITW Ch.17 · 第1题】_______ is in the throat of the canyon?",
+      "o": [
+        "A hut",
+        "A cottage",
+        "A tourist center",
+        "A gauging station"
+      ],
+      "a": [
+        "D"
+      ],
+      "ans": "雨课堂标准答案：D。出自《Into the Wild》Chapter 17 课后测原题。",
+      "key": "ITW Ch.17 Facts Check",
+      "ex": ""
+    },
+    {
+      "id": "e4-itw-17-2",
+      "ch": 7,
+      "chCode": "ITW Ch.16–18",
+      "paper": "ITW-YKT",
+      "paperLabel": "雨课堂 ITW Ch.17",
+      "origType": "雨课堂单选原题",
+      "t": "ITW 题库",
+      "n": 84,
+      "w": 1,
+      "q": "【ITW Ch.17 · 第2题】Krakauer and his two friends discover a _________ which helps them to cross the Teklanika river.",
+      "o": [
+        "bridge",
+        "trail around the river",
+        "cable",
+        "low point in the river"
+      ],
+      "a": [
+        "C"
+      ],
+      "ans": "雨课堂标准答案：C。出自《Into the Wild》Chapter 17 课后测原题。",
+      "key": "ITW Ch.17 Facts Check",
+      "ex": ""
+    },
+    {
+      "id": "e4-itw-17-3",
+      "ch": 7,
+      "chCode": "ITW Ch.16–18",
+      "paper": "ITW-YKT",
+      "paperLabel": "雨课堂 ITW Ch.17",
+      "origType": "雨课堂单选原题",
+      "t": "ITW 题库",
+      "n": 85,
+      "w": 1,
+      "q": "【ITW Ch.17 · 第3题】They crossed the Teklanika River ______.",
+      "o": [
+        "by car",
+        "by airplane",
+        "by jumping",
+        "by aluminum tram"
+      ],
+      "a": [
+        "D"
+      ],
+      "ans": "雨课堂标准答案：D。出自《Into the Wild》Chapter 17 课后测原题。",
+      "key": "ITW Ch.17 Facts Check",
+      "ex": ""
+    },
+    {
+      "id": "e4-itw-17-4",
+      "ch": 7,
+      "chCode": "ITW Ch.16–18",
+      "paper": "ITW-YKT",
+      "paperLabel": "雨课堂 ITW Ch.17",
+      "origType": "雨课堂单选原题",
+      "t": "ITW 题库",
+      "n": 86,
+      "w": 1,
+      "q": "【ITW Ch.17 · 第4题】If McCandless had a _________, he may have lived.",
+      "o": [
+        "detailed map of the area",
+        "bottle of aspirin",
+        "gun of large calibra",
+        "pair of boots that fit right"
+      ],
+      "a": [
+        "A"
+      ],
+      "ans": "雨课堂标准答案：A。出自《Into the Wild》Chapter 17 课后测原题。",
+      "key": "ITW Ch.17 Facts Check",
+      "ex": ""
+    },
+    {
+      "id": "e4-itw-17-5",
+      "ch": 7,
+      "chCode": "ITW Ch.16–18",
+      "paper": "ITW-YKT",
+      "paperLabel": "雨课堂 ITW Ch.17",
+      "origType": "雨课堂单选原题",
+      "t": "ITW 题库",
+      "n": 87,
+      "w": 1,
+      "q": "【ITW Ch.17 · 第5题】Krakauer is reminded of British explorer, Sir John Franklin, ________.",
+      "o": [
+        "who lived through the harshest of conditions",
+        "whose arrogance in the face of harsh conditions led to the demise of 140 souls",
+        "who was a map maker pioneer",
+        "who worked tirelessly along the side of Krakauer reconstructing the McCandless trip"
+      ],
+      "a": [
+        "B"
+      ],
+      "ans": "雨课堂标准答案：B。出自《Into the Wild》Chapter 17 课后测原题。",
+      "key": "ITW Ch.17 Facts Check",
+      "ex": ""
+    },
+    {
+      "id": "e4-itw-17-6",
+      "ch": 7,
+      "chCode": "ITW Ch.16–18",
+      "paper": "ITW-YKT",
+      "paperLabel": "雨课堂 ITW Ch.17",
+      "origType": "雨课堂单选原题",
+      "t": "ITW 题库",
+      "n": 88,
+      "w": 1,
+      "q": "【ITW Ch.17 · 第6题】Krakauer and his friends talk late into the night about McCandless, but refuse to _____.",
+      "o": [
+        "eat anything",
+        "talk ill of the dead",
+        "drink any alcohol",
+        "sleep in the bus"
+      ],
+      "a": [
+        "D"
+      ],
+      "ans": "雨课堂标准答案：D。出自《Into the Wild》Chapter 17 课后测原题。",
+      "key": "ITW Ch.17 Facts Check",
+      "ex": ""
+    },
+    {
+      "id": "e4-itw-17-7",
+      "ch": 7,
+      "chCode": "ITW Ch.16–18",
+      "paper": "ITW-YKT",
+      "paperLabel": "雨课堂 ITW Ch.17",
+      "origType": "雨课堂单选原题",
+      "t": "ITW 题库",
+      "n": 89,
+      "w": 1,
+      "q": "【ITW Ch.17 · 第7题】The author states that he has ______ that enables him to cross the raging river that McCandless did not have.",
+      "o": [
+        "a topographic map",
+        "knife",
+        "basket",
+        "cable"
+      ],
+      "a": [
+        "A"
+      ],
+      "ans": "雨课堂标准答案：A。出自《Into the Wild》Chapter 17 课后测原题。",
+      "key": "ITW Ch.17 Facts Check",
+      "ex": ""
+    },
+    {
+      "id": "e4-itw-17-8",
+      "ch": 7,
+      "chCode": "ITW Ch.16–18",
+      "paper": "ITW-YKT",
+      "paperLabel": "雨课堂 ITW Ch.17",
+      "origType": "雨课堂单选原题",
+      "t": "ITW 题库",
+      "n": 90,
+      "w": 1,
+      "q": "【ITW Ch.17 · 第8题】Two of the hunters who discovered McCandless’ body believed that the large animal he shot was not a moose but a ________.",
+      "o": [
+        "bear",
+        "grizzle",
+        "caribou",
+        "giraffe"
+      ],
+      "a": [
+        "C"
+      ],
+      "ans": "雨课堂标准答案：C。出自《Into the Wild》Chapter 17 课后测原题。",
+      "key": "ITW Ch.17 Facts Check",
+      "ex": ""
+    },
+    {
+      "id": "e4-itw-18-1",
+      "ch": 7,
+      "chCode": "ITW Ch.16–18",
+      "paper": "ITW-YKT",
+      "paperLabel": "雨课堂 ITW Ch.18",
+      "origType": "雨课堂单选原题",
+      "t": "ITW 题库",
+      "n": 91,
+      "w": 1,
+      "q": "【ITW Ch.18 · 第1题】Krakauer assumes that the potato seeds were mistaken for _______.",
+      "o": [
+        "hemlock",
+        "a poison berry",
+        "a sweet pea plant",
+        "none of the above"
+      ],
+      "a": [
+        "C"
+      ],
+      "ans": "雨课堂标准答案：C。出自《Into the Wild》Chapter 18 课后测原题。",
+      "key": "ITW Ch.18 Facts Check",
+      "ex": ""
+    },
+    {
+      "id": "e4-itw-18-2",
+      "ch": 7,
+      "chCode": "ITW Ch.16–18",
+      "paper": "ITW-YKT",
+      "paperLabel": "雨课堂 ITW Ch.18",
+      "origType": "雨课堂单选原题",
+      "t": "ITW 题库",
+      "n": 92,
+      "w": 1,
+      "q": "【ITW Ch.18 · 第2题】What does Krakauer think actually killed Chris?",
+      "o": [
+        "The mold on wild potato seeds he was eating.",
+        "Poisonous leaves he was reduced to eating.",
+        "Tainted canned goods he found in the bus.",
+        "Choking on rabbit bones."
+      ],
+      "a": [
+        "A"
+      ],
+      "ans": "雨课堂标准答案：A。出自《Into the Wild》Chapter 18 课后测原题。",
+      "key": "ITW Ch.18 Facts Check",
+      "ex": ""
+    },
+    {
+      "id": "e4-itw-18-3",
+      "ch": 7,
+      "chCode": "ITW Ch.16–18",
+      "paper": "ITW-YKT",
+      "paperLabel": "雨课堂 ITW Ch.18",
+      "origType": "雨课堂单选原题",
+      "t": "ITW 题库",
+      "n": 93,
+      "w": 1,
+      "q": "【ITW Ch.18 · 第3题】In the end, Chris was unable to _______.",
+      "o": [
+        "see",
+        "hear",
+        "see and hear",
+        "walk"
+      ],
+      "a": [
+        "D"
+      ],
+      "ans": "雨课堂标准答案：D。出自《Into the Wild》Chapter 18 课后测原题。",
+      "key": "ITW Ch.18 Facts Check",
+      "ex": ""
+    },
+    {
+      "id": "e4-itw-18-4",
+      "ch": 7,
+      "chCode": "ITW Ch.16–18",
+      "paper": "ITW-YKT",
+      "paperLabel": "雨课堂 ITW Ch.18",
+      "origType": "雨课堂单选原题",
+      "t": "ITW 题库",
+      "n": 94,
+      "w": 1,
+      "q": "【ITW Ch.18 · 第4题】What is the purpose of the story?",
+      "o": [
+        "To wonder",
+        "To entertain",
+        "To persuade",
+        "To inform"
+      ],
+      "a": [
+        "A"
+      ],
+      "ans": "雨课堂标准答案：A。出自《Into the Wild》Chapter 18 课后测原题。",
+      "key": "ITW Ch.18 Facts Check",
+      "ex": ""
+    },
+    {
+      "id": "e4-itw-18-5",
+      "ch": 7,
+      "chCode": "ITW Ch.16–18",
+      "paper": "ITW-YKT",
+      "paperLabel": "雨课堂 ITW Ch.18",
+      "origType": "雨课堂单选原题",
+      "t": "ITW 题库",
+      "n": 95,
+      "w": 1,
+      "q": "【ITW Ch.18 · 第5题】The author begins each chapter with a quote because _______.",
+      "o": [
+        "The author did it for fun.",
+        "Sets a mood, foreshadowing, favorite quotes of Chris, specific background information about Chris.",
+        "There is no information about Chris.",
+        "The author just wanted to fill up the space."
+      ],
+      "a": [
+        "B"
+      ],
+      "ans": "雨课堂标准答案：B。出自《Into the Wild》Chapter 18 课后测原题。",
+      "key": "ITW Ch.18 Facts Check",
+      "ex": ""
+    },
+    {
+      "id": "e4-read-u8-1",
+      "ch": 1,
+      "chCode": "Unit 8",
+      "paper": "NEWS-READ",
+      "paperLabel": "Unit 8 Text A 雨课堂原题",
+      "origType": "报刊 Text A 原题",
+      "t": "报刊阅读",
+      "n": 1,
+      "w": 2,
+      "q": "【Unit 8 Text A 雨课堂原题 #1】How many victims were killed in the Friday night rampage?",
+      "o": [
+        "7",
+        "13",
+        "6",
+        "5"
+      ],
+      "a": [
+        "C"
+      ],
+      "ans": "雨课堂标准答案：C。出自报刊英语 Unit 8 Text A（Misogyny & Isla Vista 报道）课后练习原题。",
+      "key": "Unit 8 Text A 原题",
+      "ex": "Unit 8 Text A 必刷原题"
+    },
+    {
+      "id": "e4-read-u8-2",
+      "ch": 1,
+      "chCode": "Unit 8",
+      "paper": "NEWS-READ",
+      "paperLabel": "Unit 8 Text A 雨课堂原题",
+      "origType": "报刊 Text A 原题",
+      "t": "报刊阅读",
+      "n": 2,
+      "w": 2,
+      "q": "【Unit 8 Text A 雨课堂原题 #2】After the shooting, which of the following is not What many women did on campus?",
+      "o": [
+        "They left campus in fear or at the urging of their parents.",
+        "They don't walk in groups because we like being in cliques.",
+        "They're doing everything they can to be safe.",
+        "They live on themselves as usual."
+      ],
+      "a": [
+        "D"
+      ],
+      "ans": "雨课堂标准答案：D。出自报刊英语 Unit 8 Text A（Misogyny & Isla Vista 报道）课后练习原题。",
+      "key": "Unit 8 Text A 原题",
+      "ex": ""
+    },
+    {
+      "id": "e4-read-u8-3",
+      "ch": 1,
+      "chCode": "Unit 8",
+      "paper": "NEWS-READ",
+      "paperLabel": "Unit 8 Text A 雨课堂原题",
+      "origType": "报刊 Text A 原题",
+      "t": "报刊阅读",
+      "n": 3,
+      "w": 2,
+      "q": "【Unit 8 Text A 雨课堂原题 #3】Which is NOT the conversation that exploded in social media online about?",
+      "o": [
+        "discussing violence against women",
+        "showing their support to Roger and his misogyny",
+        "revealing deep-seated feelings of anger",
+        "showing horror at sexual expectation and violence directed at women"
+      ],
+      "a": [
+        "B"
+      ],
+      "ans": "雨课堂标准答案：B。出自报刊英语 Unit 8 Text A（Misogyny & Isla Vista 报道）课后练习原题。",
+      "key": "Unit 8 Text A 原题",
+      "ex": ""
+    },
+    {
+      "id": "e4-read-u8-4",
+      "ch": 1,
+      "chCode": "Unit 8",
+      "paper": "NEWS-READ",
+      "paperLabel": "Unit 8 Text A 雨课堂原题",
+      "origType": "报刊 Text A 原题",
+      "t": "报刊阅读",
+      "n": 4,
+      "w": 2,
+      "q": "【Unit 8 Text A 雨课堂原题 #4】Why was there considerable backlash even as the hashtag, like #yesallwomen #nallmen, continued to be one of the top trends on Twitter?",
+      "o": [
+        "Because some people think it portrayed men unfairly and urging a more universal message.",
+        "Because women had been repeatedly harassed online during the weekend.",
+        "Because women spoke of law enforcement and school administrators ignoring pleas for help.",
+        "Because women hoped the online discussions would help fuel a wider dialogue on campus."
+      ],
+      "a": [
+        "A"
+      ],
+      "ans": "雨课堂标准答案：A。出自报刊英语 Unit 8 Text A（Misogyny & Isla Vista 报道）课后练习原题。",
+      "key": "Unit 8 Text A 原题",
+      "ex": ""
+    },
+    {
+      "id": "e4-read-u8-5",
+      "ch": 1,
+      "chCode": "Unit 8",
+      "paper": "NEWS-READ",
+      "paperLabel": "Unit 8 Text A 雨课堂原题",
+      "origType": "报刊 Text A 原题",
+      "t": "报刊阅读",
+      "n": 5,
+      "w": 2,
+      "q": "【Unit 8 Text A 雨课堂原题 #5】How did Richmond define misogyny?",
+      "o": [
+        "harassment women face every day",
+        "a hate crime directed against women",
+        "threats directed against women",
+        "reverse sexism"
+      ],
+      "a": [
+        "B"
+      ],
+      "ans": "雨课堂标准答案：B。出自报刊英语 Unit 8 Text A（Misogyny & Isla Vista 报道）课后练习原题。",
+      "key": "Unit 8 Text A 原题",
+      "ex": ""
+    },
+    {
+      "id": "e4-read-tb-1",
+      "ch": 0,
+      "chCode": "Unit 3",
+      "paper": "NEWS-READ",
+      "paperLabel": "Text B 模拟（Unit 3）",
+      "origType": "Text B 教师自编风格模拟",
+      "t": "报刊阅读",
+      "n": 6,
+      "w": 2,
+      "q": "【Text B 模拟 · Unit 3】Which contrast is central to “Why we like migrants but not immigration”?",
+      "o": [
+        "Local news and international news",
+        "Individual migrants and immigration as a wider issue",
+        "Skilled workers and students",
+        "New arrivals and tourists"
+      ],
+      "a": [
+        "B"
+      ],
+      "ans": "正确答案：B。migrants 指具体的人，immigration 指移民这一社会现象。",
+      "key": "Unit 3 Text B 标题与立场分析",
+      "ex": "Text B 题型示范"
+    },
+    {
+      "id": "e4-read-tb-2",
+      "ch": 0,
+      "chCode": "Unit 3",
+      "paper": "NEWS-READ",
+      "paperLabel": "Text B 模拟（Unit 3）",
+      "origType": "Text B 教师自编风格模拟",
+      "t": "报刊阅读",
+      "n": 7,
+      "w": 2,
+      "q": "【Text B 模拟 · Unit 3】Which statement best illustrates the tension in the headline?",
+      "o": [
+        "I like both of my new neighbors.",
+        "I have never met anyone from abroad.",
+        "I want to move to another country.",
+        "I value my migrant neighbors but worry about immigration policy."
+      ],
+      "a": [
+        "D"
+      ],
+      "ans": "正确答案：D。but 前后分别表达对具体移民的好感和对移民政策的忧虑。",
+      "key": "Unit 3 Text B 标题与立场分析",
+      "ex": ""
+    },
+    {
+      "id": "e4-read-tb-3",
+      "ch": 1,
+      "chCode": "Unit 8",
+      "paper": "NEWS-READ",
+      "paperLabel": "Text B 模拟（Unit 8）",
+      "origType": "Text B 教师自编风格模拟",
+      "t": "报刊阅读",
+      "n": 8,
+      "w": 2,
+      "q": "【Text B 模拟 · Unit 8】Why does the writer question the label “madman” in the deck?",
+      "o": [
+        "It can obscure a wider social problem.",
+        "It identifies the location incorrectly.",
+        "It describes the reporting process.",
+        "It gives too much attention to social attitudes."
+      ],
+      "a": [
+        "A"
+      ],
+      "ans": "正确答案：A。副标题中的 ignores a stark truth about our society 提醒读者关注社会层面。",
+      "key": "Unit 8 Text B 标题与立场分析",
+      "ex": ""
+    },
+    {
+      "id": "e4-read-tb-4",
+      "ch": 1,
+      "chCode": "Unit 8",
+      "paper": "NEWS-READ",
+      "paperLabel": "Text B 模拟（Unit 8）",
+      "origType": "Text B 教师自编风格模拟",
+      "t": "报刊阅读",
+      "n": 9,
+      "w": 2,
+      "q": "【Text B 模拟 · Unit 8】What does “further proof” in the headline suggest?",
+      "o": [
+        "The writer doubts that the shooting took place.",
+        "The writer is presenting a timeline only.",
+        "The writer sees the event as additional evidence for a claim.",
+        "The writer considers the case unrelated to misogyny."
+      ],
+      "a": [
+        "C"
+      ],
+      "ans": "正确答案：C。further proof 表示又一项证据，标题将事件与作者对厌女现象的判断联系起来。",
+      "key": "Unit 8 Text B 标题与立场分析",
+      "ex": ""
+    },
+    {
+      "id": "e4-read-tb-5",
+      "ch": 2,
+      "chCode": "Unit 10",
+      "paper": "NEWS-READ",
+      "paperLabel": "Text B 模拟（Unit 10）",
+      "origType": "Text B 教师自编风格模拟",
+      "t": "报刊阅读",
+      "n": 10,
+      "w": 2,
+      "q": "【Text B 模拟 · Unit 10】How does quoting interviewers who call Snowden “quiet, smart, easy-going and self-effacing” affect the portrayal?",
+      "o": [
+        "It emphasizes the legal charges.",
+        "It encourages a sympathetic view of him.",
+        "It explains how the program operates.",
+        "It presents him as arrogant."
+      ],
+      "a": [
+        "B"
+      ],
+      "ans": "正确答案：B。引语用正面形容词刻画人物。区分采访者的直接评价和记者选用引语所体现的倾向。",
+      "key": "Unit 10 Text B 标题与立场分析",
+      "ex": ""
+    },
+    {
+      "id": "e4-read-news-1",
+      "ch": 3,
+      "chCode": "新闻阅读",
+      "paper": "NEWS-READ",
+      "paperLabel": "课外新闻模拟",
+      "origType": "课外新闻四选一模拟",
+      "t": "报刊阅读",
+      "n": 11,
+      "w": 2,
+      "mat": "The city announced on Monday that two libraries would stay open until 9 p.m. on weekdays for a three-month trial starting next month. Students and shift workers had requested longer hours in a survey. An existing grant will cover the trial. Officials said they would review both attendance and operating costs before deciding whether to continue.",
+      "q": "【课外新闻模拟 #1】What happened on Monday?",
+      "o": [
+        "The city announced a trial.",
+        "The city closed two libraries.",
+        "The survey ended.",
+        "Permanent funding was approved."
+      ],
+      "a": [
+        "A"
+      ],
+      "ans": "正确答案：A。announced 表示宣布，试行下月才开始。",
+      "key": "新闻细节定位与标题概括",
+      "ex": ""
+    },
+    {
+      "id": "e4-read-news-2",
+      "ch": 3,
+      "chCode": "新闻阅读",
+      "paper": "NEWS-READ",
+      "paperLabel": "课外新闻模拟",
+      "origType": "课外新闻四选一模拟",
+      "t": "报刊阅读",
+      "n": 12,
+      "w": 2,
+      "mat": "The city announced on Monday that two libraries would stay open until 9 p.m. on weekdays for a three-month trial starting next month. Students and shift workers had requested longer hours in a survey. An existing grant will cover the trial. Officials said they would review both attendance and operating costs before deciding whether to continue.",
+      "q": "【课外新闻模拟 #2】Who asked for longer opening hours?",
+      "o": [
+        "Only library staff",
+        "Students and shift workers",
+        "City officials",
+        "Only retired readers"
+      ],
+      "a": [
+        "B"
+      ],
+      "ans": "正确答案：B。根据第二句的两类受访者定位。",
+      "key": "新闻细节定位与标题概括",
+      "ex": ""
+    },
+    {
+      "id": "e4-read-news-3",
+      "ch": 3,
+      "chCode": "新闻阅读",
+      "paper": "NEWS-READ",
+      "paperLabel": "课外新闻模拟",
+      "origType": "课外新闻四选一模拟",
+      "t": "报刊阅读",
+      "n": 13,
+      "w": 2,
+      "mat": "The city announced on Monday that two libraries would stay open until 9 p.m. on weekdays for a three-month trial starting next month. Students and shift workers had requested longer hours in a survey. An existing grant will cover the trial. Officials said they would review both attendance and operating costs before deciding whether to continue.",
+      "q": "【课外新闻模拟 #3】How will the trial be paid for?",
+      "o": [
+        "A new tax",
+        "Higher fees",
+        "An existing grant",
+        "Private donations"
+      ],
+      "a": [
+        "C"
+      ],
+      "ans": "正确答案：C。existing 排除了新增资金。",
+      "key": "新闻细节定位与标题概括",
+      "ex": ""
+    },
+    {
+      "id": "e4-read-news-4",
+      "ch": 3,
+      "chCode": "新闻阅读",
+      "paper": "NEWS-READ",
+      "paperLabel": "课外新闻模拟",
+      "origType": "课外新闻四选一模拟",
+      "t": "报刊阅读",
+      "n": 14,
+      "w": 2,
+      "mat": "The city announced on Monday that two libraries would stay open until 9 p.m. on weekdays for a three-month trial starting next month. Students and shift workers had requested longer hours in a survey. An existing grant will cover the trial. Officials said they would review both attendance and operating costs before deciding whether to continue.",
+      "q": "【课外新闻模拟 #4】What will determine whether the program continues?",
+      "o": [
+        "Only the number of books",
+        "Only the cost of power",
+        "The size of the grant alone",
+        "Attendance and operating costs"
+      ],
+      "a": [
+        "D"
+      ],
+      "ans": "正确答案：D。both ... and ... 的两项缺一不可。",
+      "key": "新闻细节定位与标题概括",
+      "ex": ""
+    },
+    {
+      "id": "e4-read-news-5",
+      "ch": 3,
+      "chCode": "新闻阅读",
+      "paper": "NEWS-READ",
+      "paperLabel": "课外新闻模拟",
+      "origType": "课外新闻四选一模拟",
+      "t": "报刊阅读",
+      "n": 15,
+      "w": 2,
+      "mat": "The city announced on Monday that two libraries would stay open until 9 p.m. on weekdays for a three-month trial starting next month. Students and shift workers had requested longer hours in a survey. An existing grant will cover the trial. Officials said they would review both attendance and operating costs before deciding whether to continue.",
+      "q": "【课外新闻模拟 #5】Which headline best fits the report?",
+      "o": [
+        "City tests later library hours",
+        "Libraries announce permanent change",
+        "Workers reject evening access",
+        "New fees fund city libraries"
+      ],
+      "a": [
+        "A"
+      ],
+      "ans": "正确答案：A。trial 是试点，不能推成永久政策。",
+      "key": "新闻细节定位与标题概括",
+      "ex": ""
+    },
+    {
+      "id": "e4-trans-1",
+      "ch": 4,
+      "chCode": "ITW Ch.1–4",
+      "paper": "ITW-TRANS",
+      "paperLabel": "ITW 英译中必背 10 段",
+      "origType": "期末 10 选 3 原段",
+      "t": "英译中",
+      "n": 1,
+      "w": 5,
+      "mat": "Gallien wondered whether he’d picked up one of those crackpots from the lower forty-eight who come north to live out ill-considered Jack London fantasies. Alaska has long been a magnet for dreamers and misfits, people who think the unsullied enormity of the Last Frontier will patch all the holes in their lives. The bush is an unforgiving place, however, that cares nothing for hope or longing.",
+      "q": "【英译中 · 第 1 段（期末 10 选 3，5 分）】请将下列《Into the Wild》选段翻译为准确通顺的中文：",
+      "o": [],
+      "a": [],
+      "ans": "【参考译文】\n加利恩怀疑自己捎上的这人，跟那些从南边48州来的狂热分子一样，到北方来体验不切实际的杰克•伦敦式幻想生活。阿拉斯加向来都对梦想者、与社会格格不入者有着巨大的吸引力，那些人总认为这块未被开垦的广袤边疆之地能够弥补他们生命中所有的缺憾。但事实上这片荒野是无情之地，它才不在乎人们的希望或是憧憬之类的东西。\n\n【拆句与采分提示】\n荒野与幻想｜a magnet for 对……有吸引力；however 引出荒野的无情。",
+      "key": "荒野与幻想｜a magnet for 对……有吸引力；however 引出荒野的无情。",
+      "ex": "英译中必背原段 #1"
+    },
+    {
+      "id": "e4-trans-2",
+      "ch": 4,
+      "chCode": "ITW Ch.1–4",
+      "paper": "ITW-TRANS",
+      "paperLabel": "ITW 英译中必背 10 段",
+      "origType": "期末 10 选 3 原段",
+      "t": "英译中",
+      "n": 2,
+      "w": 5,
+      "mat": "The trip was to be an odyssey in the fullest sense of the word, an epic journey that would change everything. He had spent the previous four years, as he saw it, preparing to fulfill an absurd and onerous duty: to graduate from college. At long last he was unencumbered, emancipated from the stifling world of his parents and peers, a world of abstraction and security and material excess, a world in which he felt grievously cut off from the raw throb of existence.",
+      "q": "【英译中 · 第 2 段（期末 10 选 3，5 分）】请将下列《Into the Wild》选段翻译为准确通顺的中文：",
+      "o": [],
+      "a": [],
+      "ans": "【参考译文】\n从任何意义上来说，这次旅行都可说是一次冒险之旅，一场改变一切的史诗之旅。他觉得自己之前已经花了四年时间——用他的话来说——履行一项荒谬而艰巨的任务：完成大学学业。终于，他不再受束缚，可以从父母和同辈那个令人窒息的世界中解脱——那个抽象的、安全的、物质过度的世界，让他感到自己和原始悸动的存在完全断绝的世界。\n\n【拆句与采分提示】\n毕业与自由｜as he saw it 是插入语；三个 a world 描述同一个世界。",
+      "key": "毕业与自由｜as he saw it 是插入语；三个 a world 描述同一个世界。",
+      "ex": "英译中必背原段 #2"
+    },
+    {
+      "id": "e4-trans-3",
+      "ch": 4,
+      "chCode": "ITW Ch.1–4",
+      "paper": "ITW-TRANS",
+      "paperLabel": "ITW 英译中必背 10 段",
+      "origType": "期末 10 选 3 原段",
+      "t": "英译中",
+      "n": 3,
+      "w": 5,
+      "mat": "Driving west out of Atlanta, he intended to invent an utterly new life for himself, one in which he would be free to wallow in unfiltered experience. To symbolize the complete severance from his previous life, he even adopted a new name. No longer would he answer to Chris McCandless; he was now Alexander Supertramp, master of his own destiny.",
+      "q": "【英译中 · 第 3 段（期末 10 选 3，5 分）】请将下列《Into the Wild》选段翻译为准确通顺的中文：",
+      "o": [],
+      "a": [],
+      "ans": "【参考译文】\n在向西驶离亚特兰大时，他决心为自己创造一种全新的生活，一种让自己能够自由自在沉浸在原汁原味的本真体验的生活。 为了表示和以前的生活完全一刀两断，他甚至取了个新名字。他将不再答应克里斯• 麦坎德利斯这个名字；现在，他是“亚历山大超级流浪汉”，是自己命运的主人。\n\n【拆句与采分提示】\n改名｜one in which 回指新生活；No longer 前置引起倒装。",
+      "key": "改名｜one in which 回指新生活；No longer 前置引起倒装。",
+      "ex": ""
+    },
+    {
+      "id": "e4-trans-4",
+      "ch": 5,
+      "chCode": "ITW Ch.5–7",
+      "paper": "ITW-TRANS",
+      "paperLabel": "ITW 英译中必背 10 段",
+      "origType": "期末 10 选 3 原段",
+      "t": "英译中",
+      "n": 4,
+      "w": 5,
+      "mat": "\"Nice guy, yeah, a pretty nice guy,\" Charlie reports. \"Didn't like to be around too many people, though. Temperamental. He meant good, but I think he had a lot of complexes—know what I'm saying? Liked to read books by that Alaska guy, Jack London. Never said much. He'd get moody, wouldn't like to be bothered. Seemed like a kid who was looking for something, looking for something, just didn't know what it was.",
+      "q": "【英译中 · 第 4 段（期末 10 选 3，5 分）】请将下列《Into the Wild》选段翻译为准确通顺的中文：",
+      "o": [],
+      "a": [],
+      "ans": "【参考译文】\n“好人，是的，一个相当好的人，” 查利说，“不过，他不喜欢身边有太多的人，很情绪化。人倒是挺好。要说有什么不好的话，我觉得就是心结很重…… 你懂我的意思吗？他喜欢读那个阿拉斯加人 —— 杰克・伦敦写的书。从不多话。有些喜怒无常，不喜欢受打扰，就像在寻找着什么似的，不停地寻觅，只是不知道究竟在找什么。\n\n【拆句与采分提示】\nCharlie 的评价｜主语常省略；保留口语停顿和反复。",
+      "key": "Charlie 的评价｜主语常省略；保留口语停顿和反复。",
+      "ex": ""
+    },
+    {
+      "id": "e4-trans-5",
+      "ch": 5,
+      "chCode": "ITW Ch.5–7",
+      "paper": "ITW-TRANS",
+      "paperLabel": "ITW 英译中必背 10 段",
+      "origType": "期末 10 选 3 原段",
+      "t": "英译中",
+      "n": 5,
+      "w": 5,
+      "mat": "McCandless had been infatuated with London since childhood. London's fervent condemnation of capitalist society, his glorification of the primordial world, his championing of the great unwashed—all of it mirrored McCandless's passions.Mesmerized by London's turgid portrayal of life in Alaska and the Yukon, McCandless read and reread The Call of theWild, White Fang, An Odyssey of the North. He was so enthralled by these tales, however, that he seemed to forget they were works of fiction, constructions of the imagination that had more to do with London's romantic sensibilities than with the actualities of life in the subarctic wilderness.",
+      "q": "【英译中 · 第 5 段（期末 10 选 3，5 分）】请将下列《Into the Wild》选段翻译为准确通顺的中文：",
+      "o": [],
+      "a": [],
+      "ans": "【参考译文】\n麦坎德利斯自幼就对杰克·伦敦着迷，后者对资本主义社会的强烈谴责、对原始世界的赞颂、对下层民众的支持——全都正合麦坎德利斯的爱好。他深深着迷于杰克·伦敦对阿拉斯加和育空地区生活的夸张描写，一遍又一遍地读《野性的呼唤》、《白牙》、《北方的奥德赛》。他被这些故事深深吸引，却忘了它们是虚构的作品，与杰克·伦敦的浪漫感性有关系，却和亚北极荒野的真实生活有别。\n\n【拆句与采分提示】\n伦敦的作品｜三个并列名词归入 all of it；more to do with A than B 强调联系强弱。",
+      "key": "伦敦的作品｜三个并列名词归入 all of it；more to do with A than B 强调联系强弱。",
+      "ex": ""
+    },
+    {
+      "id": "e4-trans-6",
+      "ch": 5,
+      "chCode": "ITW Ch.5–7",
+      "paper": "ITW-TRANS",
+      "paperLabel": "ITW 英译中必背 10 段",
+      "origType": "期末 10 选 3 原段",
+      "t": "英译中",
+      "n": 6,
+      "w": 5,
+      "mat": "McCandless was thrilled to be on his way north, and he was relieved as well—relieved that he had again evaded the impending threat of human intimacy, of friendship, and all the messy emotional baggage that comes with it. He had fled the claustrophobic confines of his family. He'd successfully kept Jan Burres and Wayne Westerberg at arm's length, flitting out of their lives before anything was expected of him. And now he'd slipped painlessly out of Ron Franz's life as well.",
+      "q": "【英译中 · 第 6 段（期末 10 选 3，5 分）】请将下列《Into the Wild》选段翻译为准确通顺的中文：",
+      "o": [],
+      "a": [],
+      "ans": "【参考译文】\n麦坎德利斯对自己能够继续北上兴奋不已，同时松了一口气——他又一次避开亲密人际关系和友情的威胁，挣脱了随之迫近的麻烦情感包袱。他已经脱离自己家庭的幽闭和约束，也成功地和简伯雷斯及韦斯特贝格保持适当距离，在他们对他有所期待之前抽身离去，如今他也毫无痛苦地脱离罗法兰兹的生活。\n\n【拆句与采分提示】\n逃避亲密｜第二个 relieved 解释原因；keep ... at arm’s length 保持距离。",
+      "key": "逃避亲密｜第二个 relieved 解释原因；keep ... at arm’s length 保持距离。",
+      "ex": ""
+    },
+    {
+      "id": "e4-trans-7",
+      "ch": 5,
+      "chCode": "ITW Ch.5–7",
+      "paper": "ITW-TRANS",
+      "paperLabel": "ITW 英译中必背 10 段",
+      "origType": "期末 10 选 3 原段",
+      "t": "英译中",
+      "n": 7,
+      "w": 5,
+      "mat": "Even though McCandless rebuffed Tracy's advances, Burres makes it clear that he was no recluse: \"He had a good time when he was around people, a real good time. He needed his solitude at times, but he wasn't a hermit. He did a lot of socializing. Sometimes I think it was like he was storing up company for the times when he knew nobody would be around.\"",
+      "q": "【英译中 · 第 7 段（期末 10 选 3，5 分）】请将下列《Into the Wild》选段翻译为准确通顺的中文：",
+      "o": [],
+      "a": [],
+      "ans": "【参考译文】\n尽管麦坎德利斯婉拒了特蕾西的追求，但伯雷斯解释说他并非隐士：“他和大家在一起时很愉快，真的非常愉快。偶尔他也需要独处一下，但他并不是隐士，他挺能社交的。有时候我觉得他就像在储备伙伴，好为无人陪伴的日子作准备。”\n\n【拆句与采分提示】\n独处与社交｜even though 引让步；company 指陪伴。",
+      "key": "独处与社交｜even though 引让步；company 指陪伴。",
+      "ex": ""
+    },
+    {
+      "id": "e4-trans-8",
+      "ch": 6,
+      "chCode": "ITW Ch.10–13",
+      "paper": "ITW-TRANS",
+      "paperLabel": "ITW 英译中必背 10 段",
+      "origType": "期末 10 选 3 原段",
+      "t": "英译中",
+      "n": 8,
+      "w": 5,
+      "mat": "Children can be harsh judges when it comes to their parents, disinclined to grant clemency, and this was especially true in Chris's case. More even than most teens,he tended to see things in black and white. He measured himself and those around him by an impossibly rigorous moral code. Curiously, Chris didn't hold everyone to the same exacting standards. One of the individuals he professed to admire greatly over the last two years of his life was a heavy drinker and incorrigible philanderer who regularly beat up his girlfriends.",
+      "q": "【英译中 · 第 8 段（期末 10 选 3，5 分）】请将下列《Into the Wild》选段翻译为准确通顺的中文：",
+      "o": [],
+      "a": [],
+      "ans": "【参考译文】\n做孩子的对父母常常会很苛刻，对他们所犯的错误吝于仁慈，克里斯更是如此。相比其他的同龄人，他更倾向于认为事情是非黑即白，以极端苛刻的道德标准来要求自己和他身边的人。让人不解的是，克里斯并不是以同样的标准对待所有的人。在他生命的最后两年中他所欣赏的人之中，有一个人是酒徒，还是个积习难改的花花公子，经常殴打女友。\n\n【拆句与采分提示】\n道德标准｜grant clemency 表示宽恕；注意 didn’t ... everyone 是部分否定。",
+      "key": "道德标准｜grant clemency 表示宽恕；注意 didn’t ... everyone 是部分否定。",
+      "ex": ""
+    },
+    {
+      "id": "e4-trans-9",
+      "ch": 6,
+      "chCode": "ITW Ch.10–13",
+      "paper": "ITW-TRANS",
+      "paperLabel": "ITW 英译中必背 10 段",
+      "origType": "期末 10 选 3 原段",
+      "t": "英译中",
+      "n": 9,
+      "w": 5,
+      "mat": "One of McCandless’s friends on the high school cross-country team had mused that Chris “was born into the wrong century. He was looking for more adventure and freedom than today’s society gives people.” In coming to Alaska, McCandless yearned to wander uncharted country, to find a blank spot on the map. In 1992, however, there were no more blank spots on the map—not in Alaska, not anywhere.",
+      "q": "【英译中 · 第 9 段（期末 10 选 3，5 分）】请将下列《Into the Wild》选段翻译为准确通顺的中文：",
+      "o": [],
+      "a": [],
+      "ans": "【参考译文】\n麦坎德利斯高中越野赛跑队的一位朋友曾思忖着说过：“克里斯生错了时代。他所寻找的冒险和自由，是当今社会无法给予人们的。”麦坎德利斯来阿拉斯加，是想在未知的蛮荒原野中流浪，想找一个地图上的空白处。但是在1992年，地图上已经没有任何空白点——不但阿拉斯加没有，任何地方都没有。\n\n【拆句与采分提示】\n地图空白｜more ... than 表比较；末尾用两次否定加强语气。",
+      "key": "地图空白｜more ... than 表比较；末尾用两次否定加强语气。",
+      "ex": ""
+    },
+    {
+      "id": "e4-trans-10",
+      "ch": 7,
+      "chCode": "ITW Ch.16–18",
+      "paper": "ITW-TRANS",
+      "paperLabel": "ITW 英译中必背 10 段",
+      "origType": "期末 10 选 3 原段",
+      "t": "英译中",
+      "n": 10,
+      "w": 5,
+      "mat": "I have lived through much, and now I think I have found what is needed for happiness. A quiet secluded life in the country, with the possibility of being useful to people to whom it is easy to do good, and who are not accustomed to have it done to them; then work which one hopes may be of some use; then rest, nature, books, music, love for one's neighbor—such is my idea of happiness.",
+      "q": "【英译中 · 第 10 段（期末 10 选 3，5 分）】请将下列《Into the Wild》选段翻译为准确通顺的中文：",
+      "o": [],
+      "a": [],
+      "ans": "【参考译文】\n我已经经历很多，现在我觉得我已经找到幸福所需要的东西。在乡间过着宁静的隐居生活，能够帮助那些你很容易就能对他们行善、而他们又不习惯受人恩惠的人；从事一份有望有所价值的工作；再有休息、自然、图书、音乐、对邻人的爱——这就是我的幸福观。\n\n【拆句与采分提示】\n幸福观｜先列生活、工作与休息，再以 such is 收束。",
+      "key": "幸福观｜先列生活、工作与休息，再以 such is 收束。",
+      "ex": ""
+    },
+    {
+      "id": "e4-short-1",
+      "ch": 4,
+      "chCode": "ITW Ch.1–4",
+      "paper": "ITW-WRITE",
+      "paperLabel": "ITW Ch.3 英文简答",
+      "origType": "人物-地点-事件连线 + 60词细节",
+      "t": "英文简答",
+      "n": 1,
+      "w": 7,
+      "q": "【英文简答 · Chapter 3（连线 2 分 + 细节 5 分，60 词以上）】\n人物：Wayne Westerberg\n请先写出对应的地点（Location）与核心事件（Event），再用不少于 60 个英文单词补充前因、经过与结果。",
+      "o": [],
+      "a": [],
+      "ans": "【准确配对】\nWayne Westerberg — Carthage · grain elevator — hired Alex and praised his work ethic\n\n【英文细节范文（60+ words）】\nIn Carthage, South Dakota, Wayne Westerberg gave Alex a job at his grain elevator. The work was dirty and physically demanding, but Alex did not stop in the middle of a task. Westerberg considered him one of the hardest workers he had ever hired. Alex liked the simplicity of life in the town. Before leaving, he gave Westerberg a copy of War and Peace.",
+      "key": "Ch.3：Wayne Westerberg → Carthage · grain elevator → hired Alex and praised his work ethic",
+      "ex": "英文简答 Ch.3 示范"
+    },
+    {
+      "id": "e4-short-2",
+      "ch": 5,
+      "chCode": "ITW Ch.5–7",
+      "paper": "ITW-WRITE",
+      "paperLabel": "ITW Ch.5 英文简答",
+      "origType": "人物-地点-事件连线 + 60词细节",
+      "t": "英文简答",
+      "n": 2,
+      "w": 7,
+      "q": "【英文简答 · Chapter 5（连线 2 分 + 细节 5 分，60 词以上）】\n人物：George Dreeszen\n请先写出对应的地点（Location）与核心事件（Event），再用不少于 60 个英文单词补充前因、经过与结果。",
+      "o": [],
+      "a": [],
+      "ans": "【准确配对】\nGeorge Dreeszen — Bullhead City · McDonald’s — described Alex as a dependable employee\n\n【英文细节范文（60+ words）】\nAlex stayed in Bullhead City for about two months. During his first few weeks there, he camped in the desert. He found a job at a local McDonald’s, where he used his real name. Although some of his habits seemed unusual to his coworkers, the assistant manager, George Dreeszen, found him dependable. Alex could follow a regular work schedule even though he preferred life on the road.",
+      "key": "Ch.5：George Dreeszen → Bullhead City · McDonald’s → described Alex as a dependable employee",
+      "ex": ""
+    },
+    {
+      "id": "e4-short-3",
+      "ch": 5,
+      "chCode": "ITW Ch.5–7",
+      "paper": "ITW-WRITE",
+      "paperLabel": "ITW Ch.6 英文简答",
+      "origType": "人物-地点-事件连线 + 60词细节",
+      "t": "英文简答",
+      "n": 3,
+      "w": 7,
+      "q": "【英文简答 · Chapter 6（连线 2 分 + 细节 5 分，60 词以上）】\n人物：Ronald Franz\n请先写出对应的地点（Location）与核心事件（Event），再用不少于 60 个英文单词补充前因、经过与结果。",
+      "o": [],
+      "a": [],
+      "ans": "【准确配对】\nRonald Franz — Salton City · near the desert camp — taught Alex leatherwork and offered to adopt him\n\n【英文细节范文（60+ words）】\nRonald Franz met Alex when the young traveler was returning to his desert camp. Franz had lost his wife and son in a car accident, and Alex reminded him of his son. He taught Alex how to work with leather. Alex made a belt showing the story of his travels. When Franz asked if he could adopt him as his grandson, Alex felt uncomfortable and put off answering.",
+      "key": "Ch.6：Ronald Franz → Salton City · near the desert camp → taught Alex leatherwork and offered to adopt him",
+      "ex": ""
+    },
+    {
+      "id": "e4-short-4",
+      "ch": 5,
+      "chCode": "ITW Ch.5–7",
+      "paper": "ITW-WRITE",
+      "paperLabel": "ITW Ch.7 英文简答",
+      "origType": "人物-地点-事件连线 + 60词细节",
+      "t": "英文简答",
+      "n": 4,
+      "w": 7,
+      "q": "【英文简答 · Chapter 7（连线 2 分 + 细节 5 分，60 词以上）】\n人物：Alex on his final evening in town\n请先写出对应的地点（Location）与核心事件（Event），再用不少于 60 个英文单词补充前因、经过与结果。",
+      "o": [],
+      "a": [],
+      "ans": "【准确配对】\nAlex on his final evening in town — Carthage · farewell before Alaska — surprised his friends by playing the piano\n\n【英文细节范文（60+ words）】\nBefore leaving for Alaska, Alex returned to Carthage and spent time with Wayne Westerberg and his friends. On his last night in town, he surprised them by sitting down at the piano and playing well. His friends saw a talent that he had rarely shown them. Although he had been looking forward to the journey north, he was sad when the time came to leave Carthage.",
+      "key": "Ch.7：Alex on his final evening in town → Carthage · farewell before Alaska → surprised his friends by playing the piano",
+      "ex": ""
+    },
+    {
+      "id": "e4-essay-1",
+      "ch": 8,
+      "chCode": "话题讨论",
+      "paper": "ITW-WRITE",
+      "paperLabel": "ITW 话题讨论 10 题",
+      "origType": "中文话题讨论（200字+）",
+      "t": "话题讨论",
+      "n": 1,
+      "w": 8,
+      "q": "【话题讨论 #1（8 分 · 中文答题，不少于 200 字）】Alex 为什么忽视 Gallien 的顾虑？",
+      "o": [],
+      "a": [],
+      "ans": "【破题思路与核心论据】\n他把独立视为能力的证明。把他自称能应付与 Gallien 对装备的担心放在一起，讨论信心与风险判断的差别。\n\n【高分写作模板（三段式 200+ 字）】\n1. 明确立场（约 40 字）：直接回应题目核心矛盾，避免模棱两可。\n2. 原文论据（约 110 字）：引用《Into the Wild》中至少两处具体情节/人物互动佐证观点。\n3. 辩证回扣（约 60 字）：回应一种反方看法，升华对独立、自由、亲密关系或风险意识的理解。",
+      "key": "他把独立视为能力的证明。把他自称能应付与 Gallien 对装备的担心放在一起，讨论信心与风险判断的差别。",
+      "ex": "话题讨论必练题"
+    },
+    {
+      "id": "e4-essay-2",
+      "ch": 8,
+      "chCode": "话题讨论",
+      "paper": "ITW-WRITE",
+      "paperLabel": "ITW 话题讨论 10 题",
+      "origType": "中文话题讨论（200字+）",
+      "t": "话题讨论",
+      "n": 2,
+      "w": 8,
+      "q": "【话题讨论 #2（8 分 · 中文答题，不少于 200 字）】烧钱意味着什么？他真的前后一致吗？",
+      "o": [],
+      "a": [],
+      "ans": "【破题思路与核心论据】\n烧钱象征切断旧生活。后来在快餐店工作、为北上筹钱，说明他仍需使用金钱。区分反对物质过剩与拒绝一切交换。\n\n【高分写作模板（三段式 200+ 字）】\n1. 明确立场（约 40 字）：直接回应题目核心矛盾，避免模棱两可。\n2. 原文论据（约 110 字）：引用《Into the Wild》中至少两处具体情节/人物互动佐证观点。\n3. 辩证回扣（约 60 字）：回应一种反方看法，升华对独立、自由、亲密关系或风险意识的理解。",
+      "key": "烧钱象征切断旧生活。后来在快餐店工作、为北上筹钱，说明他仍需使用金钱。区分反对物质过剩与拒绝一切交换。",
+      "ex": ""
+    },
+    {
+      "id": "e4-essay-3",
+      "ch": 8,
+      "chCode": "话题讨论",
+      "paper": "ITW-WRITE",
+      "paperLabel": "ITW 话题讨论 10 题",
+      "origType": "中文话题讨论（200字+）",
+      "t": "话题讨论",
+      "n": 3,
+      "w": 8,
+      "q": "【话题讨论 #3（8 分 · 中文答题，不少于 200 字）】他是否真的厌恶人群？",
+      "o": [],
+      "a": [],
+      "ans": "【破题思路与核心论据】\n第 5 章与 Jan、Bob 相处，第 7 章临别弹琴。结合第 6 章回避收养，判断他害怕的究竟是陪伴还是持久义务。\n\n【高分写作模板（三段式 200+ 字）】\n1. 明确立场（约 40 字）：直接回应题目核心矛盾，避免模棱两可。\n2. 原文论据（约 110 字）：引用《Into the Wild》中至少两处具体情节/人物互动佐证观点。\n3. 辩证回扣（约 60 字）：回应一种反方看法，升华对独立、自由、亲密关系或风险意识的理解。",
+      "key": "第 5 章与 Jan、Bob 相处，第 7 章临别弹琴。结合第 6 章回避收养，判断他害怕的究竟是陪伴还是持久义务。",
+      "ex": ""
+    },
+    {
+      "id": "e4-essay-4",
+      "ch": 8,
+      "chCode": "话题讨论",
+      "paper": "ITW-WRITE",
+      "paperLabel": "ITW 话题讨论 10 题",
+      "origType": "中文话题讨论（200字+）",
+      "t": "话题讨论",
+      "n": 4,
+      "w": 8,
+      "q": "【话题讨论 #4（8 分 · 中文答题，不少于 200 字）】皮带上的两个名字如何理解？",
+      "o": [],
+      "a": [],
+      "ans": "【破题思路与核心论据】\nALEX 与本名首字母并存。旅程图案强调自我创造，Franz 教他制作皮带的过程又让这件物品承载人际联结。\n\n【高分写作模板（三段式 200+ 字）】\n1. 明确立场（约 40 字）：直接回应题目核心矛盾，避免模棱两可。\n2. 原文论据（约 110 字）：引用《Into the Wild》中至少两处具体情节/人物互动佐证观点。\n3. 辩证回扣（约 60 字）：回应一种反方看法，升华对独立、自由、亲密关系或风险意识的理解。",
+      "key": "ALEX 与本名首字母并存。旅程图案强调自我创造，Franz 教他制作皮带的过程又让这件物品承载人际联结。",
+      "ex": ""
+    },
+    {
+      "id": "e4-essay-5",
+      "ch": 8,
+      "chCode": "话题讨论",
+      "paper": "ITW-WRITE",
+      "paperLabel": "ITW 话题讨论 10 题",
+      "origType": "中文话题讨论（200字+）",
+      "t": "话题讨论",
+      "n": 5,
+      "w": 8,
+      "q": "【话题讨论 #5（8 分 · 中文答题，不少于 200 字）】为什么他能接受陌生人的建议，却抗拒父母？",
+      "o": [],
+      "a": [],
+      "ans": "【破题思路与核心论据】\n对比经济依赖、家庭权威与路上关系的可退出性。补充他对父亲过往的不满，避免简单归结为叛逆。\n\n【高分写作模板（三段式 200+ 字）】\n1. 明确立场（约 40 字）：直接回应题目核心矛盾，避免模棱两可。\n2. 原文论据（约 110 字）：引用《Into the Wild》中至少两处具体情节/人物互动佐证观点。\n3. 辩证回扣（约 60 字）：回应一种反方看法，升华对独立、自由、亲密关系或风险意识的理解。",
+      "key": "对比经济依赖、家庭权威与路上关系的可退出性。补充他对父亲过往的不满，避免简单归结为叛逆。",
+      "ex": ""
+    },
+    {
+      "id": "e4-essay-6",
+      "ch": 8,
+      "chCode": "话题讨论",
+      "paper": "ITW-WRITE",
+      "paperLabel": "ITW 话题讨论 10 题",
+      "origType": "中文话题讨论（200字+）",
+      "t": "话题讨论",
+      "n": 6,
+      "w": 8,
+      "q": "【话题讨论 #6（8 分 · 中文答题，不少于 200 字）】他对家人和朋友是否使用了双重标准？",
+      "o": [],
+      "a": [],
+      "ans": "【破题思路与核心论据】\n第 12 章中，他严苛地评判父亲，却能欣赏有严重缺点的朋友。解释亲密关系为何提高期待，再判断这种差异是否公平。\n\n【高分写作模板（三段式 200+ 字）】\n1. 明确立场（约 40 字）：直接回应题目核心矛盾，避免模棱两可。\n2. 原文论据（约 110 字）：引用《Into the Wild》中至少两处具体情节/人物互动佐证观点。\n3. 辩证回扣（约 60 字）：回应一种反方看法，升华对独立、自由、亲密关系或风险意识的理解。",
+      "key": "第 12 章中，他严苛地评判父亲，却能欣赏有严重缺点的朋友。解释亲密关系为何提高期待，再判断这种差异是否公平。",
+      "ex": ""
+    },
+    {
+      "id": "e4-essay-7",
+      "ch": 8,
+      "chCode": "话题讨论",
+      "paper": "ITW-WRITE",
+      "paperLabel": "ITW 话题讨论 10 题",
+      "origType": "中文话题讨论（200字+）",
+      "t": "话题讨论",
+      "n": 7,
+      "w": 8,
+      "q": "【话题讨论 #7（8 分 · 中文答题，不少于 200 字）】好胜心如何同时成为优势与弱点？",
+      "o": [],
+      "a": [],
+      "ans": "【破题思路与核心论据】\n用坚持完成繁重工作说明毅力，再分析把求助视为失败会怎样限制选择。避免用性格解释所有意外。\n\n【高分写作模板（三段式 200+ 字）】\n1. 明确立场（约 40 字）：直接回应题目核心矛盾，避免模棱两可。\n2. 原文论据（约 110 字）：引用《Into the Wild》中至少两处具体情节/人物互动佐证观点。\n3. 辩证回扣（约 60 字）：回应一种反方看法，升华对独立、自由、亲密关系或风险意识的理解。",
+      "key": "用坚持完成繁重工作说明毅力，再分析把求助视为失败会怎样限制选择。避免用性格解释所有意外。",
+      "ex": ""
+    },
+    {
+      "id": "e4-essay-8",
+      "ch": 8,
+      "chCode": "话题讨论",
+      "paper": "ITW-WRITE",
+      "paperLabel": "ITW 话题讨论 10 题",
+      "origType": "中文话题讨论（200字+）",
+      "t": "话题讨论",
+      "n": 8,
+      "w": 8,
+      "q": "【话题讨论 #8（8 分 · 中文答题，不少于 200 字）】他进入荒野的原因是什么？想法后来变了吗？",
+      "o": [],
+      "a": [],
+      "ans": "【破题思路与核心论据】\n第 5 段翻译写伦敦的文学影响，第 9 段写地图空白。第 16 章试图返回社会，说明他对孤独的需求可能变化。\n\n【高分写作模板（三段式 200+ 字）】\n1. 明确立场（约 40 字）：直接回应题目核心矛盾，避免模棱两可。\n2. 原文论据（约 110 字）：引用《Into the Wild》中至少两处具体情节/人物互动佐证观点。\n3. 辩证回扣（约 60 字）：回应一种反方看法，升华对独立、自由、亲密关系或风险意识的理解。",
+      "key": "第 5 段翻译写伦敦的文学影响，第 9 段写地图空白。第 16 章试图返回社会，说明他对孤独的需求可能变化。",
+      "ex": ""
+    },
+    {
+      "id": "e4-essay-9",
+      "ch": 8,
+      "chCode": "话题讨论",
+      "paper": "ITW-WRITE",
+      "paperLabel": "ITW 话题讨论 10 题",
+      "origType": "中文话题讨论（200字+）",
+      "t": "话题讨论",
+      "n": 9,
+      "w": 8,
+      "q": "【话题讨论 #9（8 分 · 中文答题，不少于 200 字）】废弃巴士象征什么？",
+      "o": [],
+      "a": [],
+      "ans": "【破题思路与核心论据】\n它一面是独处的家，一面是文明留下的庇护所。结合返程受阻，写出自由与困境之间的转化。\n\n【高分写作模板（三段式 200+ 字）】\n1. 明确立场（约 40 字）：直接回应题目核心矛盾，避免模棱两可。\n2. 原文论据（约 110 字）：引用《Into the Wild》中至少两处具体情节/人物互动佐证观点。\n3. 辩证回扣（约 60 字）：回应一种反方看法，升华对独立、自由、亲密关系或风险意识的理解。",
+      "key": "它一面是独处的家，一面是文明留下的庇护所。结合返程受阻，写出自由与困境之间的转化。",
+      "ex": ""
+    },
+    {
+      "id": "e4-essay-10",
+      "ch": 8,
+      "chCode": "话题讨论",
+      "paper": "ITW-WRITE",
+      "paperLabel": "ITW 话题讨论 10 题",
+      "origType": "中文话题讨论（200字+）",
+      "t": "话题讨论",
+      "n": 10,
+      "w": 8,
+      "q": "【话题讨论 #10（8 分 · 中文答题，不少于 200 字）】他是英雄还是鲁莽的冒险者？",
+      "o": [],
+      "a": [],
+      "ans": "【破题思路与核心论据】\n把动机和方法拆开评价。捐款与坚持可敬，准备和风险应对仍可批评。不要由死亡结局反推每一个选择都错。\n\n【高分写作模板（三段式 200+ 字）】\n1. 明确立场（约 40 字）：直接回应题目核心矛盾，避免模棱两可。\n2. 原文论据（约 110 字）：引用《Into the Wild》中至少两处具体情节/人物互动佐证观点。\n3. 辩证回扣（约 60 字）：回应一种反方看法，升华对独立、自由、亲密关系或风险意识的理解。",
+      "key": "把动机和方法拆开评价。捐款与坚持可敬，准备和风险应对仍可批评。不要由死亡结局反推每一个选择都错。",
+      "ex": "话题讨论必练题"
+    }
+  ],
+  "examples": [
+    {
+      "id": "e4-ex1",
+      "kind": "官方示范 · 英文简答题（7 分）",
+      "score": "连线 2 分 + 细节 5 分",
+      "source": "2025 级期末考试范围与官方示例文档",
+      "linkId": "e4-short-1",
+      "title": "英文简答标准作答格式：人物—地点—事件连线 + 60 词细节",
+      "teacherKeys": "答题纸填编号配对（如 1 — B — IV） + 选一组用 60+ 英文词陈述事实（what happened/fact）",
+      "material": "Match 示例：\n1. Chris McCandless — B. Detrital Wash (Lake Mead) — IV. abandoned car and burned his cash\n\n考查范围：Chapters 3, 5, 6, 7（四组乱序匹配，任选一组展开）",
+      "fullAns": "【官方 60+ 词 Details 范文】\nWhen Alex arrived at Detrital Wash shortly after his wandering, he ignored posted warnings and drove off-road to pitch his tent there. A sudden flash flood got the engine of his car wet. Alex tried to start the car soon thereafter, but ended up draining the battery. Afraid of troublesome questions from park rangers, he abandoned his car and burned all his cash. Then he resumed his odyssey on foot.\n\n【高分要点】按时间线写清“起因（违章驶入+山洪）→ 经过（电瓶耗尽+怕盘问）→ 结果（弃车烧钱+徒步继续）”，确保事实准确、语法通顺且超过 60 词。"
+    },
+    {
+      "id": "e4-ex2",
+      "kind": "报刊阅读 · Text B 专项（10 分）",
+      "score": "5 题 × 2 分",
+      "source": "报刊英语 Unit 3、8、10 Text B 教师自编四选一",
+      "linkId": "e4-read-tb-1",
+      "title": "Unit 3 / 8 / 10 Text B 标题副标题精读与出题视角",
+      "teacherKeys": "第一遍写每段主旨 → 第二遍圈转折、引语与作者评价",
+      "material": "• Unit 3：Why we like migrants but not immigration（为什么喜欢具体移民，却反对宏观移民现象？）\n• Unit 8：Elliot Rodger’s California shooting spree: further proof that misogyny kills（批判仅用“madman”标签会掩盖社会厌女问题）\n• Unit 10：quiet, smart, easy-going and self-effacing（区分采访者原话与记者选用引语的同情倾向）",
+      "subQ": "点击下方进入「报刊阅读」可刷 5 道 Text B 模拟题 + 5 道 Unit 8 雨课堂原题！"
+    },
+    {
+      "id": "e4-ex3",
+      "kind": "报刊阅读 · Locating（10 分）",
+      "score": "10 题 × 1 分",
+      "source": "四级段落信息匹配技巧 + 三段自编定位训练",
+      "linkId": "e4-read-news-1",
+      "title": "Locating 段落信息匹配：同义改写与双线索核对",
+      "teacherKeys": "先圈专有名词/时间/数字 → 核对同义替换 → 防因果倒置与否定陷阱",
+      "material": "A　A city survey found that many residents finished work after the library closed.\nB　In response, two branches began staying open until nine on weekdays.\nC　After a month, evening visits had doubled, though weekend attendance barely changed.\n\n① The change had little effect on Saturday or Sunday visits.\n② A mismatch between working hours and library access was identified.\n③ A pair of sites extended their schedules.",
+      "fullAns": "① → C（barely changed = little effect；weekend = Saturday or Sunday）\n② → A（finished work after the library closed = mismatch between working hours and library access）\n③ → B（two branches = a pair of sites；staying open until nine = extended their schedules）"
+    },
+    {
+      "id": "e4-ex4",
+      "kind": "英译中必背 · Passage 1（5 分）",
+      "score": "10 选 3 · 共 15 分",
+      "source": "《Into the Wild》电子复习资料 10 段原段",
+      "linkId": "e4-trans-1",
+      "title": "英译中长难句拆译示范：先主干、再修饰、清指代",
+      "teacherKeys": "a magnet for（对……有吸引力） · however 转折引出荒野的无情",
+      "material": "Gallien wondered whether he’d picked up one of those crackpots from the lower forty-eight who come north to live out ill-considered Jack London fantasies. Alaska has long been a magnet for dreamers and misfits, people who think the unsullied enormity of the Last Frontier will patch all the holes in their lives. The bush is an unforgiving place, however, that cares nothing for hope or longing.",
+      "fullAns": "【参考译文】\n加利恩怀疑自己捎上的这人，跟那些从南边48州来的狂热分子一样，到北方来体验不切实际的杰克•伦敦式幻想生活。阿拉斯加向来都对梦想者、与社会格格不入者有着巨大的吸引力，那些人总认为这块未被开垦的广袤边疆之地能够弥补他们生命中所有的缺憾。但事实上这片荒野是无情之地，它才不在乎人们的希望或是憧憬之类的东西。\n\n【拆句提示】\n荒野与幻想｜a magnet for 对……有吸引力；however 引出荒野的无情。"
+    },
+    {
+      "id": "e4-ex5",
+      "kind": "英文简答速记 · Ch.3/5/6/7",
+      "score": "4 组核心配对总表",
+      "source": "Into the Wild Chapters 3, 5, 6, 7 核心人物地点事件",
+      "linkId": "e4-short-1",
+      "title": "Ch.3 / 5 / 6 / 7 人物—地点—事件四组核心配对速记",
+      "teacherKeys": "两处 Carthage 切勿混淆：Ch.3 初次粮仓打工，Ch.7 临行弹琴告别",
+      "material": "• Ch.3：Wayne Westerberg — Carthage · grain elevator — hired Alex and praised his work ethic\n• Ch.5：George Dreeszen — Bullhead City · McDonald’s — described Alex as a dependable employee\n• Ch.6：Ronald Franz — Salton City · near the desert camp — taught Alex leatherwork and offered to adopt him\n• Ch.7：Alex on his final evening in town — Carthage · farewell before Alaska — surprised his friends by playing the piano",
+      "subQ": "建议考前把这 4 组中任意 2 组的 60+ 词英文范文默写熟练，考场稳拿 7 分！"
+    },
+    {
+      "id": "e4-ex6",
+      "kind": "话题讨论 · 批判性写作（8 分）",
+      "score": "中文 200 字以上",
+      "source": "Into the Wild 10 大思辨话题",
+      "linkId": "e4-essay-10",
+      "title": "话题讨论高分三步法：立场 + 双情节论据 + 反方回应",
+      "teacherKeys": "不要由死亡结局反推每个选择都错；把“动机”与“方法/风险准备”拆开评价",
+      "material": "高频压轴题：他是英雄还是鲁莽的冒险者？\n（其余 9 题涵盖 Gallien 劝阻、烧钱矛盾、厌恶人群与否、皮带双名、抗拒父母、双重标准、好胜心、荒野动机变化、废弃巴士象征）",
+      "fullAns": "【高分框架（可直接套用）】\n① 表明立场：克里斯并非单纯的英雄，也非一无是处的莽夫，而是一位理想纯粹但低估自然风险的理想主义者。\n② 两处论据：一方面，他捐出积蓄、在 Carthage 粮仓与麦当劳踏实工作赢得好评，展现出对精神自由与独立人格的真诚追求；另一方面，他忽视 Gallien 关于装备和地图的警告，在缺乏充分野外生存准备的情况下贸然进入阿拉斯加。\n③ 回应反方：有人以悲剧结局全盘否定他的探索，但结果论掩盖了他在途中与他人建立的真实善意（如 Ch.7 临别弹琴与第 16 章试图重返社会）。将高尚的动机与失当的风险管理区分开来，才是最公允的评价。"
+    }
+  ],
+  "cards": [
+    {
+      "id": "fc1",
+      "cat": "报刊核心词汇",
+      "ask": "[Unit 3] deport",
+      "back": "**驱逐出境**\n\n例句：Germany moves to make it easier to **deport** migrants who commit crimes.",
+      "tip": "报刊英语 Unit 3 Text A 词汇表"
+    },
+    {
+      "id": "fc2",
+      "cat": "报刊核心词汇",
+      "ask": "[Unit 3] asylum",
+      "back": "**庇护**\n\n例句：People fleeing persecution may seek **asylum** in another country.",
+      "tip": "报刊英语 Unit 3 Text A 词汇表"
+    },
+    {
+      "id": "fc3",
+      "cat": "报刊核心词汇",
+      "ask": "[Unit 3] proposals",
+      "back": "**提案**\n\n例句：The cabinet outlined several **proposals** for lawmakers to consider.",
+      "tip": "报刊英语 Unit 3 Text A 词汇表"
+    },
+    {
+      "id": "fc4",
+      "cat": "报刊核心词汇",
+      "ask": "[Unit 3] allegations",
+      "back": "**尚未证实的指控**\n\n例句：The police investigated the **allegations** before deciding whether to charge anyone.",
+      "tip": "报刊英语 Unit 3 Text A 词汇表"
+    },
+    {
+      "id": "fc5",
+      "cat": "报刊核心词汇",
+      "ask": "[Unit 3] stance",
+      "back": "**立场**\n\n例句：The minister refused to change her **stance** on immigration.",
+      "tip": "报刊英语 Unit 3 Text A 词汇表"
+    },
+    {
+      "id": "fc6",
+      "cat": "报刊核心词汇",
+      "ask": "[Unit 3] assailants",
+      "back": "**袭击者**\n\n例句：Witnesses said the two **assailants** attacked a passer-by and ran away.",
+      "tip": "报刊英语 Unit 3 Text A 词汇表"
+    },
+    {
+      "id": "fc7",
+      "cat": "报刊核心词汇",
+      "ask": "[Unit 8] misogyny",
+      "back": "**厌女情绪**\n\n例句：The writer used the term **misogyny** to describe hatred directed at women.",
+      "tip": "报刊英语 Unit 8 Text A 词汇表"
+    },
+    {
+      "id": "fc8",
+      "cat": "报刊核心词汇",
+      "ask": "[Unit 8] allegedly",
+      "back": "**据称，尚待证实**\n\n例句：The suspect **allegedly** threatened two people, but the claim remains unproven.",
+      "tip": "报刊英语 Unit 8 Text A 词汇表"
+    },
+    {
+      "id": "fc9",
+      "cat": "报刊核心词汇",
+      "ask": "[Unit 8] retribution",
+      "back": "**惩罚，报复**\n\n例句：Afraid of **retribution** from the gang, witnesses refused to testify.",
+      "tip": "报刊英语 Unit 8 Text A 词汇表"
+    },
+    {
+      "id": "fc10",
+      "cat": "报刊核心词汇",
+      "ask": "[Unit 8] a killing spree",
+      "back": "**连续杀人暴行**\n\n例句：Police said the attacker went on **a killing spree** that left six people dead.",
+      "tip": "报刊英语 Unit 8 Text A 词汇表"
+    },
+    {
+      "id": "fc11",
+      "cat": "报刊核心词汇",
+      "ask": "[Unit 8] dismiss",
+      "back": "**不予理会**\n\n例句：It would be dangerous to **dismiss** the warning as a joke.",
+      "tip": "报刊英语 Unit 8 Text A 词汇表"
+    },
+    {
+      "id": "fc12",
+      "cat": "报刊核心词汇",
+      "ask": "[Unit 8] stigmatize",
+      "back": "**给……贴上负面标签**\n\n例句：The campaign urged people not to **stigmatize** survivors by treating them as a disgrace.",
+      "tip": "报刊英语 Unit 8 Text A 词汇表"
+    },
+    {
+      "id": "fc13",
+      "cat": "报刊核心词汇",
+      "ask": "[Unit 8] perpetrator",
+      "back": "**作恶者，行凶者**\n\n例句：Police identified the **perpetrator** who carried out the attack.",
+      "tip": "报刊英语 Unit 8 Text A 词汇表"
+    },
+    {
+      "id": "fc14",
+      "cat": "报刊核心词汇",
+      "ask": "[Unit 8] foreseeable",
+      "back": "**可预见的**\n\n例句：Experts had predicted the accident, so the risk was clearly **foreseeable**.",
+      "tip": "报刊英语 Unit 8 Text A 词汇表"
+    },
+    {
+      "id": "fc15",
+      "cat": "报刊核心词汇",
+      "ask": "[Unit 8] allege",
+      "back": "**在无确证时声称**\n\n例句：The plaintiffs **allege** that the company broke the law, a claim it denies.",
+      "tip": "报刊英语 Unit 8 Text A 词汇表"
+    },
+    {
+      "id": "fc16",
+      "cat": "报刊核心词汇",
+      "ask": "[Unit 8] apathy",
+      "back": "**冷漠**\n\n例句：Only two people bothered to vote, a sign of widespread political **apathy**.",
+      "tip": "报刊英语 Unit 8 Text A 词汇表"
+    },
+    {
+      "id": "fc17",
+      "cat": "报刊核心词汇",
+      "ask": "[Unit 8] alpha male",
+      "back": "**群体中居支配地位的雄性**\n\n例句：The dominant male in the group is often called the **alpha male**.",
+      "tip": "报刊英语 Unit 8 Text A 词汇表"
+    },
+    {
+      "id": "fc18",
+      "cat": "报刊核心词汇",
+      "ask": "[Unit 8] opine",
+      "back": "**发表意见**\n\n例句：Invited to **opine** on the proposal, the critic gave her personal view.",
+      "tip": "报刊英语 Unit 8 Text A 词汇表"
+    },
+    {
+      "id": "fc19",
+      "cat": "报刊核心词汇",
+      "ask": "[Unit 8] rot",
+      "back": "**腐烂，腐朽**\n\n例句：Fruit left in the heat will soon **rot**.",
+      "tip": "报刊英语 Unit 8 Text A 词汇表"
+    },
+    {
+      "id": "fc20",
+      "cat": "报刊核心词汇",
+      "ask": "[Unit 8] scum",
+      "back": "**浮渣，糟粕**\n\n例句：A thin layer of green **scum** floated on the water.",
+      "tip": "报刊英语 Unit 8 Text A 词汇表"
+    },
+    {
+      "id": "fc21",
+      "cat": "报刊核心词汇",
+      "ask": "[Unit 10] whistleblower",
+      "back": "**揭弊者**\n\n例句：A **whistleblower** exposed wrongdoing inside the agency.",
+      "tip": "报刊英语 Unit 10 Text A 词汇表"
+    },
+    {
+      "id": "fc22",
+      "cat": "报刊核心词汇",
+      "ask": "[Unit 10] classified",
+      "back": "**机密的**\n\n例句：Only authorized officials could read the **classified** documents.",
+      "tip": "报刊英语 Unit 10 Text A 词汇表"
+    },
+    {
+      "id": "fc23",
+      "cat": "报刊核心词汇",
+      "ask": "[Unit 10] surveillance",
+      "back": "**监视**\n\n例句：The program placed millions of phone users under electronic **surveillance**.",
+      "tip": "报刊英语 Unit 10 Text A 词汇表"
+    },
+    {
+      "id": "fc24",
+      "cat": "报刊核心词汇",
+      "ask": "[Unit 10] clandestine",
+      "back": "**秘密进行的**\n\n例句：The operation was **clandestine** and hidden from public view.",
+      "tip": "报刊英语 Unit 10 Text A 词汇表"
+    },
+    {
+      "id": "fc25",
+      "cat": "报刊核心词汇",
+      "ask": "[Unit 10] bias",
+      "back": "**偏向**\n\n例句：Giving only one side a voice can reveal media **bias**.",
+      "tip": "报刊英语 Unit 10 Text A 词汇表"
+    },
+    {
+      "id": "fc26",
+      "cat": "报刊核心词汇",
+      "ask": "[Unit 10] derogatory",
+      "back": "**贬损的**\n\n例句：Calling the source a fool is an example of **derogatory** language.",
+      "tip": "报刊英语 Unit 10 Text A 词汇表"
+    },
+    {
+      "id": "fc27",
+      "cat": "报刊核心词汇",
+      "ask": "[Unit 10] disclosures",
+      "back": "**披露的内容**\n\n例句：The documents made public by Snowden contained startling **disclosures** about monitoring.",
+      "tip": "报刊英语 Unit 10 Text A 词汇表"
+    },
+    {
+      "id": "fc28",
+      "cat": "报刊核心词汇",
+      "ask": "[Unit 10] privacy",
+      "back": "**隐私**\n\n例句：The debate concerned national security and individual **privacy**.",
+      "tip": "报刊英语 Unit 10 Text A 词汇表"
+    },
+    {
+      "id": "fc29",
+      "cat": "新闻体裁与阅读技巧",
+      "ask": "硬新闻（Hard News）的经典结构与标题时态特征？",
+      "back": "结构为**倒金字塔（Inverted Pyramid）**（最重要事实置顶，细节与背景递减）；标题常用**一般现在时**和**主动语态**增强时效感（如 Germany moves to...）。",
+      "tip": "Unit 3A 核心考点；注意 proposed 不等于已生效"
+    },
+    {
+      "id": "fc30",
+      "cat": "新闻体裁与阅读技巧",
+      "ask": "报刊版面四术语：headline / byline / deck / caption 分别指什么？",
+      "back": "• **headline**：主标题\n• **byline**：作者署名行\n• **deck**：副标题/导语提要\n• **caption**：图片说明文字",
+      "tip": "Unit 8B 必辨术语"
+    },
+    {
+      "id": "fc31",
+      "cat": "新闻体裁与阅读技巧",
+      "ask": "Unit 3 Text B 的核心反差是什么？",
+      "back": "**Why we like migrants but not immigration**：人们往往对身边的移民个体（migrants）抱有好感，却对宏观移民现象/政策（immigration）心存忧虑。",
+      "tip": "作者 Peter Kellner，刊于 The Times"
+    },
+    {
+      "id": "fc32",
+      "cat": "新闻体裁与阅读技巧",
+      "ask": "Unit 8 Text B 为什么质疑副标题中的“madman”标签？",
+      "back": "只把枪击案归咎于个人精神失常（madman），会**掩盖更深层的社会厌女问题（ignores a stark truth about our society）**。",
+      "tip": "作者 Jessica Valenti"
+    },
+    {
+      "id": "fc33",
+      "cat": "新闻体裁与阅读技巧",
+      "ask": "Unit 10 Text A 与 Text B 对 Snowden 的报道偏向有何不同？",
+      "back": "• **Text A**：侧重泄密危害与起诉风险，多引前 CIA 官员等官方消息源。\n• **Text B**：更同情 Snowden，引用采访者 *quiet, smart, easy-going and self-effacing* 等正面评价。",
+      "tip": "答态度题须区分“采访者评价”与“记者选材倾向”"
+    },
+    {
+      "id": "fc34",
+      "cat": "新闻体裁与阅读技巧",
+      "ask": "Locating 段落信息匹配防坑口诀",
+      "back": "1. 先圈**人名、时间、数字**定位\n2. 找**同义改写**（如 barely changed = little effect）\n3. 用**第二条线索**核对因果与否定词\n4. 看清段落是否可重复使用",
+      "tip": "期末阅读 Section A（10×1 分）"
+    },
+    {
+      "id": "fc35",
+      "cat": "ITW 人物地点事件",
+      "ask": "【官方简答示例】Chris McCandless — Detrital Wash (Lake Mead)",
+      "back": "事件：**abandoned car and burned his cash**。\n忽略警告驶入干河床遇山洪→发动机进水、电瓶耗尽→怕公园管理员盘问→弃车烧钱徒步继续旅程。",
+      "tip": "Ch.4 经典情节，官方 60 词范文母题"
+    },
+    {
+      "id": "fc36",
+      "cat": "ITW 人物地点事件",
+      "ask": "【Ch.3 简答配对】Wayne Westerberg",
+      "back": "地点：**Carthage · grain elevator**。\n事件：**hired Alex and praised his work ethic**（赞其为最勤奋工人，临别 Alex 赠其《战争与和平》）。",
+      "tip": "注意与 Ch.7 的 Carthage 弹琴告别区分"
+    },
+    {
+      "id": "fc37",
+      "cat": "ITW 人物地点事件",
+      "ask": "【Ch.5 简答配对】George Dreeszen",
+      "back": "地点：**Bullhead City · McDonald's**。\n事件：**described Alex as a dependable employee**（Alex 在此用真名打工约两个月，守时可靠）。",
+      "tip": "Ch.5 核心人物"
+    },
+    {
+      "id": "fc38",
+      "cat": "ITW 人物地点事件",
+      "ask": "【Ch.6 简答配对】Ronald Franz",
+      "back": "地点：**Salton City · near the desert camp**。\n事件：**taught Alex leatherwork and offered to adopt him**（81 岁丧妻丧子老人教制皮带并提出收养，Alex 回避）。",
+      "tip": "皮带双名也是话题讨论高频题"
+    },
+    {
+      "id": "fc39",
+      "cat": "ITW 人物地点事件",
+      "ask": "【Ch.7 简答配对】Alex on his final evening in town",
+      "back": "地点：**Carthage · farewell before Alaska**。\n事件：**surprised his friends by playing the piano**（北上阿拉斯加前最后一晚弹琴惊艳众人，临别依依不舍）。",
+      "tip": "证明 Alex 并非彻底厌恶人群"
+    },
+    {
+      "id": "fc40",
+      "cat": "英译中与讨论锦囊",
+      "ask": "ITW 雨课堂 95 题中唯一的一道多选题是哪题？",
+      "back": "**Chapter 3 · 第 4 题**，正确答案为 **BC**！刷题与考场遇到该题务必选全两项。",
+      "tip": "唯一多选防丢分预警"
+    },
+    {
+      "id": "fc41",
+      "cat": "英译中与讨论锦囊",
+      "ask": "ITW 英译中高频句法考点（10 段通杀）",
+      "back": "• **a magnet for**：对……有吸引力（段 1）\n• **as he saw it**：插入语“在他看来”（段 2）\n• **No longer 前置倒装**（段 3）\n• **keep ... at arm's length**：保持距离（段 6）\n• **didn't ... everyone**：部分否定（段 8）",
+      "tip": "先译主干，再补修饰、转折与指代"
+    },
+    {
+      "id": "fc42",
+      "cat": "英译中与讨论锦囊",
+      "ask": "ITW 话题讨论（8 分 · 200 字+）高分三段式",
+      "back": "1. **明确立场**（40 字）\n2. **两处原文情节佐证**（110 字）\n3. **回应一种反方观点并辩证收束**（60 字）",
+      "tip": "无标准答案，有理有据且满 200 字即高分"
+    },
+    {
+      "id": "fc43",
+      "cat": "英译中与讨论锦囊",
+      "ask": "话题讨论“双重标准”与“是否厌恶人群”万能论据",
+      "back": "• **双重标准**：Ch.12 严苛评判父亲，却包容有严重缺点的朋友。\n• **并非厌恶人群**：Ch.5 与 Jan/Bob 融洽相处、Ch.7 临别弹琴；Ch.6 拒绝 Franz 收养更多是逃避持久义务。",
+      "tip": "10 大话题高频共用素材"
+    },
+    {
+      "id": "fc44",
+      "cat": "英译中与讨论锦囊",
+      "ask": "荒野废弃巴士（Magic Bus）的双重象征意义",
+      "back": "一面是远离尘嚣、实现独处理想的“家”，另一面仍是人类文明留下的工业庇护所；结合 Ch.16 渡河受阻，体现**自由向困境的悲剧转化**。",
+      "tip": "话题讨论 #9 核心立意"
+    }
+  ],
+  "wiki": {
+    "teacher": "",
+    "major": "大二上 · 全专业通用（通识课）",
+    "studyDuration": "",
+    "difficulty": "",
+    "examFormat": "闭卷满分 100 分：选择题 30 分（词汇 10 + ITW Facts check 20）+ 阅读 40 分（Locating 10 + Text A 10 + Text B 10 + 课外新闻 10）+ 英译中 15 分（ITW 10 选 3）+ 简答题 15 分（英文连线与 60 词细节 7 分 + 中文 200 字以上话题讨论 8 分）。",
+    "scopeSummary": "报刊英语 Unit 3、8、10（词汇表、Text A 课后原题、Text B 长文）+ 《Into the Wild》14 章雨课堂课后测 95 题、10 段英译中、Ch.3/5/6/7 人物地点事件简答及 10 大思辨话题。",
+    "tips": [
+      {
+        "title": "ITW 95 题 + 英译中 10 段 = 35 分核心基本盘",
+        "tag": "最高性价比",
+        "content": "雨课堂原题 20 分和英译中 10 选 3（15 分）全部范围明确，优先刷到 100% 熟练，尤其留意 Ch.3 第 4 题为多选题（BC）。"
+      },
+      {
+        "title": "英文简答防混：两个 Carthage 场景",
+        "tag": "易错提醒",
+        "content": "Ch.3 是初次在 Wayne Westerberg 的粮仓打工（获赞 work ethic 并赠《战争与和平》）；Ch.7 是北上阿拉斯加前重返 Carthage 临别弹钢琴。"
+      }
+    ],
+    "contributors": [],
+    "updatedAt": "2026-12-27"
+  }
+}
