@@ -56,7 +56,7 @@ export function estimateQuestionMinutes(subjectId, q, avgSecCache = {}) {
     if (mode === 'subjective') baseMin = 3.5;
     else if (mode === 'multi') baseMin = 0.9;
     else baseMin = 0.65;
-  } else if (subjectId === 'english-translation') {
+  } else if (subjectId === 'english-translation' || subjectId === 'english-iv') {
     if (mode === 'subjective') baseMin = 4.0;
     else baseMin = 0.75;
   } else if (subjectId === 'csapp') {
