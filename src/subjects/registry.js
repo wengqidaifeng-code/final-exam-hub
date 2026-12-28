@@ -212,7 +212,7 @@ export const SUBJECTS = [
     name: '概率论',
     shortName: '概率',
     badge: 'P(A)',
-    tagline: '历年真题、作业与精讲共 289 题 · 6 套原卷模考与 40 张公式速记卡',
+    tagline: '2026 课件、历年真题与作业共 309 题 · 6 套原卷模考与 40 张公式速记卡',
     status: 'ready',
     statusLabel: '完整题库已上线',
     hasSpecial: true,
@@ -220,7 +220,7 @@ export const SUBJECTS = [
     storageKey: 'feh-subject-probability-v1',
     commentIssue: 7,
     defaultExamDate: '',
-    statsHint: { questions: 289, chapters: 5, cards: 40 },
+    statsHint: { questions: 309, chapters: 5, cards: 40 },
     wikiPreview: {
       teacher: '',
       major: '大二上 · 电子信息科学与技术',

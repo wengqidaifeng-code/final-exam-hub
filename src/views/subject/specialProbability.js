@@ -47,9 +47,9 @@ export function renderProbabilitySpecialView(ctx) {
     <div class="bookTop">
       <div class="between" style="width:100%">
         <div>
-          <span class="pill gold">实证考频统计 · ${analysis.academicYears.length} 个学年 ${analysis.officialPapers.length} 套官方真题（另含 ${analysis.supplementaryPapers.join('/') || '0'} 补充题）</span>
+          <span class="pill gold">原卷考频 · ${analysis.academicYears.length} 个学年 ${analysis.officialPapers.length} 套真题</span>
           <h1>概率论 · 真题母题图谱、盲测辨识 & 换数快算</h1>
-          <p>严格区分历年真题原卷（<b>${analysis.officialPapers.join(' / ')}</b>）与第 5 章补充练习题；点击任意考频标签可展开核查对应年份试卷与具体原题。</p>
+          <p>点击考频标签可查看原卷年份与题目。旧卷选题、课件改编题与第 5 章精讲可用于加练，不计入原卷考频。</p>
         </div>
         <button type="button" class="ghost noPrint" id="btnProbCheat">📐 正态表 & 六大分布速查</button>
       </div>
@@ -124,13 +124,13 @@ export function renderProbabilitySpecialView(ctx) {
                             ${
                               g.supplementaryItems.length
                                 ? `<div class="paperRow" style="margin-top:6px">
-                                    <span class="pill">补充练习（非真题）</span>
+                                    <span class="pill">补充练习</span>
                                     <div class="row">
                                       ${g.supplementaryItems
                                         .map(
                                           (q) =>
                                             `<button type="button" class="miniBtn" data-open-prob-q="${esc(q.id)}">${esc(
-                                              q.id
+                                              q.paper === 'COURSE26' ? q.paperLabel + ' · ' + q.key : q.id
                                             )}</button>`
                                         )
                                         .join('')}
