@@ -1,6 +1,6 @@
 import { SUBJECTS } from '../subjects/registry.js';
 
-export const OFFLINE_CACHE_NAME = 'final-exam-hub-v2';
+export const OFFLINE_CACHE_NAME = 'final-exam-hub-v3';
 
 /**
  * Collect and cache all subject JSON packs and every referenced local image
