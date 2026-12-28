@@ -22,6 +22,8 @@ import {
   createSessionRecord,
   recordOutcomeInLedger,
   replaceOutcomeInLedger,
+  loadActiveSession,
+  findSavedQueueSession,
   saveActiveSession,
   clearActiveSession,
   saveLastSummary
@@ -89,11 +91,14 @@ export function createSubjectController({
   meta,
   data,
   initialTab = 'overview',
+  initialMode = '',
   launchOptions = null,
   subjectDataMap = {},
   onNotify,
   onOpenSync,
-  onLaunchQuick5
+  onLaunchQuick5,
+  onHashSynced = null,
+  onPracticeStateChange = null
 }) {
   const CHAPTERS = data.chapters || [];
   const Q = data.questions || [];
@@ -139,9 +144,12 @@ export function createSubjectController({
   let paceTimer = null;
   let sprintTimer = null;
   let unsubFocusBar = null;
+  let practiceHistoryPushed = false;
+  let suppressNextExitToast = false;
 
   const pState = {
     inPractice: false,
+    inSummary: false,
     queue: [],
     idx: 0,
     draft: [],
@@ -164,21 +172,133 @@ export function createSubjectController({
     session: null
   };
 
+  const BROWSE_UI_KEY = `feh-browse-ui-v1:${meta.id}`;
+  function loadSavedBrowseUi() {
+    if (typeof sessionStorage === 'undefined') return null;
+    try {
+      const raw = sessionStorage.getItem(BROWSE_UI_KEY);
+      return raw ? JSON.parse(raw) : null;
+    } catch {
+      return null;
+    }
+  }
+  const savedUi = loadSavedBrowseUi();
+
   const typeState = {
-    t: TYPES[0] || '',
-    ch: -1,
-    src: 'all',
-    q: '',
-    conceal: false,
-    page: 1,
-    allTypes: false
+    t: savedUi?.typeState?.t && TYPES.includes(savedUi.typeState.t) ? savedUi.typeState.t : TYPES[0] || '',
+    ch: Number.isFinite(Number(savedUi?.typeState?.ch)) ? Number(savedUi.typeState.ch) : -1,
+    src: typeof savedUi?.typeState?.src === 'string' ? savedUi.typeState.src : 'all',
+    q: typeof savedUi?.typeState?.q === 'string' ? savedUi.typeState.q : '',
+    conceal: Boolean(savedUi?.typeState?.conceal),
+    page: Math.max(1, Number(savedUi?.typeState?.page) || 1),
+    allTypes: Boolean(savedUi?.typeState?.allTypes),
+    lastScrollY: 0
   };
-  const subState = { t: 'all', ch: -1, q: '', conceal: false, onlyMark: '', studyMode: 'normal' };
+  const subState = {
+    t:
+      savedUi?.subState?.t && (savedUi.subState.t === 'all' || SUB_TYPES.includes(savedUi.subState.t))
+        ? savedUi.subState.t
+        : 'all',
+    ch: Number.isFinite(Number(savedUi?.subState?.ch)) ? Number(savedUi.subState.ch) : -1,
+    q: typeof savedUi?.subState?.q === 'string' ? savedUi.subState.q : '',
+    conceal: Boolean(savedUi?.subState?.conceal),
+    onlyMark: typeof savedUi?.subState?.onlyMark === 'string' ? savedUi.subState.onlyMark : '',
+    studyMode: ['normal', 'cloze', 'bilingual'].includes(savedUi?.subState?.studyMode)
+      ? savedUi.subState.studyMode
+      : 'normal',
+    lastScrollY: 0
+  };
   const chState = { ch: 0, lastScrollY: 0 };
   const errState = { filter: 'all', lastScrollY: 0 };
   const specialState = {};
   const sprintState = {};
-  const hwState = { ch: -2, filter: 'all', q: '', conceal: false };
+  const hwState = {
+    ch: Number.isFinite(Number(savedUi?.hwState?.ch)) ? Number(savedUi.hwState.ch) : -2,
+    filter: typeof savedUi?.hwState?.filter === 'string' ? savedUi.hwState.filter : 'all',
+    q: typeof savedUi?.hwState?.q === 'string' ? savedUi.hwState.q : '',
+    conceal: Boolean(savedUi?.hwState?.conceal),
+    lastScrollY: 0
+  };
+
+  function persistBrowseState() {
+    if (typeof sessionStorage === 'undefined') return;
+    try {
+      sessionStorage.setItem(
+        BROWSE_UI_KEY,
+        JSON.stringify({
+          typeState: {
+            t: typeState.t,
+            ch: typeState.ch,
+            src: typeState.src,
+            q: typeState.q,
+            conceal: typeState.conceal,
+            page: typeState.page,
+            allTypes: typeState.allTypes
+          },
+          subState: {
+            t: subState.t,
+            ch: subState.ch,
+            q: subState.q,
+            conceal: subState.conceal,
+            onlyMark: subState.onlyMark,
+            studyMode: subState.studyMode
+          },
+          hwState: {
+            ch: hwState.ch,
+            filter: hwState.filter,
+            q: hwState.q,
+            conceal: hwState.conceal
+          }
+        })
+      );
+    } catch {
+      // ignore sessionStorage errors
+    }
+  }
+
+  function getTabLabel(tabId = tab) {
+    return TABS.find((t) => t.id === tabId)?.label || '返回';
+  }
+
+  function emitPracticeState() {
+    onPracticeStateChange?.({
+      inPractice: Boolean(pState.inPractice),
+      inSummary: Boolean(pState.inSummary),
+      tab,
+      tabLabel: getTabLabel(tab)
+    });
+  }
+
+  function captureTabScroll() {
+    if (typeof window === 'undefined') return;
+    const y = window.scrollY || 0;
+    if (tab === 'chapters') chState.lastScrollY = y;
+    else if (tab === 'errors') errState.lastScrollY = y;
+    else if (tab === 'types') typeState.lastScrollY = y;
+    else if (tab === 'subjective') subState.lastScrollY = y;
+    else if (tab === 'homework') hwState.lastScrollY = y;
+  }
+
+  function flushPracticeSession() {
+    if (!pState.inPractice || !pState.session) return;
+    if (root && !pState.cardMode) {
+      const noteEl = root.querySelector('#practiceNoteInput');
+      const curItemId = pState.queue[pState.idx];
+      if (noteEl && curItemId) {
+        const nextNote = String(noteEl.value || '').trim();
+        if (nextNote !== getNote(curItemId)) {
+          setNote(curItemId, nextNote);
+        }
+      }
+    }
+    if (pState.shown) {
+      syncSlotState();
+    } else {
+      pState.session.idx = pState.idx;
+      pState.session.draft = [...pState.draft];
+      saveActiveSession(pState.session);
+    }
+  }
 
   function save() {
     if (!saveSubjectDB(meta.id, db)) {
@@ -478,31 +598,68 @@ export function createSubjectController({
   let practiceApi;
   let examApi;
 
-  function syncSubjectHash(nextTab, mode = '') {
+  function syncSubjectHash(nextTab, mode = '', historyMode = 'replace') {
+    if (historyMode === 'none') return;
     if (typeof history === 'undefined' || typeof location === 'undefined') return;
     const base = `#/subject/${meta.id}/${nextTab || tab}`;
     const target = mode ? `${base}?mode=${encodeURIComponent(mode)}` : base;
+    const state = {
+      fehSubject: meta.id,
+      fehTab: nextTab || tab,
+      fehMode: mode || '',
+      fehPushedPractice: Boolean(practiceHistoryPushed && (mode === 'practice' || mode === 'summary')),
+      fehQueueKey: mode === 'practice' ? pState.session?.queueKey || '' : ''
+    };
     if (location.hash !== target) {
       try {
-        history.replaceState(null, '', target);
+        if (historyMode === 'push') {
+          history.pushState(state, '', target);
+        } else {
+          history.replaceState(state, '', target);
+        }
+        onHashSynced?.(target);
+      } catch {
+        // ignore history errors in restricted environments
+      }
+    } else {
+      try {
+        history.replaceState(state, '', target);
       } catch {
         // ignore history errors in restricted environments
       }
     }
   }
 
-  function go(id, { restoreScroll = false } = {}) {
+  function go(id, { restoreScroll = false, historyMode } = {}) {
+    if (pState.inPractice) {
+      flushPracticeSession();
+    } else if (!pState.inSummary && id !== tab) {
+      captureTabScroll();
+    }
     stopTimer();
-    const wasInPractice = pState.inPractice;
-    tab = id;
+    const prevTab = tab;
+    const wasInPracticeOrSummary = pState.inPractice || pState.inSummary;
+    const nextTab = TABS.some((t) => t.id === id) ? id : 'overview';
+    tab = nextTab;
     pState.inPractice = false;
+    pState.inSummary = false;
     pState.cardMode = false;
     // Detach runtime session pointer so mock exams or other tabs never mutate the paused practice session
     pState.session = null;
     pState.isRetention = false;
     pState.isQuick5 = false;
     pState.paceSec = 0;
-    syncSubjectHash(tab);
+    practiceHistoryPushed = false;
+
+    const resolvedHistoryMode =
+      historyMode !== undefined
+        ? historyMode
+        : nextTab !== prevTab || wasInPracticeOrSummary
+          ? 'push'
+          : 'replace';
+    syncSubjectHash(tab, '', resolvedHistoryMode);
+    emitPracticeState();
+
     const renderers = {
       overview: () => renderOverviewView(ctx),
       home: () => renderHomeView(ctx),
@@ -518,19 +675,51 @@ export function createSubjectController({
       exams: () => examApi.renderExamsView(),
       backup: () => renderBackupView(ctx)
     };
-    (renderers[id] || renderers.overview)();
+    (renderers[nextTab] || renderers.overview)();
     if (restoreScroll && typeof window !== 'undefined') {
-      const targetY = id === 'chapters' ? chState.lastScrollY : id === 'errors' ? errState.lastScrollY : 0;
+      const targetY =
+        nextTab === 'chapters'
+          ? chState.lastScrollY
+          : nextTab === 'errors'
+            ? errState.lastScrollY
+            : nextTab === 'types'
+              ? typeState.lastScrollY
+              : nextTab === 'subjective'
+                ? subState.lastScrollY
+                : nextTab === 'homework'
+                  ? hwState.lastScrollY
+                  : 0;
       if (targetY > 0) {
         requestAnimationFrame(() => window.scrollTo(0, targetY));
       }
     }
   }
 
+  function exitPractice({ notifyUser = true } = {}) {
+    const wasInPractice = pState.inPractice;
+    if (wasInPractice) {
+      flushPracticeSession();
+      if (notifyUser) onNotify('学习进度与草稿已自动保存，下次可一键继续');
+    }
+    const canPopHistory =
+      practiceHistoryPushed &&
+      typeof window !== 'undefined' &&
+      typeof history !== 'undefined' &&
+      typeof history.back === 'function' &&
+      Boolean(history.state?.fehPushedPractice);
+    if (canPopHistory) {
+      suppressNextExitToast = true;
+      history.back();
+      return;
+    }
+    go(tab, { restoreScroll: true, historyMode: 'replace' });
+  }
+
   function showSessionSummary(focusSnap = null) {
     stopTimer();
     const sess = pState.session;
     pState.inPractice = false;
+    pState.inSummary = true;
     pState.paceSec = 0;
 
     // Stop active focus timer & exit strict mode on settlement so timer doesn't keep running without exit controls
@@ -559,10 +748,19 @@ export function createSubjectController({
       finishedAt: Date.now()
     };
 
-    clearActiveSession();
+    clearActiveSession(
+      sess
+        ? {
+            subjectId: meta.id,
+            queueKey: sess.queueKey || '',
+            queueFingerprint: sess.queueFingerprint || ''
+          }
+        : null
+    );
     saveLastSummary(summaryObj);
     pState.session = null;
-    syncSubjectHash(tab, 'summary');
+    syncSubjectHash(tab, 'summary', 'replace');
+    emitPracticeState();
 
     const activeScopeId = getPlanScopeId(meta.collegeId, loadUserProfile());
     const collegeTodayHash = meta.collegeId ? `#/college/${meta.collegeId}` : '#/';
@@ -574,12 +772,15 @@ export function createSubjectController({
       scopeId: activeScopeId,
       subjectDataMap: { ...subjectDataMap, [meta.id]: data },
       onRetryWrong: (wrongIds) => {
-        if (wrongIds.length) start(wrongIds, 0, { taskTitle: `${meta.shortName} · 本轮错题复练` });
+        if (wrongIds.length) start(wrongIds, 0, { taskTitle: `${meta.shortName} · 本轮错题复练`, historyMode: 'replace' });
       },
       onContinueExtra: () => {
         const unseen = Q.filter((q) => !done(q));
         const pool = unseen.length ? unseen : Q;
-        start(shuffle(ids(pool)).slice(0, Math.min(10, pool.length)), 0, { taskTitle: `${meta.shortName} · 额外加练` });
+        start(shuffle(ids(pool)).slice(0, Math.min(10, pool.length)), 0, {
+          taskTitle: `${meta.shortName} · 额外加练`,
+          historyMode: 'replace'
+        });
       },
       onQuick5More: () => {
         if (typeof onLaunchQuick5 === 'function') onLaunchQuick5();
@@ -594,7 +795,7 @@ export function createSubjectController({
       onFinishToday: () => {
         location.hash = collegeTodayHash;
       },
-      onBackSubject: () => go(tab)
+      onBackSubject: () => exitPractice({ notifyUser: false })
     });
     window.scrollTo(0, 0);
   }
@@ -609,9 +810,8 @@ export function createSubjectController({
       i = 0;
     }
     const safeOpts = opts && typeof opts === 'object' ? opts : {};
-    if (typeof window !== 'undefined') {
-      if (tab === 'chapters') chState.lastScrollY = window.scrollY || 0;
-      if (tab === 'errors') errState.lastScrollY = window.scrollY || 0;
+    if (!pState.inPractice && !pState.inSummary) {
+      captureTabScroll();
     }
     stopTimer();
     const validIds = qIds.filter((id) => Boolean(byId(id)));
@@ -622,7 +822,20 @@ export function createSubjectController({
     const rawIdx = Number(i);
     const startIdx = Number.isFinite(rawIdx) ? Math.max(0, Math.min(Math.floor(rawIdx), validIds.length - 1)) : 0;
 
+    const resolvedHistoryMode =
+      safeOpts.historyMode !== undefined
+        ? safeOpts.historyMode
+        : pState.inPractice || pState.inSummary
+          ? 'replace'
+          : 'push';
+    if (resolvedHistoryMode === 'push') {
+      practiceHistoryPushed = true;
+    } else if (resolvedHistoryMode === 'replace' && !pState.inPractice && !pState.inSummary) {
+      practiceHistoryPushed = false;
+    }
+
     pState.inPractice = true;
+    pState.inSummary = false;
     pState.queue = [...validIds];
     pState.cardMode = safeOpts.cardMode != null ? Boolean(safeOpts.cardMode) : !get(pState.queue[startIdx]);
     pState.paceSec = Number(safeOpts.paceSec || 0);
@@ -639,11 +852,14 @@ export function createSubjectController({
       isRetention: pState.isRetention,
       isQuick5: pState.isQuick5,
       paceSec: pState.paceSec,
-      cardMode: pState.cardMode
+      cardMode: pState.cardMode,
+      queueKey: safeOpts.queueKey || '',
+      originTab: tab
     });
     pState.session.resolvedSlots = {};
     saveActiveSession(pState.session);
-    syncSubjectHash(tab, 'practice');
+    syncSubjectHash(tab, 'practice', resolvedHistoryMode);
+    emitPracticeState();
 
     const fm = getFocusManager(onNotify);
     if (fm.getSnapshot().active) {
@@ -680,8 +896,11 @@ export function createSubjectController({
     return false;
   }
 
-  function resumeSession(savedSession) {
+  function resumeSession(savedSession, opts = {}) {
     if (!savedSession || !Array.isArray(savedSession.queue) || !savedSession.queue.length) return;
+    if (!pState.inPractice && !pState.inSummary) {
+      captureTabScroll();
+    }
     stopTimer();
     const validIds = savedSession.queue.filter((id) => Boolean(byId(id)));
     if (!validIds.length) {
@@ -692,7 +911,20 @@ export function createSubjectController({
     const rawIdx = Number(savedSession.idx);
     const safeIdx = Number.isFinite(rawIdx) ? Math.max(0, Math.min(Math.floor(rawIdx), validIds.length - 1)) : 0;
 
+    const resolvedHistoryMode =
+      opts.historyMode !== undefined
+        ? opts.historyMode
+        : pState.inPractice || pState.inSummary
+          ? 'replace'
+          : 'push';
+    if (resolvedHistoryMode === 'push') {
+      practiceHistoryPushed = true;
+    } else if (resolvedHistoryMode === 'replace' && !pState.inPractice && !pState.inSummary) {
+      practiceHistoryPushed = false;
+    }
+
     pState.inPractice = true;
+    pState.inSummary = false;
     pState.queue = validIds;
     pState.idx = safeIdx;
     pState.cardMode = !get(pState.queue[pState.idx]);
@@ -714,11 +946,13 @@ export function createSubjectController({
       ...savedSession,
       queue: validIds,
       idx: pState.idx,
+      originTab: savedSession.originTab || tab,
       resolvedSlots,
       itemStartedAt: Date.now()
     };
     saveActiveSession(pState.session);
-    syncSubjectHash(tab, 'practice');
+    syncSubjectHash(tab, 'practice', resolvedHistoryMode);
+    emitPracticeState();
     practiceApi.renderPracticeView(true);
     startPaceCountdown();
   }
@@ -851,11 +1085,13 @@ export function createSubjectController({
     setNote,
     view,
     go,
+    exitPractice,
     start,
     resumeSession,
     showSessionSummary,
     move,
     getTab: () => tab,
+    persistBrowseState,
     pState,
     typeState,
     subState,
@@ -994,31 +1230,116 @@ export function createSubjectController({
     }
   }
 
+  function onPageHide() {
+    flushPracticeSession();
+  }
+
+  function onVisibilityChange() {
+    if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
+      flushPracticeSession();
+    }
+  }
+
+  function syncRoute(nextTab, params, opts = {}) {
+    const safeTab = TABS.some((t) => t.id === nextTab) ? nextTab : 'overview';
+    const nextMode = params?.get?.('mode') || '';
+
+    if (opts?.launchOptions?.resumeSession) {
+      tab = safeTab;
+      resumeSession(opts.launchOptions.resumeSession, { historyMode: 'replace' });
+      return;
+    }
+    if (opts?.launchOptions?.queueIds?.length) {
+      tab = safeTab;
+      start(opts.launchOptions.queueIds, opts.launchOptions.startIdx || 0, {
+        ...opts.launchOptions,
+        historyMode: 'replace'
+      });
+      return;
+    }
+
+    if (nextMode === 'practice') {
+      if (pState.inPractice && tab === safeTab) return;
+      const stateQueueKey = typeof history !== 'undefined' ? history.state?.fehQueueKey || '' : '';
+      const saved =
+        (stateQueueKey ? findSavedQueueSession(meta.id, { queueKey: stateQueueKey }) : null) || loadActiveSession();
+      if (saved && saved.subjectId === meta.id) {
+        tab = safeTab;
+        practiceHistoryPushed = Boolean(typeof history !== 'undefined' && history.state?.fehPushedPractice);
+        resumeSession(saved, { historyMode: 'none' });
+      } else {
+        go(safeTab, { historyMode: 'replace' });
+      }
+      return;
+    }
+
+    if (nextMode === 'summary') {
+      if (pState.inSummary && tab === safeTab) return;
+      go(safeTab, { historyMode: 'replace' });
+      return;
+    }
+
+    if (!pState.inPractice && !pState.inSummary && tab === safeTab) return;
+
+    const leavingPractice = pState.inPractice;
+    if (leavingPractice) {
+      flushPracticeSession();
+      if (!suppressNextExitToast) {
+        onNotify('已返回上一页，做题进度已自动保存');
+      }
+    }
+    suppressNextExitToast = false;
+    go(safeTab, { restoreScroll: true, historyMode: 'none' });
+  }
+
   return {
     mount() {
       document.addEventListener('keydown', onKeyDown);
+      if (typeof document !== 'undefined') {
+        document.addEventListener('visibilitychange', onVisibilityChange);
+      }
       if (typeof window !== 'undefined') {
         window.addEventListener('feh:variant-stats-updated', onVariantStatsUpdated);
         window.addEventListener('resize', centerActiveSubNav);
+        window.addEventListener('pagehide', onPageHide);
       }
       if (launchOptions?.resumeSession) {
-        resumeSession(launchOptions.resumeSession);
+        resumeSession(launchOptions.resumeSession, { historyMode: 'replace' });
       } else if (launchOptions?.queueIds?.length) {
-        start(launchOptions.queueIds, launchOptions.startIdx || 0, launchOptions);
+        start(launchOptions.queueIds, launchOptions.startIdx || 0, { ...launchOptions, historyMode: 'replace' });
+      } else if (initialMode === 'practice') {
+        const stateQueueKey = typeof history !== 'undefined' ? history.state?.fehQueueKey || '' : '';
+        const saved =
+          (stateQueueKey ? findSavedQueueSession(meta.id, { queueKey: stateQueueKey }) : null) || loadActiveSession();
+        if (saved && saved.subjectId === meta.id) {
+          resumeSession(saved, { historyMode: 'replace' });
+        } else {
+          go(tab, { historyMode: 'replace' });
+        }
       } else {
-        go(tab);
+        go(tab, { historyMode: 'replace' });
       }
     },
+    syncRoute,
+    isInPractice() {
+      return Boolean(pState.inPractice || pState.inSummary);
+    },
+    exitPractice,
     reloadFromStorage() {
       db = loadSubjectDB(meta.id);
-      if (!pState.inPractice) go(tab);
+      if (!pState.inPractice) go(tab, { historyMode: 'replace' });
     },
     destroy() {
+      flushPracticeSession();
       stopTimer();
       document.removeEventListener('keydown', onKeyDown);
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', onVisibilityChange);
+      }
       if (typeof window !== 'undefined') {
         window.removeEventListener('feh:variant-stats-updated', onVariantStatsUpdated);
         window.removeEventListener('resize', centerActiveSubNav);
+        window.removeEventListener('pagehide', onPageHide);
       }
     }
   };
