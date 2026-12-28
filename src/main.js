@@ -28,17 +28,9 @@ import {
   applyReadFontSize,
   openReadingSettingsModal
 } from './core/uiAssets.js';
-import { openIdentityModal } from './views/identityModal.js';
 import { renderCollegeHome } from './views/collegeHome.js';
 import { renderDashboardView } from './views/dashboard.js';
 import { renderLobby } from './views/lobby.js';
-import { renderReviewCenterView } from './views/retentionReview.js';
-import { renderLearningStatsView } from './views/learningStats.js';
-import { renderAchievementsView } from './views/achievements.js';
-import { renderSettingsHubView } from './views/settingsHub.js';
-import { renderAdminDashboard } from './views/adminDashboard.js';
-import { createSubjectController } from './views/subjectApp.js';
-import { openTransferModal } from './views/transferModal.js';
 import { getFocusManager, clearBodyClasses } from './views/focusMode.js';
 import { startPresenceHeartbeat } from './core/cloudApi.js';
 
@@ -149,7 +141,8 @@ function refreshIdentityBtn() {
   identityBtn.setAttribute('aria-label', `身份与工作区：${label}`);
 }
 
-function triggerIdentityModal() {
+async function triggerIdentityModal() {
+  const { openIdentityModal } = await import('./views/identityModal.js');
   openIdentityModal({
     onSaved: (profile) => {
       refreshIdentityBtn();
@@ -529,7 +522,10 @@ function launchPlanTaskFlow(task) {
   });
 }
 
+let routeSeq = 0;
+
 async function renderRoute() {
+  const seq = ++routeSeq;
   document.querySelectorAll('dialog[open]').forEach((d) => d.close());
   const route = parseRoute();
   cleanupController();
@@ -544,6 +540,9 @@ async function renderRoute() {
     navEl.hidden = true;
     brandTitle.textContent = '管理员后台';
     if (brandLink) brandLink.setAttribute('href', '#/');
+    root.innerHTML = '<section class="loadingCard">正在加载管理员后台…</section>';
+    const { renderAdminDashboard } = await import('./views/adminDashboard.js');
+    if (seq !== routeSeq) return;
     renderAdminDashboard(root, {
       onNotify: notify,
       onPresenceSettingChanged: updateOnlineBadge
@@ -631,6 +630,9 @@ async function renderRoute() {
     }
 
     if (route.tab === 'settings') {
+      root.innerHTML = '<section class="loadingCard">正在加载设置中心…</section>';
+      const { renderSettingsHubView } = await import('./views/settingsHub.js');
+      if (seq !== routeSeq) return;
       renderSettingsHubView(root, {
         college,
         profile,
@@ -674,6 +676,8 @@ async function renderRoute() {
         onNotify: notify
       });
     } else if (route.tab === 'review') {
+      const { renderReviewCenterView } = await import('./views/retentionReview.js');
+      if (seq !== routeSeq) return;
       renderReviewCenterView(root, {
         college,
         profile,
@@ -702,6 +706,8 @@ async function renderRoute() {
         onNotify: notify
       });
     } else if (route.tab === 'stats') {
+      const { renderLearningStatsView } = await import('./views/learningStats.js');
+      if (seq !== routeSeq) return;
       renderLearningStatsView(root, {
         college,
         profile,
@@ -709,6 +715,8 @@ async function renderRoute() {
         onOpenSubject: (id, tab = 'home') => openSubjectWithLaunch(id, tab)
       });
     } else if (route.tab === 'achievements') {
+      const { renderAchievementsView } = await import('./views/achievements.js');
+      if (seq !== routeSeq) return;
       renderAchievementsView(root, { college, profile, subjectDataMap: dataMap });
     }
 
@@ -742,8 +750,11 @@ async function renderRoute() {
   root.innerHTML = `<section class="loadingCard">正在加载 ${esc(meta.name)} 题库与知识点…</section>`;
 
   try {
-    const data = await fetchSubjectData(meta);
-    if (parseRoute().subjectId !== meta.id) return;
+    const [data, { createSubjectController }] = await Promise.all([
+      fetchSubjectData(meta),
+      import('./views/subjectApp.js')
+    ]);
+    if (seq !== routeSeq || parseRoute().subjectId !== meta.id) return;
 
     const launchOptions = pendingLaunch && pendingLaunch.subjectId === meta.id ? pendingLaunch.options : null;
     pendingLaunch = null;
@@ -766,7 +777,8 @@ async function renderRoute() {
   }
 }
 
-function openSync(subjectId = activeSubjectId) {
+async function openSync(subjectId = activeSubjectId) {
+  const { openTransferModal } = await import('./views/transferModal.js');
   openTransferModal({
     subjectId,
     onMerged: () => {
