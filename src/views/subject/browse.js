@@ -7,6 +7,7 @@ import {
   bindClozeInteractions
 } from '../../core/studyTools.js';
 import { hasVariantGenerator } from '../../core/variantEngine.js';
+import { formatStructuredExplanation } from '../../core/uiAssets.js';
 import { renderVideoBannerHtml } from './specialAnalog.js';
 import { renderStudyGuideView } from './studyGuide.js';
 
@@ -42,6 +43,7 @@ export function renderSummaryCard(ctx, x, seq) {
           <span class="pill">${seq} · ${esc(typeState.allTypes ? `${x.t} · ` : '')}${esc(x.chCode)}</span>
           ${x.pg ? `<small>P${esc(x.pg)}</small>` : ''}
           ${x.paperLabel ? `<span class="pill blue">${esc(x.paperLabel)}</span>` : ''}
+          ${Array.isArray(x.alsoFrom) && x.alsoFrom.length ? `<span class="pill">另见 ${esc(x.alsoFrom.join(' / '))}</span>` : ''}
           ${x.ky ? `<span class="pill blue">考研真题 · ${esc(x.kyTag)}</span>` : ''}
           ${x.ex ? `<span class="pill gold">★ ${esc(x.ex)}</span>` : ''}
           ${x.warn ? `<span class="pill warn">⚠ 勘误提示</span>` : ''}
@@ -83,7 +85,7 @@ export function renderSummaryCard(ctx, x, seq) {
               }</div>`
             : `<div><b>参考答案</b></div>`
         }
-        ${x.ans ? `<div class="ansText">${renderRich(x.ans, x.img)}</div>` : ''}
+        ${x.ans ? formatStructuredExplanation(x.ans, renderRich, x.img) : ''}
         ${renderVideoBannerHtml(x.video)}
         ${renderWalkthrough(x.walk, fold)}
         ${x.key ? `<div class="keyTag">速记：${renderRich(x.key)}</div>` : ''}
@@ -132,10 +134,10 @@ export function renderTypesView(ctx) {
       if (s.src === 'wrong' && !wrong(x)) return false;
       if (s.src === 'starred' && !isStarred(x.id)) return false;
       if (s.src === 'noted' && !getNote(x.id)) return false;
-      if (s.src.startsWith('paper:') && x.paper !== s.src.slice(6)) return false;
+      if (s.src.startsWith('paper:') && x.paper !== s.src.slice(6) && !x.alsoFrom?.includes(s.src.slice(6))) return false;
       if (!kw) return true;
       const hay = [
-        x.id, x.chCode, x.t, x.paper, x.paperLabel, x.pg ? `p${x.pg}` : '',
+        x.id, x.chCode, x.t, x.paper, ...(x.alsoFrom || []), x.paperLabel, x.pg ? `p${x.pg}` : '',
         x.q, x.mat, ...(x.o || []), ...(x.a || []), x.ans, x.key, x.kyTag, x.ex, getNote(x.id)
       ].join(' ').toLowerCase();
       return kw.split(/\s+/).every((k) => hay.includes(k));

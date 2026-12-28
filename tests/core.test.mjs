@@ -239,7 +239,7 @@ test('P0 #6: Probability motifs accurately separate 6 official papers (5 years) 
   const analysis = analyzeProbabilityMotifs(probData.questions);
   assert.equal(analysis.officialPapers.length, 6);
   assert.equal(analysis.academicYears.length, 5);
-  assert.deepEqual(analysis.supplementaryPapers, ['EX5']);
+  assert.deepEqual(analysis.supplementaryPapers, ['EX5', 'SEL-2016-2017-A', 'SEL-2017-2018-A', 'SEL-2018-2019-A', 'SEL-2019-2020-A', 'SEL-2020-2021-A', 'COURSE26']);
   assert.deepEqual(analysis.homeworkPapers, ['HW1', 'HW2', 'HW3', 'HW4']);
 
   const bayes = analysis.motifs.find((m) => m.id === 'bayes');
@@ -281,7 +281,7 @@ test('Probability homework (HW1-HW4) is strictly scoped to AI & Low-Altitude gen
     );
     const hwCount = (data.questions || []).filter(isHomeworkQuestion).length;
     if (s.id === 'probability') {
-      assert.equal(hwCount, 91, 'General probability must contain all 91 Ch 1-4 homework questions');
+      assert.equal(hwCount, 92, 'General probability must contain all 92 Ch 1-4 homework questions');
     } else if (s.id === 'signals-and-systems') {
       assert.equal(hwCount, 31, 'IC Signals & Systems must contain all 31 Ch 1-4 & 6-9 homework questions');
       assert.equal(isHomeworkAllowedForSubject(s, data.meta), true);
@@ -667,30 +667,31 @@ test('User identity profile scopes courses by grade + college + major (+ general
     'integrated-circuit'
   ]);
 
-  // Electronic Info student gets 3 general (maogai, english, probability) + 1 EE course (analog)
+  // Electronic Info student gets 4 general (maogai, english-translation, english-iv, probability) + 1 EE course (analog)
   const ee = saveUserProfile({ gradeId: 'sophomore-fall', collegeId: 'ai-low-altitude', majorId: 'electronic-info' });
   const eeIds = getScopedSubjectsForCollege('ai-low-altitude', ee).map((s) => s.id).sort();
-  assert.deepEqual(eeIds, ['analog-electronics', 'english-translation', 'maogai', 'probability']);
+  assert.deepEqual(eeIds, ['analog-electronics', 'english-iv', 'english-translation', 'maogai', 'probability']);
 
-  // Optoelectronic Info student gets 3 general + 2 Optoelectronic courses (keeps 48h Prob&Stat & Opto Analog distinct)
+  // Optoelectronic Info student gets 4 general + 2 Optoelectronic courses (keeps 48h Prob&Stat & Opto Analog distinct)
   const opto = saveUserProfile({ gradeId: 'sophomore-fall', collegeId: 'ai-low-altitude', majorId: 'optoelectronic-info' });
   const optoIds = getScopedSubjectsForCollege('ai-low-altitude', opto).map((s) => s.id).sort();
   assert.deepEqual(optoIds, [
     'analog-electronics-opto',
+    'english-iv',
     'english-translation',
     'maogai',
     'probability',
     'probability-statistics'
   ]);
 
-  // AI student gets the 3 shared general courses; IC student gets 3 general + Signals & Systems
+  // AI student gets the 4 shared general courses; IC student gets 4 general + Signals & Systems
   const ai = saveUserProfile({ gradeId: 'sophomore-fall', collegeId: 'ai-low-altitude', majorId: 'artificial-intelligence' });
   const aiIds = getScopedSubjectsForCollege('ai-low-altitude', ai).map((s) => s.id).sort();
-  assert.deepEqual(aiIds, ['english-translation', 'maogai', 'probability']);
+  assert.deepEqual(aiIds, ['english-iv', 'english-translation', 'maogai', 'probability']);
 
   const ic = saveUserProfile({ gradeId: 'sophomore-fall', collegeId: 'ai-low-altitude', majorId: 'integrated-circuit' });
   const icIds = getScopedSubjectsForCollege('ai-low-altitude', ic).map((s) => s.id).sort();
-  assert.deepEqual(icIds, ['english-translation', 'maogai', 'probability', 'signals-and-systems']);
+  assert.deepEqual(icIds, ['english-iv', 'english-translation', 'maogai', 'probability', 'signals-and-systems']);
 
   const scopeSet = new Set([
     getPlanScopeId('ai-low-altitude', ee),
@@ -1017,4 +1018,60 @@ test('Analog Electronics: blue-circle ordering, contiguous n, safe rich snippets
     const rMax = Number(v40.blanks[1].answer);
     assert.ok(rMin > 0 && rMin < rMax, `aeo-s-40 must satisfy 0 < Rmin (${rMin}) < Rmax (${rMax})`);
   }
+});
+
+test('Probability source counts include shared questions and disputed prompts stay self-graded', () => {
+  const { meta, questions } = probData;
+  for (const { id, label } of meta.sourceFilters.filter((f) => f.id.startsWith('paper:'))) {
+    const paper = id.slice(6);
+    const matches = questions.filter((q) => q.paper === paper || q.alsoFrom?.includes(paper));
+    assert.ok(label.includes('(' + matches.length + '题)'), label);
+  }
+  const shared = questions.find((q) => q.id === 'prob-hw1-8');
+  assert.ok(shared.alsoFrom.includes('SEL-2020-2021-A'));
+  const disputed = questions.filter((q) => q.q.includes('原题待核'));
+  assert.equal(disputed.length, 2);
+  assert.ok(disputed.every((q) => q.warn && q.t === '计算与解答题' && !q.a.length));
+});
+
+test('2026 课件指定作业复用题库，按教材题号对应正确章节', () => {
+  const { questions, meta } = probData;
+  const drills = questions.filter((q) => q.paper === 'COURSE26');
+  assert.equal(drills.length, 20);
+  const linked = new Set();
+  for (const [ch, lesson] of meta.courseReview.entries()) {
+    assert.ok(drills.some((q) => q.ch === ch));
+    for (const { id, no } of lesson.assigned) {
+      if (!id) continue;
+      const q = questions.find((x) => x.id === id);
+      assert.equal(q.ch, ch);
+      if (ch < 4) assert.equal(q.n, no);
+      else assert.ok(q.q.includes('习题' + no + '）'));
+      linked.add(id);
+    }
+  }
+  assert.equal(linked.size, 43);
+});
+
+test('原卷进度排除空卷和选题，同卷只保留最近一次有效交卷的失分题', async () => {
+  const { originalPaperProgress } = await import('../src/views/subject/courseProbability.js');
+  const Q = probData.questions;
+  function report(paper) {
+    const items = Q.filter((q) => q.paper === paper);
+    return { q: items.map((q) => q.id), marks: Object.fromEntries(items.map((q) => [q.id, q.w])) };
+  }
+  const recent = report('2025-2026-A');
+  const earlier = report('2025-2026-A');
+  const blank = report('2024-2025-A');
+  for (const id of blank.q) blank.marks[id] = 0;
+  const partial = report('2022-2023-A');
+  partial.q.pop();
+  earlier.marks[earlier.q[1]] = 0;
+  recent.marks[recent.q[0]] = 0;
+  recent.marks[recent.q.at(-1)] -= 1;
+  const history = [blank, partial, recent, earlier, report('COURSE26'), report('2023-2024-A'), report('2023-2024-B')];
+  assert.deepEqual(originalPaperProgress(Q, history), {
+    papers: ['2025-2026-A', '2023-2024-A', '2023-2024-B'],
+    missed: [recent.q[0], recent.q.at(-1)]
+  });
 });

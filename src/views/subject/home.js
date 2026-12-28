@@ -8,6 +8,7 @@ import { loadSavedDailyPlan, generateDailyPlan } from '../../core/studyPlanner.j
 import { loadUserProfile, getPlanScopeId } from '../../core/userProfile.js';
 import { loadActiveSession } from '../../core/studySession.js';
 import { isChapterReadyForDiagnostic } from '../../core/chapterDiagnostic.js';
+import { mountCourseReview } from './courseProbability.js';
 
 export function renderHomeView(ctx) {
   const {
@@ -222,6 +223,7 @@ export function renderHomeView(ctx) {
       </div>
     </section>
 
+    ${meta.id === 'probability' && cfg.courseReview ? '<div class="grid" id="courseReview"></div>' : ''}
     ${cfg.examNotice ? `<div class="examBanner">${renderRichHtml(cfg.examNotice)}</div>` : ''}
 
     ${
@@ -431,6 +433,7 @@ export function renderHomeView(ctx) {
   root.querySelector('#btnResumeSubSession')?.addEventListener('click', () => {
     if (resumable) ctx.resumeSession(resumable);
   });
+  if (meta.id === 'probability' && cfg.courseReview) mountCourseReview(ctx);
   root.querySelector('#btnGoGuide')?.addEventListener('click', () => go('chapters'));
   root.querySelector('#btnGoSpecial')?.addEventListener('click', () => go('special'));
   root.querySelector('#btnGoSprint')?.addEventListener('click', () => go('sprint'));

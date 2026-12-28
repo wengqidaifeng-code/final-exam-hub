@@ -17,6 +17,7 @@ import { reconcileExamDateAcrossSavedPlans } from '../core/studyPlanner.js';
 import { formatExamCountdown } from '../core/dateUtils.js';
 import { loadWikiDraft } from './wikiEditorModal.js';
 import { esc } from '../core/render.js';
+import { renderBookCover } from '../core/uiAssets.js';
 
 let lastCollegeId = null;
 let lobbyGrade = 'all';
@@ -39,7 +40,7 @@ function renderCourseCard({ meta, prog, examDate, days, wikiInfo, gradeMeta, maj
     <article class="courseCard" style="--c-brand:${meta.theme.brand};--c-dark:${meta.theme.brandDark};--c-soft:${meta.theme.brandSoft};--c-border:${meta.theme.brandBorder}">
       <div class="courseCardHead">
         <div class="courseIdent" data-enter="${esc(meta.id)}" data-tab="overview" role="button" tabindex="0">
-          <div class="courseBadge">${esc(meta.badge)}</div>
+          ${renderBookCover(meta.id)}
           <div class="courseTitleWrap">
             <h3>${esc(meta.name)}</h3>
             <div class="courseSubRow">

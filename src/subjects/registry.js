@@ -45,7 +45,7 @@ export const COLLEGES = [
     name: '人工智能与低空技术学院',
     shortName: '人工智能与低空技术',
     badge: '智空',
-    tagline: '大二上 7 科已上线：通用课（毛概、大学英语翻译、概率论）+ 电信科（模电）+ 光电信息（概统 48学时、模电）+ 集成电路（信号与系统）',
+    tagline: '大二上 8 科已上线：通用课（毛概、大学英语翻译、大英阅读、概率论）+ 电信科（模电）+ 光电信息（概统 48学时、模电）+ 集成电路（信号与系统）',
     majors: [
       { id: 'general', name: '通用课程（全专业适用）', shortName: '通用课', isGeneral: true },
       { id: 'electronic-info', name: '电子信息科学与技术', shortName: '电信科', isGeneral: false },
@@ -54,10 +54,10 @@ export const COLLEGES = [
       { id: 'integrated-circuit', name: '集成电路设计与集成系统', shortName: '集成电路', isGeneral: false }
     ],
     theme: {
-      brand: '#17594a',
-      brandDark: '#0f3f34',
-      brandSoft: '#ebf5f1',
-      brandBorder: '#97c7b7'
+      brand: '#514ed6',
+      brandDark: '#423cc3',
+      brandSoft: '#eff0ff',
+      brandBorder: '#c5c7f7'
     }
   },
   {
@@ -68,10 +68,10 @@ export const COLLEGES = [
     tagline: '大二上核心 5 科已上线：数据库原理、Linux、计算机网络、CSAPP 与面向对象程序设计（Java）',
     majors: [],
     theme: {
-      brand: '#254e8c',
-      brandDark: '#163462',
-      brandSoft: '#ecf3fc',
-      brandBorder: '#95b4e2'
+      brand: '#417dc4',
+      brandDark: '#2c5ca3',
+      brandSoft: '#eef4fc',
+      brandBorder: '#b7cfee'
     }
   }
 ];
@@ -108,20 +108,20 @@ export const SUBJECTS = [
       examTag: '闭卷 · 客观题全出自学习指导'
     },
     theme: {
-      bg: '#f7f4ef',
-      bgGlow: '#f0e7df',
-      ink: '#261b1c',
-      muted: '#6d5b5d',
-      brand: '#851d27',
-      brandDark: '#5f131b',
-      brandSoft: '#f9ecec',
-      brandBorder: '#c98f94',
-      heroGrad: 'linear-gradient(115deg,#5a131a 0%,#8a212b 62%,#a03038 100%)',
-      accent: '#f5d98e',
-      accentInk: '#4a1016',
-      ringBg: '#691720',
-      line: '#e6ddd5',
-      shadowBadge: '#cca69a'
+      bg: '#f7f8fc',
+      bgGlow: '#eff0ff',
+      ink: '#1b2240',
+      muted: '#616a86',
+      brand: '#b05272',
+      brandDark: '#8c405a',
+      brandSoft: '#fbf0f4',
+      brandBorder: '#e2b5c4',
+      heroGrad: 'linear-gradient(100deg,#eeedff,#e4e9ff 53%,#dce4ff)',
+      accent: '#ffab72',
+      accentInk: '#1b2240',
+      ringBg: '#eff0ff',
+      line: '#e4e7f0',
+      shadowBadge: '#d9aec0'
     }
   },
   {
@@ -149,20 +149,60 @@ export const SUBJECTS = [
       examTag: '闭卷无词典 · 60% 课内原题'
     },
     theme: {
-      bg: '#f3f6fa',
-      bgGlow: '#e3ecf7',
-      ink: '#17283b',
-      muted: '#576b80',
-      brand: '#1d4e89',
-      brandDark: '#12355e',
-      brandSoft: '#e9f1fb',
-      brandBorder: '#8db0d9',
-      heroGrad: 'linear-gradient(115deg,#122d52 0%,#1d4e89 60%,#2a68ad 100%)',
-      accent: '#f6d57a',
-      accentInk: '#172e4d',
-      ringBg: '#163d6b',
-      line: '#d7e2ee',
-      shadowBadge: '#9bb5d4'
+      bg: '#f7f8fc',
+      bgGlow: '#eff0ff',
+      ink: '#1b2240',
+      muted: '#616a86',
+      brand: '#417dc4',
+      brandDark: '#2c5ca3',
+      brandSoft: '#edf4fc',
+      brandBorder: '#b5cde8',
+      heroGrad: 'linear-gradient(100deg,#eeedff,#e4e9ff 53%,#dce4ff)',
+      accent: '#ffab72',
+      accentInk: '#1b2240',
+      ringBg: '#eff0ff',
+      line: '#e4e7f0',
+      shadowBadge: '#adc7e6'
+    }
+  },
+  {
+    id: 'english-iv',
+    collegeId: 'ai-low-altitude',
+    gradeId: 'sophomore-fall',
+    majorId: 'general',
+    majorLabel: '通用课',
+    name: '大英阅读',
+    shortName: '英阅',
+    badge: '英阅',
+    tagline: '报刊 U3/8/10 + Into the Wild 全库 162 题 · 95 道雨课堂原题 + 10 段英译中 + 简答与 10 大话题讨论',
+    status: 'ready',
+    statusLabel: '完整题库已上线',
+    dataUrl: './data/subjects/english-iv.json',
+    storageKey: 'feh-subject-english-iv-v1',
+    commentIssue: 15,
+    defaultExamDate: '',
+    statsHint: { questions: 162, chapters: 9, cards: 44 },
+    wikiPreview: {
+      teacher: '',
+      major: '大二上 · 通用课',
+      studyDuration: '',
+      examTag: '闭卷 · 词汇/ITW原题/报刊阅读/10选3英译中/简答讨论'
+    },
+    theme: {
+      bg: '#f7f8fc',
+      bgGlow: '#eff0ff',
+      ink: '#1b2240',
+      muted: '#616a86',
+      brand: '#4b78b8',
+      brandDark: '#33588f',
+      brandSoft: '#eef3fb',
+      brandBorder: '#b5cae6',
+      heroGrad: 'linear-gradient(100deg,#eeedff,#e4e9ff 53%,#dce4ff)',
+      accent: '#ffab72',
+      accentInk: '#1b2240',
+      ringBg: '#eff0ff',
+      line: '#e4e7f0',
+      shadowBadge: '#b2c6e2'
     }
   },
   {
@@ -174,7 +214,7 @@ export const SUBJECTS = [
     name: '概率论',
     shortName: '概率',
     badge: 'P(A)',
-    tagline: '2021–2026 六套真题 + 第 1–4 章课后作业全 205 题（电信科 / 光信 / 人工智能 / 集成电路通用）· 原生 KaTeX 公式与 40 张速记卡',
+    tagline: '2026 课件、历年真题与作业共 309 题（电信科 / 光信 / 人工智能 / 集成电路通用）· 6 套原卷模考与 40 张公式速记卡',
     status: 'ready',
     statusLabel: '完整题库已上线',
     hasSpecial: true,
@@ -182,7 +222,7 @@ export const SUBJECTS = [
     storageKey: 'feh-subject-probability-v1',
     commentIssue: 7,
     defaultExamDate: '',
-    statsHint: { questions: 205, chapters: 5, cards: 40 },
+    statsHint: { questions: 309, chapters: 5, cards: 40 },
     wikiPreview: {
       teacher: '',
       major: '大二上 · 通用课（电信科 / 光电信息 / 人工智能 / 集成电路）',
@@ -190,20 +230,20 @@ export const SUBJECTS = [
       examTag: '闭卷 120 分钟 · 6 套历年原卷模考'
     },
     theme: {
-      bg: '#f4f6f2',
-      bgGlow: '#e6f0e8',
-      ink: '#173631',
-      muted: '#567069',
-      brand: '#116553',
-      brandDark: '#0b4a3d',
-      brandSoft: '#e7f4ee',
-      brandBorder: '#82bfa9',
-      heroGrad: 'linear-gradient(115deg,#0f3c37 0%,#146150 62%,#1e7b66 100%)',
-      accent: '#cbef92',
-      accentInk: '#123d32',
-      ringBg: '#10493e',
-      line: '#dae5dd',
-      shadowBadge: '#99bda4'
+      bg: '#f7f8fc',
+      bgGlow: '#eff0ff',
+      ink: '#1b2240',
+      muted: '#616a86',
+      brand: '#6564d7',
+      brandDark: '#4749a5',
+      brandSoft: '#eff0ff',
+      brandBorder: '#c5c7f7',
+      heroGrad: 'linear-gradient(100deg,#eeedff,#e4e9ff 53%,#dce4ff)',
+      accent: '#ffab72',
+      accentInk: '#1b2240',
+      ringBg: '#eff0ff',
+      line: '#e4e7f0',
+      shadowBadge: '#bfc1f2'
     }
   },
   {
@@ -231,20 +271,20 @@ export const SUBJECTS = [
       examTag: '闭卷 120 分钟 · 含抽样分布/参数估计/假设检验'
     },
     theme: {
-      bg: '#f2f6f8',
-      bgGlow: '#e1eef4',
-      ink: '#132a38',
-      muted: '#4e6878',
-      brand: '#0f5c7a',
-      brandDark: '#0a4157',
-      brandSoft: '#e5f3f9',
-      brandBorder: '#7dbad1',
-      heroGrad: 'linear-gradient(115deg,#0b354a 0%,#0f5c7a 62%,#187899 100%)',
-      accent: '#a9eeff',
-      accentInk: '#0a3345',
-      ringBg: '#0d4760',
-      line: '#d4e2ea',
-      shadowBadge: '#8cb8cc'
+      bg: '#f7f8fc',
+      bgGlow: '#eff0ff',
+      ink: '#1b2240',
+      muted: '#616a86',
+      brand: '#4d6fd0',
+      brandDark: '#364fa3',
+      brandSoft: '#eef2fc',
+      brandBorder: '#bac7ef',
+      heroGrad: 'linear-gradient(100deg,#eeedff,#e4e9ff 53%,#dce4ff)',
+      accent: '#ffab72',
+      accentInk: '#1b2240',
+      ringBg: '#eff0ff',
+      line: '#e4e7f0',
+      shadowBadge: '#b5c3eb'
     }
   },
   {
@@ -272,20 +312,20 @@ export const SUBJECTS = [
       examTag: '闭卷 120 分钟 · 66 蓝圈作业与重点 + 69 张电路图'
     },
     theme: {
-      bg: '#f7f5f0',
-      bgGlow: '#efe7d8',
-      ink: '#2d2318',
-      muted: '#72604d',
-      brand: '#9a5412',
-      brandDark: '#6e3a0a',
-      brandSoft: '#fbf0e3',
-      brandBorder: '#d6a472',
-      heroGrad: 'linear-gradient(115deg,#4f2a0c 0%,#8c4b11 60%,#b0651d 100%)',
-      accent: '#fde293',
-      accentInk: '#4a2608',
-      ringBg: '#6c390c',
-      line: '#e6dccf',
-      shadowBadge: '#d1b08a'
+      bg: '#f7f8fc',
+      bgGlow: '#eff0ff',
+      ink: '#1b2240',
+      muted: '#616a86',
+      brand: '#ce7241',
+      brandDark: '#a74b29',
+      brandSoft: '#fdf2eb',
+      brandBorder: '#ebc3ab',
+      heroGrad: 'linear-gradient(100deg,#eeedff,#e4e9ff 53%,#dce4ff)',
+      accent: '#ffab72',
+      accentInk: '#1b2240',
+      ringBg: '#eff0ff',
+      line: '#e4e7f0',
+      shadowBadge: '#e6bea6'
     }
   },
   {
@@ -302,7 +342,7 @@ export const SUBJECTS = [
     statusLabel: '完整题库已上线',
     dataUrl: './data/subjects/analog-electronics-opto.json',
     storageKey: 'feh-subject-analog-electronics-opto-v1',
-    commentIssue: 15,
+    commentIssue: 16,
     defaultExamDate: '',
     statsHint: { questions: 203, chapters: 7, cards: 36 },
     wikiPreview: {
@@ -312,20 +352,20 @@ export const SUBJECTS = [
       examTag: '闭卷 120 分钟 · 1–7 章 19 份课件精讲 + 73 张电路图'
     },
     theme: {
-      bg: '#f4f5fa',
-      bgGlow: '#e6e9f7',
-      ink: '#1a203b',
-      muted: '#575f7d',
-      brand: '#3b4b99',
-      brandDark: '#26326e',
-      brandSoft: '#eceffd',
-      brandBorder: '#9ba7e0',
-      heroGrad: 'linear-gradient(115deg,#1d2659 0%,#35448f 60%,#4b5ec0 100%)',
-      accent: '#fde08d',
-      accentInk: '#1e2554',
-      ringBg: '#293573',
-      line: '#dce0f2',
-      shadowBadge: '#9ea8d9'
+      bg: '#f7f8fc',
+      bgGlow: '#eff0ff',
+      ink: '#1b2240',
+      muted: '#616a86',
+      brand: '#c46a49',
+      brandDark: '#96472c',
+      brandSoft: '#fdf1ec',
+      brandBorder: '#e8bfb0',
+      heroGrad: 'linear-gradient(100deg,#eeedff,#e4e9ff 53%,#dce4ff)',
+      accent: '#ffab72',
+      accentInk: '#1b2240',
+      ringBg: '#eff0ff',
+      line: '#e4e7f0',
+      shadowBadge: '#e3baaa'
     }
   },
   {
@@ -342,7 +382,7 @@ export const SUBJECTS = [
     statusLabel: '完整题库已上线',
     dataUrl: './data/subjects/signals-and-systems.json',
     storageKey: 'feh-subject-signals-and-systems-v1',
-    commentIssue: 16,
+    commentIssue: 17,
     defaultExamDate: '',
     statsHint: { questions: 98, chapters: 8, cards: 42 },
     wikiPreview: {
@@ -352,20 +392,20 @@ export const SUBJECTS = [
       examTag: '闭卷 120 分钟 · 第 1–4 & 6–9 章全课件精讲与作业全解'
     },
     theme: {
-      bg: '#f7f3f9',
-      bgGlow: '#eee3f5',
-      ink: '#291730',
-      muted: '#6b5375',
-      brand: '#6d2875',
-      brandDark: '#4c1a52',
-      brandSoft: '#f5e8f8',
-      brandBorder: '#c292ca',
-      heroGrad: 'linear-gradient(115deg,#3a1240 0%,#682370 62%,#863490 100%)',
-      accent: '#f7d98c',
-      accentInk: '#36113b',
-      ringBg: '#511c58',
-      line: '#e5d8eb',
-      shadowBadge: '#c09bc7'
+      bg: '#f7f8fc',
+      bgGlow: '#eff0ff',
+      ink: '#1b2240',
+      muted: '#616a86',
+      brand: '#7c4da8',
+      brandDark: '#5b3382',
+      brandSoft: '#f5effc',
+      brandBorder: '#d1bce8',
+      heroGrad: 'linear-gradient(100deg,#eeedff,#e4e9ff 53%,#dce4ff)',
+      accent: '#ffab72',
+      accentInk: '#1b2240',
+      ringBg: '#eff0ff',
+      line: '#e4e7f0',
+      shadowBadge: '#ccb6e3'
     }
   },
   {
@@ -392,20 +432,20 @@ export const SUBJECTS = [
       examTag: '闭卷 · 第 1–8、11 章全考点精读 + 题库'
     },
     theme: {
-      bg: '#f8f4f4',
-      bgGlow: '#f2e6e6',
-      ink: '#271819',
-      muted: '#6e585a',
-      brand: '#a3262a',
-      brandDark: '#75181b',
-      brandSoft: '#fceeef',
-      brandBorder: '#dba1a3',
-      heroGrad: 'linear-gradient(115deg,#631518 0%,#9e2428 60%,#bc393e 100%)',
-      accent: '#fde68a',
-      accentInk: '#4a1214',
-      ringBg: '#7a1a1d',
-      line: '#e8dcdc',
-      shadowBadge: '#d4a3a5'
+      bg: '#f7f8fc',
+      bgGlow: '#eff0ff',
+      ink: '#1b2240',
+      muted: '#616a86',
+      brand: '#a85468',
+      brandDark: '#823b4c',
+      brandSoft: '#fbf0f2',
+      brandBorder: '#e2b6c0',
+      heroGrad: 'linear-gradient(100deg,#eeedff,#e4e9ff 53%,#dce4ff)',
+      accent: '#ffab72',
+      accentInk: '#1b2240',
+      ringBg: '#eff0ff',
+      line: '#e4e7f0',
+      shadowBadge: '#dbb1bc'
     }
   },
   {
@@ -432,20 +472,20 @@ export const SUBJECTS = [
       examTag: '闭卷 120 分钟 · 三套华农真题全解析'
     },
     theme: {
-      bg: '#f3f6fb',
-      bgGlow: '#e3ecfa',
-      ink: '#152338',
-      muted: '#526580',
-      brand: '#205295',
-      brandDark: '#143869',
-      brandSoft: '#eaf2fe',
-      brandBorder: '#8fb4e6',
-      heroGrad: 'linear-gradient(115deg,#0f294d 0%,#1f4f91 60%,#2d6ec2 100%)',
-      accent: '#bae6fd',
-      accentInk: '#0f294d',
-      ringBg: '#173e73',
-      line: '#d8e3f2',
-      shadowBadge: '#99b8e0'
+      bg: '#f7f8fc',
+      bgGlow: '#eff0ff',
+      ink: '#1b2240',
+      muted: '#616a86',
+      brand: '#3d6fb3',
+      brandDark: '#2a5087',
+      brandSoft: '#eef3fb',
+      brandBorder: '#b2c8e8',
+      heroGrad: 'linear-gradient(100deg,#eeedff,#e4e9ff 53%,#dce4ff)',
+      accent: '#ffab72',
+      accentInk: '#1b2240',
+      ringBg: '#eff0ff',
+      line: '#e4e7f0',
+      shadowBadge: '#acc3e3'
     }
   },
   {
@@ -472,20 +512,20 @@ export const SUBJECTS = [
       examTag: '闭卷 · 全 7 章考点精读 + 245 题'
     },
     theme: {
-      bg: '#f2f7f7',
-      bgGlow: '#e1f0ef',
-      ink: '#132d2d',
-      muted: '#4e6e6d',
-      brand: '#0f766e',
-      brandDark: '#0a524c',
-      brandSoft: '#e6f7f5',
-      brandBorder: '#7cc7bf',
-      heroGrad: 'linear-gradient(115deg,#093d39 0%,#0f7068 60%,#199187 100%)',
-      accent: '#a7f3d0',
-      accentInk: '#093d39',
-      ringBg: '#0c5751',
-      line: '#d4e8e6',
-      shadowBadge: '#8ec7c1'
+      bg: '#f7f8fc',
+      bgGlow: '#eff0ff',
+      ink: '#1b2240',
+      muted: '#616a86',
+      brand: '#5572c4',
+      brandDark: '#3b5299',
+      brandSoft: '#eef2fc',
+      brandBorder: '#bcc8ec',
+      heroGrad: 'linear-gradient(100deg,#eeedff,#e4e9ff 53%,#dce4ff)',
+      accent: '#ffab72',
+      accentInk: '#1b2240',
+      ringBg: '#eff0ff',
+      line: '#e4e7f0',
+      shadowBadge: '#b6c3e8'
     }
   },
   {
@@ -512,20 +552,20 @@ export const SUBJECTS = [
       examTag: '闭卷禁计算器 · 2021–2024 四年真题全解'
     },
     theme: {
-      bg: '#f5f4fa',
-      bgGlow: '#eae6f7',
-      ink: '#201a36',
-      muted: '#5f567a',
-      brand: '#5b3ea8',
-      brandDark: '#3f287a',
-      brandSoft: '#f1edfc',
-      brandBorder: '#b6a3e6',
-      heroGrad: 'linear-gradient(115deg,#2e1c5e 0%,#54389e 60%,#7050c2 100%)',
-      accent: '#ddd6fe',
-      accentInk: '#2e1c5e',
-      ringBg: '#442b82',
-      line: '#e1dcf0',
-      shadowBadge: '#b4a3db'
+      bg: '#f7f8fc',
+      bgGlow: '#eff0ff',
+      ink: '#1b2240',
+      muted: '#616a86',
+      brand: '#6e57bd',
+      brandDark: '#503d94',
+      brandSoft: '#f2effc',
+      brandBorder: '#c8bcea',
+      heroGrad: 'linear-gradient(100deg,#eeedff,#e4e9ff 53%,#dce4ff)',
+      accent: '#ffab72',
+      accentInk: '#1b2240',
+      ringBg: '#eff0ff',
+      line: '#e4e7f0',
+      shadowBadge: '#c2b6e6'
     }
   },
   {
@@ -552,39 +592,39 @@ export const SUBJECTS = [
       examTag: '闭卷 120 分钟 · 2023 & 2024 A 卷全题'
     },
     theme: {
-      bg: '#faf6f2',
-      bgGlow: '#f5eadf',
-      ink: '#2e1f14',
-      muted: '#755c4a',
-      brand: '#c2541a',
-      brandDark: '#8c390e',
-      brandSoft: '#fef1e8',
-      brandBorder: '#e6ae8c',
-      heroGrad: 'linear-gradient(115deg,#692909 0%,#b54b14 60%,#d66224 100%)',
-      accent: '#fed7aa',
-      accentInk: '#5c2206',
-      ringBg: '#8c390e',
-      line: '#ebd9cc',
-      shadowBadge: '#dba98c'
+      bg: '#f7f8fc',
+      bgGlow: '#eff0ff',
+      ink: '#1b2240',
+      muted: '#616a86',
+      brand: '#c96f3e',
+      brandDark: '#9c4e24',
+      brandSoft: '#fdf2eb',
+      brandBorder: '#e9c1aa',
+      heroGrad: 'linear-gradient(100deg,#eeedff,#e4e9ff 53%,#dce4ff)',
+      accent: '#ffab72',
+      accentInk: '#1b2240',
+      ringBg: '#eff0ff',
+      line: '#e4e7f0',
+      shadowBadge: '#e3bca5'
     }
   }
 ];
 
 export const HUB_THEME = {
-  bg: '#f5f6f9',
-  bgGlow: '#eef2f7',
-  ink: '#151b26',
-  muted: '#5c667a',
-  brand: '#17594a',
-  brandDark: '#0f3f34',
-  brandSoft: '#ebf5f1',
-  brandBorder: '#97c7b7',
-  heroGrad: 'linear-gradient(120deg,#12352f 0%,#17594a 62%,#22715f 100%)',
-  accent: '#d6f2a3',
-  accentInk: '#12382e',
-  ringBg: '#124237',
-  line: '#e4e8f0',
-  shadowBadge: '#a5c5b8'
+  bg: '#f7f8fc',
+  bgGlow: '#eff0ff',
+  ink: '#1b2240',
+  muted: '#616a86',
+  brand: '#514ed6',
+  brandDark: '#423cc3',
+  brandSoft: '#eff0ff',
+  brandBorder: '#c5c7f7',
+  heroGrad: 'linear-gradient(100deg,#eeedff,#e4e9ff 53%,#dce4ff)',
+  accent: '#ffab72',
+  accentInk: '#1b2240',
+  ringBg: '#eff0ff',
+  line: '#e4e7f0',
+  shadowBadge: '#c5c7f7'
 };
 
 export function getGradeMeta(id) {
@@ -609,22 +649,42 @@ export function getSubjectMeta(id) {
   return SUBJECTS.find((s) => s.id === id) || null;
 }
 
+/**
+ * Unified theme applier:
+ * Base surfaces, text, borders, and primary indigo actions stay strictly unified across the whole site
+ * (governed by CSS tokens and `data-color-mode`: light / warm / dark).
+ * College and subject themes ONLY set scoped accent tokens (`--ctx-*`) for course badges, book covers,
+ * and subtle highlights so legacy full-page color skins can never bleed back on route transitions.
+ */
 export function applyTheme(theme = HUB_THEME) {
+  if (typeof document === 'undefined') return;
   const root = document.documentElement.style;
-  root.setProperty('--bg', theme.bg);
-  root.setProperty('--bg-glow', theme.bgGlow);
-  root.setProperty('--ink', theme.ink);
-  root.setProperty('--muted', theme.muted);
-  root.setProperty('--brand', theme.brand);
-  root.setProperty('--brand-dark', theme.brandDark);
-  root.setProperty('--brand-soft', theme.brandSoft);
-  root.setProperty('--brand-border', theme.brandBorder);
-  root.setProperty('--hero-grad', theme.heroGrad);
-  root.setProperty('--accent', theme.accent);
-  root.setProperty('--accent-ink', theme.accentInk);
-  root.setProperty('--ring-bg', theme.ringBg);
-  root.setProperty('--line', theme.line);
-  root.setProperty('--shadow-badge', theme.shadowBadge);
+  const legacyVars = [
+    '--bg',
+    '--bg-glow',
+    '--ink',
+    '--muted',
+    '--brand',
+    '--brand-dark',
+    '--brand-soft',
+    '--brand-border',
+    '--hero-grad',
+    '--accent',
+    '--accent-ink',
+    '--ring-bg',
+    '--line',
+    '--shadow-badge'
+  ];
+  for (const v of legacyVars) root.removeProperty(v);
+
+  const safe = theme || HUB_THEME;
+  root.setProperty('--ctx-brand', safe.brand || HUB_THEME.brand);
+  root.setProperty('--ctx-dark', safe.brandDark || HUB_THEME.brandDark);
+  root.setProperty('--ctx-soft', safe.brandSoft || HUB_THEME.brandSoft);
+  root.setProperty('--ctx-border', safe.brandBorder || HUB_THEME.brandBorder);
+
+  const mode = document.documentElement.dataset.colorMode || 'light';
+  const themeColor = mode === 'dark' ? '#151829' : mode === 'warm' ? '#f7f4ec' : '#f7f8fc';
   const meta = document.getElementById('themeColorMeta');
-  if (meta) meta.setAttribute('content', theme.brandDark || theme.brand);
+  if (meta) meta.setAttribute('content', themeColor);
 }
