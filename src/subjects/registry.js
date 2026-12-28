@@ -45,7 +45,7 @@ export const COLLEGES = [
     name: '人工智能与低空技术学院',
     shortName: '人工智能与低空技术',
     badge: '智空',
-    tagline: '大二上 5 科已上线：通用课（毛概、大学英语翻译）+ 电信科（概率论、模电）+ 光电信息（概率论与数理统计 48学时）',
+    tagline: '大二上 6 科已上线：通用课（毛概、大学英语翻译、大英阅读）+ 电信科（概率论、模电）+ 光电信息（概率论与数理统计 48学时）',
     majors: [
       { id: 'general', name: '通用课程（全专业适用）', shortName: '通用课', isGeneral: true },
       { id: 'electronic-info', name: '电子信息科学与技术', shortName: '电信科', isGeneral: false },
@@ -161,6 +161,46 @@ export const SUBJECTS = [
       ringBg: '#163d6b',
       line: '#d7e2ee',
       shadowBadge: '#9bb5d4'
+    }
+  },
+  {
+    id: 'english-iv',
+    collegeId: 'ai-low-altitude',
+    gradeId: 'sophomore-fall',
+    majorId: 'general',
+    majorLabel: '通用课',
+    name: '大英阅读',
+    shortName: '英阅',
+    badge: '英阅',
+    tagline: '报刊 U3/8/10 + Into the Wild 全库 162 题 · 95 道雨课堂原题 + 10 段英译中 + 简答与 10 大话题讨论',
+    status: 'ready',
+    statusLabel: '完整题库已上线',
+    dataUrl: './data/subjects/english-iv.json',
+    storageKey: 'feh-subject-english-iv-v1',
+    commentIssue: 15,
+    defaultExamDate: '',
+    statsHint: { questions: 162, chapters: 9, cards: 44 },
+    wikiPreview: {
+      teacher: '',
+      major: '大二上 · 通用课',
+      studyDuration: '',
+      examTag: '闭卷 · 词汇/ITW原题/报刊阅读/10选3英译中/简答讨论'
+    },
+    theme: {
+      bg: '#f6f5ef',
+      bgGlow: '#ebe7da',
+      ink: '#193734',
+      muted: '#586e68',
+      brand: '#14574e',
+      brandDark: '#0e3e37',
+      brandSoft: '#e8f3f0',
+      brandBorder: '#88bfb3',
+      heroGrad: 'linear-gradient(115deg,#0d3630 0%,#14574e 60%,#1f7367 100%)',
+      accent: '#ffcf91',
+      accentInk: '#3d2209',
+      ringBg: '#10483f',
+      line: '#dce1d7',
+      shadowBadge: '#97b8ae'
     }
   },
   {

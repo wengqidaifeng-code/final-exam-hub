@@ -603,15 +603,15 @@ test('User identity profile scopes courses by grade + college + major (+ general
     getPlanScopeId
   } = await import('../src/core/userProfile.js');
 
-  // Electronic Info student gets 2 general + 2 EE courses (4 total, excludes Optoelectronic 48h Prob&Stat)
+  // Electronic Info student gets 3 general + 2 EE courses (5 total, excludes Optoelectronic 48h Prob&Stat)
   const ee = saveUserProfile({ gradeId: 'sophomore-fall', collegeId: 'ai-low-altitude', majorId: 'electronic-info' });
   const eeIds = getScopedSubjectsForCollege('ai-low-altitude', ee).map((s) => s.id).sort();
-  assert.deepEqual(eeIds, ['analog-electronics', 'english-translation', 'maogai', 'probability']);
+  assert.deepEqual(eeIds, ['analog-electronics', 'english-iv', 'english-translation', 'maogai', 'probability']);
 
-  // Optoelectronic Info student gets 2 general + 1 Optoelectronic course (3 total, excludes EE Prob & Analog)
+  // Optoelectronic Info student gets 3 general + 1 Optoelectronic course (4 total, excludes EE Prob & Analog)
   const opto = saveUserProfile({ gradeId: 'sophomore-fall', collegeId: 'ai-low-altitude', majorId: 'optoelectronic-info' });
   const optoIds = getScopedSubjectsForCollege('ai-low-altitude', opto).map((s) => s.id).sort();
-  assert.deepEqual(optoIds, ['english-translation', 'maogai', 'probability-statistics']);
+  assert.deepEqual(optoIds, ['english-iv', 'english-translation', 'maogai', 'probability-statistics']);
   assert.notEqual(getPlanScopeId('ai-low-altitude', ee), getPlanScopeId('ai-low-altitude', opto));
 
   // Math & Info student (no major split) gets all 5 Math & Info sophomore courses
