@@ -3,33 +3,38 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <meta name="theme-color" content="#103b35" id="themeColorMeta">
+  <meta name="theme-color" content="#f7f8fc" id="themeColorMeta">
   <meta name="description" content="期末自习室｜多科目模块化期末复习、题库刷题、间隔记忆与仿真模考平台">
   <title>期末自习室 · Final Exam Hub</title>
   <link rel="icon" type="image/svg+xml" href="./icon.svg">
   <link rel="manifest" href="./manifest.webmanifest">
 </head>
 <body>
-  <header id="appHeader">
-    <div class="headerLeft">
-      <button id="backHubBtn" class="hubBackBtn" hidden aria-label="返回科目大厅">‹ 大厅</button>
-      <a href="#/" class="brandLink" id="brandLink">
-        <i id="brandIcon">研</i>
-        <strong id="brandTitle">期末自习室</strong>
-      </a>
-    </div>
-    <div class="headerRight">
-      <button id="identityBtn" class="syncChip identityChip" title="设置年级、学院与专业，自动匹配专属课程与每日计划">🎓 选择身份</button>
-      <button id="themeToggleBtn" class="syncChip" title="切换亮色 / 暖纸护眼 / 夜间模式">☀️ 亮色</button>
-      <button id="syncBtn" class="syncChip" title="跨设备合并学习进度与离线缓存">↻ 同步进度</button>
-      <span id="onlineBadge" class="onlineBadge" hidden title="当前实时在线自习人数"></span>
-      <span id="netStatus">本地学习</span>
+  <header id="appHeader" class="appHeader">
+    <div class="headerInner">
+      <div class="headerLeft">
+        <button id="backHubBtn" class="hubBackBtn" hidden aria-label="返回上级"></button>
+        <a href="#/" class="brandLink" id="brandLink">
+          <span id="brandIcon" class="brandLogoWrap"></span>
+          <strong id="brandTitle">期末自习室</strong>
+        </a>
+      </div>
+      <nav id="globalNav" class="globalNav" hidden aria-label="全局导航"></nav>
+      <div class="headerTools">
+        <span id="netStatus" class="netPill" hidden></span>
+        <span id="onlineBadge" class="onlineBadge" hidden title="当前实时在线自习人数"></span>
+        <button type="button" id="readSettingsBtn" class="iconBtn" aria-label="字体与阅读设置" title="字体与阅读设置"></button>
+        <button type="button" id="themeToggleBtn" class="iconBtn" aria-label="切换明暗主题" title="切换明暗主题"></button>
+        <span class="toolSep" aria-hidden="true"></span>
+        <button type="button" id="identityBtn" class="identityChipBtn" title="身份、学院、专业与进度同步"></button>
+      </div>
     </div>
   </header>
-  <nav id="nav" hidden aria-label="科目学习导航"></nav>
+  <nav id="nav" class="subNav" hidden aria-label="科目学习导航"></nav>
   <main id="root">
     <section class="loadingCard">正在加载期末自习室…</section>
   </main>
+  <nav id="mobileBottomNav" class="mobileBottomNav" hidden aria-label="底部功能导航"></nav>
   <div id="notice" role="status" aria-live="polite"></div>
   <script type="module" src="/src/main.js"></script>
 </body>
