@@ -22,7 +22,17 @@ import {
   getMistakeRecommendation
 } from '../../core/mistakeAnalysis.js';
 import { hasVariantGenerator } from '../../core/variantEngine.js';
-import { getFocusManager, renderFocusBarHtml, bindFocusBarControls } from '../focusMode.js';
+import {
+  svgIcon,
+  renderBookCover,
+  formatStructuredExplanation
+} from '../../core/uiAssets.js';
+import {
+  getFocusManager,
+  renderFocusBarHtml,
+  bindFocusBarControls,
+  openFocusConfigModal
+} from '../focusMode.js';
 import { renderWalkthrough } from './browse.js';
 import { openReportModal } from '../reportModal.js';
 import { renderVideoBannerHtml } from './specialAnalog.js';
@@ -52,6 +62,11 @@ export function createPracticeHandlers(ctx) {
     move,
     onNotify
   } = ctx;
+
+  // Preserve reading-passage toggle & scroll state across sub-questions sharing the same passage
+  let lastMatText = '';
+  let matCollapsed = false;
+  let matScrollTop = 0;
 
   function persistDraft() {
     if (pState.session) {
@@ -130,10 +145,6 @@ export function createPracticeHandlers(ctx) {
     renderPracticeView(false);
   }
 
-  /**
-   * P0 #2: Reclassify an independent_correct answer as "蒙对了" (guessed_correct)
-   * OR classify a blank-revealed objective question honestly as paper-and-pen self-assessment.
-   */
   function reclassifyOutcome(nextOutcome) {
     const x = byId(pState.queue[pState.idx]);
     if (!x || !pState.lastStatSnap) return;
@@ -172,192 +183,398 @@ export function createPracticeHandlers(ctx) {
     reclassifyOutcome(nextOutcome);
   }
 
+  function getSlotOutcome(j) {
+    const itemId = pState.queue[j];
+    const slot = pState.session?.resolvedSlots?.[`${j}:${itemId}`];
+    if (!slot || !slot.shown) return 'unanswered';
+    if (slot.outcome === OUTCOMES.REVEALED_ONLY) return 'revealed';
+    if (slot.result === true) return 'right';
+    if (slot.result === false) return 'wrong';
+    return 'unanswered';
+  }
+
+  function countResolvedAnswered() {
+    let n = 0;
+    for (let j = 0; j < pState.queue.length; j++) {
+      const st = getSlotOutcome(j);
+      if (st === 'right' || st === 'wrong') n++;
+    }
+    return n;
+  }
+
+  function renderAnswerSheetGridHtml() {
+    return pState.queue
+      .map((_, j) => {
+        const st = getSlotOutcome(j);
+        const cls = st === 'right' ? 'right' : st === 'wrong' ? 'wrong' : st === 'revealed' ? 'seen' : '';
+        const statusLabel = st === 'right' ? '正确' : st === 'wrong' ? '错误' : st === 'revealed' ? '已看答案' : '未答';
+        return `<button type="button" class="${cls} ${pState.idx === j ? 'now' : ''}" data-jump-q="${j}" aria-label="第 ${
+          j + 1
+        } 题，${statusLabel}">${j + 1}</button>`;
+      })
+      .join('');
+  }
+
+  function openMobileAnswerSheetModal() {
+    const old = document.getElementById('mobileAnswerSheetDialog');
+    if (old) old.remove();
+
+    const dlg = document.createElement('dialog');
+    dlg.id = 'mobileAnswerSheetDialog';
+    dlg.className = 'cleanDialog mobileSheetDialog';
+    const answeredN = countResolvedAnswered();
+
+    dlg.innerHTML = `
+      <div class="between" style="margin-bottom:12px">
+        <div>
+          <h2 style="margin:0;font-size:19px">答题卡</h2>
+          <small class="muted">已答 ${answeredN} / ${pState.queue.length} 题</small>
+        </div>
+        <button type="button" class="iconBtn" id="masCloseBtn" aria-label="关闭">${svgIcon('close')}</button>
+      </div>
+      <div class="jumpGrid">${renderAnswerSheetGridHtml()}</div>
+      <div class="jumpLegend" style="margin-top:12px">
+        <span><i class="jdot right"></i>正确</span>
+        <span><i class="jdot wrong"></i>错误</span>
+        <span><i class="jdot"></i>未答</span>
+      </div>
+      <div class="row" style="margin-top:18px;justify-content:space-between">
+        <button type="button" class="secondaryBtn" id="masSummaryBtn">本轮小结</button>
+        <button type="button" class="primary" id="masDoneBtn">继续作答</button>
+      </div>
+    `;
+
+    dlg.querySelector('#masCloseBtn')?.addEventListener('click', () => dlg.close());
+    dlg.querySelector('#masDoneBtn')?.addEventListener('click', () => dlg.close());
+    dlg.querySelector('#masSummaryBtn')?.addEventListener('click', () => {
+      dlg.close();
+      ctx.showSessionSummary();
+    });
+    dlg.querySelectorAll('[data-jump-q]').forEach((b) => {
+      b.addEventListener('click', () => {
+        const target = Number(b.dataset.jumpQ);
+        dlg.close();
+        move(target, { skipCurrentOnLeave: false });
+      });
+    });
+    dlg.addEventListener('click', (e) => {
+      if (e.target === dlg) dlg.close();
+    });
+    dlg.addEventListener('close', () => dlg.remove());
+
+    document.body.append(dlg);
+    dlg.showModal();
+  }
+
   function renderPracticeView(top = true) {
     const x = byId(pState.queue[pState.idx]);
     if (!x) return;
+
+    // Reset material scroll only when switching to a genuinely different passage
+    const curMat = String(x.mat || '');
+    if (curMat !== lastMatText) {
+      lastMatText = curMat;
+      matScrollTop = 0;
+      matCollapsed = false;
+    }
+    const isLongMat = curMat.length > 220;
+
     const starred = isStarred(x.id);
     const note = getNote(x.id);
     const fm = getFocusManager(onNotify);
     const focusSnap = fm.getSnapshot();
+    const answeredCount = countResolvedAnswered();
+
     let body = '';
 
     if (pState.cardMode) {
       body = `
-        <span class="pill gold">闪卡 · ${esc(x.cat || '速记')}</span>
+        <div class="qmeta">
+          <span class="tag">速记闪卡</span>
+          <b>第 ${pState.idx + 1} 张</b>
+          <span class="subtle">${esc(x.cat || '高频考点')}</span>
+        </div>
         <div class="flashCard">
-          <div class="large" style="margin:0">${renderRich(x.ask)}</div>
+          <div class="qtext" style="margin:0">${renderRich(x.ask)}</div>
           ${
             pState.shown
               ? `<div class="flashBack"><b>记忆答案：</b>\n${renderRich(x.back)}</div>${
                   x.tip ? `<div class="hint">${renderRich(x.tip)}</div>` : ''
                 }`
-              : '<p class="muted" style="margin-top:14px">先在心里回想一遍，按 <code>Space</code> 或点击“翻转看答案”</p>'
+              : '<p class="muted" style="margin-top:16px">先在心里回想一遍，按 <code>Space</code> 或点击下方「翻转看答案」</p>'
           }
         </div>
       `;
     } else {
       const mode = getMode(x);
-      // Closed-book retention mode hides chapter/motif/highlight clues until submitted!
       const hideClues = pState.isRetention && !pState.shown;
-      const tags = hideClues
-        ? `<div class="row">
-            <span class="pill gold">🔒 闭卷复测中（隐藏章节、母题与关键词提示）</span>
-            <span class="pill">${esc(x.t)}</span>
-          </div>`
-        : `<div class="row">
-            <span class="pill">${esc(x.t)}</span>
-            <span class="pill blue">${esc(qLabel(x))}</span>
-            ${x.ky ? `<span class="pill blue">${esc(x.kyTag)}</span>` : ''}
-            ${x.ex ? `<span class="pill gold">★ ${esc(x.ex)}</span>` : ''}
-            ${x.warn ? `<span class="pill warn">⚠ 勘误提示</span>` : ''}
-          </div>`;
+
+      // Multi-source metadata (e.g., Probability shared questions across past papers)
+      const alsoFromList = Array.isArray(x.alsoFrom) ? x.alsoFrom.filter(Boolean) : [];
+      const sourceText = hideClues
+        ? '闭卷复测 · 隐藏章节与来源'
+        : [qLabel(x), x.paperLabel, ...alsoFromList.map((s) => `另见 ${s}`)].filter(Boolean).join(' · ');
+
+      const qmetaHtml = `
+        <div class="qmeta">
+          <span class="tag">${esc(x.t)}</span>
+          <b>第 ${pState.idx + 1} 题</b>
+          <span class="subtle qSourceMeta" title="${esc(sourceText)}">${esc(sourceText)}</span>
+          ${!hideClues && x.warn ? '<span class="pill warn">勘误提示</span>' : ''}
+          ${!hideClues && x.ex ? `<span class="pill gold">${esc(x.ex)}</span>` : ''}
+          <div class="qmetaRight">
+            <button type="button" class="iconBtn ${starred ? 'chosen' : ''}" id="btnPracticeStar" aria-label="${
+              starred ? '取消收藏' : '收藏本题'
+            }" title="${starred ? '取消收藏 (S)' : '收藏本题 (S)'}">${svgIcon('mark', starred)}</button>
+            <button type="button" class="iconBtn" id="btnPracticeReport" aria-label="反馈勘误" title="反馈答案或公式勘误">${svgIcon(
+              'flag'
+            )}</button>
+          </div>
+        </div>
+      `;
 
       let ctrl = '';
       if (mode === 'single' || mode === 'multi') {
         const isMulti = mode === 'multi';
         ctrl =
-          (isMulti && !pState.shown ? '<small>多选题：可点击多个选项（全部选对才得分）</small>' : '') +
-          x.o
+          (isMulti && !pState.shown ? '<div class="multiHint">多选题：可选择多个选项，全部选对得分</div>' : '') +
+          `<div class="optionsStack">${x.o
             .map((o, j) => {
               const k = 'ABCDEFGH'[j];
               const sel = pState.draft.includes(k);
               const isRight = (x.a || []).includes(k);
-              let cls = sel ? 'on ' : '';
-              let mk = '';
+              let cls = sel ? 'sel' : '';
+              let statusBadge = '';
               if (pState.shown) {
                 if (isRight && sel) {
-                  cls = 'right';
-                  mk = '✓ 选对';
+                  cls = 'pass';
+                  statusBadge = `<span class="optStatus pass">${svgIcon('check')}正确</span>`;
                 } else if (isRight && !sel) {
-                  cls = isMulti ? 'missed' : 'right';
-                  mk = isMulti ? '○ 漏选' : '✓ 正确答案';
+                  cls = isMulti ? 'missed' : 'pass';
+                  statusBadge = `<span class="optStatus ${isMulti ? 'missed' : 'pass'}">${svgIcon('check')}${
+                    isMulti ? '漏选' : '正确答案'
+                  }</span>`;
                 } else if (!isRight && sel) {
-                  cls = 'wrong';
-                  mk = '✕ 选错';
+                  cls = 'miss';
+                  statusBadge = `<span class="optStatus miss">${svgIcon('close')}你的选择</span>`;
                 }
               }
-              return `<button type="button" class="opt ${cls}" ${pState.shown ? 'disabled' : ''} data-opt="${k}">
-                <span class="k">${k}</span>
-                <div class="oTxt">${renderRich(o, x.img)}</div>
-                ${mk ? `<span class="optMark">${mk}</span>` : ''}
+              return `<button type="button" class="pick ${cls}" ${pState.shown ? 'aria-disabled="true"' : ''} aria-pressed="${sel}" data-opt="${k}">
+                <span class="letter">${k}</span>
+                <span class="choice">${renderRich(o, x.img)}</span>
+                ${statusBadge}
               </button>`;
             })
-            .join('');
+            .join('')}</div>`;
       } else if (mode === 'judge') {
         ctrl = `<div class="judgeRow">${['对', '错']
           .map((v) => {
             const sel = pState.draft[0] === v;
             const isRight = x.a[0] === v;
-            let cls = sel ? 'on ' : '';
-            let mk = '';
+            let cls = sel ? 'sel' : '';
+            let statusBadge = '';
             if (pState.shown) {
               if (isRight) {
-                cls = 'right';
-                mk = ' ✓ 正确';
+                cls = 'pass';
+                statusBadge = `<span class="optStatus pass">${svgIcon('check')}正确</span>`;
               } else if (sel) {
-                cls = 'wrong';
-                mk = ' ✕ 错误';
+                cls = 'miss';
+                statusBadge = `<span class="optStatus miss">${svgIcon('close')}你的选择</span>`;
               }
             }
-            return `<button type="button" class="opt ${cls}" ${pState.shown ? 'disabled' : ''} data-opt="${v}">${
-              v === '对' ? '✓ 正确（对）' : '✕ 错误（错）'
-            }${mk ? `<span class="optMark">${mk}</span>` : ''}</button>`;
+            return `<button type="button" class="pick ${cls}" ${pState.shown ? 'aria-disabled="true"' : ''} aria-pressed="${sel}" data-opt="${v}">
+              <span class="letter">${v === '对' ? '✓' : '✕'}</span>
+              <span class="choice">${v === '对' ? '正确（对）' : '错误（错）'}</span>
+              ${statusBadge}
+            </button>`;
           })
           .join('')}</div>`;
       } else if (mode === 'fill') {
         ctrl =
-          `<small>${x.any ? '可乱序作答' : '按题干顺序填写'} · 自动识别等价小数/分数与全角符号，填完按 Enter 提交判分</small>` +
-          x.a
+          `<div class="multiHint">${x.any ? '可乱序作答' : '按题干顺序填写'} · 自动识别等价小数/分数与全角符号，按 Enter 提交</div>` +
+          `<div class="fillInputsStack">${x.a
             .map(
               (_, i) =>
-                `<label><input type="text" data-fill-idx="${i}" ${pState.shown ? 'readonly' : ''} placeholder="第 ${
-                  i + 1
-                } 空" value="${esc(pState.draft[i] || '')}"></label>`
+                `<label class="fillField"><span>第 ${i + 1} 空</span><input type="text" data-fill-idx="${i}" ${
+                  pState.shown ? 'readonly' : ''
+                } placeholder="输入答案…" value="${esc(pState.draft[i] || '')}"></label>`
             )
-            .join('');
+            .join('')}</div>`;
       } else {
         ctrl =
-          `<textarea id="subDraftArea" placeholder="先独立写出答题要点、译文或推导思路（或用纸笔作答），完成后展开参考答案自评..." ${
+          `<textarea id="subDraftArea" class="subDraftArea" placeholder="先独立写出答题要点、译文或推导思路（或用纸笔作答），完成后展开参考答案自评…" ${
             pState.shown ? 'readonly' : ''
           }>${esc(pState.draft[0] || '')}</textarea>` +
           (!pState.shown && !hideClues && x.key
-            ? `<div style="margin-top:8px">
+            ? `<div style="margin-top:10px">
                 ${
                   pState.usedHint
-                    ? `<div class="keyTag">💡 已查看得分关键词提示（本次将记为「提示后答对」）：${renderRich(x.key)}</div>`
-                    : `<button type="button" class="miniBtn" id="btnUseHint">💡 查看得分关键词提示（不计入独立掌握）</button>`
+                    ? `<div class="keyTag">已查看得分关键词提示（将记为提示后答对）：${renderRich(x.key)}</div>`
+                    : `<button type="button" class="miniBtn" id="btnUseHint">查看得分关键词提示（不计入独立掌握）</button>`
                 }
               </div>`
             : '');
       }
 
+      const matHtml = curMat
+        ? `<div class="readingMatCard ${isLongMat ? 'isLong' : ''} ${matCollapsed ? 'isCollapsed' : ''}">
+            <div class="readingMatHead spread">
+              <span class="row" style="gap:6px">${svgIcon('file')}<b>阅读材料 / 原文</b>${
+                isLongMat ? `<small class="muted">（切换子题保留滚动与作答）</small>` : ''
+              }</span>
+              ${
+                isLongMat
+                  ? `<button type="button" class="miniBtn" id="btnToggleMat">${matCollapsed ? '展开原文材料' : '收起材料'}</button>`
+                  : ''
+              }
+            </div>
+            <div class="readingMatBody" id="readingMatBody" ${matCollapsed ? 'hidden' : ''}>${renderRich(curMat, x.img)}</div>
+          </div>`
+        : '';
+
       body = `
-        ${tags}
-        ${x.mat ? `<div class="matBox"><b>【材料 / 原文】</b>\n${renderRich(x.mat, x.img)}</div>` : ''}
-        <div class="large">${renderRich(x.q, x.img)}</div>
-        ${renderImageGallery(x.img, `${x.mat || ''} ${x.q || ''}`)}
+        ${qmetaHtml}
+        ${matHtml}
+        <div class="qtext">${renderRich(x.q, x.img)}</div>
+        ${renderImageGallery(x.img, `${curMat} ${x.q || ''}`)}
         ${ctrl}
       `;
     }
 
-    // Build honest action feedback & controls (P0 #2)
-    let actions = '';
+    // Build honest action feedback & controls
+    const hasObjectiveInput = !pState.cardMode && !isSubjective(x) && isAnswered(x, pState.draft);
+    const isLast = pState.idx + 1 >= pState.queue.length;
+    let footerBarHtml = '';
+
     if (!pState.shown) {
-      const hasInput = !pState.cardMode && !isSubjective(x) && isAnswered(x, pState.draft);
-      actions = `<button type="button" class="primary" id="btnReveal">${
-        pState.cardMode
-          ? '翻转看答案 (Space)'
-          : isSubjective(x)
-            ? '展开参考答案 (Enter)'
-            : hasInput
-              ? '提交核对答案 (Enter)'
-              : '未作答 · 直接看答案 (Enter)'
-      }</button>`;
+      if (pState.cardMode) {
+        footerBarHtml = `
+          <div class="practiceFoot">
+            <button type="button" class="flatBtn" data-next-q="1">跳过</button>
+            <button type="button" class="primary" id="btnReveal">翻转看答案</button>
+          </div>`;
+      } else if (isSubjective(x)) {
+        footerBarHtml = `
+          <div class="practiceFoot">
+            <button type="button" class="flatBtn" id="btnJumpChapterGuide">${svgIcon('book')}复习知识点</button>
+            <div class="row" style="margin-left:auto">
+              <button type="button" class="flatBtn" data-next-q="1">跳过</button>
+              <button type="button" class="primary" id="btnReveal">展开参考答案</button>
+            </div>
+          </div>`;
+      } else {
+        footerBarHtml = `
+          <div class="practiceFoot">
+            <button type="button" class="flatBtn" id="btnJumpChapterGuide">${svgIcon('book')}复习知识点</button>
+            <div class="row" style="margin-left:auto;gap:10px">
+              <button type="button" class="flatBtn" id="btnDirectReveal" title="未作答直接查看解析（记为仅看答案，不计完成）">直接看答案</button>
+              <button type="button" class="flatBtn" data-next-q="1">跳过</button>
+              <button type="button" class="primary" id="btnReveal" ${hasObjectiveInput ? '' : 'disabled'}>提交答案</button>
+            </div>
+          </div>`;
+      }
     } else if (pState.outcome === OUTCOMES.REVEALED_ONLY) {
-      actions = `
+      footerBarHtml = `
         <div class="outcomeBanner warn">
-          <b>👀 已记为「仅看答案」</b>（不计入独立正确率与掌握度，已排入后续复测）。若你已在草稿纸上独立算出：
+          <div><b>已记为「仅看答案」</b>（不计入独立正确率与任务完成，已排入复测）。若你已在草稿纸独立算出：</div>
           <div class="row" style="margin-top:8px">
-            <button type="button" class="miniBtn good" id="btnPaperOk">📝 纸笔已独立算对（分开统计）</button>
-            <button type="button" class="miniBtn bad" id="btnPaperBad">📝 纸笔做错了（记入错题）</button>
+            <button type="button" class="miniBtn good" id="btnPaperOk">纸笔已独立算对</button>
+            <button type="button" class="miniBtn bad" id="btnPaperBad">纸笔做错了（记错题）</button>
           </div>
         </div>
-      `;
+        <div class="practiceFoot">
+          <button type="button" class="secondaryBtn" id="btnPrevQ" ${pState.idx === 0 ? 'disabled' : ''}>上一题</button>
+          <button type="button" class="primary" data-next-q="1">${isLast ? '本轮小结' : '下一题'} ${svgIcon('next')}</button>
+        </div>`;
     } else if (pState.result === null && (pState.cardMode || isSubjective(x))) {
-      actions = `<div class="row">
-        <button type="button" class="bad" id="btnMarkBad">没记住 / 记错题 (1 / ←)</button>
-        <button type="button" class="good" id="btnMarkGood">✓ 已掌握 / 答对 (2 / →)</button>
-      </div>`;
+      footerBarHtml = `
+        <div class="selfMarkBar">
+          <span class="subtle">对照参考答案，诚实自评：</span>
+          <div class="row">
+            <button type="button" class="bad" id="btnMarkBad">没记住 / 记错题</button>
+            <button type="button" class="good" id="btnMarkGood">已掌握 / 答对</button>
+          </div>
+        </div>`;
     } else {
-      const statusTextMap = {
-        [OUTCOMES.INDEPENDENT_CORRECT]: '✓ 独立答对',
-        [OUTCOMES.INDEPENDENT_WRONG]: '✕ 独立答错（已记入错题）',
-        [OUTCOMES.GUESSED_CORRECT]: '🎲 蒙对了（已排入隔日复测）',
-        [OUTCOMES.HINT_CORRECT]: '💡 提示后答对（需后续独立复测）',
-        [OUTCOMES.PAPER_SELF_CORRECT]: '📝 纸笔自评答对',
-        [OUTCOMES.PAPER_SELF_WRONG]: '📝 纸笔做错（已记入错题）',
-        [OUTCOMES.SUBJECTIVE_CORRECT]: '✓ 自评掌握',
-        [OUTCOMES.SUBJECTIVE_WRONG]: '✕ 自评未掌握（已记入错题）'
-      };
-      const statusLabel = statusTextMap[pState.outcome] || (pState.result ? '✓ 回答正确' : '✕ 已记入错题本');
+      footerBarHtml = `
+        <div class="practiceFoot">
+          <button type="button" class="secondaryBtn" id="btnPrevQ" ${pState.idx === 0 ? 'disabled' : ''}>上一题</button>
+          <button type="button" class="primary" data-next-q="1">${isLast ? '本轮小结' : '下一题'} ${svgIcon('next')}</button>
+        </div>`;
+    }
+
+    // Verdict & Structured Explanation panel
+    let explainHtml = '';
+    if (pState.shown && !pState.cardMode) {
+      const mode = getMode(x);
+      let fillNote = '';
+      if (mode === 'fill' && isAnswered(x, pState.draft)) {
+        const res = evaluateFill(x, pState.draft);
+        const eq = res.flatMap((v, i) => (v === 'equivalent' ? [i + 1] : [])).join('、');
+        const miss = res.flatMap((v, i) => (v === 'miss' ? [i + 1] : [])).join('、');
+        if (eq) fillNote += `<div class="txt">第 ${eq} 空已按等价写法/数值识别正确。</div>`;
+        if (miss) fillNote += `<div class="txt">第 ${miss} 空未匹配标准写法，请核对解析。</div>`;
+      }
+
+      const ansLabel = formatCorrectAnswer(x);
+      const userPicked = pState.draft.length ? pState.draft.join('、') : '';
+      const canBilingual = meta.id === 'english-translation' && Boolean(curMat) && Boolean(x.ans);
+      const canCloze = isSubjective(x) && Boolean(x.ans);
       const canMarkGuessed = pState.outcome === OUTCOMES.INDEPENDENT_CORRECT && !pState.cardMode && !isSubjective(x);
-      actions = `
-        <div class="row">
-          <b>${statusLabel} · ${level(x)}${
-            pState.cooledDownHint
-              ? ' <small style="font-weight:400">（4小时冷却内已记练习，未推迟原定复习时间）</small>'
-              : ''
-          }</b>
-          ${canMarkGuessed ? '<button type="button" class="miniBtn" id="btnMarkGuessed" title="这道题其实不太确定、靠蒙选对？点此诚实标记并排入隔日复测">🎲 其实是蒙对了</button>' : ''}
-          ${pState.cardMode || isSubjective(x) ? '<button type="button" class="miniBtn" id="btnFlipMark">更正自评</button>' : ''}
+
+      let verdictTitle = '参考答案与解析';
+      let verdictTone = '';
+      if (pState.result === true) {
+        verdictTitle =
+          pState.outcome === OUTCOMES.GUESSED_CORRECT
+            ? '已标记为蒙对（已排入隔日复测）'
+            : pState.outcome === OUTCOMES.HINT_CORRECT
+              ? '提示后答对（需后续独立复测）'
+              : pState.outcome === OUTCOMES.PAPER_SELF_CORRECT
+                ? '纸笔自评答对'
+                : '回答正确';
+        verdictTone = 'tone-good';
+      } else if (pState.result === false) {
+        verdictTitle =
+          ansLabel && userPicked && !isSubjective(x)
+            ? `正确答案是 ${ansLabel}，你选择了 ${userPicked}`
+            : ansLabel
+              ? `正确答案是 ${ansLabel}（已加入错题）`
+              : '已加入错题本';
+        verdictTone = 'tone-bad';
+      }
+
+      let ansBodyHtml = x.ans ? formatStructuredExplanation(x.ans, renderRich, x.img) : '';
+      if (canBilingual && pState.bilingualMode) {
+        ansBodyHtml = renderBilingualFlipHtml(curMat, x.ans, x.id);
+      } else if (canCloze && pState.clozeMode) {
+        ansBodyHtml = renderClozeAnswerHtml(x.ans, x.key);
+      }
+
+      explainHtml = `
+        <div class="answerBox" id="answerBox">
+          <div class="spread" style="margin-bottom:12px;flex-wrap:wrap;gap:8px">
+            <h3 class="${verdictTone}" style="margin:0">${esc(verdictTitle)}</h3>
+            <div class="row" style="gap:6px">
+              <span class="subtle">${esc(level(x))}${pState.cooledDownHint ? ' · 冷却内未延后复测' : ''}</span>
+              ${canMarkGuessed ? '<button type="button" class="miniBtn" id="btnMarkGuessed">其实是蒙对了</button>' : ''}
+              ${pState.result !== null && (pState.cardMode || isSubjective(x)) ? '<button type="button" class="miniBtn" id="btnFlipMark">更正自评</button>' : ''}
+              ${canCloze ? `<button type="button" class="miniBtn ${pState.clozeMode ? 'on' : ''}" id="btnPracticeCloze">关键词挖空</button>` : ''}
+              ${canBilingual ? `<button type="button" class="miniBtn ${pState.bilingualMode ? 'on' : ''}" id="btnPracticeBi">双语翻牌</button>` : ''}
+            </div>
+          </div>
+          ${x.warn ? `<div class="warn" style="margin:0 0 12px"><b>勘误提醒：</b>${renderRich(x.warn)}</div>` : ''}
+          ${fillNote}
+          ${ansLabel && (pState.result === null || pState.result === true || isSubjective(x)) ? `<div class="stdAnsLine"><b>标准答案：</b>${renderRich(ansLabel)}${x.jNote ? ` <span class="pill warn">${esc(x.jNote)}</span>` : ''}</div>` : ''}
+          ${ansBodyHtml}
+          ${renderVideoBannerHtml(x.video)}
+          ${renderWalkthrough(x.walk, fold)}
+          ${x.key ? `<div class="keyTag">记忆关键词：${renderRich(x.key)}</div>` : ''}
         </div>
       `;
     }
 
-    const nextLabel = !pState.shown ? '跳过（不计完成）' : pState.idx + 1 >= pState.queue.length ? '查看本轮结算 →' : '下一题 →';
-    const nextBtnHtml = `<button type="button" class="${pState.shown && (pState.result !== null || pState.outcome === OUTCOMES.REVEALED_ONLY) ? 'primary' : ''}" data-next-q="1">${nextLabel}</button>`;
-
-    // Quick Mistake Reason Panel (shown after wrong / revealed / guessed — always optional!)
+    // Optional Quick Mistake Reason Panel
     const showMistakeBox =
       pState.shown &&
       !pState.cardMode &&
@@ -368,9 +585,9 @@ export function createPracticeHandlers(ctx) {
       const rec = pState.mistakeReason ? getMistakeRecommendation(meta.id, x, pState.mistakeReason) : null;
       mistakeHtml = `
         <div class="mistakeQuickBox noPrint">
-          <div class="between" style="margin-bottom:6px">
-            <small><b>🏷️ 快速标注错因（可选，点击即存）</b></small>
-            ${pState.mistakeReason ? `<span class="pill ok">已标注：${esc(MISTAKE_REASONS.find((r) => r.id === pState.mistakeReason)?.label || '')}</span>` : '<small class="muted">不选可直接跳下一题</small>'}
+          <div class="between" style="margin-bottom:8px">
+            <small><b>记录错因（可选）</b></small>
+            ${pState.mistakeReason ? `<span class="tag">${esc(MISTAKE_REASONS.find((r) => r.id === pState.mistakeReason)?.label || '')}</span>` : '<small class="muted">不选可直接继续下一题</small>'}
           </div>
           <div class="mistakeChipRow">
             ${MISTAKE_REASONS.map(
@@ -381,15 +598,15 @@ export function createPracticeHandlers(ctx) {
           ${
             pState.mistakeReason
               ? `<div class="mistakeReflectRow">
-                  <input type="text" id="mistakeReflectInput" placeholder="补充一句反思（可选，如：漏看单边积分限）..." value="${esc(pState.mistakeReflection)}">
-                  <button type="button" class="miniBtn" id="btnSaveReflect">保存反思</button>
+                  <input type="text" id="mistakeReflectInput" placeholder="补充一句反思（可选）…" value="${esc(pState.mistakeReflection)}">
+                  <button type="button" class="miniBtn" id="btnSaveReflect">保存</button>
                 </div>`
               : ''
           }
           ${
             rec
               ? `<div class="mistakeRecBar">
-                  <span>💡 <b>错因驱动建议：</b>${esc(rec.detail)}</span>
+                  <span><b>建议：</b>${esc(rec.detail)}</span>
                   <button type="button" class="miniBtn primary" data-rec-action="${esc(rec.targetAction)}">${esc(rec.cta)}</button>
                 </div>`
               : ''
@@ -398,149 +615,131 @@ export function createPracticeHandlers(ctx) {
       `;
     }
 
-    let explainHtml = '';
-    if (pState.shown && !pState.cardMode) {
-      const mode = getMode(x);
-      let fillNote = '';
-      if (mode === 'fill' && isAnswered(x, pState.draft)) {
-        const res = evaluateFill(x, pState.draft);
-        const eq = res.flatMap((v, i) => (v === 'equivalent' ? [i + 1] : [])).join('、');
-        const miss = res.flatMap((v, i) => (v === 'miss' ? [i + 1] : [])).join('、');
-        if (eq) fillNote += `<div class="txt">第 ${eq} 空已按等价写法/数值识别正确。</div>`;
-        if (miss) fillNote += `<div class="txt">第 ${miss} 空未匹配标准写法，请仔细核对。</div>`;
-      }
-      const ansLabel = formatCorrectAnswer(x);
-      const canBilingual = meta.id === 'english-translation' && Boolean(x.mat) && Boolean(x.ans);
-      const canCloze = isSubjective(x) && Boolean(x.ans);
-
-      let ansBodyHtml = x.ans ? `<div class="ansText">${renderRich(x.ans, x.img)}</div>` : '';
-      if (canBilingual && pState.bilingualMode) {
-        ansBodyHtml = renderBilingualFlipHtml(x.mat, x.ans, x.id);
-      } else if (canCloze && pState.clozeMode) {
-        ansBodyHtml = renderClozeAnswerHtml(x.ans, x.key);
-      }
-
-      explainHtml = `
-        <div class="ansPanel" id="answerBox">
-          ${x.warn ? `<div class="warn" style="margin-top:0"><b>勘误提醒：</b>${renderRich(x.warn)}</div>` : ''}
-          ${fillNote}
-          <div class="between">
-            <div><b>${ansLabel ? `标准答案：${renderRich(ansLabel)}` : '完整参考答案'}</b>${
-              x.jNote ? ` <span class="pill warn">${esc(x.jNote)}</span>` : ''
-            }</div>
-            <div class="row">
-              ${
-                canCloze
-                  ? `<button type="button" class="miniBtn ${pState.clozeMode ? 'on' : ''}" id="btnPracticeCloze">🧩 关键词挖空</button>`
-                  : ''
-              }
-              ${
-                canBilingual
-                  ? `<button type="button" class="miniBtn ${pState.bilingualMode ? 'on' : ''}" id="btnPracticeBi">🔁 逐句双语翻牌</button>`
-                  : ''
-              }
-            </div>
-          </div>
-          ${ansBodyHtml}
-          ${renderVideoBannerHtml(x.video)}
-          ${renderWalkthrough(x.walk, fold)}
-          ${x.key ? `<div class="keyTag">速记关键词：${renderRich(x.key)}</div>` : ''}
-        </div>
-      `;
-    }
-
     const notePanelHtml = !pState.cardMode
       ? `<div class="noteBar">
           <label class="noteInlineLabel">
-            <span>📝 避坑笔记</span>
-            <input type="text" id="practiceNoteInput" placeholder="记一句考前提醒（如：忘乘负号 / 注意积分限 / 易混词），自动保存并随进度码同步..." value="${esc(
-              note
-            )}">
+            <span>避坑笔记</span>
+            <input type="text" id="practiceNoteInput" placeholder="记一句考前提醒，自动保存并随进度码同步…" value="${esc(note)}">
           </label>
         </div>`
       : '';
 
     view(
       `
-      ${renderFocusBarHtml(focusSnap, pState.session?.taskTitle || '')}
-      <section class="practiceStageCard">
-        <div class="between">
-          <div class="row">
-            <button type="button" id="btnExitPractice">‹ 暂存退出</button>
-            ${
-              pState.session && (pState.session.ledger.answered > 0 || pState.session.ledger.revealed > 0)
-                ? '<button type="button" class="miniBtn" id="btnFinishEarly">提前结算</button>'
-                : ''
-            }
-          </div>
-          <div class="row">
-            ${
-              pState.paceSec > 0 && !pState.shown
-                ? `<span id="paceClock" class="pill pacePill ${pState.paceLeft <= 10 ? 'urgent' : ''}">⏱ 本题建议 ${pState.paceLeft}s</span>`
-                : ''
-            }
-            ${
-              !pState.cardMode && hasVariantGenerator(meta.id, x.id)
-                ? `<button type="button" class="miniBtn" id="btnPracticeVariant">🎲 改数重算</button>`
-                : ''
-            }
-            <button type="button" class="miniBtn" id="btnPracticeCheat" title="快捷键 Shift+C">📐 速查表</button>
-            ${
-              !pState.cardMode
-                ? `<button type="button" class="miniBtn starBtn ${starred ? 'starred' : ''}" id="btnPracticeStar" title="快捷键 S">${
-                    starred ? '★ 已收藏' : '☆ 收藏'
-                  }</button>
-                  <button type="button" class="miniBtn" id="btnPracticeReport" title="发现答案、解析或公式有误？一键反馈给管理员">🚩 报勘误</button>`
-                : ''
-            }
-            <small>第 ${pState.idx + 1} / ${pState.queue.length} 题 · ${done(x) ? level(x) : '首次'}</small>
-          </div>
+      ${focusSnap.active ? renderFocusBarHtml(focusSnap, pState.session?.taskTitle || '') : ''}
+      <div class="practiceTopBar">
+        <div class="breadcrumb">
+          <button type="button" class="flatBtn compact" id="btnExitPractice">${svgIcon('back')}暂存退出</button>
+          <span class="crumbSep" aria-hidden="true">/</span>
+          <span class="crumbTitle">${esc(meta.shortName)}</span>
+          ${
+            pState.paceSec > 0 && !pState.shown
+              ? `<span id="paceClock" class="pill pacePill ${pState.paceLeft <= 10 ? 'urgent' : ''}">建议 ${pState.paceLeft}s</span>`
+              : ''
+          }
         </div>
-        ${ctx.bar(pState.idx + 1, pState.queue.length)}
-        ${body}
-        <div class="practiceActions">${pState.shown ? actions + nextBtnHtml : nextBtnHtml + actions}</div>
-        ${mistakeHtml}
-        ${explainHtml}
-        ${notePanelHtml}
-        ${
-          pState.shown
-            ? `<hr><div class="practiceActions"><button type="button" id="btnPrevQ" ${
-                pState.idx === 0 ? 'disabled' : ''
-              }>← 上一题</button>${nextBtnHtml}</div>`
-            : ''
-        }
-        <div class="shortcutHint noPrint">快捷键：<code>1-4/A-D</code> 选答案 · <code>Space/Enter</code> 翻转/核对/下一题 · 主观自评 <code>1/←</code> 没记住 <code>2/→</code> 已掌握 · <code>S</code> 收藏 · <code>Shift+C</code> 速查表</div>
-      </section>
+        <div class="practiceTopTools">
+          <button type="button" class="miniBtn mobileSheetTrigger" id="btnOpenMobileSheet">${svgIcon('grid')}答题卡 ${answeredCount}/${pState.queue.length}</button>
+          ${!focusSnap.active ? `<button type="button" class="miniBtn" id="btnStartFocusPractice" title="开启专注计时与番茄钟">${svgIcon('clock')}专注计时</button>` : ''}
+          ${!pState.cardMode && hasVariantGenerator(meta.id, x.id) ? `<button type="button" class="miniBtn" id="btnPracticeVariant">改数重算</button>` : ''}
+          <button type="button" class="miniBtn" id="btnPracticeCheat" title="快捷键 Shift+C">速查表</button>
+          ${
+            pState.session && (pState.session.ledger.answered > 0 || pState.session.ledger.revealed > 0)
+              ? '<button type="button" class="miniBtn" id="btnFinishEarly">本轮小结</button>'
+              : ''
+          }
+        </div>
+      </div>
+
+      <div class="practiceWorkarea">
+        <section class="sheet mainpaper">
+          ${body}
+          ${explainHtml}
+          ${mistakeHtml}
+          ${footerBarHtml}
+          ${notePanelHtml}
+        </section>
+
+        <aside class="practiceAside">
+          <div class="sheet sideCard">
+            <div class="bookline">
+              ${renderBookCover(meta.id, 'sm')}
+              <div>
+                <h2>${esc(meta.shortName)}</h2>
+                <span class="subtle">${esc(pState.session?.taskTitle || '专项练习')}</span>
+              </div>
+            </div>
+            <hr class="sideHr">
+            <div class="spread">
+              <h3 style="margin:0">答题卡</h3>
+              <span class="subtle">已答 ${answeredCount} / ${pState.queue.length}</span>
+            </div>
+            <div class="jumpGrid">${renderAnswerSheetGridHtml()}</div>
+            <div class="jumpLegend">
+              <span><i class="jdot right"></i>正确</span>
+              <span><i class="jdot wrong"></i>错误</span>
+              <span><i class="jdot"></i>未答</span>
+            </div>
+            <hr class="sideHr">
+            <button type="button" class="miniLinkBtn" id="btnSideSummary">查看本轮小结 ${svgIcon('next')}</button>
+          </div>
+          <p class="hotkeyHint">A–D / 1–4 选答案 · Enter 确认 · S 收藏 · Shift+C 速查表</p>
+        </aside>
+      </div>
     `,
       top
     );
 
+    // Restore reading material scroll position if user toggled or switched sub-question within same passage
+    const matBodyEl = root.querySelector('#readingMatBody');
+    if (matBodyEl && matScrollTop > 0) matBodyEl.scrollTop = matScrollTop;
+    matBodyEl?.addEventListener('scroll', () => {
+      matScrollTop = matBodyEl.scrollTop;
+    });
+
     bindBilingualFlip(root);
     bindClozeInteractions(root);
 
-    const unsub = bindFocusBarControls(root, {
-      subjectId: meta.id,
-      taskId: pState.session?.taskId || null,
-      onUpdated: () => renderPracticeView(false),
-      onExitToSummary: (snap) => ctx.showSessionSummary(snap),
-      onNotify
-    });
-    ctx.setFocusBarUnsub(unsub);
+    if (focusSnap.active) {
+      const unsub = bindFocusBarControls(root, {
+        subjectId: meta.id,
+        taskId: pState.session?.taskId || null,
+        onUpdated: () => renderPracticeView(false),
+        onExitToSummary: (snap) => ctx.showSessionSummary(snap),
+        onNotify
+      });
+      ctx.setFocusBarUnsub(unsub);
+    }
 
+    root.querySelector('#btnToggleMat')?.addEventListener('click', () => {
+      matCollapsed = !matCollapsed;
+      renderPracticeView(false);
+    });
     root.querySelector('#btnExitPractice')?.addEventListener('click', () => {
       onNotify('学习进度与草稿已自动保存，下次可一键继续');
-      go(ctx.getTab());
+      go(ctx.getTab(), { restoreScroll: true });
     });
     root.querySelector('#btnFinishEarly')?.addEventListener('click', () => ctx.showSessionSummary());
+    root.querySelector('#btnSideSummary')?.addEventListener('click', () => ctx.showSessionSummary());
+    root.querySelector('#btnOpenMobileSheet')?.addEventListener('click', openMobileAnswerSheetModal);
+    root.querySelector('#btnStartFocusPractice')?.addEventListener('click', () => {
+      openFocusConfigModal({
+        subjectId: meta.id,
+        taskId: pState.session?.taskId || null,
+        onStarted: () => renderPracticeView(false),
+        onNotify
+      });
+    });
     root.querySelector('#btnPracticeVariant')?.addEventListener('click', () => ctx.openVariant(x));
     root.querySelector('#btnPracticeCheat')?.addEventListener('click', () => ctx.openCheatsheet());
+    root.querySelector('#btnJumpChapterGuide')?.addEventListener('click', () => {
+      const chIdx = ctx.CHAPTERS.findIndex((c) => c.ch === (x.ch ?? 0));
+      if (chIdx >= 0) ctx.chState.ch = chIdx;
+      go('chapters');
+    });
     root.querySelector('#btnPracticeStar')?.addEventListener('click', () => {
-      const nowStar = toggleStar(x.id);
-      const btn = root.querySelector('#btnPracticeStar');
-      if (btn) {
-        btn.classList.toggle('starred', nowStar);
-        btn.textContent = nowStar ? '★ 已收藏' : '☆ 收藏';
-      }
+      toggleStar(x.id);
+      renderPracticeView(false);
     });
     root.querySelector('#btnPracticeReport')?.addEventListener('click', () => {
       openReportModal({
@@ -569,6 +768,7 @@ export function createPracticeHandlers(ctx) {
       onNotify(e.target.value.trim() ? '避坑笔记已保存' : '已清除本题笔记');
     });
     root.querySelector('#btnReveal')?.addEventListener('click', reveal);
+    root.querySelector('#btnDirectReveal')?.addEventListener('click', reveal);
     root.querySelector('#btnMarkBad')?.addEventListener('click', () => selfMark(false));
     root.querySelector('#btnMarkGood')?.addEventListener('click', () => selfMark(true));
     root.querySelector('#btnMarkGuessed')?.addEventListener('click', () => reclassifyOutcome(OUTCOMES.GUESSED_CORRECT));
@@ -577,13 +777,23 @@ export function createPracticeHandlers(ctx) {
     root.querySelector('#btnFlipMark')?.addEventListener('click', flipMark);
     root.querySelector('#btnPrevQ')?.addEventListener('click', () => move(pState.idx - 1, { skipCurrentOnLeave: false }));
     root.querySelectorAll('[data-next-q]').forEach((b) => b.addEventListener('click', () => move(pState.idx + 1)));
+    root.querySelectorAll('[data-jump-q]').forEach((b) => {
+      b.addEventListener('click', () => move(Number(b.dataset.jumpQ), { skipCurrentOnLeave: false }));
+    });
     root.querySelectorAll('[data-opt]').forEach((b) => {
-      b.addEventListener('click', () => toggleOpt(b.dataset.opt));
+      b.addEventListener('click', () => {
+        if (b.getAttribute('aria-disabled') === 'true') return;
+        toggleOpt(b.dataset.opt);
+      });
     });
     root.querySelectorAll('[data-fill-idx]').forEach((inp) => {
       inp.addEventListener('input', () => {
         pState.draft[Number(inp.dataset.fillIdx)] = inp.value;
         persistDraft();
+        const submitBtn = root.querySelector('#btnReveal');
+        if (submitBtn && !pState.shown) {
+          submitBtn.disabled = !isAnswered(x, pState.draft);
+        }
       });
       inp.addEventListener('keydown', (ev) => {
         if (ev.key === 'Enter') {
@@ -624,7 +834,8 @@ export function createPracticeHandlers(ctx) {
       if (act === 'variant') ctx.openVariant(x);
       else if (act === 'cards') go('cards');
       else if (act === 'chapters') {
-        ctx.chState.ch = x.ch ?? 0;
+        const idx = ctx.CHAPTERS.findIndex((c) => c.ch === (x.ch ?? 0));
+        if (idx >= 0) ctx.chState.ch = idx;
         go('chapters');
       } else if (act === 'special') go('special');
       else if (act === 'chapter_drill') {

@@ -4,8 +4,8 @@
   "description": "多科目模块化期末复习与刷题自习室，支持离线刷题、错题间隔复习与仿真模考。",
   "start_url": "./",
   "display": "standalone",
-  "background_color": "#f5f6f1",
-  "theme_color": "#103b35",
+  "background_color": "#f7f8fc",
+  "theme_color": "#f7f8fc",
   "icons": [
     {
       "src": "./icon.svg",

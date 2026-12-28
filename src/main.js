@@ -1,5 +1,6 @@
 import 'katex/dist/katex.min.css';
 import './styles/main.css';
+import './styles/redesign.css';
 import {
   COLLEGES,
   SUBJECTS,
@@ -14,11 +15,19 @@ import {
   loadUserProfile,
   hasUserProfile,
   formatProfileShort,
+  formatProfileFull,
   getScopedSubjectsForCollege
 } from './core/userProfile.js';
 import { migrateAllStorageIfNeeded } from './core/dataMigration.js';
 import { buildQuickStartTask } from './core/studyPlanner.js';
 import { initImageLightbox, esc } from './core/render.js';
+import {
+  BRAND_LOGO_SVG,
+  svgIcon,
+  getReadFontSize,
+  applyReadFontSize,
+  openReadingSettingsModal
+} from './core/uiAssets.js';
 import { openIdentityModal } from './views/identityModal.js';
 import { renderCollegeHome } from './views/collegeHome.js';
 import { renderDashboardView } from './views/dashboard.js';
@@ -58,59 +67,84 @@ function saveLastCollegeId(id) {
 
 const root = document.getElementById('root');
 const navEl = document.getElementById('nav');
+const globalNavEl = document.getElementById('globalNav');
+const mobileBottomNavEl = document.getElementById('mobileBottomNav');
 const backHubBtn = document.getElementById('backHubBtn');
+const brandLink = document.getElementById('brandLink');
 const brandIcon = document.getElementById('brandIcon');
 const brandTitle = document.getElementById('brandTitle');
-const identityBtn = document.getElementById('identityBtn');
+const readSettingsBtn = document.getElementById('readSettingsBtn');
 const themeToggleBtn = document.getElementById('themeToggleBtn');
-const syncBtn = document.getElementById('syncBtn');
+const identityBtn = document.getElementById('identityBtn');
 const onlineBadge = document.getElementById('onlineBadge');
 const netStatus = document.getElementById('netStatus');
 const noticeEl = document.getElementById('notice');
 
 const COLOR_MODES = [
-  { id: 'light', label: '☀️ 亮色' },
-  { id: 'warm', label: '📜 暖纸' },
-  { id: 'dark', label: '🌙 夜间' }
+  { id: 'light', label: '明亮纸面' },
+  { id: 'warm', label: '暖纸护眼' },
+  { id: 'dark', label: '夜间星空' }
 ];
 
 const COLLEGE_TABS = [
-  { id: 'today', label: '今日学习' },
-  { id: 'courses', label: '本院课程' },
-  { id: 'review', label: '复习中心' },
-  { id: 'stats', label: '学习统计' },
-  { id: 'achievements', label: '自律与成就' },
-  { id: 'settings', label: '设置与同步' }
+  { id: 'today', label: '今日学习', icon: 'home' },
+  { id: 'courses', label: '本院课程', icon: 'book' },
+  { id: 'review', label: '复习中心', icon: 'mark' },
+  { id: 'stats', label: '学习统计', icon: 'chart' },
+  { id: 'achievements', label: '自律与成就', icon: 'shield' },
+  { id: 'settings', label: '设置与同步', icon: 'settings' }
 ];
 
 function applyColorMode(mode) {
   const safe = COLOR_MODES.some((m) => m.id === mode) ? mode : 'light';
   document.documentElement.dataset.colorMode = safe;
+  document.documentElement.dataset.theme = safe;
+  const themeColor = safe === 'dark' ? '#151829' : safe === 'warm' ? '#f7f4ec' : '#f7f8fc';
+  const meta = document.getElementById('themeColorMeta');
+  if (meta) meta.setAttribute('content', themeColor);
   if (themeToggleBtn) {
-    const info = COLOR_MODES.find((m) => m.id === safe);
-    themeToggleBtn.textContent = info.label;
+    const isDark = safe === 'dark';
+    themeToggleBtn.innerHTML = svgIcon(isDark ? 'sun' : 'moon');
+    themeToggleBtn.setAttribute('aria-label', isDark ? '切换为明亮主题' : '切换为夜间主题');
+    themeToggleBtn.setAttribute('title', isDark ? '切换为明亮主题' : '切换为夜间主题');
+    themeToggleBtn.classList.toggle('isActive', isDark);
   }
 }
 
+// Initialize brand logo, reading typography size, and theme mode
+if (brandIcon) brandIcon.innerHTML = BRAND_LOGO_SVG;
+if (readSettingsBtn) readSettingsBtn.innerHTML = svgIcon('type');
+applyReadFontSize(getReadFontSize());
 applyColorMode(getColorMode());
+
+readSettingsBtn?.addEventListener('click', () => {
+  openReadingSettingsModal({
+    onColorModeChange: (next) => {
+      applyColorMode(next);
+      const info = COLOR_MODES.find((m) => m.id === next);
+      notify(`已切换至${info?.label || next}`);
+    },
+    onFontSizeChange: (px) => {
+      notify(`题目与精读字号已调整为 ${px} px`);
+    }
+  });
+});
+
 themeToggleBtn?.addEventListener('click', () => {
   const cur = getColorMode();
-  const nextIdx = (COLOR_MODES.findIndex((m) => m.id === cur) + 1) % COLOR_MODES.length;
-  const next = setColorMode(COLOR_MODES[nextIdx].id);
+  const next = setColorMode(cur === 'dark' ? 'light' : 'dark');
   applyColorMode(next);
-  notify(`已切换至${COLOR_MODES[nextIdx].label}模式`);
+  notify(next === 'dark' ? '已切换至夜间星空主题' : '已切换至明亮纸面主题');
 });
 
 function refreshIdentityBtn() {
   if (!identityBtn) return;
   const profile = loadUserProfile();
-  if (hasUserProfile(profile)) {
-    identityBtn.textContent = `🎓 ${formatProfileShort(profile)}`;
-    identityBtn.classList.add('hasProfile');
-  } else {
-    identityBtn.textContent = '🎓 选择身份';
-    identityBtn.classList.remove('hasProfile');
-  }
+  const hasId = hasUserProfile(profile);
+  const label = hasId ? formatProfileShort(profile) : activeCollegeId ? getCollegeMeta(activeCollegeId)?.shortName || '选择身份' : '选择身份';
+  identityBtn.innerHTML = `<span class="identityBubble">${svgIcon('hat')}</span><span class="identityText">${esc(label)}</span>${svgIcon('down')}`;
+  identityBtn.classList.toggle('hasProfile', hasId);
+  identityBtn.setAttribute('aria-label', `身份与工作区：${label}`);
 }
 
 function triggerIdentityModal() {
@@ -132,8 +166,175 @@ function triggerIdentityModal() {
   });
 }
 
-refreshIdentityBtn();
-identityBtn?.addEventListener('click', triggerIdentityModal);
+function openWorkspaceMenuModal() {
+  const existing = document.getElementById('workspaceMenuDialog');
+  if (existing) existing.remove();
+
+  const profile = loadUserProfile();
+  const hasId = hasUserProfile(profile);
+  const currentColId = activeCollegeId || profile.collegeId || COLLEGES[0]?.id;
+  const currentCol = getCollegeMeta(currentColId);
+
+  const dlg = document.createElement('dialog');
+  dlg.id = 'workspaceMenuDialog';
+  dlg.className = 'cleanDialog';
+
+  dlg.innerHTML = `
+    <div class="between" style="margin-bottom:14px">
+      <h2 style="margin:0;font-size:20px">身份与学习空间</h2>
+      <button type="button" class="iconBtn" id="wmCloseBtn" aria-label="关闭">${svgIcon('close')}</button>
+    </div>
+
+    <div class="wmIdentityCard">
+      <div class="wmIdentityTop">
+        <span class="identityBubble lg">${svgIcon('hat')}</span>
+        <div>
+          <strong>${hasId ? esc(formatProfileFull(profile)) : '尚未绑定年级与专业'}</strong>
+          <small class="muted">${
+            hasId
+              ? '自动匹配本专业必修与通用课，并隔离每日计划'
+              : '绑定后可过滤无关专业课程，生成专属每日学习计划'
+          }</small>
+        </div>
+      </div>
+      <button type="button" class="primary" id="wmEditIdentity" style="width:100%;margin-top:12px">${
+        hasId ? '修改年级 / 学院 / 专业' : '选择我的年级与专业'
+      }</button>
+    </div>
+
+    <div class="wmSection">
+      <div class="wmSectionLabel">切换学院空间</div>
+      <div class="wmList">
+        ${COLLEGES.map((c) => {
+          const cnt = getSubjectsByCollege(c.id).length;
+          const isCur = c.id === currentColId;
+          return `<button type="button" class="wmRowBtn ${isCur ? 'isCurrent' : ''}" data-wm-college="${esc(c.id)}">
+            <span><strong>${esc(c.name)}</strong><small class="muted">${cnt} 门课程 · 大二上</small></span>
+            ${isCur ? '<span class="tag">当前</span>' : svgIcon('next')}
+          </button>`;
+        }).join('')}
+        <button type="button" class="wmRowBtn" id="wmPortalBtn">
+          <span><strong>返回学院入口大厅</strong><small class="muted">总览全站学院与共建说明</small></span>
+          ${svgIcon('next')}
+        </button>
+      </div>
+    </div>
+
+    <div class="wmSection">
+      <div class="wmSectionLabel">同步与工具</div>
+      <div class="wmList">
+        <button type="button" class="wmRowBtn" id="wmSyncBtn">
+          <span class="row" style="gap:10px">${svgIcon('sync')}<span><strong>跨设备进度同步</strong><small class="muted">进度码合并与本地备份</small></span></span>
+          ${svgIcon('next')}
+        </button>
+        ${
+          currentCol
+            ? `<button type="button" class="wmRowBtn" id="wmSettingsBtn">
+                <span class="row" style="gap:10px">${svgIcon('settings')}<span><strong>设置与离线缓存</strong><small class="muted">考试日期、主题、离线包与存储健康</small></span></span>
+                ${svgIcon('next')}
+              </button>`
+            : ''
+        }
+      </div>
+    </div>
+  `;
+
+  dlg.querySelector('#wmCloseBtn')?.addEventListener('click', () => dlg.close());
+  dlg.querySelector('#wmEditIdentity')?.addEventListener('click', () => {
+    dlg.close();
+    triggerIdentityModal();
+  });
+  dlg.querySelectorAll('[data-wm-college]').forEach((b) => {
+    b.addEventListener('click', () => {
+      const cid = b.dataset.wmCollege;
+      dlg.close();
+      openCollege(cid, 'today');
+    });
+  });
+  dlg.querySelector('#wmPortalBtn')?.addEventListener('click', () => {
+    dlg.close();
+    location.hash = '#/';
+  });
+  dlg.querySelector('#wmSyncBtn')?.addEventListener('click', () => {
+    dlg.close();
+    openSync(activeSubjectId);
+  });
+  dlg.querySelector('#wmSettingsBtn')?.addEventListener('click', () => {
+    dlg.close();
+    if (currentCol) openCollege(currentCol.id, 'settings');
+  });
+  dlg.addEventListener('click', (e) => {
+    if (e.target === dlg) dlg.close();
+  });
+  dlg.addEventListener('close', () => dlg.remove());
+
+  document.body.append(dlg);
+  dlg.showModal();
+}
+
+function openMobileMoreSheet(collegeId, activeTabId) {
+  const existing = document.getElementById('mobileMoreDialog');
+  if (existing) existing.remove();
+
+  const dlg = document.createElement('dialog');
+  dlg.id = 'mobileMoreDialog';
+  dlg.className = 'cleanDialog mobileSheetDialog';
+
+  const moreItems = [
+    { id: 'stats', label: '学习统计', desc: '有效时长、独立正确率与每周复盘', icon: 'chart' },
+    { id: 'achievements', label: '自律与成就', desc: '自律挑战、热力图与真实成就墙', icon: 'shield' },
+    { id: 'settings', label: '设置与同步', desc: '考试日期、外观、跨设备同步与离线包', icon: 'settings' }
+  ];
+
+  dlg.innerHTML = `
+    <div class="between" style="margin-bottom:12px">
+      <h2 style="margin:0;font-size:19px">更多学习模块</h2>
+      <button type="button" class="iconBtn" id="mmCloseBtn" aria-label="关闭">${svgIcon('close')}</button>
+    </div>
+    <div class="wmList">
+      ${moreItems
+        .map(
+          (item) => `<button type="button" class="wmRowBtn ${activeTabId === item.id ? 'isCurrent' : ''}" data-mm-tab="${esc(item.id)}">
+            <span class="row" style="gap:10px">${svgIcon(item.icon)}<span><strong>${esc(item.label)}</strong><small class="muted">${esc(item.desc)}</small></span></span>
+            ${svgIcon('next')}
+          </button>`
+        )
+        .join('')}
+      <button type="button" class="wmRowBtn" id="mmSyncBtn">
+        <span class="row" style="gap:10px">${svgIcon('sync')}<span><strong>跨设备进度同步</strong><small class="muted">生成或导入进度码</small></span></span>
+        ${svgIcon('next')}
+      </button>
+      <button type="button" class="wmRowBtn" id="mmWorkspaceBtn">
+        <span class="row" style="gap:10px">${svgIcon('hat')}<span><strong>切换学院与学生身份</strong><small class="muted">调整年级、学院与专业</small></span></span>
+        ${svgIcon('next')}
+      </button>
+    </div>
+  `;
+
+  dlg.querySelector('#mmCloseBtn')?.addEventListener('click', () => dlg.close());
+  dlg.querySelectorAll('[data-mm-tab]').forEach((b) => {
+    b.addEventListener('click', () => {
+      const targetTab = b.dataset.mmTab;
+      dlg.close();
+      openCollege(collegeId, targetTab);
+    });
+  });
+  dlg.querySelector('#mmSyncBtn')?.addEventListener('click', () => {
+    dlg.close();
+    openSync(null);
+  });
+  dlg.querySelector('#mmWorkspaceBtn')?.addEventListener('click', () => {
+    dlg.close();
+    openWorkspaceMenuModal();
+  });
+  dlg.addEventListener('click', (e) => {
+    if (e.target === dlg) dlg.close();
+  });
+  dlg.addEventListener('close', () => dlg.remove());
+
+  document.body.append(dlg);
+  dlg.showModal();
+}
 
 const dataCache = new Map();
 let activeController = null;
@@ -141,6 +342,9 @@ let activeSubjectId = null;
 let activeCollegeId = loadLastCollegeId();
 let pendingLaunch = null;
 let toastTimer = null;
+
+refreshIdentityBtn();
+identityBtn?.addEventListener('click', openWorkspaceMenuModal);
 
 function notify(msg) {
   noticeEl.textContent = msg;
@@ -187,24 +391,51 @@ function buildCollegeTheme(college) {
     brand: college.theme.brand,
     brandDark: college.theme.brandDark,
     brandSoft: college.theme.brandSoft,
-    brandBorder: college.theme.brandBorder,
-    heroGrad: `linear-gradient(120deg,${college.theme.brandDark} 0%,${college.theme.brand} 72%,${college.theme.brand} 100%)`
+    brandBorder: college.theme.brandBorder
   };
 }
 
 function renderCollegeNav(collegeId, activeTabId) {
-  navEl.hidden = false;
-  navEl.innerHTML = COLLEGE_TABS.map((t) => {
-    const hash = t.id === 'today' ? `#/college/${collegeId}` : `#/college/${collegeId}/${t.id}`;
-    return `<button type="button" class="${activeTabId === t.id ? 'on' : ''}" data-hub-hash="${esc(hash)}">${esc(
-      t.label
-    )}</button>`;
-  }).join('');
-  navEl.querySelectorAll('[data-hub-hash]').forEach((b) => {
-    b.addEventListener('click', () => {
-      location.hash = b.dataset.hubHash;
+  navEl.hidden = true;
+  if (globalNavEl) {
+    globalNavEl.hidden = false;
+    globalNavEl.innerHTML = COLLEGE_TABS.map((t) => {
+      const hash = t.id === 'today' ? `#/college/${collegeId}` : `#/college/${collegeId}/${t.id}`;
+      const isOn = activeTabId === t.id;
+      return `<button type="button" class="${isOn ? 'on' : ''}" ${isOn ? 'aria-current="page"' : ''} data-hub-hash="${esc(
+        hash
+      )}">${esc(t.label)}</button>`;
+    }).join('');
+    globalNavEl.querySelectorAll('[data-hub-hash]').forEach((b) => {
+      b.addEventListener('click', () => {
+        location.hash = b.dataset.hubHash;
+      });
     });
-  });
+  }
+
+  if (mobileBottomNavEl) {
+    const moreActive = ['stats', 'achievements', 'settings'].includes(activeTabId);
+    mobileBottomNavEl.hidden = false;
+    document.body.classList.add('hasBottomNav');
+    mobileBottomNavEl.innerHTML = `
+      <button type="button" class="${activeTabId === 'today' ? 'on' : ''}" ${activeTabId === 'today' ? 'aria-current="page"' : ''} data-mob-tab="today">${svgIcon('home')}<span>今日学习</span></button>
+      <button type="button" class="${activeTabId === 'courses' ? 'on' : ''}" ${activeTabId === 'courses' ? 'aria-current="page"' : ''} data-mob-tab="courses">${svgIcon('book')}<span>本院课程</span></button>
+      <button type="button" class="${activeTabId === 'review' ? 'on' : ''}" ${activeTabId === 'review' ? 'aria-current="page"' : ''} data-mob-tab="review">${svgIcon('mark')}<span>复习中心</span></button>
+      <button type="button" class="${moreActive ? 'on' : ''}" id="mobMoreTabBtn" aria-haspopup="dialog">${svgIcon('more')}<span>更多</span></button>
+    `;
+    mobileBottomNavEl.querySelectorAll('[data-mob-tab]').forEach((b) => {
+      b.addEventListener('click', () => openCollege(collegeId, b.dataset.mobTab));
+    });
+    mobileBottomNavEl.querySelector('#mobMoreTabBtn')?.addEventListener('click', () => {
+      openMobileMoreSheet(collegeId, activeTabId);
+    });
+  }
+}
+
+function hideGlobalCollegeNavs() {
+  if (globalNavEl) globalNavEl.hidden = true;
+  if (mobileBottomNavEl) mobileBottomNavEl.hidden = true;
+  document.body.classList.remove('hasBottomNav');
 }
 
 function parseRoute() {
@@ -255,7 +486,7 @@ async function launchQuick5Flow(collegeId = activeCollegeId) {
     notify('暂无可用快速启动题目，请进入任意科目刷题');
     return;
   }
-  notify(`⚡ 5 分钟快速启动：${q5.summary}`);
+  notify(`5 分钟快速启动：${q5.summary}`);
   openSubjectWithLaunch(q5.subjectId, 'home', {
     queueIds: q5.queueIds,
     mode: 'quick5',
@@ -303,12 +534,13 @@ async function renderRoute() {
   if (route.view === 'admin') {
     activeSubjectId = null;
     applyTheme(HUB_THEME);
+    hideGlobalCollegeNavs();
     document.title = '管理员审查后台 · 期末自习室';
     backHubBtn.hidden = false;
-    backHubBtn.textContent = '‹ 学院大厅';
+    backHubBtn.innerHTML = `${svgIcon('back')}<span>返回</span>`;
     navEl.hidden = true;
-    brandIcon.textContent = '管';
-    brandTitle.textContent = '管理员后台 · 期末自习室';
+    brandTitle.textContent = '管理员后台';
+    if (brandLink) brandLink.setAttribute('href', '#/');
     renderAdminDashboard(root, {
       onNotify: notify,
       onPresenceSettingChanged: updateOnlineBadge
@@ -331,11 +563,13 @@ async function renderRoute() {
   if (route.view === 'portal') {
     activeSubjectId = null;
     applyTheme(HUB_THEME);
+    hideGlobalCollegeNavs();
     document.title = '期末自习室 · 学院入口大厅';
     backHubBtn.hidden = true;
     navEl.hidden = true;
-    brandIcon.textContent = '研';
     brandTitle.textContent = '期末自习室';
+    if (brandLink) brandLink.setAttribute('href', '#/');
+    refreshIdentityBtn();
 
     const fm = getFocusManager(notify);
     if (!fm.getSnapshot().active) clearBodyClasses();
@@ -365,10 +599,10 @@ async function renderRoute() {
     saveLastCollegeId(college.id);
     applyTheme(buildCollegeTheme(college));
     document.title = `${college.name} · 期末自习室`;
-    backHubBtn.hidden = false;
-    backHubBtn.textContent = '‹ 切换学院';
-    brandIcon.textContent = college.badge;
-    brandTitle.textContent = college.name;
+    backHubBtn.hidden = true;
+    brandTitle.textContent = '期末自习室';
+    if (brandLink) brandLink.setAttribute('href', `#/college/${college.id}`);
+    refreshIdentityBtn();
     renderCollegeNav(college.id, route.tab);
 
     const fm = getFocusManager(notify);
@@ -428,6 +662,7 @@ async function renderRoute() {
         onLaunchQuick5: () => launchQuick5Flow(college.id),
         onOpenSubject: (id, tab = 'home') => openSubjectWithLaunch(id, tab),
         onOpenCourses: () => openCollege(college.id, 'courses'),
+        onOpenReview: () => openCollege(college.id, 'review'),
         onSwitchCollege: (cid) => openCollege(cid, 'today'),
         onBackColleges: () => {
           location.hash = '#/';
@@ -493,12 +728,14 @@ async function renderRoute() {
     saveLastCollegeId(subjectCollege.id);
   }
   applyTheme(meta.theme);
+  hideGlobalCollegeNavs();
   document.title = `${meta.name} · 期末自习室`;
   backHubBtn.hidden = false;
-  backHubBtn.textContent = subjectCollege ? `‹ ${subjectCollege.shortName}` : '‹ 学院大厅';
+  backHubBtn.innerHTML = `${svgIcon('back')}<span>${esc(subjectCollege ? '今日学习' : '大厅')}</span>`;
   navEl.hidden = false;
-  brandIcon.textContent = meta.badge;
-  brandTitle.textContent = `${meta.shortName} · 期末自习室`;
+  brandTitle.textContent = meta.shortName;
+  if (brandLink) brandLink.setAttribute('href', subjectCollege ? `#/college/${subjectCollege.id}` : '#/');
+  refreshIdentityBtn();
   root.innerHTML = `<section class="loadingCard">正在加载 ${esc(meta.name)} 题库与知识点…</section>`;
 
   try {
@@ -540,19 +777,17 @@ function openSync(subjectId = activeSubjectId) {
   });
 }
 
-backHubBtn.addEventListener('click', () => {
+backHubBtn?.addEventListener('click', () => {
   const route = parseRoute();
   if (route.view === 'subject') {
     const meta = getSubjectMeta(route.subjectId);
     if (meta?.collegeId) {
-      openCollege(meta.collegeId, 'courses');
+      openCollege(meta.collegeId, 'today');
       return;
     }
   }
   location.hash = '#/';
 });
-
-syncBtn.addEventListener('click', () => openSync(activeSubjectId));
 
 function updateOnlineBadge({ showPublicOnline, onlineCount } = {}) {
   if (!onlineBadge) return;
@@ -581,31 +816,24 @@ window.addEventListener('hashchange', () => {
 });
 
 function initOfflineIndicator() {
-  if (location.protocol === 'file:') {
-    netStatus.textContent = '本地离线';
-    return;
-  }
-  const updateOnline = () => {
-    if (!navigator.onLine) netStatus.textContent = '离线刷题中';
+  if (!netStatus) return;
+  const syncNetUi = () => {
+    if (!navigator.onLine) {
+      netStatus.textContent = '离线模式';
+      netStatus.classList.add('isOffline');
+      netStatus.hidden = false;
+    } else {
+      netStatus.textContent = '';
+      netStatus.classList.remove('isOffline');
+      netStatus.hidden = true;
+    }
   };
-  window.addEventListener('offline', updateOnline);
-  window.addEventListener('online', () => {
-    netStatus.textContent = '离线已就绪';
-  });
+  syncNetUi();
+  window.addEventListener('offline', syncNetUi);
+  window.addEventListener('online', syncNetUi);
 
-  if ('serviceWorker' in navigator) {
-    netStatus.textContent = '准备离线缓存…';
-    navigator.serviceWorker
-      .register('./sw.js')
-      .then(() => navigator.serviceWorker.ready)
-      .then(() => {
-        netStatus.textContent = navigator.onLine ? '离线已就绪' : '离线刷题中';
-      })
-      .catch(() => {
-        netStatus.textContent = '在线学习';
-      });
-  } else {
-    netStatus.textContent = '在线学习';
+  if (location.protocol !== 'file:' && 'serviceWorker' in navigator) {
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
   }
 }
 

@@ -1,4 +1,5 @@
 import { esc, renderRich } from '../../core/render.js';
+import { svgIcon, renderBookCover } from '../../core/uiAssets.js';
 
 export function renderCardsView(ctx) {
   const { root, cfg, CARDS, unique, ids, shuffle, bar, fold, due, wrong, countDone, countMastered, view, start } = ctx;
@@ -7,28 +8,18 @@ export function renderCardsView(ctx) {
   const wrongC = CARDS.filter(wrong);
 
   view(`
-    <div class="bookTop">
-      <div class="between" style="width:100%">
-        <div>
-          <small>碎片时间高频记忆 · 点击翻转卡片并启用考期感知间隔复习</small>
-          <h1>高频考点速记闪卡（${CARDS.length} 张）</h1>
-          <p>覆盖核心概念、公式定理、易错辨析与得分口诀</p>
-        </div>
-        <button type="button" class="ghost noPrint" id="btnCardsCram">🖨️ 打印急救闪卡</button>
+    <div class="pageIntro spread">
+      <div>
+        <h1>高频考点速记闪卡（${CARDS.length} 张）</h1>
+        <p class="muted">碎片时间翻卡回忆，自动衔接考期感知间隔复习</p>
       </div>
+      <button type="button" class="secondaryBtn noPrint" id="btnCardsCram">打印急救闪卡</button>
     </div>
-    <section>
-      <h2>快速开刷</h2>
-      <div class="row">
-        <button type="button" class="primary" id="btnDueCards" ${!dueC.length ? 'disabled' : ''}>到期复习卡片 · ${
-          dueC.length
-        }</button>
-        <button type="button" id="btnWrongCards" ${!wrongC.length ? 'disabled' : ''}>待巩固卡片 · ${
-          wrongC.length
-        }</button>
-        <button type="button" id="btnAllCards" ${!CARDS.length ? 'disabled' : ''}>全部 ${
-          CARDS.length
-        } 张随机抽背</button>
+    <section class="sheet">
+      <div class="row" style="gap:10px">
+        <button type="button" class="primary" id="btnDueCards" ${!dueC.length ? 'disabled' : ''}>到期复习卡片（${dueC.length}）</button>
+        <button type="button" class="secondaryBtn" id="btnWrongCards" ${!wrongC.length ? 'disabled' : ''}>待巩固卡片（${wrongC.length}）</button>
+        <button type="button" class="secondaryBtn" id="btnAllCards" ${!CARDS.length ? 'disabled' : ''}>全部随机抽背（${CARDS.length}）</button>
       </div>
     </section>
     <div class="grid">
@@ -38,13 +29,13 @@ export function renderCardsView(ctx) {
           const d = countDone(a);
           const m = countMastered(a);
           return `
-            <section>
-              <div class="between"><h2>${esc(cat)}</h2><span class="pill">${a.length} 张</span></div>
-              <small>已背 ${d} / ${a.length} · 已掌握 ${m}</small>
+            <section class="sheet">
+              <div class="between"><h2 style="margin:0">${esc(cat)}</h2><span class="tag">${a.length} 张</span></div>
+              <small class="muted" style="display:block;margin-top:6px">已背 ${d} / ${a.length} · 已掌握 ${m}</small>
               ${bar(d, a.length)}
-              <div class="row">
-                <button type="button" class="primary" data-card-seq="${esc(cat)}">顺序背诵</button>
-                <button type="button" data-card-rand="${esc(cat)}">随机抽卡</button>
+              <div class="row" style="margin-top:10px">
+                <button type="button" class="primary miniBtn" data-card-seq="${esc(cat)}">顺序背诵</button>
+                <button type="button" class="miniBtn" data-card-rand="${esc(cat)}">随机抽卡</button>
               </div>
               ${fold(
                 '展开本组卡片目录',
@@ -76,7 +67,30 @@ export function renderCardsView(ctx) {
 }
 
 export function renderErrorsView(ctx) {
-  const { root, Q, CHAPTERS, TYPES, byCh, ids, shuffle, stat, wrong, isStarred, getNote, getDb, qLabel, fold, view, start, go, chState, errState } = ctx;
+  const {
+    root,
+    meta,
+    Q,
+    CHAPTERS,
+    TYPES,
+    byCh,
+    ids,
+    shuffle,
+    stat,
+    wrong,
+    due,
+    isStarred,
+    getNote,
+    getDb,
+    qLabel,
+    fold,
+    view,
+    start,
+    go,
+    chState,
+    errState
+  } = ctx;
+
   const db = getDb();
   const chNotesEntries = Object.entries(db.chNotes || {})
     .filter(([, text]) => String(text || '').trim())
@@ -88,12 +102,14 @@ export function renderErrorsView(ctx) {
     .filter((x) => x.chapter);
 
   const allWrong = Q.filter(wrong).sort((a, b) => stat(b).errors - stat(a).errors);
+  const allDue = Q.filter(due);
   const repeatWrong = Q.filter((x) => (stat(x).errors || 0) >= 2).sort((a, b) => stat(b).errors - stat(a).errors);
   const allStarred = Q.filter((x) => isStarred(x.id));
   const allNoted = Q.filter((x) => Boolean(getNote(x.id)));
 
   let shownList = allWrong;
-  if (errState.filter === 'repeat') shownList = repeatWrong;
+  if (errState.filter === 'due') shownList = allDue;
+  else if (errState.filter === 'repeat') shownList = repeatWrong;
   else if (errState.filter === 'starred') shownList = allStarred;
   else if (errState.filter === 'noted') shownList = allNoted;
   else if (errState.filter !== 'all') shownList = allWrong.filter((x) => x.t === errState.filter);
@@ -104,122 +120,146 @@ export function renderErrorsView(ctx) {
     .sort((a, b) => b.w.length - a.w.length);
 
   view(`
-    <div class="bookTop">
-      <div class="between" style="width:100%">
-        <div>
-          <small>错题自动收集（跨时段连对 3 次自动移出）· 同步管理反复错题、星标收藏与避坑笔记</small>
-          <h1>错题本与考前收藏夹（待巩固 ${allWrong.length} · 反复错 ${repeatWrong.length} · 收藏 ${allStarred.length}）</h1>
-          <p>历史攻克错题 ${masteredOld.length} 题 · 题目笔记 ${allNoted.length} 条 · 章节笔记 ${chNotesEntries.length} 条</p>
-        </div>
-        <button type="button" class="ghost noPrint" id="btnErrCramPrint">🖨️ 考前 A4 急救打印</button>
+    <div class="pageIntro spread">
+      <div>
+        <h1>错题与收藏</h1>
+        <p class="muted">答错 ${allWrong.length} 题 · 已收藏 ${allStarred.length} 题 · 待复习 ${allDue.length} 题 · 历史已攻克 ${masteredOld.length} 题</p>
+      </div>
+      <div class="row">
+        <button type="button" class="secondaryBtn noPrint" id="btnErrCramPrint">考前打印</button>
+        <button type="button" class="primary" id="btnRetryErr" ${!shownList.length ? 'disabled' : ''}>${svgIcon('play', true)}重练当前列表 (${shownList.length})</button>
       </div>
     </div>
-    <section>
-      <div class="row">
-        <button type="button" class="${errState.filter === 'all' ? 'on' : ''}" data-err-filter="all">全部错题 (${
-          allWrong.length
-        })</button>
-        <button type="button" class="${errState.filter === 'repeat' ? 'on' : ''}" data-err-filter="repeat">🔁 反复错题 (${
-          repeatWrong.length
-        })</button>
-        <button type="button" class="${errState.filter === 'starred' ? 'on' : ''}" data-err-filter="starred">★ 星标收藏 (${
-          allStarred.length
-        })</button>
-        <button type="button" class="${errState.filter === 'noted' ? 'on' : ''}" data-err-filter="noted">📝 笔记与词条 (${
-          allNoted.length + chNotesEntries.length
-        })</button>
-        ${TYPES.map((t) => {
-          const cnt = allWrong.filter((x) => x.t === t).length;
-          return cnt
-            ? `<button type="button" class="${errState.filter === t ? 'on' : ''}" data-err-filter="${esc(t)}">${esc(
-                t
-              )} (${cnt})</button>`
-            : '';
-        }).join('')}
+
+    <section class="sheet errMainSheet">
+      <div class="errFilterBar">
+        <div class="row" style="gap:8px">
+          <button type="button" class="miniBtn ${errState.filter === 'all' ? 'on' : ''}" data-err-filter="all">答错 (${allWrong.length})</button>
+          <button type="button" class="miniBtn ${errState.filter === 'starred' ? 'on' : ''}" data-err-filter="starred">已收藏 (${allStarred.length})</button>
+          <button type="button" class="miniBtn ${errState.filter === 'due' ? 'on' : ''}" data-err-filter="due">待复习 (${allDue.length})</button>
+          <button type="button" class="miniBtn ${errState.filter === 'repeat' ? 'on' : ''}" data-err-filter="repeat">反复错 (${repeatWrong.length})</button>
+          <button type="button" class="miniBtn ${errState.filter === 'noted' ? 'on' : ''}" data-err-filter="noted">笔记 (${allNoted.length + chNotesEntries.length})</button>
+          ${TYPES.map((t) => {
+            const cnt = allWrong.filter((x) => x.t === t).length;
+            return cnt
+              ? `<button type="button" class="miniBtn ${errState.filter === t ? 'on' : ''}" data-err-filter="${esc(t)}">${esc(t)} (${cnt})</button>`
+              : '';
+          }).join('')}
+        </div>
+        <button type="button" class="miniBtn" id="btnShuffleErr" ${!shownList.length ? 'disabled' : ''}>随机重练</button>
       </div>
-      <div class="row" style="margin-top:12px">
-        <button type="button" class="primary" id="btnRetryErr" ${!shownList.length ? 'disabled' : ''}>立即重刷当前列表 (${
-          shownList.length
-        })</button>
-        <button type="button" id="btnShuffleErr" ${!shownList.length ? 'disabled' : ''}>随机重刷</button>
-      </div>
+
       ${
         weakChs.length
-          ? `<div style="margin-top:12px"><small>薄弱章节分布：</small><div class="row">${weakChs
-              .map(
-                (o) =>
-                  `<button type="button" data-weak-ch="${o.c.ch}">${esc(o.c.code)} · 错 ${o.w.length} 题</button>`
-              )
-              .join('')}</div></div>`
-          : ''
-      }
-      <hr>
-      ${
-        errState.filter === 'noted' && chNotesEntries.length
-          ? `<div style="margin-bottom:14px">
-              <div style="margin-bottom:8px"><b>📚 章节精读笔记（${chNotesEntries.length} 条）</b></div>
-              ${chNotesEntries
-                .map(
-                  (cn) => `<button type="button" class="list" data-jump-ch-note="${cn.ch}">${esc(
-                    `${cn.chapter.code} · ${cn.chapter.title}\n📝 ${cn.text}`
-                  )}</button>`
-                )
-                .join('')}
+          ? `<div class="weakChStrip">
+              <span class="subtle">薄弱章节：</span>
+              <div class="row" style="gap:6px">${weakChs
+                .map((o) => `<button type="button" class="miniBtn" data-weak-ch="${o.c.ch}">${esc(o.c.code)} · 错 ${o.w.length}</button>`)
+                .join('')}</div>
             </div>`
           : ''
       }
+
+      ${
+        errState.filter === 'noted' && chNotesEntries.length
+          ? `<div class="errSectionBlock">
+              <div class="subtle" style="margin-bottom:8px">章节精读笔记（${chNotesEntries.length} 条）</div>
+              <div class="errRowList">
+                ${chNotesEntries
+                  .map(
+                    (cn) => `<button type="button" class="errItemRow" data-jump-ch-note="${cn.ch}">
+                      ${renderBookCover(meta.id, 'sm')}
+                      <span class="errItemText">
+                        <strong>${esc(`${cn.chapter.code} · ${cn.chapter.title}`)}</strong>
+                        <small>${esc(cn.text)}</small>
+                      </span>
+                      <span class="tag">章节笔记</span>
+                      ${svgIcon('next')}
+                    </button>`
+                  )
+                  .join('')}
+              </div>
+            </div>`
+          : ''
+      }
+
       ${
         shownList.length
-          ? shownList
-              .map((x, i) => {
-                const note = getNote(x.id);
-                const head = `${x.t} · ${qLabel(x)}${stat(x).errors ? ` · 错 ${stat(x).errors} 次` : ''}${
-                  isStarred(x.id) ? ' · ★已收藏' : ''
-                }`;
-                return `<button type="button" class="list" data-err-idx="${i}">${esc(
-                  `${head}\n${x.q.slice(0, 80)}${note ? `\n📝 ${note}` : ''}`
-                )}</button>`;
-              })
-              .join('')
+          ? `<div class="errRowList">
+              ${shownList
+                .map((x, i) => {
+                  const note = getNote(x.id);
+                  const st = stat(x);
+                  const badges = [];
+                  if (wrong(x)) badges.push(`<span class="statusPill isWrong">答错${st.errors > 1 ? ` ${st.errors} 次` : ''}</span>`);
+                  if (isStarred(x.id)) badges.push('<span class="statusPill isStar">已收藏</span>');
+                  if (due(x)) badges.push('<span class="statusPill isDue">待复习</span>');
+                  const rawQ = String(x.q || '').replace(/\s+/g, ' ').trim();
+                  return `<button type="button" class="errItemRow" data-err-idx="${i}">
+                    ${renderBookCover(meta.id, 'sm')}
+                    <span class="errItemText">
+                      <span class="errPreview">${renderRich(rawQ, [])}</span>
+                      <small>${esc(`${x.t} · ${qLabel(x)}`)}${note ? ` · 笔记：${esc(note)}` : ''}</small>
+                    </span>
+                    <span class="errItemBadges">${badges.join('')}</span>
+                    ${svgIcon('next')}
+                  </button>`;
+                })
+                .join('')}
+            </div>`
           : errState.filter === 'noted' && chNotesEntries.length
-          ? ''
-          : '<p class="muted">当前分组下暂无题目，继续保持！</p>'
+            ? ''
+            : `<div class="emptySheetState">
+                ${svgIcon('mark')}
+                <h3>当前分类暂无题目</h3>
+                <p class="muted">答错的题会自动收集，也可以在刷题时点击书签收藏重点题。</p>
+                <button type="button" class="primary" id="btnErrGoHome">去选一套练习</button>
+              </div>`
       }
+
       ${
         masteredOld.length
-          ? fold(
-              `已连续答对 3 次移出的历史错题 (${masteredOld.length} 题)`,
-              masteredOld
+          ? `<div style="margin-top:18px">${fold(
+              `历史已攻克错题（连续独立答对移出 · ${masteredOld.length} 题）`,
+              `<div class="errRowList">${masteredOld
                 .map(
                   (x, i) =>
-                    `<button type="button" class="list" data-old-idx="${i}">${esc(
-                      `${x.t} · ${qLabel(x)} · 已掌握\n${x.q.slice(0, 80)}`
-                    )}</button>`
+                    `<button type="button" class="errItemRow" data-old-idx="${i}">
+                      ${renderBookCover(meta.id, 'sm')}
+                      <span class="errItemText">
+                        <span class="errPreview">${renderRich(String(x.q || '').replace(/\s+/g, ' ').trim(), [])}</span>
+                        <small>${esc(`${x.t} · ${qLabel(x)}`)}</small>
+                      </span>
+                      <span class="statusPill isOk">已掌握</span>
+                      ${svgIcon('next')}
+                    </button>`
                 )
-                .join('')
-            )
+                .join('')}</div>`
+            )}</div>`
           : ''
       }
     </section>
   `);
 
   root.querySelector('#btnErrCramPrint')?.addEventListener('click', () => ctx.openCramPrint());
+  root.querySelector('#btnErrGoHome')?.addEventListener('click', () => go('home'));
   root.querySelectorAll('[data-err-filter]').forEach((b) => {
     b.addEventListener('click', () => {
       errState.filter = b.dataset.errFilter;
+      errState.lastScrollY = 0;
       renderErrorsView(ctx);
     });
   });
-  root.querySelector('#btnRetryErr')?.addEventListener('click', () => start(ids(shownList)));
-  root.querySelector('#btnShuffleErr')?.addEventListener('click', () => start(shuffle(ids(shownList))));
+  root.querySelector('#btnRetryErr')?.addEventListener('click', () => start(ids(shownList), 0, { taskTitle: `${meta.shortName} · 错题收藏重练` }));
+  root.querySelector('#btnShuffleErr')?.addEventListener('click', () => start(shuffle(ids(shownList)), 0, { taskTitle: `${meta.shortName} · 随机重练` }));
   root.querySelectorAll('[data-weak-ch]').forEach((b) => {
-    b.addEventListener('click', () => start(ids(byCh(Number(b.dataset.weakCh)).filter(wrong))));
+    b.addEventListener('click', () => start(ids(byCh(Number(b.dataset.weakCh)).filter(wrong)), 0, { taskTitle: `${meta.shortName} · 薄弱章错题` }));
   });
   root.querySelectorAll('[data-err-idx]').forEach((b) => {
-    b.addEventListener('click', () => start(ids(shownList), Number(b.dataset.errIdx)));
+    b.addEventListener('click', () => start(ids(shownList), Number(b.dataset.errIdx), { taskTitle: `${meta.shortName} · 错题收藏重练` }));
   });
   root.querySelectorAll('[data-old-idx]').forEach((b) => {
-    b.addEventListener('click', () => start(ids(masteredOld), Number(b.dataset.oldIdx)));
+    b.addEventListener('click', () => start(ids(masteredOld), Number(b.dataset.oldIdx), { taskTitle: `${meta.shortName} · 历史错题复查` }));
   });
   root.querySelectorAll('[data-jump-ch-note]').forEach((b) => {
     b.addEventListener('click', () => {
