@@ -131,10 +131,10 @@ export function renderTypesView(ctx) {
       if (s.src === 'wrong' && !wrong(x)) return false;
       if (s.src === 'starred' && !isStarred(x.id)) return false;
       if (s.src === 'noted' && !getNote(x.id)) return false;
-      if (s.src.startsWith('paper:') && x.paper !== s.src.slice(6)) return false;
+      if (s.src.startsWith('paper:') && x.paper !== s.src.slice(6) && !x.alsoFrom?.includes(s.src.slice(6))) return false;
       if (!kw) return true;
       const hay = [
-        x.id, x.chCode, x.t, x.paper, x.paperLabel, x.pg ? `p${x.pg}` : '',
+        x.id, x.chCode, x.t, x.paper, ...(x.alsoFrom || []), x.paperLabel, x.pg ? `p${x.pg}` : '',
         x.q, x.mat, ...(x.o || []), ...(x.a || []), x.ans, x.key, x.kyTag, x.ex, getNote(x.id)
       ].join(' ').toLowerCase();
       return kw.split(/\s+/).every((k) => hay.includes(k));

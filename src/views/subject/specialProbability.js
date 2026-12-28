@@ -64,12 +64,13 @@ const MOTIFS = [
  */
 export function renderProbabilitySpecialView(ctx) {
   const { root, meta, Q, ids, done, mastered, wrong, bar, view, start, onNotify } = ctx;
-  const pastPapers = [...new Set(Q.map((q) => q.paper).filter((p) => p && p.startsWith('20')))];
+  const paperIds = (q) => [q.paper, ...(q.alsoFrom || [])].filter((p) => p?.startsWith('20'));
+  const pastPapers = [...new Set(Q.flatMap(paperIds))];
 
   const groups = MOTIFS.map((m) => {
     const items = Q.filter(m.match);
     const calcItems = items.filter(isSubjective);
-    const papersHit = new Set(items.map((q) => q.paper).filter((p) => p && p.startsWith('20')));
+    const papersHit = new Set(items.flatMap(paperIds));
     return {
       ...m,
       items,
@@ -85,9 +86,9 @@ export function renderProbabilitySpecialView(ctx) {
     <div class="bookTop">
       <div class="between" style="width:100%">
         <div>
-          <span class="pill gold">2021–2026 六套历年真题考频母题聚类</span>
-          <h1>概率论 · 6 年高频母题图谱 & 换数快算</h1>
-          <p>已自动将 <b>${Q.length}</b> 道历年真题按 <b>6 大高频压轴母题</b> 归类，一眼看清哪些套路近 6 年年年必考，配合「🎲 换数快算」练熟计算手感</p>
+          <span class="pill gold">2016–2026 历年真题与作业</span>
+          <h1>概率论 · 历年高频母题图谱 & 换数快算</h1>
+          <p>从 ${Q.length} 道题中按主题选练。考频统计涵盖完整试卷与旧卷选题，作业不单独计入卷数。</p>
         </div>
         <button type="button" class="ghost noPrint" id="btnProbCheat">📐 正态表 & 六大分布速查</button>
       </div>
@@ -101,7 +102,7 @@ export function renderProbabilitySpecialView(ctx) {
             <div class="between">
               <div class="row">
                 <span class="pill gold">${esc(g.badge)}</span>
-                <span class="pill blue">近 ${pastPapers.length} 套卷出现 ${g.paperCount} 套</span>
+                <span class="pill blue">收录的 ${pastPapers.length} 套卷中出现 ${g.paperCount} 套</span>
                 ${g.wrongCnt ? `<span class="pill warn">待巩固 ${g.wrongCnt}</span>` : ''}
               </div>
               <small>共 ${g.items.length} 题（大题 ${g.calcItems.length}）</small>
