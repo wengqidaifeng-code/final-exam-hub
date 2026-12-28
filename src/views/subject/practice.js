@@ -727,8 +727,12 @@ export function createPracticeHandlers(ctx) {
       renderPracticeView(false);
     });
     root.querySelector('#btnExitPractice')?.addEventListener('click', () => {
-      onNotify('学习进度与草稿已自动保存，下次可一键继续');
-      go(ctx.getTab(), { restoreScroll: true });
+      if (typeof ctx.exitPractice === 'function') {
+        ctx.exitPractice({ notifyUser: true });
+      } else {
+        onNotify('学习进度与草稿已自动保存，下次可一键继续');
+        go(ctx.getTab(), { restoreScroll: true });
+      }
     });
     root.querySelector('#btnFinishEarly')?.addEventListener('click', () => ctx.showSessionSummary());
     root.querySelector('#btnSideSummary')?.addEventListener('click', () => ctx.showSessionSummary());

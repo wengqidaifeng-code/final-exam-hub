@@ -7,6 +7,12 @@ import {
   bindClozeInteractions
 } from '../../core/studyTools.js';
 import { hasVariantGenerator } from '../../core/variantEngine.js';
+import {
+  findSavedQueueSession,
+  clearSavedQueueSession,
+  hasSessionProgress,
+  countSessionResolved
+} from '../../core/studySession.js';
 import { formatStructuredExplanation } from '../../core/uiAssets.js';
 import { renderVideoBannerHtml } from './specialAnalog.js';
 import { renderStudyGuideView } from './studyGuide.js';
@@ -146,6 +152,22 @@ export function renderTypesView(ctx) {
 
   const s = typeState;
   const list = filteredTypeList();
+  const buildTypesQueueInfo = (curList) => {
+    const scopeLabel = s.allTypes ? '全库' : s.t;
+    const chObj = s.ch !== -1 ? CHAPTERS.find((c) => c.ch === s.ch) : null;
+    const chLabel = chObj ? chObj.code : s.ch !== -1 ? `第${s.ch + 1}章` : '';
+    const queueTitle = [meta.shortName, scopeLabel, chLabel, '顺序刷'].filter(Boolean).join(' · ');
+    const queueKey = `types:${meta.id}:${s.allTypes ? 'all' : s.t}:ch=${s.ch}:src=${s.src}:q=${s.q.trim().toLowerCase()}`;
+    const queueIds = ids(curList);
+    const saved = findSavedQueueSession(meta.id, { queueKey, queue: queueIds });
+    const resumable =
+      Boolean(saved) && hasSessionProgress(saved) && saved.queue.some((id) => Boolean(ctx.byId(id))) ? saved : null;
+    return { queueTitle, queueKey, queueIds, resumable };
+  };
+  const qInfo = buildTypesQueueInfo(list);
+  const resumePos = qInfo.resumable ? Math.min((Number(qInfo.resumable.idx) || 0) + 1, qInfo.resumable.queue.length) : 1;
+  const resumeAnswered = qInfo.resumable ? countSessionResolved(qInfo.resumable) : 0;
+
   const pageSize = 40;
   const pages = Math.max(1, Math.ceil(list.length / pageSize));
   if (s.page > pages) s.page = 1;
@@ -221,12 +243,19 @@ export function renderTypesView(ctx) {
         <input type="search" id="typeSearch" placeholder="搜题干、答案、页码、个人笔记..." value="${esc(s.q)}">
       </div>
       <div class="between" style="margin-top:12px">
-        <small id="typeCount">当前匹配 <b>${list.length}</b> 题</small>
+        <small id="typeCount">当前匹配 <b>${list.length}</b> 题${
+          qInfo.resumable
+            ? ` · 上次刷到第 <b>${resumePos}/${qInfo.resumable.queue.length}</b> 题（已答 ${resumeAnswered} 题）`
+            : ''
+        }</small>
         <div class="row">
           <button type="button" id="btnConcealTypes" class="${s.conceal ? 'on' : ''}">${
             s.conceal ? '✓ 已遮住答案（点击展开）' : '遮住答案自测'
           }</button>
-          <button type="button" class="primary" id="btnStartFiltered" ${!list.length ? 'disabled' : ''}>顺序刷当前结果 →</button>
+          <button type="button" class="primary" id="btnStartFiltered" ${!list.length && !qInfo.resumable ? 'disabled' : ''}>${
+            qInfo.resumable ? `继续顺序刷（第 ${resumePos}/${qInfo.resumable.queue.length} 题）→` : '顺序刷当前结果 →'
+          }</button>
+          <button type="button" id="btnRestartFiltered" ${!qInfo.resumable ? 'hidden' : ''} ${!list.length ? 'disabled' : ''}>从头重刷</button>
           <button type="button" id="btnShuffleFiltered" ${!list.length ? 'disabled' : ''}>随机抽刷</button>
           <button type="button" id="btnPrintPage">打印当前页</button>
         </div>
@@ -244,29 +273,55 @@ export function renderTypesView(ctx) {
       typeState.allTypes = false;
       typeState.t = b.dataset.pickType;
       typeState.page = 1;
+      ctx.persistBrowseState?.();
       renderTypesView(ctx);
     });
   });
   root.querySelector('#selTypeCh')?.addEventListener('change', (e) => {
     typeState.ch = Number(e.target.value);
     typeState.page = 1;
+    ctx.persistBrowseState?.();
     renderTypesView(ctx);
   });
   root.querySelector('#selTypeSrc')?.addEventListener('change', (e) => {
     typeState.src = e.target.value;
     typeState.page = 1;
+    ctx.persistBrowseState?.();
     renderTypesView(ctx);
   });
   root.querySelector('#btnToggleAllTypes')?.addEventListener('click', () => {
     typeState.allTypes = !typeState.allTypes;
     typeState.page = 1;
+    ctx.persistBrowseState?.();
     renderTypesView(ctx);
   });
   root.querySelector('#typeSearch')?.addEventListener('input', (e) => {
     typeState.q = e.target.value;
     typeState.page = 1;
+    ctx.persistBrowseState?.();
     const cur = filteredTypeList();
-    root.querySelector('#typeCount').innerHTML = `当前匹配 <b>${cur.length}</b> 题`;
+    const curInfo = buildTypesQueueInfo(cur);
+    const curPos = curInfo.resumable ? Math.min((Number(curInfo.resumable.idx) || 0) + 1, curInfo.resumable.queue.length) : 1;
+    const curAns = curInfo.resumable ? countSessionResolved(curInfo.resumable) : 0;
+    root.querySelector('#typeCount').innerHTML = `当前匹配 <b>${cur.length}</b> 题${
+      curInfo.resumable
+        ? ` · 上次刷到第 <b>${curPos}/${curInfo.resumable.queue.length}</b> 题（已答 ${curAns} 题）`
+        : ''
+    }`;
+    const startBtn = root.querySelector('#btnStartFiltered');
+    if (startBtn) {
+      startBtn.disabled = !cur.length && !curInfo.resumable;
+      startBtn.textContent = curInfo.resumable
+        ? `继续顺序刷（第 ${curPos}/${curInfo.resumable.queue.length} 题）→`
+        : '顺序刷当前结果 →';
+    }
+    const restartBtn = root.querySelector('#btnRestartFiltered');
+    if (restartBtn) {
+      restartBtn.hidden = !curInfo.resumable;
+      restartBtn.disabled = !cur.length;
+    }
+    const shuffleBtn = root.querySelector('#btnShuffleFiltered');
+    if (shuffleBtn) shuffleBtn.disabled = !cur.length;
     wrap.innerHTML =
       (cur.length
         ? cur.slice(0, pageSize).map((x, i) => renderSummaryCard(ctx, x, i + 1)).join('')
@@ -278,23 +333,42 @@ export function renderTypesView(ctx) {
   });
   root.querySelector('#btnConcealTypes')?.addEventListener('click', () => {
     typeState.conceal = !typeState.conceal;
+    ctx.persistBrowseState?.();
     renderTypesView(ctx);
   });
-  root.querySelector('#btnStartFiltered')?.addEventListener('click', () => start(ids(filteredTypeList())));
-  root.querySelector('#btnShuffleFiltered')?.addEventListener('click', () => start(shuffle(ids(filteredTypeList()))));
+  root.querySelector('#btnStartFiltered')?.addEventListener('click', () => {
+    const curInfo = buildTypesQueueInfo(filteredTypeList());
+    if (curInfo.resumable) {
+      ctx.resumeSession(curInfo.resumable);
+      return;
+    }
+    start(curInfo.queueIds, 0, { taskTitle: curInfo.queueTitle, queueKey: curInfo.queueKey });
+  });
+  root.querySelector('#btnRestartFiltered')?.addEventListener('click', () => {
+    const curInfo = buildTypesQueueInfo(filteredTypeList());
+    clearSavedQueueSession(meta.id, { queueKey: curInfo.queueKey, queue: curInfo.queueIds });
+    start(curInfo.queueIds, 0, { taskTitle: curInfo.queueTitle, queueKey: curInfo.queueKey });
+  });
+  root.querySelector('#btnShuffleFiltered')?.addEventListener('click', () => {
+    const curInfo = buildTypesQueueInfo(filteredTypeList());
+    start(shuffle(curInfo.queueIds), 0, { taskTitle: curInfo.queueTitle.replace('顺序刷', '随机抽刷') });
+  });
   root.querySelector('#btnPrintPage')?.addEventListener('click', () => window.print());
   root.querySelector('#btnPrevPage')?.addEventListener('click', () => {
     typeState.page--;
+    ctx.persistBrowseState?.();
     renderTypesView(ctx);
   });
   root.querySelector('#btnNextPage')?.addEventListener('click', () => {
     typeState.page++;
+    ctx.persistBrowseState?.();
     renderTypesView(ctx);
   });
   root.querySelector('#btnResetTypeFilter')?.addEventListener('click', () => {
     typeState.ch = -1;
     typeState.src = 'all';
     typeState.q = '';
+    ctx.persistBrowseState?.();
     renderTypesView(ctx);
   });
 }
@@ -480,6 +554,20 @@ export function renderSubjectiveView(ctx, top = true) {
   const revCnt = allSubs.filter((x) => db.subMarks[x.id] === 'review').length;
   const list = filteredSubs();
   const s = subState;
+  const buildSubQueueInfo = (curList) => {
+    const scopeLabel = s.t === 'all' ? '大题默写' : s.t;
+    const queueTitle = `${meta.shortName} · ${scopeLabel}顺序默写`;
+    const queueKey = `sub:${meta.id}:${s.t}:ch=${s.ch}:mark=${s.onlyMark}:q=${s.q.trim().toLowerCase()}`;
+    const queueIds = ids(curList);
+    const saved = findSavedQueueSession(meta.id, { queueKey, queue: queueIds });
+    const resumable =
+      Boolean(saved) && hasSessionProgress(saved) && saved.queue.some((id) => Boolean(ctx.byId(id))) ? saved : null;
+    return { queueTitle, queueKey, queueIds, resumable };
+  };
+  const subQInfo = buildSubQueueInfo(list);
+  const subResumePos = subQInfo.resumable
+    ? Math.min((Number(subQInfo.resumable.idx) || 0) + 1, subQInfo.resumable.queue.length)
+    : 1;
 
   view(
     `
@@ -528,7 +616,10 @@ export function renderSubjectiveView(ctx, top = true) {
           <button type="button" id="btnConcealSub" class="${s.conceal ? 'on' : ''}">${
             s.conceal ? '✓ 已遮正文' : '遮住正文背诵'
           }</button>
-          <button type="button" class="primary" id="btnStartSub" ${!list.length ? 'disabled' : ''}>顺序默写练习 →</button>
+          <button type="button" class="primary" id="btnStartSub" ${!list.length && !subQInfo.resumable ? 'disabled' : ''}>${
+            subQInfo.resumable ? `继续默写（第 ${subResumePos}/${subQInfo.resumable.queue.length} 题）→` : '顺序默写练习 →'
+          }</button>
+          <button type="button" id="btnRestartSub" ${!subQInfo.resumable ? 'hidden' : ''} ${!list.length ? 'disabled' : ''}>从头重练</button>
           <button type="button" id="btnShuffleSub" ${!list.length ? 'disabled' : ''}>随机抽背</button>
         </div>
       </div>
@@ -544,41 +635,79 @@ export function renderSubjectiveView(ctx, top = true) {
   root.querySelectorAll('[data-sub-type]').forEach((b) => {
     b.addEventListener('click', () => {
       subState.t = b.dataset.subType;
+      ctx.persistBrowseState?.();
       renderSubjectiveView(ctx);
     });
   });
   root.querySelector('#selSubCh')?.addEventListener('change', (e) => {
     subState.ch = Number(e.target.value);
+    ctx.persistBrowseState?.();
     renderSubjectiveView(ctx);
   });
   root.querySelector('#selSubMark')?.addEventListener('change', (e) => {
     subState.onlyMark = e.target.value;
+    ctx.persistBrowseState?.();
     renderSubjectiveView(ctx);
   });
   root.querySelector('#subSearch')?.addEventListener('input', (e) => {
     subState.q = e.target.value;
+    ctx.persistBrowseState?.();
     const cur = filteredSubs();
+    const curInfo = buildSubQueueInfo(cur);
+    const curPos = curInfo.resumable
+      ? Math.min((Number(curInfo.resumable.idx) || 0) + 1, curInfo.resumable.queue.length)
+      : 1;
     root.querySelector('#subCount').innerHTML = `当前显示 <b>${cur.length}</b> 道主观题`;
+    const startBtn = root.querySelector('#btnStartSub');
+    if (startBtn) {
+      startBtn.disabled = !cur.length && !curInfo.resumable;
+      startBtn.textContent = curInfo.resumable
+        ? `继续默写（第 ${curPos}/${curInfo.resumable.queue.length} 题）→`
+        : '顺序默写练习 →';
+    }
+    const restartBtn = root.querySelector('#btnRestartSub');
+    if (restartBtn) {
+      restartBtn.hidden = !curInfo.resumable;
+      restartBtn.disabled = !cur.length;
+    }
     wrap.innerHTML = renderSubCards(cur);
     bindSubInteractions(wrap);
   });
   root.querySelector('#btnSubCloze')?.addEventListener('click', () => {
     subState.studyMode = subState.studyMode === 'cloze' ? 'normal' : 'cloze';
     if (subState.studyMode === 'cloze') subState.conceal = false;
+    ctx.persistBrowseState?.();
     renderSubjectiveView(ctx, false);
   });
   root.querySelector('#btnSubBi')?.addEventListener('click', () => {
     subState.studyMode = subState.studyMode === 'bilingual' ? 'normal' : 'bilingual';
     if (subState.studyMode === 'bilingual') subState.conceal = false;
+    ctx.persistBrowseState?.();
     renderSubjectiveView(ctx, false);
   });
   root.querySelector('#btnConcealSub')?.addEventListener('click', () => {
     subState.conceal = !subState.conceal;
     if (subState.conceal) subState.studyMode = 'normal';
+    ctx.persistBrowseState?.();
     renderSubjectiveView(ctx, false);
   });
-  root.querySelector('#btnStartSub')?.addEventListener('click', () => start(ids(filteredSubs())));
-  root.querySelector('#btnShuffleSub')?.addEventListener('click', () => start(shuffle(ids(filteredSubs()))));
+  root.querySelector('#btnStartSub')?.addEventListener('click', () => {
+    const curInfo = buildSubQueueInfo(filteredSubs());
+    if (curInfo.resumable) {
+      ctx.resumeSession(curInfo.resumable);
+      return;
+    }
+    start(curInfo.queueIds, 0, { taskTitle: curInfo.queueTitle, queueKey: curInfo.queueKey });
+  });
+  root.querySelector('#btnRestartSub')?.addEventListener('click', () => {
+    const curInfo = buildSubQueueInfo(filteredSubs());
+    clearSavedQueueSession(meta.id, { queueKey: curInfo.queueKey, queue: curInfo.queueIds });
+    start(curInfo.queueIds, 0, { taskTitle: curInfo.queueTitle, queueKey: curInfo.queueKey });
+  });
+  root.querySelector('#btnShuffleSub')?.addEventListener('click', () => {
+    const curInfo = buildSubQueueInfo(filteredSubs());
+    start(shuffle(curInfo.queueIds), 0, { taskTitle: curInfo.queueTitle.replace('顺序默写', '随机抽背') });
+  });
 }
 
 export function renderChaptersView(ctx) {

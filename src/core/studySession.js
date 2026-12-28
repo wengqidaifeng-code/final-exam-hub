@@ -9,7 +9,53 @@ import { safeGetItem, safeSetItem, safeRemoveItem, safeParseJson } from './dataM
 import { OUTCOMES } from './mastery.js';
 
 export const ACTIVE_SESSION_KEY = 'feh-active-session-v3';
+export const QUEUE_SESSIONS_KEY = 'feh-queue-sessions-v1';
 export const LAST_SUMMARY_KEY = 'feh-last-summary-v3';
+
+const QUEUE_SESSION_MAX_AGE_MS = 7 * 24 * 3600 * 1000;
+const QUEUE_SESSION_LIMIT = 24;
+
+export function buildQueueFingerprint(subjectId, queue = []) {
+  const list = Array.isArray(queue) ? queue : [];
+  let h = 2166136261;
+  const raw = `${subjectId || ''}|${list.length}|${list.join(',')}`;
+  for (let i = 0; i < raw.length; i++) {
+    h ^= raw.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return `qf:${subjectId || ''}:${list.length}:${(h >>> 0).toString(36)}`;
+}
+
+export function hasSessionProgress(session) {
+  if (!session || typeof session !== 'object' || !Array.isArray(session.queue) || !session.queue.length) return false;
+  if ((Number(session.idx) || 0) > 0) return true;
+  if ((session.ledger?.answered || 0) > 0 || (session.ledger?.revealed || 0) > 0) return true;
+  if (session.resolvedSlots && typeof session.resolvedSlots === 'object') {
+    if (Object.values(session.resolvedSlots).some((slot) => slot && slot.shown)) return true;
+  }
+  if (Array.isArray(session.draft) && session.draft.some((v) => String(v || '').trim() !== '')) return true;
+  return false;
+}
+
+export function countSessionResolved(session) {
+  if (!session || typeof session !== 'object') return 0;
+  if (session.resolvedSlots && typeof session.resolvedSlots === 'object') {
+    let n = 0;
+    for (const slot of Object.values(session.resolvedSlots)) {
+      if (
+        slot &&
+        slot.shown &&
+        slot.outcome !== OUTCOMES.REVEALED_ONLY &&
+        slot.result !== null &&
+        slot.result !== undefined
+      ) {
+        n++;
+      }
+    }
+    if (n > 0) return n;
+  }
+  return Number(session.ledger?.answered) || 0;
+}
 
 export function emptySessionLedger() {
   return {
@@ -45,6 +91,8 @@ export function createSessionRecord({
   paceSec = 0,
   cardMode = false,
   queueItems = null, // optional cross-subject items [{ subjectId, itemId, itemType }]
+  queueKey = '',
+  originTab = '',
   startedAt = Date.now()
 } = {}) {
   return {
@@ -52,6 +100,9 @@ export function createSessionRecord({
     subjectId,
     queue: [...queue],
     queueItems: Array.isArray(queueItems) ? [...queueItems] : null,
+    queueKey: String(queueKey || ''),
+    queueFingerprint: buildQueueFingerprint(subjectId, queue),
+    originTab: String(originTab || ''),
     idx: Math.max(0, Math.min(idx, Math.max(0, queue.length - 1))),
     draft: [],
     mode,
@@ -199,6 +250,41 @@ export function replaceOutcomeInLedger(
   });
 }
 
+function loadQueueSessionMap() {
+  const raw = safeParseJson(safeGetItem(QUEUE_SESSIONS_KEY), null);
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
+  const now = Date.now();
+  const clean = {};
+  for (const [k, s] of Object.entries(raw)) {
+    if (!s || typeof s !== 'object' || !Array.isArray(s.queue) || !s.queue.length) continue;
+    if (now - (s.updatedAt || 0) > QUEUE_SESSION_MAX_AGE_MS) continue;
+    clean[k] = s;
+  }
+  return clean;
+}
+
+function saveQueueSessionMap(map) {
+  const entries = Object.entries(map || {})
+    .filter(([, s]) => s && typeof s === 'object' && Array.isArray(s.queue) && s.queue.length)
+    .sort((a, b) => (b[1].updatedAt || 0) - (a[1].updatedAt || 0))
+    .slice(0, QUEUE_SESSION_LIMIT);
+  const trimmed = Object.fromEntries(entries);
+  if (!entries.length) {
+    safeRemoveItem(QUEUE_SESSIONS_KEY);
+    return true;
+  }
+  return safeSetItem(QUEUE_SESSIONS_KEY, trimmed).ok;
+}
+
+function checkpointKeyForSession(session) {
+  if (!session || !session.subjectId || !Array.isArray(session.queue) || !session.queue.length) return '';
+  if (session.queueKey) return String(session.queueKey);
+  if (session.queue.length > 1) {
+    return session.queueFingerprint || buildQueueFingerprint(session.subjectId, session.queue);
+  }
+  return '';
+}
+
 export function loadActiveSession() {
   const s = safeParseJson(safeGetItem(ACTIVE_SESSION_KEY), null);
   if (!s || typeof s !== 'object' || !Array.isArray(s.queue) || !s.queue.length) return null;
@@ -216,10 +302,79 @@ export function saveActiveSession(session) {
     return false;
   }
   session.updatedAt = Date.now();
-  return safeSetItem(ACTIVE_SESSION_KEY, session).ok;
+  if (!session.queueFingerprint && session.subjectId) {
+    session.queueFingerprint = buildQueueFingerprint(session.subjectId, session.queue);
+  }
+  const ok = safeSetItem(ACTIVE_SESSION_KEY, session).ok;
+  const ck = checkpointKeyForSession(session);
+  if (ck && hasSessionProgress(session)) {
+    const map = loadQueueSessionMap();
+    map[ck] = session;
+    saveQueueSessionMap(map);
+  }
+  return ok;
 }
 
-export function clearActiveSession() {
+export function findSavedQueueSession(subjectId, { queueKey = '', queue = null } = {}) {
+  if (!subjectId) return null;
+  const fp = Array.isArray(queue) && queue.length ? buildQueueFingerprint(subjectId, queue) : '';
+  const candidates = [];
+
+  const active = loadActiveSession();
+  if (active && active.subjectId === subjectId) {
+    const activeFp = active.queueFingerprint || buildQueueFingerprint(active.subjectId, active.queue);
+    if ((queueKey && active.queueKey === queueKey) || (fp && activeFp === fp)) {
+      candidates.push(active);
+    }
+  }
+
+  const map = loadQueueSessionMap();
+  if (queueKey && map[queueKey] && map[queueKey].subjectId === subjectId) {
+    candidates.push(map[queueKey]);
+  }
+  if (fp) {
+    for (const s of Object.values(map)) {
+      if (!s || s.subjectId !== subjectId) continue;
+      const sFp = s.queueFingerprint || buildQueueFingerprint(s.subjectId, s.queue);
+      if (sFp === fp) candidates.push(s);
+    }
+  }
+
+  if (!candidates.length) return null;
+  candidates.sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+  return candidates[0];
+}
+
+export function clearSavedQueueSession(subjectId, { queueKey = '', queue = null, queueFingerprint = '' } = {}) {
+  const fp =
+    queueFingerprint ||
+    (subjectId && Array.isArray(queue) && queue.length ? buildQueueFingerprint(subjectId, queue) : '');
+  const map = loadQueueSessionMap();
+  let changed = false;
+  if (queueKey && map[queueKey]) {
+    delete map[queueKey];
+    changed = true;
+  }
+  if (fp) {
+    for (const [k, s] of Object.entries(map)) {
+      if (!s) continue;
+      const sFp = s.queueFingerprint || buildQueueFingerprint(s.subjectId, s.queue);
+      if ((!subjectId || s.subjectId === subjectId) && (k === fp || sFp === fp)) {
+        delete map[k];
+        changed = true;
+      }
+    }
+  }
+  if (changed) saveQueueSessionMap(map);
+}
+
+export function clearActiveSession(opts = null) {
+  if (opts && typeof opts === 'object') {
+    clearSavedQueueSession(opts.subjectId || '', {
+      queueKey: opts.queueKey || '',
+      queueFingerprint: opts.queueFingerprint || ''
+    });
+  }
   return safeRemoveItem(ACTIVE_SESSION_KEY);
 }
 

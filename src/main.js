@@ -352,6 +352,7 @@ let activeSubjectId = null;
 let activeCollegeId = loadLastCollegeId();
 let pendingLaunch = null;
 let toastTimer = null;
+let lastNavHash = location.hash || '#/';
 
 refreshIdentityBtn();
 identityBtn?.addEventListener('click', openWorkspaceMenuModal);
@@ -558,8 +559,19 @@ function renderRouteLoadError(title, err, fallbackHash = '#/') {
 
 async function renderRoute() {
   const seq = ++routeSeq;
+  lastNavHash = location.hash || '#/';
   document.querySelectorAll('dialog[open]').forEach((d) => d.close());
   const route = parseRoute();
+
+  // Reuse active subject controller on in-subject tab/practice/back navigation so
+  // filter state, scroll position, and practice progress stay intact without flashing.
+  if (route.view === 'subject' && activeController && activeSubjectId === route.subjectId) {
+    const launchOptions = pendingLaunch && pendingLaunch.subjectId === route.subjectId ? pendingLaunch.options : null;
+    pendingLaunch = null;
+    activeController.syncRoute?.(route.tab, route.params, { launchOptions });
+    return;
+  }
+
   cleanupController();
 
   if (route.view === 'admin') {
@@ -705,7 +717,7 @@ async function renderRoute() {
         subjectDataMap: dataMap,
         initialSubMode: planParam === 'tomorrow' ? 'tomorrow' : planParam === 'config' ? 'config' : 'today',
         onLaunchTask: launchPlanTaskFlow,
-        onResumeSession: (sess) => openSubjectWithLaunch(sess.subjectId, 'home', { resumeSession: sess }),
+        onResumeSession: (sess) => openSubjectWithLaunch(sess.subjectId, sess.originTab || 'home', { resumeSession: sess }),
         onLaunchQuick5: () => launchQuick5Flow(college.id),
         onOpenSubject: (id, tab = 'home') => openSubjectWithLaunch(id, tab),
         onOpenCourses: () => openCollege(college.id, 'courses'),
@@ -798,8 +810,18 @@ async function renderRoute() {
   applyTheme(meta.theme);
   hideGlobalCollegeNavs();
   document.title = `${meta.name} · 期末自习室`;
-  backHubBtn.hidden = false;
-  backHubBtn.innerHTML = `${svgIcon('back')}<span>${esc(subjectCollege ? '今日学习' : '大厅')}</span>`;
+  const updateSubjectHeaderBack = (practiceState = {}) => {
+    if (practiceState.inPractice || practiceState.inSummary) {
+      backHubBtn.hidden = false;
+      backHubBtn.setAttribute('aria-label', '返回上一层');
+      backHubBtn.innerHTML = `${svgIcon('back')}<span>${esc(practiceState.tabLabel || '返回')}</span>`;
+      return;
+    }
+    backHubBtn.hidden = false;
+    backHubBtn.setAttribute('aria-label', '返回上级');
+    backHubBtn.innerHTML = `${svgIcon('back')}<span>${esc(subjectCollege ? '今日学习' : '大厅')}</span>`;
+  };
+  updateSubjectHeaderBack();
   navEl.hidden = false;
   brandTitle.textContent = meta.shortName;
   if (brandLink) brandLink.setAttribute('href', subjectCollege ? `#/college/${subjectCollege.id}` : '#/');
@@ -822,11 +844,16 @@ async function renderRoute() {
       meta,
       data,
       initialTab: route.tab,
+      initialMode: route.params.get('mode') || '',
       launchOptions,
       subjectDataMap: getLoadedDataMap(meta.collegeId),
       onNotify: notify,
       onOpenSync: () => openSync(meta.id),
-      onLaunchQuick5: () => launchQuick5Flow(meta.collegeId)
+      onLaunchQuick5: () => launchQuick5Flow(meta.collegeId),
+      onHashSynced: (h) => {
+        lastNavHash = h;
+      },
+      onPracticeStateChange: updateSubjectHeaderBack
     });
     activeController.mount();
   } catch (err) {
@@ -859,6 +886,10 @@ async function openSync(subjectId = activeSubjectId) {
 }
 
 backHubBtn?.addEventListener('click', () => {
+  if (activeController && activeController.isInPractice?.()) {
+    activeController.exitPractice?.({ notifyUser: true });
+    return;
+  }
   const route = parseRoute();
   if (route.view === 'subject') {
     const meta = getSubjectMeta(route.subjectId);
@@ -891,10 +922,16 @@ const presenceHandle = startPresenceHeartbeat({
   onUpdate: updateOnlineBadge
 });
 
-window.addEventListener('hashchange', () => {
+function handleBrowserNavigation() {
+  const currentHash = location.hash || '#/';
+  if (currentHash === lastNavHash) return;
+  lastNavHash = currentHash;
   renderRoute();
   presenceHandle.pingNow(false);
-});
+}
+
+window.addEventListener('popstate', handleBrowserNavigation);
+window.addEventListener('hashchange', handleBrowserNavigation);
 
 function initOfflineIndicator() {
   if (!netStatus) return;

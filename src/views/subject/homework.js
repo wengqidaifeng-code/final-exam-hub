@@ -1,6 +1,11 @@
 import { esc } from '../../core/render.js';
 import { getCollegeMeta } from '../../subjects/registry.js';
 import { isHomeworkQuestion, isHomeworkAllowedForSubject } from '../../core/homeworkScope.js';
+import {
+  findSavedQueueSession,
+  clearSavedQueueSession,
+  hasSessionProgress
+} from '../../core/studySession.js';
 import { renderSummaryCard, bindSummaryInteractions } from './browse.js';
 
 export { isHomeworkQuestion, isHomeworkAllowedForSubject };
@@ -148,13 +153,25 @@ export function renderHomeworkView(ctx) {
               )}</small>
             </div>
             ${bar(countMastered(activeGroup.items), activeGroup.items.length)}
-            <div class="row noPrint" style="margin-top:10px">
-              <button type="button" class="primary" id="btnHwChOrder">顺序刷本章作业 (${activeGroup.items.length}题) →</button>
-              <button type="button" id="btnHwChRand">🎲 随机抽刷本章</button>
-              <button type="button" id="btnHwChUnseen" ${
-                activeGroup.items.every(done) ? 'disabled' : ''
-              }>只刷未练 (${activeGroup.items.filter((x) => !done(x)).length})</button>
-            </div>
+            ${(() => {
+              const chKey = `hw:${meta.id}:ch=${activeGroup.ch}:order`;
+              const chSaved = findSavedQueueSession(meta.id, { queueKey: chKey, queue: ids(activeGroup.items) });
+              const chCanResume =
+                Boolean(chSaved) && hasSessionProgress(chSaved) && chSaved.queue.some((id) => Boolean(ctx.byId(id)));
+              const chPos = chCanResume ? Math.min((Number(chSaved.idx) || 0) + 1, chSaved.queue.length) : 1;
+              return `<div class="row noPrint" style="margin-top:10px">
+                <button type="button" class="primary" id="btnHwChOrder">${
+                  chCanResume
+                    ? `继续刷本章作业（第 ${chPos}/${chSaved.queue.length} 题）→`
+                    : `顺序刷本章作业 (${activeGroup.items.length}题) →`
+                }</button>
+                <button type="button" id="btnHwChRestart" ${!chCanResume ? 'hidden' : ''}>从头重刷</button>
+                <button type="button" id="btnHwChRand">🎲 随机抽刷本章</button>
+                <button type="button" id="btnHwChUnseen" ${
+                  activeGroup.items.every(done) ? 'disabled' : ''
+                }>只刷未练 (${activeGroup.items.filter((x) => !done(x)).length})</button>
+              </div>`;
+            })()}
           </section>`
         : `<section style="margin-bottom:14px">
             <div class="grid">
@@ -221,19 +238,40 @@ export function renderHomeworkView(ctx) {
   root.querySelectorAll('[data-hw-ch]').forEach((b) => {
     b.addEventListener('click', () => {
       hwState.ch = Number(b.dataset.hwCh);
+      ctx.persistBrowseState?.();
       renderHomeworkView(ctx);
     });
   });
   root.querySelectorAll('[data-hw-start]').forEach((b) => {
     b.addEventListener('click', () => {
       const g = chapterGroups.find((x) => x.ch === Number(b.dataset.hwStart));
-      if (g) start(ids(g.items), 0, { taskTitle: `${meta.shortName} · ${g.paperLabel}` });
+      if (!g) return;
+      const chKey = `hw:${meta.id}:ch=${g.ch}:order`;
+      const qIds = ids(g.items);
+      const saved = findSavedQueueSession(meta.id, { queueKey: chKey, queue: qIds });
+      if (saved && hasSessionProgress(saved) && saved.queue.some((id) => Boolean(ctx.byId(id)))) {
+        ctx.resumeSession(saved);
+        return;
+      }
+      start(qIds, 0, { taskTitle: `${meta.shortName} · ${g.paperLabel}`, queueKey: chKey });
     });
   });
 
   if (activeGroup) {
+    const activeChKey = `hw:${meta.id}:ch=${activeGroup.ch}:order`;
     root.querySelector('#btnHwChOrder')?.addEventListener('click', () => {
-      start(ids(activeGroup.items), 0, { taskTitle: `${meta.shortName} · ${activeGroup.paperLabel}` });
+      const qIds = ids(activeGroup.items);
+      const saved = findSavedQueueSession(meta.id, { queueKey: activeChKey, queue: qIds });
+      if (saved && hasSessionProgress(saved) && saved.queue.some((id) => Boolean(ctx.byId(id)))) {
+        ctx.resumeSession(saved);
+        return;
+      }
+      start(qIds, 0, { taskTitle: `${meta.shortName} · ${activeGroup.paperLabel}`, queueKey: activeChKey });
+    });
+    root.querySelector('#btnHwChRestart')?.addEventListener('click', () => {
+      const qIds = ids(activeGroup.items);
+      clearSavedQueueSession(meta.id, { queueKey: activeChKey, queue: qIds });
+      start(qIds, 0, { taskTitle: `${meta.shortName} · ${activeGroup.paperLabel}`, queueKey: activeChKey });
     });
     root.querySelector('#btnHwChRand')?.addEventListener('click', () => {
       start(shuffle(ids(activeGroup.items)), 0, { taskTitle: `${meta.shortName} · ${activeGroup.code}作业随机抽刷` });
@@ -246,11 +284,13 @@ export function renderHomeworkView(ctx) {
 
   root.querySelector('#hwFilterSel')?.addEventListener('change', (e) => {
     hwState.filter = e.target.value;
+    ctx.persistBrowseState?.();
     renderHomeworkView(ctx);
   });
 
   root.querySelector('#hwSearchInput')?.addEventListener('input', (e) => {
     hwState.q = e.target.value;
+    ctx.persistBrowseState?.();
     const filtered = filterItems();
     const countEl = root.querySelector('#hwCountLabel');
     if (countEl) countEl.innerHTML = `当前显示 <b>${filtered.length}</b> 道作业题`;
@@ -264,13 +304,22 @@ export function renderHomeworkView(ctx) {
 
   root.querySelector('#btnHwConceal')?.addEventListener('click', () => {
     hwState.conceal = !hwState.conceal;
+    ctx.persistBrowseState?.();
     renderHomeworkView(ctx);
   });
   root.querySelector('#btnHwStartFiltered')?.addEventListener('click', () => {
     const filtered = filterItems();
     if (filtered.length) {
-      start(ids(filtered), 0, {
-        taskTitle: activeGroup ? `${meta.shortName} · ${activeGroup.paperLabel}` : `${meta.shortName} · 课后作业`
+      const fKey = `hw:${meta.id}:ch=${hwState.ch}:f=${hwState.filter}:q=${hwState.q.trim().toLowerCase()}`;
+      const qIds = ids(filtered);
+      const saved = findSavedQueueSession(meta.id, { queueKey: fKey, queue: qIds });
+      if (saved && hasSessionProgress(saved) && saved.queue.some((id) => Boolean(ctx.byId(id)))) {
+        ctx.resumeSession(saved);
+        return;
+      }
+      start(qIds, 0, {
+        taskTitle: activeGroup ? `${meta.shortName} · ${activeGroup.paperLabel}` : `${meta.shortName} · 课后作业`,
+        queueKey: fKey
       });
     }
   });
