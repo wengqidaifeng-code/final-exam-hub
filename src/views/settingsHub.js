@@ -1,0 +1,202 @@
+/**
+ * Unified Settings, Theme, Cross-Device Sync, Offline Cache & Storage Health View.
+ */
+import { esc } from '../core/render.js';
+import { COLLEGES, SUBJECTS } from '../subjects/registry.js';
+import {
+  loadUserProfile,
+  hasUserProfile,
+  formatProfileFull,
+  getScopedSubjectsForCollege
+} from '../core/userProfile.js';
+import { getColorMode, setColorMode, getExamDate, setExamDate, daysUntil, buildTransferBundle } from '../core/storage.js';
+import { reconcileExamDateAcrossSavedPlans } from '../core/studyPlanner.js';
+import { getStorageHealth } from '../core/dataMigration.js';
+import { formatExamCountdown } from '../core/dateUtils.js';
+import { precacheAllResources, getOfflineCacheStatus } from '../core/offlineCache.js';
+
+export function renderSettingsHubView(root, { college = null, profile = loadUserProfile(), onOpenIdentity, onApplyThemeMode, onOpenSync, onNotify }) {
+  const visibleColleges = college ? [college] : COLLEGES;
+  const scopedSubjects = college ? getScopedSubjectsForCollege(college.id, profile) : SUBJECTS;
+  function draw() {
+    const mode = getColorMode();
+    const health = getStorageHealth();
+    const hasId = hasUserProfile(profile);
+
+    root.innerHTML = `
+      <section class="bookTop">
+        <div>
+          <span class="pill gold">本地离线优先 · 无强制账号 · 向下兼容旧版备份</span>
+          <h1>设置、数据同步与离线资源</h1>
+          <p>管理学生身份（年级/专业）、外观主题、各科考试日期、跨设备进度码同步、PWA 离线包与本地存储健康度。</p>
+        </div>
+      </section>
+
+      <section>
+        <div class="between" style="flex-wrap:wrap;gap:10px">
+          <div>
+            <h2 style="margin:0 0 4px">🎓 我的学生身份（年级 · 学院 · 专业）</h2>
+            <p class="muted" style="margin:0">${
+              hasId
+                ? `当前身份：<b>${esc(formatProfileFull(profile))}</b>（自动匹配 ${scopedSubjects.length} 门课程）`
+                : '尚未设置学生身份。选择你的年级与专业后，系统会自动过滤无关专业课程并生成专属每日学习计划。'
+            }</p>
+          </div>
+          <button type="button" class="primary" id="btnSettingsIdentity">${hasId ? '修改年级 / 专业' : '🎓 立即选择身份'}</button>
+        </div>
+      </section>
+
+      <div class="grid">
+        <section>
+          <h2>🎨 外观主题（防视觉疲劳）</h2>
+          <p class="muted">三种模式专为长时间复习设计，自动保存并在所有页面生效。</p>
+          <div class="row">
+            <button type="button" class="${mode === 'light' ? 'primary' : ''}" data-set-theme="light">☀️ 亮色清爽</button>
+            <button type="button" class="${mode === 'warm' ? 'primary' : ''}" data-set-theme="warm">📜 暖纸护眼</button>
+            <button type="button" class="${mode === 'dark' ? 'primary' : ''}" data-set-theme="dark">🌙 夜间深色</button>
+          </div>
+        </section>
+
+        <section>
+          <h2>↻ 跨设备同步与备份（兼容旧版 JSON）</h2>
+          <p class="muted">支持压缩进度码（<code>FEZ.</code>）与 JSON 备份合并；自动按真实作答时间去重，保留本机未交卷模考草稿。</p>
+          <div class="row">
+            <button type="button" class="primary" id="btnHubOpenSync">打开跨设备合并面板</button>
+            <button type="button" id="btnHubExportAll">导出全站完整 JSON 备份</button>
+          </div>
+        </section>
+      </div>
+
+      <section>
+        <h2>📅 ${college ? `${esc(college.name)} · 考试日期设置` : '各科目考试日期统一设置（按学院分类）'}</h2>
+        ${visibleColleges.map((col) => {
+          const list = scopedSubjects.filter((s) => s.collegeId === col.id);
+          if (!list.length) return '';
+          return `
+            <div class="dashCollegeGroup">
+              <div class="dashCollegeTitle">
+                <span class="courseCollegePill" style="--col-bg:${col.theme.brandSoft};--col-fg:${col.theme.brandDark};--col-bd:${col.theme.brandBorder}">${esc(col.badge)}</span>
+                <strong>${esc(col.name)}</strong>
+                <span class="courseGradePill">大二上</span>
+              </div>
+              <div class="grid">
+                ${list
+                  .map((s) => {
+                    const d = getExamDate(s.id);
+                    const left = daysUntil(d);
+                    return `<div class="between" style="padding:10px 12px;border:1px solid var(--line);border-radius:12px">
+                      <div>
+                        <div class="row" style="gap:6px">
+                          <b>${esc(s.name)}</b>
+                          ${
+                            s.majorLabel
+                              ? `<span class="courseMajorPill ${s.majorId === 'general' ? 'isGeneral' : ''}">${esc(
+                                  s.majorLabel
+                                )}</span>`
+                              : ''
+                          }
+                        </div>
+                        <div><small class="muted">${esc(formatExamCountdown(left))}</small></div>
+                      </div>
+                      <input type="date" data-set-exam="${esc(s.id)}" value="${esc(d)}" style="width:160px">
+                    </div>`;
+                  })
+                  .join('')}
+              </div>
+            </div>
+          `;
+        }).join('')}
+      </section>
+
+      <div class="grid">
+        <section>
+          <h2>📥 PWA 全站离线资源包</h2>
+          <p class="muted">提前缓存全部 ${SUBJECTS.length} 科 JSON 题库、互动复习手册与高清题图，图书馆/断网环境下无忧刷题。</p>
+          <div class="row">
+            <button type="button" class="primary" id="btnSettingsPrecache">一键缓存全站离线包</button>
+            <small id="settingsOfflineHint">检测中…</small>
+          </div>
+        </section>
+
+        <section>
+          <h2>💾 本地存储健康监控</h2>
+          <p class="muted">已用约 <b>${health.usedKB} KB</b> / ${health.softLimitKB} KB（${health.pct}%）${
+            health.nearLimit ? ' · <span style="color:var(--bad)">接近上限，建议导出备份</span>' : ' · 空间充裕'
+          }</p>
+          <div class="bar"><div style="width:${health.pct}%"></div></div>
+          <small class="muted">学习事件采用自动滚动归档 + 按日增量汇总缓存，确保长期使用不卡顿。</small>
+        </section>
+      </div>
+
+      <section>
+        <div class="between" style="flex-wrap:wrap;gap:10px">
+          <div>
+            <h2 style="margin:0 0 4px">🛡️ 管理员审查后台</h2>
+            <small class="muted">供站点管理员凭口令进入，查看实时在线人数、审核百科投稿、管理评论与处理刷题勘误。</small>
+          </div>
+          <a href="#/admin" class="miniBtn" style="text-decoration:none">进入管理员后台 →</a>
+        </div>
+      </section>
+    `;
+
+    root.querySelector('#btnSettingsIdentity')?.addEventListener('click', () => onOpenIdentity?.());
+    root.querySelectorAll('[data-set-theme]').forEach((b) => {
+      b.addEventListener('click', () => {
+        const next = setColorMode(b.dataset.setTheme);
+        onApplyThemeMode?.(next);
+        onNotify?.('主题已切换');
+        draw();
+      });
+    });
+
+    root.querySelector('#btnHubOpenSync')?.addEventListener('click', () => onOpenSync?.(null));
+    root.querySelector('#btnHubExportAll')?.addEventListener('click', () => {
+      const bundle = buildTransferBundle(null);
+      const name = `final-exam-hub-v3-${new Date().toISOString().slice(0, 10)}.json`;
+      const url = URL.createObjectURL(new Blob([JSON.stringify(bundle, null, 2)], { type: 'application/json' }));
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = name;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 20000);
+      onNotify?.(`已导出全站备份 ${name}`);
+    });
+
+    root.querySelectorAll('[data-set-exam]').forEach((inp) => {
+      inp.addEventListener('change', () => {
+        setExamDate(inp.dataset.setExam, inp.value);
+        reconcileExamDateAcrossSavedPlans(inp.dataset.setExam);
+        onNotify?.(inp.value ? `已设定考试日期：${inp.value}` : '已清除考试日期');
+        draw();
+      });
+    });
+
+    const offEl = root.querySelector('#settingsOfflineHint');
+    getOfflineCacheStatus().then(({ supported, count }) => {
+      if (!offEl) return;
+      offEl.textContent = !supported
+        ? '当前浏览器不支持离线缓存'
+        : count > 10
+          ? `✓ 已缓存 ${count} 项资源`
+          : `已缓存 ${count} 项基础壳层`;
+    });
+
+    root.querySelector('#btnSettingsPrecache')?.addEventListener('click', async (ev) => {
+      const btn = ev.currentTarget;
+      btn.disabled = true;
+      try {
+        const res = await precacheAllResources(({ done, total }) => {
+          if (offEl) offEl.textContent = `缓存中 ${done}/${total}…`;
+        });
+        if (offEl) offEl.textContent = `✓ 已缓存 ${res.cached}/${res.total} 项`;
+        onNotify?.(`离线缓存完成（${res.cached} 项）`);
+      } catch (err) {
+        if (offEl) offEl.textContent = err.message || '缓存失败';
+      } finally {
+        btn.disabled = false;
+      }
+    });
+  }
+
+  draw();
+}

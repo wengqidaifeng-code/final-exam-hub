@@ -40,12 +40,21 @@ export function renderRich(text, images = []) {
     return `\u0000T${idx}\u0000`;
   };
 
-  let s = raw.replace(/\$\$([\s\S]+?)\$\$/g, (_, tex) =>
+  let s = raw.replace(/```[a-zA-Z0-9_-]*\n([\s\S]*?)```/g, (_, code) => {
+    const clean = code.replace(/\\\$/g, '$').replace(/\n$/, '');
+    return stash(`<pre class="codeBlock"><code>${esc(clean)}</code></pre>`);
+  });
+
+  s = s.replace(/\$\$([\s\S]+?)\$\$/g, (_, tex) =>
     stash(`<span class="mathBlock">${renderTex(tex, true)}</span>`)
   );
 
   s = s.replace(/(?<!\\)\$(?!\s)([^$\n]+?)(?<!\s)\$/g, (_, tex) =>
     stash(`<span class="mathInline">${renderTex(tex, false)}</span>`)
+  );
+
+  s = s.replace(/`([^`\n]+)`/g, (_, code) =>
+    stash(`<code class="inlineCode">${esc(code.replace(/\\\$/g, '$'))}</code>`)
   );
 
   s = s.replace(/【图(\d+)】/g, (full, n) => {
@@ -57,6 +66,7 @@ export function renderRich(text, images = []) {
   });
 
   s = esc(s);
+  s = s.replace(/\\\$/g, '$');
   s = s.replace(/==([^=\n]+)==/g, '<u class="ulTerm">$1</u>');
   s = s.replace(/\u0000T(\d+)\u0000/g, (_, i) => tokens[Number(i)]);
 
@@ -72,6 +82,30 @@ export function renderRichHtml(html) {
   if (!raw) return '';
   let s = raw.replace(/\$\$([\s\S]+?)\$\$/g, (_, tex) => `<span class="mathBlock">${renderTex(tex, true)}</span>`);
   s = s.replace(/(?<!\\)\$(?!\s)([^$\n]+?)(?<!\s)\$/g, (_, tex) => `<span class="mathInline">${renderTex(tex, false)}</span>`);
+  s = s.replace(/`([^`\n]+)`/g, (_, code) => `<code class="inlineCode">${esc(code.replace(/\\\$/g, '$'))}</code>`);
+  s = s.replace(/\\\$/g, '$');
+  return s;
+}
+
+/**
+ * Render sanitized semantic HTML for integrated chapter study guides.
+ * Protects <pre> and <code> blocks so shell variables ($1, $?, $HOME) and code
+ * snippets are never misinterpreted as KaTeX math delimiters.
+ */
+export function renderGuideHtml(html) {
+  const raw = String(html ?? '');
+  if (!raw) return '';
+  const stash = [];
+  const hold = (m) => {
+    const idx = stash.length;
+    stash.push(m);
+    return `\u0000G${idx}\u0000`;
+  };
+  let s = raw.replace(/<pre\b[\s\S]*?<\/pre>/gi, hold);
+  s = s.replace(/<code\b[\s\S]*?<\/code>/gi, hold);
+  s = s.replace(/\$\$([\s\S]+?)\$\$/g, (_, tex) => `<span class="mathBlock">${renderTex(tex, true)}</span>`);
+  s = s.replace(/(?<!\\)\$(?!\s)([^$\n<>]+?)(?<!\s)\$/g, (_, tex) => `<span class="mathInline">${renderTex(tex, false)}</span>`);
+  s = s.replace(/\u0000G(\d+)\u0000/g, (_, i) => stash[Number(i)]);
   return s;
 }
 

@@ -6,6 +6,7 @@
   "description": "期末自习室｜多科目模块化期末复习与刷题平台",
   "scripts": {
     "dev": "vite",
+    "test": "node --test tests/*.test.mjs",
     "validate": "node scripts/validate_subjects.mjs",
     "build": "vite build",
     "preview": "vite preview"

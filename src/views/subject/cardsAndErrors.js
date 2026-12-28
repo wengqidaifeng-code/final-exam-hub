@@ -76,14 +76,25 @@ export function renderCardsView(ctx) {
 }
 
 export function renderErrorsView(ctx) {
-  const { root, Q, CHAPTERS, TYPES, byCh, ids, shuffle, stat, wrong, isStarred, getNote, qLabel, fold, view, start, errState } = ctx;
+  const { root, Q, CHAPTERS, TYPES, byCh, ids, shuffle, stat, wrong, isStarred, getNote, getDb, qLabel, fold, view, start, go, chState, errState } = ctx;
+  const db = getDb();
+  const chNotesEntries = Object.entries(db.chNotes || {})
+    .filter(([, text]) => String(text || '').trim())
+    .map(([chKey, text]) => ({
+      ch: Number(chKey),
+      chapter: CHAPTERS.find((c) => c.ch === Number(chKey)),
+      text: String(text).trim()
+    }))
+    .filter((x) => x.chapter);
 
   const allWrong = Q.filter(wrong).sort((a, b) => stat(b).errors - stat(a).errors);
+  const repeatWrong = Q.filter((x) => (stat(x).errors || 0) >= 2).sort((a, b) => stat(b).errors - stat(a).errors);
   const allStarred = Q.filter((x) => isStarred(x.id));
   const allNoted = Q.filter((x) => Boolean(getNote(x.id)));
 
   let shownList = allWrong;
-  if (errState.filter === 'starred') shownList = allStarred;
+  if (errState.filter === 'repeat') shownList = repeatWrong;
+  else if (errState.filter === 'starred') shownList = allStarred;
   else if (errState.filter === 'noted') shownList = allNoted;
   else if (errState.filter !== 'all') shownList = allWrong.filter((x) => x.t === errState.filter);
 
@@ -96,9 +107,9 @@ export function renderErrorsView(ctx) {
     <div class="bookTop">
       <div class="between" style="width:100%">
         <div>
-          <small>错题自动收集（跨时段连对 3 次自动移出）· 同步管理星标收藏与避坑笔记</small>
-          <h1>错题本与考前收藏夹（待巩固 ${allWrong.length} · 收藏 ${allStarred.length}）</h1>
-          <p>历史攻克错题 ${masteredOld.length} 题 · 已记笔记 ${allNoted.length} 题</p>
+          <small>错题自动收集（跨时段连对 3 次自动移出）· 同步管理反复错题、星标收藏与避坑笔记</small>
+          <h1>错题本与考前收藏夹（待巩固 ${allWrong.length} · 反复错 ${repeatWrong.length} · 收藏 ${allStarred.length}）</h1>
+          <p>历史攻克错题 ${masteredOld.length} 题 · 题目笔记 ${allNoted.length} 条 · 章节笔记 ${chNotesEntries.length} 条</p>
         </div>
         <button type="button" class="ghost noPrint" id="btnErrCramPrint">🖨️ 考前 A4 急救打印</button>
       </div>
@@ -108,11 +119,14 @@ export function renderErrorsView(ctx) {
         <button type="button" class="${errState.filter === 'all' ? 'on' : ''}" data-err-filter="all">全部错题 (${
           allWrong.length
         })</button>
+        <button type="button" class="${errState.filter === 'repeat' ? 'on' : ''}" data-err-filter="repeat">🔁 反复错题 (${
+          repeatWrong.length
+        })</button>
         <button type="button" class="${errState.filter === 'starred' ? 'on' : ''}" data-err-filter="starred">★ 星标收藏 (${
           allStarred.length
         })</button>
-        <button type="button" class="${errState.filter === 'noted' ? 'on' : ''}" data-err-filter="noted">📝 避坑笔记 (${
-          allNoted.length
+        <button type="button" class="${errState.filter === 'noted' ? 'on' : ''}" data-err-filter="noted">📝 笔记与词条 (${
+          allNoted.length + chNotesEntries.length
         })</button>
         ${TYPES.map((t) => {
           const cnt = allWrong.filter((x) => x.t === t).length;
@@ -141,6 +155,20 @@ export function renderErrorsView(ctx) {
       }
       <hr>
       ${
+        errState.filter === 'noted' && chNotesEntries.length
+          ? `<div style="margin-bottom:14px">
+              <div style="margin-bottom:8px"><b>📚 章节精读笔记（${chNotesEntries.length} 条）</b></div>
+              ${chNotesEntries
+                .map(
+                  (cn) => `<button type="button" class="list" data-jump-ch-note="${cn.ch}">${esc(
+                    `${cn.chapter.code} · ${cn.chapter.title}\n📝 ${cn.text}`
+                  )}</button>`
+                )
+                .join('')}
+            </div>`
+          : ''
+      }
+      ${
         shownList.length
           ? shownList
               .map((x, i) => {
@@ -153,6 +181,8 @@ export function renderErrorsView(ctx) {
                 )}</button>`;
               })
               .join('')
+          : errState.filter === 'noted' && chNotesEntries.length
+          ? ''
           : '<p class="muted">当前分组下暂无题目，继续保持！</p>'
       }
       ${
@@ -190,5 +220,12 @@ export function renderErrorsView(ctx) {
   });
   root.querySelectorAll('[data-old-idx]').forEach((b) => {
     b.addEventListener('click', () => start(ids(masteredOld), Number(b.dataset.oldIdx)));
+  });
+  root.querySelectorAll('[data-jump-ch-note]').forEach((b) => {
+    b.addEventListener('click', () => {
+      const idx = CHAPTERS.findIndex((c) => c.ch === Number(b.dataset.jumpChNote));
+      if (idx >= 0) chState.ch = idx;
+      go('chapters');
+    });
   });
 }

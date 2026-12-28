@@ -1,0 +1,2662 @@
+{
+  "id": "database-principles",
+  "version": 1,
+  "meta": {
+    "title": "数据库原理",
+    "subtitle": "第 1–8、11 章全书核心真题 + 课后习题共 108 题 · SQL / E-R / 规范化 / 事务恢复",
+    "heroTitle": "数据库原理 · 考点与 SQL 刷题自习室",
+    "examNotice": "<b>数学与信息学院《数据库原理》考点定制题库（共 108 题）：</b>完整覆盖第 1–8、11 章考纲（第 9、10 章不考已剔除），包含真题单选/判断/SQL/规范化/日志恢复大题、16 道高频客观精选与 68 道教材课后习题全解析，并附全书知识点汇总原版手册。",
+    "examStrategyHtml": "<b>数据库原理期末高分主线（第 1–8、11 章）：</b><br>1. <b>客观题稳拿（25–30 分）</b>：数据模型三要素、三级模式两级映像、关系三大完整性、SQL `IN/HAVING`/视图、`GRANT/REVOKE` 语序、E-R 转换阶段、范式等级与 ACID/2PL。<br>2. <b>SQL 查询与 DDL 大题（20–25 分）</b>：多表连接、分组聚合 `GROUP BY + HAVING`、嵌套子查询 `NOT EXISTS`、`CREATE TABLE` 主外码与级联约束。<br>3. <b>E-R 图与逻辑设计（15 分）</b>：画 E-R 图标明联系基数（1:1/1:n/m:n），严格按规则转为关系模式并标出主码与外码。<br>4. <b>规范化与模式分解（15 分）</b>：求属性闭包与候选码、判范式（1NF/2NF/3NF/BCNF）、极小覆盖与无损/保持依赖 3NF 分解。<br>5. <b>事务与恢复（10–15 分）</b>：画冲突优先图判可串行化、检查点日志确定 UNDO/REDO 队列。",
+    "examSummaryLine": "共收录 108 题（单选/判断/SQL设计/推导习题）与 18 张核心速记卡",
+    "types": [
+      "单选题",
+      "判断题",
+      "SQL与设计大题",
+      "简答与推导题"
+    ],
+    "typeMeta": {
+      "单选题": {
+        "exam": "高频真题与客观精选 · 概念与 SQL 语法秒杀",
+        "desc": "覆盖三级模式、关系代数、SQL 子句、外码级联、授权语序、范式与事务并发"
+      },
+      "判断题": {
+        "exam": "概念排雷 · 区分易混术语与定理条件",
+        "desc": "精准排雷完整性 vs 隔离性、超码 vs 候选码、COUNT(*) 与 NULL、BCNF 保持依赖及 2PL 死锁"
+      },
+      "SQL与设计大题": {
+        "exam": "SQL 增删改查、建表约束、授权、E-R 转换与触发器",
+        "desc": "含试卷真实 SQL 计算题、建表完整性约束、存储过程/触发器与教材课后设计题"
+      },
+      "简答与推导题": {
+        "exam": "概念简答、阿姆斯特朗推导、模式分解与日志恢复",
+        "desc": "含真题压轴大题演练与全 9 章教材课后习题完整参考答案"
+      }
+    },
+    "examOverview": [
+      {
+        "type": "单选题",
+        "countText": "20 题",
+        "exam": "概念与语法辨析"
+      },
+      {
+        "type": "判断题",
+        "countText": "6 题",
+        "exam": "易错定理排雷"
+      },
+      {
+        "type": "SQL与设计大题",
+        "countText": "21 题",
+        "exam": "SQL/E-R/触发器"
+      },
+      {
+        "type": "简答与推导题",
+        "countText": "61 题",
+        "exam": "范式分解/恢复/习题"
+      }
+    ],
+    "sourceFilters": [
+      {
+        "id": "all",
+        "label": "全部题库 (108题)"
+      },
+      {
+        "id": "paper:DB-ZHENTI",
+        "label": "试卷真题与完整演练"
+      },
+      {
+        "id": "paper:DB-DRILL",
+        "label": "高频客观精选 (16题)"
+      },
+      {
+        "id": "paper:DB-EXERCISES",
+        "label": "教材课后习题 (68题)"
+      },
+      {
+        "id": "example",
+        "label": "仅真题必考大题"
+      },
+      {
+        "id": "wrong",
+        "label": "仅待巩固错题"
+      }
+    ],
+    "examTemplates": [
+      {
+        "id": "db-scau-sim",
+        "badge": "期末全真结构 · 强烈推荐",
+        "title": "《数据库原理》期末闭卷全真模拟（100 分）",
+        "desc": "模拟期末真实卷面：12 单选(24分) + 6 判断(12分) + 4 道 SQL/设计大题(32分) + 4 道规范化/事务推导大题(32分)。",
+        "cardMin": 120,
+        "rules": [
+          {
+            "type": "单选题",
+            "count": 12,
+            "weight": 2
+          },
+          {
+            "type": "判断题",
+            "count": 6,
+            "weight": 2
+          },
+          {
+            "type": "SQL与设计大题",
+            "count": 4,
+            "weight": 8
+          },
+          {
+            "type": "简答与推导题",
+            "count": 4,
+            "weight": 8
+          }
+        ]
+      },
+      {
+        "id": "db-zhenti-drill",
+        "badge": "真题专练 · 60 分钟",
+        "title": "试卷真题与核心大题集中演练",
+        "desc": "精选原卷客观真题、SQL 五连问、规范化推导与检查点日志恢复大题。",
+        "cardMin": 60,
+        "rules": [
+          {
+            "paper": "DB-ZHENTI",
+            "keepOrder": true
+          }
+        ]
+      }
+    ],
+    "cardCategories": [
+      "基础与模型",
+      "关系代数",
+      "SQL与约束",
+      "安全与设计",
+      "规范化理论",
+      "编程与事务"
+    ],
+    "tabLabels": {
+      "types": "分题型题库",
+      "examples": "真题大题模板",
+      "subjective": "SQL与推导",
+      "cards": "核心速记卡",
+      "chapters": "第1–8、11章要点"
+    }
+  },
+  "chapters": [
+    {
+      "ch": 0,
+      "code": "第1章",
+      "title": "绪论",
+      "summary": "数据/DB/DBMS/DBS 概念、数据管理三阶段、数据模型三要素与三级模式两级映像（逻辑独立性与物理独立性）。",
+      "focus": [
+        "数据模型三要素：数据结构、数据操作、数据约束",
+        "三级模式：外模式（用户模式）、模式（逻辑模式）、内模式（物理模式）",
+        "两级映像：外模式/模式映像保证逻辑独立性；模式/内模式映像保证物理独立性"
+      ],
+      "difficult": [
+        "常考因果反转陷阱：内模式变化时改“模式/内模式映像”使逻辑模式不变（物理独立性），而非逻辑模式变使物理模式不变"
+      ],
+      "studySections": [
+        {
+          "id": "db-ch0-s1",
+          "title": "本章考试地位与考纲定位",
+          "badge": "考情总览",
+          "html": "<div><div class=\"sgMeta\">\n<strong>考试地位：</strong>不单独出主观大题，但属于<strong>单选题、判断题和问答题</strong>的必考章节，概念多且易混淆。<br/>\n<strong>考试范围：</strong>1.1–1.5（重点掌握 DB/DBMS/DBS、数据模型三要素与抽象层次、三级模式与两级映像）。\n  </div></div>"
+        },
+        {
+          "id": "db-ch0-s2",
+          "title": "一、1.1 数据库的基本概念",
+          "badge": "核心考点",
+          "html": "<div><h3>1、信息与数据</h3><ul>\n<li><strong>信息：</strong>现实世界及其运行状态在人类头脑中的反映，信息以<strong>数据</strong>的形式表示。</li>\n<li><strong>数据：</strong>对现实世界中事物和事件的记录与反映。</li>\n</ul><h3>2、数据管理技术发展的 3 个阶段 <span>（简答题高频）</span></h3><div class=\"sgTableWrap\"><table>\n<thead>\n<tr>\n<th>发展阶段</th>\n<th>核心特征</th>\n<th>主要局限 / 优势</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td><strong>1. 人工管理阶段</strong><br/><span>20 世纪 50 年代中期及以前</span></td>\n<td>程序与数据一一对应，无专用管理软件</td>\n<td>数据无法共享、冗余大、效率低、无安全性保障</td>\n</tr>\n<tr>\n<td><strong>2. 文件管理阶段</strong><br/><span>20 世纪 50 年代后期</span></td>\n<td>引入操作系统中的文件系统，按文件名存取，数据和程序具备<strong>初步独立性</strong></td>\n<td>① 冗余度高、存在不一致性；② 数据独立性差；③ 安全性、可靠性没有保障（无细粒度权限控制、无强并发控制与故障恢复）</td>\n</tr>\n<tr>\n<td><strong>3. 数据库管理阶段</strong><br/><span>20 世纪 60 年代后期起</span></td>\n<td>以数据为中心，引入专用软件 <strong>DBMS</strong> 集中统一管理</td>\n<td>① 结构严谨，冗余度低；② 独立性强（<strong>逻辑独立性、物理独立性</strong>）；③ 由 DBMS 统一管理和控制（完整性、安全性、并发控制、恢复）</td>\n</tr>\n</tbody>\n</table></div><h3>3、DB、DBMS 与 DBS 的概念与组成</h3><ul>\n<li><strong>数据库（DB）：</strong>长期存储在计算机内、有组织的、可共享的数据的集合（三大特点：<span>长期存储、有组织、可共享</span>）。</li>\n<li><strong>数据库管理系统（DBMS）：</strong>位于用户与操作系统之间的一层系统软件，所有用户都在 DBMS 之上或更高层次上使用数据库。主要功能：数据定义、数据的存储与管理（元数据存储在<strong>数据字典</strong>中）、数据操纵、数据库运行管理、安全管理、事务管理、完整性与安全性控制等。</li>\n<li><strong>数据库系统（DBS）：</strong>\n<strong>狭义</strong>由 <code>DBMS</code> 和 <code>DB</code> 组成；\n      <strong>广义</strong>包括 4 个要素——<strong>计算机硬件、软件</strong>（操作系统、DBMS、数据库应用系统等）、<strong>数据库</strong>和<strong>用户</strong>（DBA、开发人员、终端用户）。\n    </li>\n</ul></div>"
+        },
+        {
+          "id": "db-ch0-s3",
+          "title": "二、1.2 数据模型",
+          "badge": "必考客观题",
+          "html": "<div><h3>1、数据模型的三要素</h3><ul>\n<li><strong>数据结构：</strong>描述系统的<strong>静态特征</strong>（数据的类型、内容、性质及数据间的联系），是数据模型的基础。</li>\n<li><strong>数据操作：</strong>描述系统的<strong>动态行为</strong>（如关系数据库的增、删、改、查操作集合）。</li>\n<li><strong>数据约束：</strong>描述数据间的语法/词义联系、制约依存关系及<strong>数据动态变化的规则</strong>，以保证数据正确、有效和相容。（<span>易错点：</span>数据约束不仅限制静态取值，也包含对数据库状态变化的规则限制。）</li>\n</ul><h3>2、数据抽象过程与模型分类</h3><div class=\"sgFlow\">\n<strong>现实世界</strong>  —[认知抽象]→  <strong>信息世界（概念模型：E-R 模型）</strong>  —[模型抽象]→  <strong>计算机世界（逻辑模型 / 物理模型）</strong>\n</div><ul>\n<li><strong>概念模型（第一层抽象）：</strong>按用户观点对管理对象、属性及联系建模，典型代表是 <strong>E-R 模型</strong>（<span>不要误归为逻辑模型！</span>）。</li>\n<li><strong>逻辑模型（第二层抽象）：</strong>数据在计算机中的逻辑结构，如层次模型、网状模型、关系模型、面向对象模型等。</li>\n<li><strong>物理模型：</strong>面向计算机系统的底层抽象，描述文件路径、存取方式和索引等，主要由 <strong>DBMS</strong> 承担。</li>\n</ul><h3>3、常见数据模型对比</h3><div class=\"sgTableWrap\"><table>\n<thead>\n<tr>\n<th>数据模型</th>\n<th>结构特点与代表</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td><strong>层次模型</strong></td>\n<td>树形结构，有且只有一个无双亲的根节点，其余节点向上仅有一个父节点。</td>\n</tr>\n<tr>\n<td><strong>网状模型</strong></td>\n<td>允许有一个以上无父节点的节点，且至少有一个节点有多于一个父节点（结构复杂，难以规范化）。</td>\n</tr>\n<tr>\n<td><strong>关系模型</strong></td>\n<td>建立在集合论基础上，用<strong>二维表</strong>表示实体集及实体间的联系，是目前主流模型。</td>\n</tr>\n<tr>\n<td><strong>面向对象 / 对象关系</strong></td>\n<td>每个对象有唯一不变的对象标识符 <code>oid</code>，形式为 <code>(oid, val)</code>；对象关系模型顶层结构是元组，但元组可取复杂值。</td>\n</tr>\n<tr>\n<td><strong>非关系（半结构化）</strong></td>\n<td>包括 <strong>XML 模型</strong>（树形自描述）、<strong>RDF</strong>（三元组 <code>&lt;s, p, o&gt;</code>）、<strong>图模型</strong>（如 Neo4j）等。</td>\n</tr>\n</tbody>\n</table></div></div>"
+        },
+        {
+          "id": "db-ch0-s4",
+          "title": "三、1.3 三级模式结构与两级映像",
+          "badge": "高频重难点",
+          "html": "<div><div class=\"sgFlow\">\n<div class=\"sgFlow\">\n<div class=\"sgTableWrap\"><table>\n<thead>\n<tr>\n<th>模式层次</th>\n<th>别称</th>\n<th>核心含义</th>\n<th>数量</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td><strong>用户模式</strong></td>\n<td>外模式 / 子模式</td>\n<td>局部数据的逻辑结构和特征描述（用户视图），也是保证安全性的措施</td>\n<td><strong>多个</strong></td>\n</tr>\n<tr>\n<td><strong>逻辑模式</strong></td>\n<td>模式</td>\n<td>全体数据的逻辑结构和特征描述（整体视图），是数据库的代表</td>\n<td><strong>只有 1 个</strong></td>\n</tr>\n<tr>\n<td><strong>物理模式</strong></td>\n<td>内模式 / 存储模式</td>\n<td>数据在数据库内部的物理存储与存储方式描述（文件、索引等）</td>\n<td><strong>只有 1 个</strong></td>\n</tr>\n</tbody>\n</table></div>\n</div>\n\n</div><ul>\n<li><strong>用户模式 / 逻辑模式映像 → 保证 <span>【逻辑独立性】</span>：</strong>\n      当<strong>逻辑模式改变</strong>（如增删表、改字段）时，DBA 调整该映像，使用户模式保持不变，从而<strong>应用程序不用修改</strong>；当用户需求（用户模式）改变时，修改用户模式和该映像，可使<strong>逻辑模式不受影响</strong>。</li>\n<li><strong>逻辑模式 / 物理模式映像（唯一）→ 保证 <span>【物理独立性】</span>：</strong>\n      当<strong>物理存储结构改变</strong>（如更换磁盘、调整文件存储或增删索引，如从 B<sup>+</sup> 树改为其他结构）时，调整该映像，使<strong>逻辑模式（总体结构）保持不变</strong>。</li>\n</ul></div>"
+        },
+        {
+          "id": "db-ch0-s5",
+          "title": "四、1.4–1.5 数据库应用系统与发展史",
+          "badge": "客观题常识",
+          "html": "<div><ul>\n<li><strong>应用系统架构（1.4）：</strong><strong>二层架构</strong>（应用系统 + 数据库服务器） vs <strong>三层架构</strong>（应用客户端 + 应用服务器 + 数据库服务器）；<strong>C/S</strong>（客户-服务器，如手机 App） vs <strong>B/S</strong>（浏览器-服务器，如小程序）。</li>\n<li><strong>发展史与国产数据库（1.5）：</strong>\n<ul>\n<li><strong>第一代：</strong>层次数据库（IBM <strong>IMS</strong>）与网状数据库（1971 年 <strong>DBTG</strong> 报告）。</li>\n<li><strong>第二代：</strong>1970 年 <strong>科德（E. F. Codd）</strong>提出关系数据模型；代表产品有商业的 Oracle、DB2、SQL Server，开源的 MySQL、PostgreSQL 等。</li>\n<li><strong>国产数据库代表：</strong>人大金仓 <strong>Kingbase</strong>、达梦 <strong>DM</strong>、华为 <strong>openGauss</strong>、蚂蚁集团 <strong>OceanBase</strong>。</li>\n</ul>\n</li>\n</ul></div>"
+        },
+        {
+          "id": "db-ch0-s6",
+          "title": "五、试卷真题与易错题精讲",
+          "badge": "核心考点",
+          "html": "<div><div>\n<div>1.【单选题 · 试卷第 2 题】数据模型的组成是（ ）。</div>\n<div>\n      A. 数据结构、数据操作、数据存储结构      B. 数据结构、数据操作、数据物理存储<br/>\n      C. 数据存储、数据访问路径、数据约束      D. 数据结构、数据约束、数据操作\n    </div>\n<div><strong>解析：选 D。</strong>数据模型三要素固定为<strong>数据结构、数据操作、数据约束</strong>。</div>\n</div><div>\n<div>2.【单选题 · 试卷第 6 题】以下关于数据库三级模式结构正确的是（ ）。</div>\n<div>\n      A. 逻辑模式/物理模式映射的目标是保持物理模式相对独立，逻辑模式发生变化时物理模式保持不变<br/>\n      B. 用户模式/逻辑模式映射的目标是数据库的逻辑模式相对独立，用户模式发生变化时，逻辑模式不受影响<br/>\n      C. 当数据库用户模式发生变化时，使用这个用户模式的应用程序不受影响<br/>\n      D. 当应用程序需要使用的数据发生变化时，它所使用的数据库的逻辑模式需要修改\n    </div>\n<div><strong>解析：选 B。</strong>A 把物理独立性的因果写反了（应为物理模式变、逻辑模式不变）；C 中用户模式本身变了，依赖它的应用程序会受影响；D 中只需改用户模式及用户模式/逻辑模式映像，无需改逻辑模式。</div>\n</div><div class=\"sgTip\">\n<strong>★ 易错巩固（结合第 1 章测验高频错点）：</strong><br/>\n    ① 看到“<strong>底层索引结构 / 文件存储路径改变，上层无需修改</strong>”：对应的是<strong>模式/内模式（逻辑模式/物理模式）映像</strong>保证的<strong>物理独立性</strong>，不要选成逻辑独立性。<br/>\n    ② 看到“<strong>E-R 模型属于哪类模型</strong>”：属于<strong>概念模型</strong>（第一层认知抽象），不属于逻辑模型。\n  </div></div>"
+        }
+      ]
+    },
+    {
+      "ch": 1,
+      "code": "第2章",
+      "title": "关系数据库",
+      "summary": "关系模型三要素、域/笛卡尔积/关系/元组/属性、候选码/主码/外码、三大完整性约束与关系代数（选择/投影/连接/除）。",
+      "focus": [
+        "超码、候选码（最小超码）、主码、主属性与非主属性、外码定义",
+        "实体完整性（主属性非空）、参照完整性（外码为空或等于被参照主码）、用户自定义完整性",
+        "五种基本关系代数运算：$\\cup, -, \\times, \\sigma, \\pi$；组合运算：$\\cap, \\bowtie, \\div$"
+      ],
+      "difficult": [
+        "除法运算 $R \\div S$ 表示“查询选修了全部课程的学生”类全称量词问题，与 SQL 双重 `NOT EXISTS` 对应"
+      ],
+      "studySections": [
+        {
+          "id": "db-ch1-s1",
+          "title": "本章考试地位与考纲定位",
+          "badge": "考情总览",
+          "html": "<div><div class=\"sgMeta\">\n<strong>考试范围：</strong>2.1–2.5（<span>2.5.1 元组关系演算</span> 和 <span>2.5.2 域关系演算</span> 本次考试不考）<br/>\n<strong>主要题型：</strong>计算题、选择题、判断题、问答题<br/>\n<strong>整理说明：</strong>按参考 PDF 提纲体例排版，并融合参考 PDF 第 1 页（数据模型三要素）与第 3 页第五章（三大完整性与违约处理表）重合知识点。\n  </div></div>"
+        },
+        {
+          "id": "db-ch1-s2",
+          "title": "一、2.1 关系模型的基本概念",
+          "badge": "核心考点",
+          "html": "<div><h3>1、关系模型的三要素</h3><div>① <strong>关系数据结构</strong>：描述系统的静态特性（以“扁平”二维表组织数据）。</div><div>② <strong>关系数据操作</strong>：描述系统的动态特性（查询与增、删、改操作集合）。</div><div>③ <strong>关系完整性约束</strong>：限定符合数据模型的数据库状态及状态变化，保证数据正确、有效、相容。</div><h3>2、核心数学概念</h3><div>① <strong>域（Domain）</strong>：一组具有相同数据类型的值的集合；域中允许的不同取值个数称为<span>域的基数</span>。</div><div>② <strong>笛卡尔积</strong>：若干域 <span><i>D</i><sub>1</sub> × <i>D</i><sub>2</sub> × … × <i>D<sub>n</sub></i></span> 的组合，其中每个元素称为 <strong><i>n</i> 元组</strong>，每个值称为<strong>分量</strong>。</div><div>③ <strong>关系</strong>：笛卡尔积的子集，表现为“扁平”的二维表：</div><ul>\n<li>表头只有一行</li>\n<li>不能表中套表（满足原子性）</li>\n<li>每行每列只有一个数据</li>\n</ul><h3>3、模式与实例</h3><div class=\"sgTableWrap\"><table>\n<thead>\n<tr>\n<th>概念</th>\n<th>含义</th>\n<th>特性</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td><strong>关系模式</strong> <span><i>R</i>(<i>U</i>)</span> 或<br/><span><i>R</i>(<i>A</i><sub>1</sub>, <i>A</i><sub>2</sub>, …, <i>A<sub>n</sub></i>)</span></td>\n<td>对关系逻辑结构的描述</td>\n<td>静态、稳定</td>\n</tr>\n<tr>\n<td><strong>关系实例</strong></td>\n<td>关系在某一时刻所包含元组的集合（内容或状态）</td>\n<td>动态、不断变化</td>\n</tr>\n<tr>\n<td><strong>关系数据库模式</strong></td>\n<td>所包含关系模式的集合</td>\n<td>静态</td>\n</tr>\n<tr>\n<td><strong>关系数据库实例</strong></td>\n<td>所有表在某一时刻的状态集合</td>\n<td>动态</td>\n</tr>\n</tbody>\n</table></div><h3>4、码（关键字）</h3><div>① <strong>超码</strong>：能唯一标识一个元组的一个或几个属性的集合。</div><div>② <strong>候选码</strong>：不存在能唯一识别元组的真子集的超码（即<span>极小超码</span>）。</div><div>③ <strong>主码</strong>：从多个候选码中选定一个作为主码。</div><div>④ <strong>外码</strong>：关系 <span><i>R</i></span> 中的属性集 <span><i>F</i></span> 引用关系 <span><i>S</i></span> 的主码 <span><i>K<sub>S</sub></i></span>，则 <span><i>F</i></span> 是 <span><i>R</i></span> 的外码（<span><i>R</i></span> 为<strong>参照关系</strong>，<span><i>S</i></span> 为<strong>被参照关系</strong>）。注意：二者必须定义在<span>同一个域</span>上，属性名不一定相同。</div></div>"
+        },
+        {
+          "id": "db-ch1-s3",
+          "title": "二、2.2 关系模型的完整性",
+          "badge": "融合参考 PDF 第五章",
+          "html": "<div><h3>1、基本概念与维护功能</h3><div>数据库的完整性是指数据的<strong>正确性</strong>（符合现实世界语义）和<strong>相容性</strong>（同一对象在不同表中的数据符合逻辑）。</div><div>维护完整性需要实现三大功能：① 提供定义完整性约束条件的机制；② 提供完整性检查的方法；③ 进行违约处理。</div><h3>2、三大完整性</h3><div><strong>① 实体完整性（必须满足）：</strong>主码<span>唯一且非空</span>（主码的每个属性值不能为空，且主码属性取值的组合不能有重复值）。</div><ul>\n<li><strong>检查与违约处理</strong>：检查主码是否唯一，不唯一则拒绝插入或修改；检查主码各个属性是否为空，只要有一个为空就拒绝插入或修改。</li>\n</ul><div><strong>② 参照完整性（必须满足）：</strong>参照关系 <span><i>R</i></span> 中每个元组在外码 <span><i>F</i></span> 上的取值，必须等于被参照关系 <span><i>S</i></span> 中某个元组的候选码（主码）的值，或者取<strong>空值</strong>。</div><div>可能破坏参照完整性的情况及违约处理</div><div class=\"sgTableWrap\"><table>\n<thead>\n<tr>\n<th>被参照表（例如 Student）</th>\n<th>参照表（例如 SC）</th>\n<th>违约处理</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td>可能破坏参照完整性</td>\n<td>插入元组</td>\n<td><strong>拒绝</strong></td>\n</tr>\n<tr>\n<td>可能破坏参照完整性</td>\n<td>修改外码值</td>\n<td><strong>拒绝</strong></td>\n</tr>\n<tr>\n<td>删除元组</td>\n<td>可能破坏参照完整性</td>\n<td><strong>拒绝 / 级联删除 / 设置为空值</strong></td>\n</tr>\n<tr>\n<td>修改主码值</td>\n<td>可能破坏参照完整性</td>\n<td><strong>拒绝 / 级联修改 / 设置为空值</strong></td>\n</tr>\n</tbody>\n</table></div><div><strong>③ 用户自定义完整性：</strong>针对具体应用领域的语义约束（如年龄不能为负、性别只能取男/女等）。</div><ul>\n<li><strong>属性上的约束条件</strong>：非空 <code>NOT NULL</code>、列值唯一 <code>UNIQUE</code>、检查列值表达式 <code>CHECK</code>。</li>\n<li><strong>元组上的约束条件</strong>：在 <code>CREATE TABLE</code> 语句中用 <code>CHECK</code> 短语定义不同属性之间的相互约束条件。</li>\n<li><strong>检查与违约处理</strong>：插入元组或修改属性值时检查是否满足约束条件，不满足则操作被拒绝。</li>\n</ul></div>"
+        },
+        {
+          "id": "db-ch1-s4",
+          "title": "三、2.4 关系代数",
+          "badge": "计算题核心",
+          "html": "<div><p><strong>三大考核方式：</strong>① 根据题意写关系代数表达式；② 解释表达式含义；③ 根据给定数据列出操作结果。</p><h3>1、传统集合运算</h3><p><strong>前提条件：</strong>两关系<strong>属性数量相同</strong>且<strong>对应属性来自同一域</strong>（笛卡尔积无此限制）。</p><div class=\"sgTableWrap\"><table>\n<thead>\n<tr>\n<th>运算</th>\n<th>符号</th>\n<th>含义</th>\n<th>要点 / 结果规模</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td><strong>并</strong></td>\n<td><i>R</i> ∪ <i>S</i></td>\n<td>属于 <i>R</i> 或 <i>S</i> 的元组集合</td>\n<td>自动去重</td>\n</tr>\n<tr>\n<td><strong>差</strong></td>\n<td><i>R</i> − <i>S</i></td>\n<td>属于 <i>R</i> 但不属于 <i>S</i> 的元组集合</td>\n<td>注意顺序：<span><i>R</i> − <i>S</i> ≠ <i>S</i> − <i>R</i></span></td>\n</tr>\n<tr>\n<td><strong>交</strong></td>\n<td><i>R</i> ∩ <i>S</i></td>\n<td>既属于 <i>R</i> 又属于 <i>S</i> 的元组集合</td>\n<td>自动去重</td>\n</tr>\n<tr>\n<td><strong>笛卡尔积</strong></td>\n<td><i>R</i> × <i>S</i></td>\n<td><i>R</i> 中每个元组与 <i>S</i> 中所有元组组合</td>\n<td>若 <i>R</i> 为 <i>N</i> 列 <i>x</i> 行、<i>S</i> 为 <i>M</i> 列 <i>y</i> 行，结果为 <strong><i>N</i>+<i>M</i> 列、<i>x</i>×<i>y</i> 行</strong></td>\n</tr>\n</tbody>\n</table></div><h3>2、专门的关系运算</h3><div class=\"sgTableWrap\"><table>\n<thead>\n<tr>\n<th>运算</th>\n<th>符号</th>\n<th>含义与考试要点</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td><strong>选择</strong></td>\n<td>σ<sub><i>p</i></sub>(<i>R</i>)</td>\n<td>从<strong>行</strong>的角度筛选满足逻辑条件 <span><i>p</i></span> 的元组。</td>\n</tr>\n<tr>\n<td><strong>投影</strong></td>\n<td>Π<sub><i>A</i></sub>(<i>R</i>)</td>\n<td>从<strong>列</strong>的角度抽取指定属性列，并<strong>自动去除重复元组</strong>。</td>\n</tr>\n<tr>\n<td><strong>等值连接</strong></td>\n<td><i>R</i> ⋈<sub><i>A</i>=<i>B</i></sub> <i>S</i></td>\n<td>连接条件为 <code>=</code> 的连接（保留两侧参与连接的重复属性列）。</td>\n</tr>\n<tr>\n<td><strong>自然连接</strong></td>\n<td><i>R</i> ⋈ <i>S</i></td>\n<td>自动按两表<strong>所有共同属性相等</strong>进行连接，并<strong>去掉重复列</strong>。</td>\n</tr>\n<tr>\n<td><strong>外连接</strong></td>\n<td>左外 / 右外 / 全外</td>\n<td>自然连接中被舍弃的不匹配元组称为<span>悬浮元组</span>：<br/>\n        • <strong>左外连接</strong>：保留左表悬浮元组<br/>\n        • <strong>右外连接</strong>：保留右表悬浮元组<br/>\n        • <strong>全外连接</strong>：保留两表全部悬浮元组（不匹配处填 <code>NULL</code>）</td>\n</tr>\n<tr>\n<td><strong>除</strong></td>\n<td><i>R</i> ÷ <i>S</i></td>\n<td>结果包含在 <i>R</i> 中但不在 <i>S</i> 中的属性，且其元组与 <i>S</i> 中<strong>所有</strong>元组的组合均出现在 <i>R</i> 中。</td>\n</tr>\n</tbody>\n</table></div><div class=\"sgTip\">\n<div class=\"sgTip\">★ 高频计算题技巧：题干出现“全部” → 优先考虑除运算（÷）</div>\n<div>例：查询“选修了<strong>全部</strong>课程的学生学号”：</div>\n<div class=\"sgFormula\">\n      Π<sub>学号, 课程</sub>(<i>SC</i>) ÷ Π<sub>课程</sub>(<i>C</i>)\n    </div>\n</div><h3>3、更名与赋值运算</h3><div>① <strong>更名（<span>ρ<sub><i>x</i></sub>(<i>E</i>)</span>）</strong>：为关系表达式结果或属性重命名。</div><div>② <strong>赋值（<span>←</span>）</strong>：将中间结果赋给临时关系变量，便于分步书写复杂查询。</div></div>"
+        },
+        {
+          "id": "db-ch1-s5",
+          "title": "四、2.5 其他关系数据操作",
+          "badge": "了解概念即可",
+          "html": "<div><div>① <strong>表达能力等价：</strong>关系代数、元组关系演算和域关系演算三者的表达能力等价。</div><div>② <strong>对应实用语言：</strong></div><ul>\n<li><strong>SQL</strong>：基于<strong>关系代数</strong>的实用数据库语言</li>\n<li><strong>QBE</strong>：基于<strong>域关系演算</strong>的表格式查询语言</li>\n</ul><div>③ <span>免考说明：2.5.1 元组关系演算 与 2.5.2 域关系演算 本次考试不考。</span></div></div>"
+        }
+      ]
+    },
+    {
+      "ch": 2,
+      "code": "第3章",
+      "title": "结构化查询语言（SQL）",
+      "summary": "DDL 建表改表建视图、单表与多表连接查询、聚集函数与 GROUP BY / HAVING、嵌套子查询（IN/EXISTS/ALL/ANY）与 DML 增删改。",
+      "focus": [
+        "`SELECT ... FROM ... WHERE ... GROUP BY ... HAVING ... ORDER BY ...` 执行顺序与聚集函数规则",
+        "`IN` 等价于 `=SOME` / `=ANY`；`EXISTS` 相关子查询实现“全部/没有”逻辑",
+        "视图仅保存定义不存数据，查询时动态生成；`INSERT/UPDATE/DELETE` 语法"
+      ],
+      "difficult": [
+        "`WHERE` 子句中不能使用聚集函数（如 `COUNT/AVG`），分组筛选必须写在 `HAVING` 中"
+      ],
+      "studySections": [
+        {
+          "id": "db-ch2-s1",
+          "title": "一、考法与范围总览",
+          "badge": "核心考点",
+          "html": "<div><div class=\"sgTableWrap\"><table>\n<thead>\n<tr>\n<th>章节</th>\n<th>考试范围</th>\n<th>考核题型</th>\n<th>核心考法</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td><strong>第 3 章</strong></td>\n<td>3.1–3.5</td>\n<td>计算题、选择、<br/>判断、问答</td>\n<td>\n<strong>1. 写语句：</strong>模式操作（库、表、视图、索引的创建/修改/删除）与数据操作（<code>SELECT</code>、<code>INSERT</code>、<code>DELETE</code>、<code>UPDATE</code>）；<br/>\n<strong>2. 读语句：</strong>解释给定 SQL 的含义；<br/>\n<strong>3. 推结果：</strong>根据给定数据列出 SQL 的执行结果。\n        </td>\n</tr>\n<tr>\n<td><strong>第 4 章</strong></td>\n<td>4.1–4.4<br/><span>（4.5 不考）</span></td>\n<td>计算题、选择、<br/>判断、问答</td>\n<td>\n<strong>1. 概念原理</strong>（选填/问答）：完整性含义、三大完整性的检查与违约处理；<br/>\n<strong>2. SQL 实现</strong>（与第 3 章合并）：在 <code>CREATE TABLE</code> / <code>ALTER TABLE</code> 中定义或删除主码、外码、级联策略及 <code>CHECK</code> 等约束。\n        </td>\n</tr>\n</tbody>\n</table></div></div>"
+        },
+        {
+          "id": "db-ch2-s2",
+          "title": "二、第 3 章《结构化查询语言》核心知识点",
+          "badge": "核心考点",
+          "html": "<div><h3>1、SQL 简介（3.1）</h3><ul>\n<li>SQL 属于<span>声明式语言</span>，不需要指明数据的存储位置和存取方式，只需说明对哪个对象进行什么操作。</li>\n<li>实现了 <strong>DDL（数据定义）、DML（数据操纵）、DCL（数据控制）</strong> 全部功能。</li>\n</ul><h3>2、模式操作 / 数据定义（3.2 &amp; 3.5）</h3><ul>\n<li><strong>数据库：</strong><code>CREATE DATABASE [IF NOT EXISTS] 库名;</code> 与 <code>DROP DATABASE [IF EXISTS] 库名;</code>。<span>注意：SQL 没有提供修改数据库的命令。</span></li>\n<li><strong>基本表：</strong>\n<ul>\n<li>创建：<code>CREATE TABLE 表名 (列名 数据类型 [列级约束], ..., [表级约束]);</code></li>\n<li>常用类型：定长字符串 <code>CHAR</code>、变长字符串 <code>VARCHAR</code>、数值型 <code>NUMERIC</code> / <code>DECIMAL</code>、日期时间型 <code>DATE</code> / <code>TIME</code> / <code>TIMESTAMP</code>、大对象 <code>CLOB</code> / <code>BLOB</code>（所有类型均可取 <code>NULL</code> 表示未知或不存在）。</li>\n<li>修改：<code>ALTER TABLE 表名 ADD / DROP / ALTER COLUMN / RENAME ...;</code></li>\n<li>删除：<code>DROP TABLE 表名;</code></li>\n</ul>\n</li>\n<li><strong>索引：</strong>\n<ul>\n<li>主码（<code>PRIMARY KEY</code>）和唯一性约束（<code>UNIQUE</code>）会自动创建<strong>唯一性索引</strong>。</li>\n<li>普通索引：<code>INDEX 索引名(列名)</code> 或 <code>CREATE INDEX ...</code>；删除唯一索引或普通索引可用 <code>DROP INDEX 索引名;</code>。</li>\n</ul>\n</li>\n<li><strong>视图（3.5，<span>高频客观题 + 简答题考点</span>）：</strong>\n<ul>\n<li><strong>本质：</strong>由基本表或其他视图导出的<strong>虚拟表</strong>，数据字典中只保存视图定义而不保存数据，查询时动态生成（对应三级模式中的<span>外模式</span>）。</li>\n<li><strong>定义与删除：</strong><code>CREATE VIEW 视图名[(列名...)] AS (SELECT语句) [WITH CHECK OPTION];</code>（当 <code>SELECT</code> 含聚集函数、表达式或重名列时必须显式指定视图列名）；级联删除用 <code>DROP VIEW 视图名 CASCADE;</code>。</li>\n<li><strong>视图消解：</strong>查询视图时，系统将其转换为等价的对基本表的查询再执行。</li>\n<li><strong>可更新视图（行列视图）的 4 个条件：</strong>① <code>FROM</code> 只含单个基本表；② <code>SELECT</code> 只含原始属性（不含表达式、聚集函数、<code>DISTINCT</code>）；③ 未显示的基本表属性允许为 <code>NULL</code>；④ 不含 <code>GROUP BY</code> 或 <code>ORDER BY</code>。</li>\n</ul>\n</li>\n</ul><h3>3、数据查询（3.3，<span>计算题核心</span>）</h3><ul>\n<li><strong>连接查询：</strong>等值连接、<strong>自身连接</strong>（同表起不同别名，<code>SELECT</code> 中必须加表前缀防二义性）、自然连接（<code>NATURAL JOIN</code>，自动按共同属性相等连接并去重列）。</li>\n<li><strong>聚集函数与分组：</strong>\n<ul>\n<li><code>COUNT</code>、<code>MAX</code>、<code>AVG</code>、<code>MIN</code> 等：除 <code>COUNT(*)</code> 外均忽略 <code>NULL</code>；若列全为 <code>NULL</code>，<code>COUNT(a)</code> 返回 <code>0</code>，其余返回 <code>NULL</code>。</li>\n<li><code>GROUP BY</code> 分组后用 <code>HAVING</code> 筛选分组；<span><code>SELECT</code> 中未聚集的属性必须出现在 <code>GROUP BY</code> 子句中</span>。</li>\n</ul>\n</li>\n<li><strong>集合操作：</strong><code>UNION</code>（并）、<code>INTERSECT</code>（交）、<code>EXCEPT</code>（差）；<span>MySQL 只支持 <code>UNION</code>，不支持 <code>INTERSECT</code> 和 <code>EXCEPT</code></span>。</li>\n<li><strong>嵌套查询：</strong>\n<ul>\n<li><code>WHERE</code> 子句中：<code>IN</code>（等价于 <code>=SOME</code>）、<code>SOME</code> / <code>ALL</code>、<code>EXISTS</code> / <code>NOT EXISTS</code>、<code>UNIQUE</code>。</li>\n<li><code>FROM</code> 子句中：派生表子查询（<strong>必须起别名</strong>）。</li>\n<li><code>SELECT</code> 子句中：标量子查询（<strong>只能返回单个元组/单值</strong>，返回多行会报错）。</li>\n</ul>\n</li>\n</ul><h3>4、数据更新（3.4）</h3><ul>\n<li><strong>插入：</strong><code>INSERT INTO 表名[(列...)] VALUES(值...);</code> 或 <code>INSERT INTO 表名[(列...)] SELECT ...;</code></li>\n<li><strong>修改：</strong><code>UPDATE 表名 SET 属性=新值 [WHERE 条件];</code>（省略 <code>WHERE</code> 将修改全表；注意 MySQL 不支持在 <code>UPDATE</code> / <code>DELETE</code> 的 <code>WHERE</code> 子句中直接子查询同一张目标表）。</li>\n<li><strong>删除：</strong><code>DELETE FROM 表名 WHERE 条件;</code>（省略 <code>WHERE</code> 将清空全表）。</li>\n</ul></div>"
+        },
+        {
+          "id": "db-ch2-s4",
+          "title": "四、真题与典型例题精讲",
+          "badge": "核心考点",
+          "html": "<div><h3>题型 1：客观题 <span>（出自《2025-2026 第 1 学期数据库系统试卷》）</span></h3><div>\n<div>1.【单选题】在 SQL 中，等价于运算符 <code>IN</code> 的是（ ）</div>\n<div>\n      A. <code>&lt;&gt;ALL</code>      B. <code>&lt;&gt;SOME</code>      C. <code>=ALL</code>      D. <code>=SOME</code>\n</div>\n<div><strong>解析：选 D。</strong><code>IN</code> 表示等于集合中的任意一个元素，与 <code>=SOME</code>（或 <code>=ANY</code>）等价。</div>\n</div><div>\n<div>2.【单选题】视图的数据（ ）</div>\n<div>\n      A. 在查询时根据视图的定义动态生成      B. 在创建视图时存储在数据库中<br/>\n      C. 在更新基本表时自动生成并永久保存    D. 独立于基本表单独存储和维护\n    </div>\n<div><strong>解析：选 A。</strong>数据库只保存视图的定义，查询时才执行定义语句动态生成数据。</div>\n</div><div>\n<div>3.【判断题】数据库的完整性是指数据的正确性和隔离性。（ ）</div>\n<div><strong>解析：×（错误）。</strong>完整性是指数据的<strong>正确性和相容性</strong>（隔离性属于第 11 章事务的 ACID 特性）。</div>\n</div><h3>题型 2：SQL 计算题 <span>（出自《2025-2026 第 1 学期数据库系统试卷》第三大题）</span></h3><div class=\"sgTip\">\n<strong>已知关系模式</strong>（下划线为主码，<code>Purchase</code> 中的 <code>CId</code>、<code>PId</code> 分别为外码）：<br/>\n    • <code>Customer(</code><span>CId</span><code>, CName, city, age)</code><br/>\n    • <code>Product(</code><span>PId</span><code>, PName, category, price)</code><br/>\n    • <code>Purchase(</code><span>CId, PId</span><code>, p_date, quantity, discount)</code>\n</div><div>\n<div>1. 查询那些没有购买过任何商品的顾客的 ID：</div>\n<pre>SELECT CId\nFROM Customer\nWHERE CId NOT IN (SELECT CId FROM Purchase);</pre>\n<div>注：也可用 <code>NOT EXISTS</code> 实现。</div>\n</div><div>\n<div>2. 查询购买过价格低于 500 的商品的顾客姓名：</div>\n<pre>SELECT DISTINCT c.CName\nFROM Customer c, Purchase pu, Product pr\nWHERE c.CId = pu.CId AND pu.PId = pr.PId AND pr.price &lt; 500;</pre>\n</div><div>\n<div>3. 查询购买了 Product 表中价格最高的商品的顾客姓名：</div>\n<pre>SELECT DISTINCT c.CName\nFROM Customer c, Purchase pu, Product pr\nWHERE c.CId = pu.CId AND pu.PId = pr.PId\n  AND pr.price = (SELECT MAX(price) FROM Product);</pre>\n</div><div>\n<div>4. 对于每一位有购买过商品的顾客，输出其姓名以及该顾客购买所有商品的总数量：</div>\n<pre>SELECT c.CName, SUM(pu.quantity) AS total_quantity\nFROM Customer c, Purchase pu\nWHERE c.CId = pu.CId\nGROUP BY c.CId, c.CName;</pre>\n<div>提示：按 <code>c.CId, c.CName</code> 分组既能避免同名顾客被合并，又满足 <code>SELECT</code> 中未聚集属性必须在 <code>GROUP BY</code> 中的规则。</div>\n</div><div>\n<div>5. 将所有价格高于 2000 的商品进行打八折处理（价格修改为原来的 80%）：</div>\n<pre>UPDATE Product\nSET price = price * 0.8\nWHERE price &gt; 2000;</pre>\n</div><h3>题型 3：第 3 章与第 4 章合并考察 <span>（建表与完整性约束定义，改编自教材例 4-8）</span></h3><div>\n<div>题目：创建 <code>section</code> 表，包含属性 <code>course_id</code>、<code>sec_id</code>、<code>semester</code>、<code>year</code>、<code>building</code>、<code>room_number</code>。要求：</div>\n<div>\n      1. <code>(course_id, sec_id, semester, year)</code> 为主码；<br/>\n      2. <code>semester</code> 只能取 <code>'Fall'</code> 或 <code>'Spring'</code>，<code>year</code> 必须大于 <code>1701</code> 且小于 <code>2100</code>；<br/>\n      3. <code>(building, room_number)</code> 为外码，参照 <code>classroom(building, room_number)</code>，当删除 <code>classroom</code> 表记录时采取 <code>SET NULL</code> 策略。\n    </div>\n<div>参考 SQL：</div>\n<pre>CREATE TABLE section (\n    course_id VARCHAR(8),\n    sec_id VARCHAR(8),\n    semester VARCHAR(6) CHECK (semester IN ('Fall', 'Spring')),\n    year NUMERIC(4,0) CHECK (year &gt; 1701 AND year &lt; 2100),\n    building VARCHAR(15),\n    room_number VARCHAR(7),\n    PRIMARY KEY (course_id, sec_id, semester, year),\n    FOREIGN KEY (building, room_number) REFERENCES classroom(building, room_number)\n        ON DELETE SET NULL\n);</pre>\n</div></div>"
+        }
+      ]
+    },
+    {
+      "ch": 3,
+      "code": "第4章",
+      "title": "数据库完整性",
+      "summary": "实体完整性（PRIMARY KEY）、参照完整性（FOREIGN KEY 与违约处理 NO ACTION / CASCADE / SET NULL）及用户自定义完整性（NOT NULL / UNIQUE / CHECK）。",
+      "focus": [
+        "列级与表级 `PRIMARY KEY` 定义（复合主码必须用表级约束）",
+        "`FOREIGN KEY (...) REFERENCES ... ON DELETE/UPDATE CASCADE | SET NULL | NO ACTION`",
+        "用户自定义完整性：`NOT NULL`、`UNIQUE`、`CHECK` 与 `DEFAULT`"
+      ],
+      "difficult": [
+        "参照完整性违约的 4 种触发操作：子表插入/修改外码、主表删除/修改主码"
+      ],
+      "studySections": [
+        {
+          "id": "db-ch3-ov1",
+          "title": "一、考法与范围总览",
+          "badge": "核心考点",
+          "html": "<div><div class=\"sgTableWrap\"><table>\n<thead>\n<tr>\n<th>章节</th>\n<th>考试范围</th>\n<th>考核题型</th>\n<th>核心考法</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td><strong>第 3 章</strong></td>\n<td>3.1–3.5</td>\n<td>计算题、选择、<br/>判断、问答</td>\n<td>\n<strong>1. 写语句：</strong>模式操作（库、表、视图、索引的创建/修改/删除）与数据操作（<code>SELECT</code>、<code>INSERT</code>、<code>DELETE</code>、<code>UPDATE</code>）；<br/>\n<strong>2. 读语句：</strong>解释给定 SQL 的含义；<br/>\n<strong>3. 推结果：</strong>根据给定数据列出 SQL 的执行结果。\n        </td>\n</tr>\n<tr>\n<td><strong>第 4 章</strong></td>\n<td>4.1–4.4<br/><span>（4.5 不考）</span></td>\n<td>计算题、选择、<br/>判断、问答</td>\n<td>\n<strong>1. 概念原理</strong>（选填/问答）：完整性含义、三大完整性的检查与违约处理；<br/>\n<strong>2. SQL 实现</strong>（与第 3 章合并）：在 <code>CREATE TABLE</code> / <code>ALTER TABLE</code> 中定义或删除主码、外码、级联策略及 <code>CHECK</code> 等约束。\n        </td>\n</tr>\n</tbody>\n</table></div></div>"
+        },
+        {
+          "id": "db-ch3-s3",
+          "title": "三、第 4 章《数据库完整性》核心知识点",
+          "badge": "4.1–4.4（4.5 不考）",
+          "html": "<div><h3>1、概述（4.1）</h3><ul>\n<li><strong>含义：</strong>数据的<span>正确性</span>（符合现实语义，如年龄非负）和<span>相容性</span>（同一实体在不同表中的数据一致不矛盾，如出货量不超过库存）。</li>\n<li><strong>三大功能：</strong>① 提供定义机制；② 提供检查方法；③ 进行违约处理。</li>\n<li><strong>分类：</strong>按对象分（实体、参照、用户自定义）；按范围分（列级、元组、表级）；按状态分（静态、动态）。</li>\n</ul><h3>2、实体完整性（4.2）</h3><ul>\n<li><strong>定义：</strong>通过 <code>PRIMARY KEY</code> 定义主码；单属性主码可设为列级或表级约束，<span>多属性复合主码必须设为表级约束</span>。</li>\n<li><strong>检查与违约处理：</strong>检查主码各属性<strong>是否为空</strong>以及<strong>组合是否重复</strong>（借助索引加速检查）；不满足则<strong>直接拒绝</strong>插入或修改。</li>\n</ul><h3>3、参照完整性（4.3，高频考点）</h3><ul>\n<li><strong>定义：</strong>通过 <code>FOREIGN KEY (列名) REFERENCES 被参照表(列名)</code> 定义外码（多属性外码须表级定义，且被参照列上须先建主码或唯一性索引）。</li>\n<li><strong>违约处理策略：</strong>参照表插入元组或修改外码值违约时直接<strong>拒绝</strong>；被参照表删除元组（<code>ON DELETE</code>）或修改主码值（<code>ON UPDATE</code>）违约时，可指定以下策略：</li>\n</ul><div class=\"sgTableWrap\"><table>\n<thead>\n<tr>\n<th>关键字策略</th>\n<th>违约处理含义</th>\n<th>说明</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td><code>RESTRICT</code> / <code>NO ACTION</code></td>\n<td>若被参照表记录仍被参照表引用，则<strong>拒绝</strong>删除或修改操作</td>\n<td><span>默认策略</span></td>\n</tr>\n<tr>\n<td><code>CASCADE</code></td>\n<td><strong>级联</strong>删除或修改参照表中的对应记录</td>\n<td>联动更新</td>\n</tr>\n<tr>\n<td><code>SET NULL</code></td>\n<td>将参照表对应外码字段设为 <code>NULL</code></td>\n<td>需允许为空</td>\n</tr>\n<tr>\n<td><code>SET DEFAULT</code></td>\n<td>将参照表对应外码字段设为<strong>默认值</strong></td>\n<td>需定义默认值</td>\n</tr>\n</tbody>\n</table></div><h3>4、用户自定义完整性（4.4）</h3><ul>\n<li><strong>非空约束：</strong><code>NOT NULL</code>。</li>\n<li><strong>唯一性约束：</strong><code>UNIQUE</code>（可列级或表级）。<br/>\n<span>与 <code>PRIMARY KEY</code> 的区别：</span><code>UNIQUE</code> <strong>允许取空值</strong>，且一张表<strong>可建多个 <code>UNIQUE</code></strong>，但只能建一个主码。</li>\n<li><strong><code>CHECK</code> 约束：</strong>限定单列取值范围（列级）或多列间的相互约束（元组级/表级），如 <code>CHECK(year &gt; 1701 AND year &lt; 2100)</code>。</li>\n<li><strong>违约处理：</strong>不满足以上约束时，均<strong>拒绝</strong>插入或修改操作。</li>\n</ul></div>"
+        }
+      ]
+    },
+    {
+      "ch": 4,
+      "code": "第5章",
+      "title": "数据库安全与保护",
+      "summary": "自主存取控制（DAC）与强制存取控制（MAC）、SQL 授权与收回（GRANT / REVOKE / WITH GRANT OPTION / CASCADE）、视图与审计。",
+      "focus": [
+        "标准授权语法：`GRANT <权限> ON <对象> TO <用户> [WITH GRANT OPTION]`",
+        "标准收回语法：`REVOKE <权限> ON <对象> FROM <用户> [CASCADE | RESTRICT]`",
+        "用户标识鉴别、自主/强制存取控制、角色（ROLE）、视图保护与审计跟踪"
+      ],
+      "difficult": [
+        "`GRANT` 语序易混：先 `ON 表名`，后 `TO 用户名`；级联收回用 `CASCADE`"
+      ],
+      "studySections": [
+        {
+          "id": "db-ch4-s1",
+          "title": "一、考纲范围与考法总览",
+          "badge": "核心考点",
+          "html": "<div><div class=\"sgTableWrap\"><table>\n<thead>\n<tr>\n<th>章节</th>\n<th>考试范围</th>\n<th>考核题型</th>\n<th>核心考法</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td><strong>第 5 章</strong></td>\n<td>5.1–5.4</td>\n<td>计算题、选择、<br/>判断、问答</td>\n<td>\n          • <strong>SQL 语句只考 5.2 节</strong>（用户管理、权限管理）；<br/>\n          • 其余章节（5.1 安全概述、5.3 加密与审计、5.4 转储与恢复）<strong>仅考概念与原理</strong>。\n        </td>\n</tr>\n<tr>\n<td><strong>第 6 章</strong></td>\n<td>6.1–6.6</td>\n<td>数据库设计题（10 分）、<br/>选择、判断、问答</td>\n<td>\n          • <strong>客观/简答题：</strong>设计步骤及各阶段产出（数据字典、概念/逻辑/物理阶段区分）；<br/>\n          • <strong>数据库设计大题：</strong>给定需求，画 <strong>E-R 图 → 转换为关系模式（标明主码、外码）→ 写建表/改表 SQL 语句</strong>。\n        </td>\n</tr>\n</tbody>\n</table></div></div>"
+        },
+        {
+          "id": "db-ch4-s2",
+          "title": "二、第 5 章《数据库安全与保护》核心知识点",
+          "badge": "核心考点",
+          "html": "<div><h3>1、5.1 数据库安全概述 <span>（考概念）</span></h3><ul>\n<li><strong>两大安全问题：</strong>\n<ul>\n<li><strong>系统运行安全：</strong>包括计算机硬件、操作系统和网络安全，需采用防火墙、入侵检测、病毒防范等防御措施。</li>\n<li><strong>系统信息安全：</strong>包括<strong>外部安全威胁</strong>（黑客窃取、网络侦听、SQL 注入等，对应身份鉴别与数据加密）和<strong>内部信息泄露</strong>（内部人员越权窃取，对应用户和角色权限控制）。</li>\n</ul>\n</li>\n<li><strong>安全标准：</strong>美国的 <strong>TCSEC</strong>、欧洲的 <strong>ITSEC</strong>、加拿大的 <strong>CTCPEC</strong> 和美国联邦标准 <strong>FC</strong>。</li>\n<li><strong>自主存取控制（DAC）与基于角色的权限管理（RBAC）：</strong>\n<ul>\n<li>授权（<code>GRANT</code>）和收回（<code>REVOKE</code>）属于数据库安全性控制中的<span>自主存取控制（DAC）</span>方法。</li>\n<li><strong>角色</strong>是权限的集合，用于简化权限管理；用户权限来自<strong>用户自身权限</strong>和<strong>所属角色权限</strong>两部分。</li>\n<li>角色分为<strong>数据库角色</strong>（固定数据库角色、自定义数据库角色）和<strong>服务器角色</strong>（只有固定服务器角色，不允许用户创建，权限不能修改）。</li>\n</ul>\n</li>\n</ul><h3>2、5.2 SQL 中的安全管理 <span>（SQL 语句唯一考点）</span></h3><ul>\n<li><strong>MySQL 权限核实两阶段：</strong>① <strong>连接核实阶段</strong>（检查 <code>mysql.user</code> 表中的 <code>Host</code>、<code>User</code>、<code>authentication_string</code>）；② <strong>请求核实阶段</strong>（按 <code>user</code> 全局级 → <code>db</code> 数据库级 → <code>tables_priv</code> 表级 → <code>columns_priv</code> 列级依次检查权限）。</li>\n<li><strong>授予权限（<code>GRANT</code>）：</strong>\n<pre>GRANT 权限[(列名)] ON 对象类型 对象名 TO 用户名 [WITH GRANT OPTION];</pre>\n<ul>\n<li><strong>权限范围层级：</strong>全局权限（<code>ON *.*</code>）、数据库权限（<code>ON db_name.*</code>）、表权限（<code>ON table_name</code>）、列权限及子程序权限。</li>\n<li><code>WITH GRANT OPTION</code>：允许获得权限的用户继续将该权限传播给其他用户；未指定则只能使用不能传播。<strong>注意：SQL 不允许循环授权</strong>（不能再授回给授权者或其祖先）。</li>\n</ul>\n</li>\n<li><strong>创建用户权限级别（<code>CREATE USER</code>）：</strong>\n<pre>CREATE USER 用户名 [WITH DBA | RESOURCE | CONNECT];</pre>\n<strong>DBA</strong> 拥有所有权限且可建用户与模式；<strong>RESOURCE</strong> 可建基本表和视图，但不能建模式和新用户；<strong>CONNECT</strong>（默认）只能登录并在被授权范围内操作。\n    </li>\n<li><strong>查看与收回权限（<code>SHOW GRANTS</code> / <code>REVOKE</code>）：</strong>\n<pre>SHOW GRANTS FOR 'user'@'host';\nREVOKE 权限 ON 对象类型 对象名 FROM 用户名 [CASCADE | RESTRICT];\nREVOKE ALL PRIVILEGES, GRANT OPTION FROM 'username'@'hostname';</pre>\n<span><code>CASCADE</code> vs <code>RESTRICT</code>：</span><code>CASCADE</code> 会将传播出去的权限<strong>级联一并收回</strong>；<code>RESTRICT</code> 在用户已传播过权限时会导致<strong>回收失败</strong>。\n    </li>\n<li><strong>角色管理 SQL：</strong>\n<pre>CREATE ROLE 角色名;                                          -- 创建角色\nGRANT 权限 ON 对象 TO 角色;  /  REVOKE 权限 ON 对象 FROM 角色;  -- 给角色授权/收回\nGRANT 角色 TO 某用户/某角色 [WITH ADMIN OPTION];               -- 授角色（带选项可继续转授）</pre>\n</li>\n</ul><h3>3、5.3 &amp; 5.4 其他安全措施与数据库保护 <span>（考概念）</span></h3><ul>\n<li><strong>视图机制：</strong>为不同用户定义不同视图，隐藏不需要的数据，防止误操作和越权访问。</li>\n<li><strong>数据加密：</strong>通过加密算法将明文变成密文防止泄露（会降低存取效率，通常只对用户名、密码等关键属性加密）。</li>\n<li><strong>数据库审计：</strong>将对数据库的所有操作记录到审计日志中，通过审查日志发现非法行为。</li>\n<li><strong>数据库转储与恢复：</strong>\n<ul>\n<li><strong>按系统状态分：</strong><strong>静态转储</strong>（脱机，转储时不允许用户访问，速度较快） vs <strong>动态转储</strong>（在线，允许存取修改，但转储与恢复较慢）。</li>\n<li><strong>按转储范围分：</strong><strong>海量/全转储</strong>（全部数据）、<strong>增量转储</strong>（自上次转储后更新的数据，省空间但恢复复杂）、<strong>差异转储</strong>（自上次全转储以来变化的数据，较费空间但恢复比增量简单）。</li>\n<li><strong>恢复原理：</strong>重装后备副本只能恢复到转储时的状态，必须结合<strong>日志文件</strong>或<strong>数据库镜像</strong>重新运行更新事务才能恢复到故障前状态。</li>\n</ul>\n</li>\n</ul></div>"
+        },
+        {
+          "id": "db-ch4-s4",
+          "title": "四、真题与典型例题精讲",
+          "badge": "核心考点",
+          "html": "<div><h3>1、第 5 章真题与例题</h3><div>\n<div>【单选题 · 试卷真题】下面的（ ）语句能够把表 <code>user</code> 的查询权限授权给用户 <code>Alice</code>。</div>\n<div>\n      A. <code>GRANT SELECT TO Alice ON user</code>      B. <code>GRANT SELECT ON user TO Alice</code><br/>\n      C. <code>GRANT SELECT TO user ON Alice</code>      D. <code>REVOKE SELECT ON Alice TO user</code>\n</div>\n<div><strong>解析：选 B。</strong><code>GRANT</code> 的标准语序为 <code>GRANT &lt;权限&gt; ON &lt;对象&gt; TO &lt;用户&gt;</code>，先写 <code>ON 表名</code>，再写 <code>TO 用户名</code>。</div>\n</div><div>\n<div>【SQL 授权与收回例题 · 教材重点】</div>\n<div>① 把查询 <code>Student</code> 表的权限授给用户 <code>U1</code>，并允许其继续授权给其他用户：</div>\n<pre>GRANT SELECT ON TABLE Student TO U1 WITH GRANT OPTION;</pre>\n<div>② 收回用户 <code>U4</code> 修改 <code>Student</code> 表 <code>Sno</code> 列的权限：</div>\n<pre>REVOKE UPDATE(Sno) ON TABLE Student FROM U4;</pre>\n</div><h3>2、第 6 章真题与例题</h3><div>\n<div>【单选题 · 试卷真题】将 E-R 模型转换成关系模型发生在数据库设计的（ ）阶段。</div>\n<div>\n      A. 概念结构设计      B. 逻辑结构设计      C. 物理结构设计      D. 需求分析\n    </div>\n<div><strong>解析：选 B。</strong>概念结构设计产出 E-R 模型，逻辑结构设计负责把 E-R 模型转换为关系模型。</div>\n</div><div>\n<div>【单选题 · 试卷真题】如果队长实体与队员实体之间是一对多的联系，这个联系的主码应该是（ ）。</div>\n<div>\n      A. 队长实体的主码      B. 队员实体的主码      C. 队长和队员主码合在一起      D. 以上都不对\n    </div>\n<div><strong>解析：选 B。</strong>1:n 联系中将 1 端（队长）主码放入 n 端（队员）作为外码，n 端（队员）的主码即可唯一标识该联系。</div>\n</div></div>"
+        }
+      ]
+    },
+    {
+      "ch": 5,
+      "code": "第6章",
+      "title": "数据库设计",
+      "summary": "数据库设计 5 个阶段（需求分析→概念结构设计→逻辑结构设计→物理结构设计→实施与维护）、E-R 图绘制及 E-R 转关系模式规则。",
+      "focus": [
+        "概念结构设计产出 E-R 图；逻辑结构设计将 E-R 图转为关系模式",
+        "1:1 联系可并入任一端或独立建表；1:n 联系将 1 端主码并入 n 端作外码（主码为 n 端主码）",
+        "m:n 联系必须独立转为关系模式，主码为两端主码组合"
+      ],
+      "difficult": [
+        "多实体联系（三元联系）与弱实体集转换时注意主码构成与外码标注"
+      ],
+      "studySections": [
+        {
+          "id": "db-ch5-ov1",
+          "title": "一、考纲范围与考法总览",
+          "badge": "核心考点",
+          "html": "<div><div class=\"sgTableWrap\"><table>\n<thead>\n<tr>\n<th>章节</th>\n<th>考试范围</th>\n<th>考核题型</th>\n<th>核心考法</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td><strong>第 5 章</strong></td>\n<td>5.1–5.4</td>\n<td>计算题、选择、<br/>判断、问答</td>\n<td>\n          • <strong>SQL 语句只考 5.2 节</strong>（用户管理、权限管理）；<br/>\n          • 其余章节（5.1 安全概述、5.3 加密与审计、5.4 转储与恢复）<strong>仅考概念与原理</strong>。\n        </td>\n</tr>\n<tr>\n<td><strong>第 6 章</strong></td>\n<td>6.1–6.6</td>\n<td>数据库设计题（10 分）、<br/>选择、判断、问答</td>\n<td>\n          • <strong>客观/简答题：</strong>设计步骤及各阶段产出（数据字典、概念/逻辑/物理阶段区分）；<br/>\n          • <strong>数据库设计大题：</strong>给定需求，画 <strong>E-R 图 → 转换为关系模式（标明主码、外码）→ 写建表/改表 SQL 语句</strong>。\n        </td>\n</tr>\n</tbody>\n</table></div></div>"
+        },
+        {
+          "id": "db-ch5-s3",
+          "title": "三、第 6 章《数据库设计》核心知识点",
+          "badge": "核心考点",
+          "html": "<div><h3>1、数据库设计的 5 个阶段 <span class=\"sgBadge\">必背顺序与产出</span></h3><p>数据库设计需同时满足<strong>信息管理要求</strong>（静态，数据结构）和<strong>数据操作要求</strong>（动态，数据操作与约束），按规范设计法分为 <strong>5 个阶段</strong>：</p><div class=\"sgTableWrap\"><table>\n<thead>\n<tr>\n<th>设计阶段</th>\n<th>主要工作与方法</th>\n<th>关键产出 / 对应关系</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td><strong>1. 需求分析</strong><br/><span>（起点）</span></td>\n<td>调查业务，明确系统边界和数据需求。</td>\n<td><strong>数据字典</strong>（最小描述单位是<strong>数据项</strong>）、用户需求规格说明书</td>\n</tr>\n<tr>\n<td><strong>2. 概念结构设计</strong><br/><span>（关键一环）</span></td>\n<td>不依赖具体 DBMS，将需求抽象为概念模型（E-R 模型）。<br/>方法：自顶向下、自底向上、逐步扩张、混合策略。</td>\n<td><strong>E-R 图</strong><br/>（对应软件概要设计）</td>\n</tr>\n<tr>\n<td><strong>3. 逻辑结构设计</strong></td>\n<td>将 E-R 图转换为具体 DBMS 支持的数据模型（关系模型），结合规范化理论优化，并设计外模式（视图）。</td>\n<td><strong>关系模式、视图</strong><br/>（对应软件详细设计）</td>\n</tr>\n<tr>\n<td><strong>4. 物理结构设计</strong></td>\n<td>确定存储结构与存取方法（设计聚簇、存放位置、调整系统配置变量），从时间效率、空间利用率、维护代价评价。</td>\n<td>物理存储结构与索引方案</td>\n</tr>\n<tr>\n<td><strong>5. 数据库实施与维护</strong></td>\n<td>DDL 建库、数据入库（筛选、转格式、输入、校验）、编制调试程序与试运行（功能测试、性能测试）。<br/>运维：转储恢复、安全完整性维护、性能监测、<strong>重组</strong>（调整存储空间，不改逻辑和物理结构）与<strong>重构</strong>（部分修改模式和内模式）。</td>\n<td>正式运行与持续优化的数据库系统</td>\n</tr>\n</tbody>\n</table></div><h3>2、概念结构设计：E-R 模型 <span>（大题第 1 问）</span></h3><div class=\"sgTableWrap\"><table>\n<thead>\n<tr>\n<th>基本元素</th>\n<th>图形</th>\n<th>核心概念与绘制规则</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td><strong>实体</strong></td>\n<td>矩形</td>\n<td>现实中可区分的事物；<strong>弱实体</strong>的存在必须以强实体为前提，主码全部或部分从依赖实体获得。</td>\n</tr>\n<tr>\n<td><strong>属性</strong></td>\n<td>椭圆形</td>\n<td>描述实体或联系的特征，<strong>主码属性加下划线</strong>。分为：简单/复合属性、单值/多值属性（<strong>双线椭圆</strong>）、派生属性（<strong>虚线椭圆</strong>，由其他属性计算得出）。<br/><strong>原则：</strong>能作为属性对待的尽量作为属性，属性不能再与其他实体有联系。</td>\n</tr>\n<tr>\n<td><strong>联系</strong></td>\n<td>菱形</td>\n<td>包括<strong>一元联系</strong>（实体集内部，如课程的先行课）、<strong>二元联系</strong>（1:1、1:n、m:n）和<strong>三元联系</strong>。联系也可以有自己的属性。</td>\n</tr>\n</tbody>\n</table></div><p><strong>★ E-R 图集成冲突：</strong>各分 E-R 图集成为初步 E-R 图时，需消除三类冲突——<span>属性冲突、命名冲突、结构冲突</span>，再去除冗余得到全局 E-R 图。</p><h3>3、逻辑结构设计：E-R 图转关系模型 <span>（大题第 2 问核心）</span></h3><div class=\"sgTableWrap\"><table>\n<thead>\n<tr>\n<th>转换对象</th>\n<th>转换为关系模式的规则</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td><strong>实体</strong></td>\n<td>每个实体转换为一个独立的关系模式，实体属性即关系属性，标识符即<strong>主码</strong>。</td>\n</tr>\n<tr>\n<td><strong>1 : 1 联系</strong></td>\n<td>在<strong>任意一方</strong>的关系模式中加入另一方的主码（作为<strong>外码</strong>）以及联系属性。</td>\n</tr>\n<tr>\n<td><strong>1 : n 联系</strong></td>\n<td>将 <strong>1 端的主码</strong>加入到 <strong>n 端</strong>关系模式中作为<strong>外码</strong>，同时把联系属性加入 n 端。</td>\n</tr>\n<tr>\n<td><strong>m : n 联系</strong></td>\n<td>将联系本身<strong>单独转换为一个关系模式</strong>，属性为两端实体的主码加上联系属性，主码为<strong>两端实体主码的组合</strong>（各自同时作为外码）。</td>\n</tr>\n</tbody>\n</table></div><div>\n<div>E-R 图转关系模式全类型示范（教材例题）</div>\n<ul>\n<li><strong>1 : 1 联系（班级—管理—班长）：</strong><br/>\n<code>班级(</code><span>班级号</span><code>, 人数, 班长学号)</code>（外码：<code>班长学号</code>） 与 <code>班长(</code><span>学号</span><code>, 姓名, 联系电话)</code>；或把 <code>班级号</code> 放入 <code>班长</code> 表。</li>\n<li><strong>1 : n 联系（学院—属于—学生）：</strong><br/>\n<code>学院(</code><span>学院编号</span><code>, 学院名称, 联系电话, 地址)</code>；<code>学生(</code><span>学号</span><code>, 姓名, 生日, 性别, 专业, 学院编号)</code>（外码：<code>学院编号</code> 引用 <code>学院(学院编号)</code>）。</li>\n<li><strong>m : n 联系（教师—授课/选课—学生，带属性学年、学期、课程编号、课程名称）：</strong><br/>\n<code>教师(</code><span>工号</span><code>, 姓名, ...)</code>、<code>学生(</code><span>学号</span><code>, 姓名, ...)</code>、<code>选课(</code><span>工号, 学号</span><code>, 学年, 学期, 课程编号, 课程名称)</code>（主码含两端实体主码 <code>工号</code>、<code>学号</code>，各自作为外码引用原表）。</li>\n</ul>\n</div></div>"
+        }
+      ]
+    },
+    {
+      "ch": 6,
+      "code": "第7章",
+      "title": "关系数据库规范化理论",
+      "summary": "函数依赖、阿姆斯特朗公理系统、属性闭包与候选码求解、极小覆盖、1NF/2NF/3NF/BCNF 判定及无损分解与保持函数依赖的 3NF/BCNF 分解算法。",
+      "focus": [
+        "求候选码四类属性法（L/R/LR/N 类：N 类和 L 类必在候选码中）",
+        "1NF→2NF（消非主属性对码的部分依赖）→3NF（消非主属性对码的传递依赖）→BCNF（消所有决定因素不含超码的依赖）",
+        "二元分解无损充要条件：$R_1 \\cap R_2 \\to (R_1 - R_2)$ 或 $R_1 \\cap R_2 \\to (R_2 - R_1)$"
+      ],
+      "difficult": [
+        "3NF 分解可同时保证无损连接与保持函数依赖；BCNF 分解保证无损连接，但不一定保持函数依赖"
+      ],
+      "studySections": [
+        {
+          "id": "db-ch6-s1",
+          "title": "本章考试地位与考纲定位",
+          "badge": "考情总览",
+          "html": "<div><div class=\"sgMeta\">\n<strong>考试地位：</strong>期末考试绝对重点！既以<strong>选择、判断题</strong>考查基本概念，更作为<strong>第五大题（模式分解题，满分 10 分）</strong>单独出计算与证明大题。<br/>\n<strong>免考提示：</strong><span>4NF 及更高级别范式</span>未列入大题考核范围，客观题了解概念即可。\n  </div></div>"
+        },
+        {
+          "id": "db-ch6-s2",
+          "title": "一、考纲题型与核心考法",
+          "badge": "核心考点",
+          "html": "<div><p>根据复习大纲，本章模式分解大题主要考察以下 <strong>5 类操作</strong>：</p><ol>\n<li>判断某些函数依赖是否成立（或利用阿姆斯特朗公理证明推理定律）；</li>\n<li>给定关系实例，判断是否合法（是否符合所有函数依赖）；</li>\n<li>求关系模式的所有候选码与主属性；</li>\n<li>判断关系模式最高属于第几范式（1NF、2NF、3NF、BCNF）及原因；</li>\n<li>进行 <strong>3NF 分解</strong> 或 <strong>BCNF 分解</strong>（含“只进行一轮分解”）。</li>\n</ol></div>"
+        },
+        {
+          "id": "db-ch6-s3",
+          "title": "二、第 7 章核心知识点梳理",
+          "badge": "核心考点",
+          "html": "<div><h3>1、函数依赖与码（7.2.1）</h3><ul>\n<li><strong>函数依赖（<span><i>α</i> → <i>β</i></span>）：</strong>在关系模式 <span><i>R</i></span> 的任意合法实例中，任意两个元组只要在 <span><i>α</i></span> 上取值相等，在 <span><i>β</i></span> 上取值也必然相等。</li>\n<li><strong>平凡 vs 非平凡：</strong>若 <span><i>β</i> ⊆ <i>α</i></span>，则为平凡的函数依赖；否则为非平凡的函数依赖。</li>\n<li><strong>完全 vs 部分：</strong>若 <span><i>α</i> → <i>β</i></span>，且对 <span><i>α</i></span> 的任意真子集 <span><i>α</i>′</span> 都不成立 <span><i>α</i>′ → <i>β</i></span>，则为<strong>完全函数依赖</strong>；否则为<strong>部分函数依赖</strong>。</li>\n<li><strong>传递函数依赖：</strong>若 <span><i>α</i> → <i>β</i></span>、<span><i>β</i> → <i>γ</i></span> 均非平凡，且 <span><i>β</i> → <i>α</i></span> 不成立，则称 <span><i>γ</i></span> 传递函数依赖于 <span><i>α</i></span>。</li>\n<li><strong>码与属性分类：</strong>\n<strong>超码</strong>（能函数决定整个关系模式 <span><i>R</i></span> 的属性集，<span><i>α</i> → <i>R</i></span>）｜\n      <strong>候选码</strong>（最小的超码，即完全函数决定 <span><i>R</i></span>）｜\n      <strong>主属性 / 非主属性</strong>（包含在任何一个候选码中的属性为<span>主属性</span>，否则为非主属性）。\n    </li>\n</ul><h3>2、范式等级与判定标准（7.2.2）</h3><p>范式约束从弱到强满足包含关系：<span><b>5NF ⊂ 4NF ⊂ BCNF ⊂ 3NF ⊂ 2NF ⊂ 1NF</b></span></p><div class=\"sgTableWrap\"><table>\n<thead>\n<tr>\n<th>范式</th>\n<th>核心定义与判定条件</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td><strong>1NF</strong></td>\n<td>关系模式中每个属性的域都是<strong>原子的</strong>（不可再分）。</td>\n</tr>\n<tr>\n<td><strong>2NF</strong></td>\n<td>满足 1NF，且不存在<strong>非主属性</strong>对候选码的<strong>部分函数依赖</strong>。（<span>若所有候选码均为单属性，则必满足 2NF。</span>）</td>\n</tr>\n<tr>\n<td><strong>3NF</strong></td>\n<td>满足 2NF，且不存在<strong>非主属性</strong>对候选码的<strong>传递函数依赖</strong>。<br/>\n<strong>严格判定法：</strong>对 <span><i>F</i><sup>+</sup></span> 中每个 <span><i>α</i> → <i>β</i></span>，至少满足其一：① 平凡；② <span><i>α</i></span> 是超码；③ <span><i>β</i></span> 中每个属性都属于候选码（即主属性）。</td>\n</tr>\n<tr>\n<td><strong>BCNF</strong></td>\n<td>对 <span><i>F</i></span> 中每个 <span><i>α</i> → <i>β</i></span>（<strong>无需算 <span><i>F</i><sup>+</sup></span></strong>），至少满足其一：① 平凡；② <span><i>α</i></span> 是超码（即每个决定因素都包含候选码）。</td>\n</tr>\n</tbody>\n</table></div><h3>3、阿姆斯特朗公理、闭包与极小覆盖（7.3.1）</h3><div>\n<div>\n<div>三条基本公理（有效且完备）</div>\n<div>• <strong>F1 自反律：</strong>若 <span><i>β</i> ⊆ <i>α</i></span>，则 <span><i>α</i> → <i>β</i></span></div>\n<div>• <strong>F2 增广律：</strong>若 <span><i>α</i> → <i>β</i></span>，则 <span><i>αγ</i> → <i>βγ</i></span></div>\n<div>• <strong>F3 传递律：</strong>若 <span><i>α</i> → <i>β</i></span> 且 <span><i>β</i> → <i>γ</i></span>，则 <span><i>α</i> → <i>γ</i></span></div>\n</div>\n<div>\n<div>三条导出定律</div>\n<div>• <strong>F4 合并律：</strong><span><i>α</i> → <i>β</i>, <i>α</i> → <i>γ</i> ⇒ <i>α</i> → <i>βγ</i></span></div>\n<div>• <strong>F5 分解律：</strong><span><i>α</i> → <i>βγ</i> ⇒ <i>α</i> → <i>β</i>, <i>α</i> → <i>γ</i></span></div>\n<div>• <strong>F6 伪传递律：</strong><span><i>α</i> → <i>β</i>, <i>βγ</i> → <i>δ</i> ⇒ <i>αγ</i> → <i>δ</i></span></div>\n</div>\n</div><ul>\n<li><strong>属性集闭包 <span><i>α</i><sup>+</sup></span>：</strong>在 <span><i>F</i></span> 下由 <span><i>α</i></span> 函数决定的所有属性的集合；若 <span><i>β</i> ⊆ <i>α</i><sup>+</sup></span>，则 <span><i>α</i> → <i>β</i></span> 成立。</li>\n<li><strong>极小覆盖（最小函数依赖集）求法（<span>注意：极小覆盖不唯一</span>）：</strong>\n<ol>\n<li><strong>拆右侧：</strong>将所有右侧多属性分解为单属性（如 <span><i>A</i> → <i>BC</i></span> 拆为 <span><i>A</i> → <i>B</i>, <i>A</i> → <i>C</i></span>）。</li>\n<li><strong>去冗余依赖：</strong>逐条尝试去掉某条依赖，若用剩余依赖求其左侧闭包仍包含右侧，则该依赖冗余可删。</li>\n<li><strong>左侧最小化：</strong>对左侧含多属性的依赖，逐个去掉左侧某属性，若其余属性闭包仍包含右侧，则该属性多余可删。</li>\n</ol>\n</li>\n</ul><h3>4、反规范化设计（7.6，了解概念）</h3><p>规范化程度越高表越多、连接越慢。实际工程中常分解到 <strong>3NF 或 BCNF</strong> 后适度采用反规范化来提高查询效率，常用方法有：<strong>使用逻辑主码</strong>（无意义整数 ID）、<strong>增加冗余属性</strong>、<strong>增加导出属性</strong>。</p></div>"
+        },
+        {
+          "id": "db-ch6-s4",
+          "title": "三、模式分解核心专题 无损分解 · 保持依赖 · 3NF / BCNF 算法",
+          "badge": "核心考点",
+          "html": "<div><h3>1、模式分解与无损分解（7.3.2）</h3><ul>\n<li><strong>模式分解定义：</strong>把设计不佳、冗余大的关系模式 <span><i>R</i></span> 拆分为一组子关系模式 <span><i>ρ</i> = ⟨<i>R</i><sub>1</sub>, <i>R</i><sub>2</sub>, …, <i>R<sub>m</sub></i>⟩</span>，要求 <span><i>R</i> = ⋃<sub><i>i</i>=1..<i>m</i></sub> <i>R<sub>i</sub></i></span>，且不存在某个子模式完全包含另一个子模式。<strong>目的：</strong>消除数据冗余，解决更新、插入、删除异常。</li>\n<li><strong>无损分解定义：</strong>将原表 <span><i>r</i></span> 投影得 <span><i>r<sub>i</sub></i> = Π<sub><i>R<sub>i</sub></i></sub>(<i>r</i>)</span>；若各子表自然连接能完整恢复原表（<span><i>r</i> = <i>r</i><sub>1</sub> ⋈ <i>r</i><sub>2</sub> ⋈ … ⋈ <i>r<sub>m</sub></i></span>，不丢元组也不生假元组），则称为<strong>无损分解</strong>。<span>无损分解是模式分解可用于存储数据的必要条件。</span></li>\n</ul><div>\n<div>无损分解的两大判定方法</div>\n<div>\n<strong>方法一：一分为二的充要条件（做题最快）</strong><br/>\n      当 <span><i>R</i></span> 分解为 <span>⟨<i>R</i><sub>1</sub>, <i>R</i><sub>2</sub>⟩</span> 时，它是无损分解 ⇔ 公共属性 <span><i>R</i><sub>1</sub> ∩ <i>R</i><sub>2</sub></span> 是 <span><i>R</i><sub>1</sub></span> 或 <span><i>R</i><sub>2</sub></span> 的超码，即：\n      <div class=\"sgFormula\"><i>R</i><sub>1</sub> ∩ <i>R</i><sub>2</sub> → <i>R</i><sub>1</sub> ∈ <i>F</i><sup>+</sup>   或   <i>R</i><sub>1</sub> ∩ <i>R</i><sub>2</sub> → <i>R</i><sub>2</sub> ∈ <i>F</i><sup>+</sup></div>\n      • <strong>教材例 7-12：</strong><span><i>R</i>(<i>A</i>,<i>B</i>,<i>C</i>,<i>D</i>,<i>E</i>)</span>，<span><i>F</i> = {<i>AB</i> → <i>C</i>, <i>C</i> → <i>DE</i>, <i>B</i> → <i>D</i>, <i>E</i> → <i>A</i>}</span>。<br/>\n        – 分解 <span><i>ρ</i><sub>1</sub> = ⟨<i>R</i><sub>1</sub>(<i>ABC</i>), <i>R</i><sub>2</sub>(<i>ADE</i>)⟩</span>：公共属性为 <span><i>A</i></span>（教材原例记作因 <span><i>A</i> → <i>R</i><sub>1</sub></span> 成立故无损）<span>；*注：严格按所给 <i>F</i> 验算 <i>A</i><sup>+</sup> = {<i>A</i>}，考试做题务必先算公共属性闭包再下结论！</span><br/>\n        – 分解 <span><i>ρ</i><sub>2</sub> = ⟨<i>R</i><sub>3</sub>(<i>ABC</i>), <i>R</i><sub>4</sub>(<i>CDE</i>)⟩</span>：公共属性为 <span><i>C</i></span>，<span><i>C</i></span> 既不能推出 <span><i>R</i><sub>3</sub></span> 也不能推出 <span><i>R</i><sub>4</sub></span>（<span><i>C</i><sup>+</sup> = <i>CDE</i></span>？若算 <i>C</i>→<i>DE</i> 则 <i>C</i><sup>+</sup>=<i>CDE</i> ⊇ <i>R</i><sub>4</sub>，教材原例按 <i>C</i> 推不出 <i>R</i><sub>3</sub>, <i>R</i><sub>4</sub> 说明非无损），判题时以<strong>公共属性闭包</strong>为准。\n    </div>\n<div>\n<strong>方法二：多表分解的“表格追逐法”</strong><br/>\n      ① <strong>画初始表：</strong>列为 <span><i>R</i></span> 的所有属性，行为分解后的各子模式 <span><i>R<sub>i</sub></i></span>；若 <span><i>R<sub>i</sub></i></span> 包含第 <span><i>j</i></span> 列属性则填 <span><i>a<sub>j</sub></i></span>，否则填 <span><i>b<sub>ij</sub></i></span>。<br/>\n      ② <strong>按 <span><i>F</i></span> 迭代修改：</strong>依次检查每条 <span><i>X</i> → <i>Y</i></span>；若某几行在 <span><i>X</i></span> 列符号完全相同，则统一这些行在 <span><i>Y</i></span> 列的符号（有 <span><i>a<sub>j</sub></i></span> 全改 <span><i>a<sub>j</sub></i></span>，否则全改为行号最小的 <span><i>b<sub>ij</sub></i></span>）。<br/>\n      ③ <strong>判结果：</strong>反复扫描直到表格不再变化；若最终出现<strong>某一行全为 <span><i>a</i></span></strong>，则是无损分解，否则不是。\n    </div>\n</div><h3>2、保持函数依赖的分解（7.3.2）</h3><ul>\n<li><strong>定义：</strong>先求 <span><i>F</i></span> 在各子模式 <span><i>R<sub>i</sub></i></span> 上的投影 <span><i>F<sub>i</sub></i> = {<i>α</i> → <i>β</i> | <i>α</i> → <i>β</i> ∈ <i>F</i><sup>+</sup> 且 <i>α</i>, <i>β</i> ⊆ <i>R<sub>i</sub></i>}</span>；若 <span><b><i>F</i><sup>+</sup> = (⋃<sub><i>i</i>=1..<i>m</i></sub> <i>F<sub>i</sub></i>)<sup>+</sup></b></span>，则称该分解<strong>保持函数依赖</strong>。</li>\n<li><strong>作用与地位：</strong>保持函数依赖时，原表约束可分散到各子表分别检查，便于保持数据一致性；但它比无损分解要求更强，<span>不是必要条件</span>（例如分解到 BCNF 时往往无法同时保持函数依赖，但工程上仍可接受）。</li>\n<li><strong>直观对比示例：</strong>设 <span><i>R</i>(<i>ABC</i>)</span>，<span><i>F</i> = {<i>A</i> → <i>B</i>, <i>B</i> → <i>C</i>}</span>：\n      <br/>• 分解为 <span>⟨<i>R</i><sub>1</sub>(<i>AB</i>), <i>R</i><sub>2</sub>(<i>AC</i>)⟩</span>：<span><i>F</i><sub>1</sub> = {<i>A</i> → <i>B</i>}</span>，<span><i>F</i><sub>2</sub> = {<i>A</i> → <i>C</i>}</span>。依赖 <span><i>B</i> → <i>C</i></span> 无法由 <span><i>F</i><sub>1</sub> ∪ <i>F</i><sub>2</sub></span> 推出 → <span>不保持函数依赖</span>。\n      <br/>• 分解为 <span>⟨<i>R</i><sub>1</sub>(<i>AB</i>), <i>R</i><sub>2</sub>(<i>BC</i>)⟩</span>：<span><i>F</i><sub>1</sub> = {<i>A</i> → <i>B</i>}</span>，<span><i>F</i><sub>2</sub> = {<i>B</i> → <i>C</i>}</span>，<span><i>F</i> = <i>F</i><sub>1</sub> ∪ <i>F</i><sub>2</sub></span> → <strong>保持函数依赖</strong>。\n    </li>\n</ul><h3>3、3NF 的判断与分解算法（算法 7-4）</h3><ul>\n<li><strong>严格判定标准：</strong>对 <span><i>F</i><sup>+</sup></span> 中每条 <span><i>α</i> → <i>β</i></span>，至少满足其一：① 平凡（<span><i>β</i> ⊆ <i>α</i></span>）；② <span><i>α</i></span> 是超码；③ <span><i>β</i></span> 中每个属性都是主属性。只要有一条同时不满足，就不属于 3NF。</li>\n<li><strong>3NF 分解步骤（<span>保证每个子模式 ∈ 3NF，且既无损又保持函数依赖</span>；结果不唯一）：</strong>\n      ① 求极小覆盖 <span><i>F<sub>C</sub></i></span>（拆右侧 → 去冗余依赖 → 左侧最小化）；\n      ② 对 <span><i>F<sub>C</sub></i></span> 中每条 <span><i>α</i> → <i>β</i></span> 生成子模式 <span><i>R<sub>i</sub></i> = <i>αβ</i></span>（左侧相同的可合并）；\n      ③ 若无子模式包含 <span><i>R</i></span> 的候选码，则将任一候选码单独加入 <span><i>ρ</i></span>；\n      ④ 删去被其他子模式完全包含的子模式（<span><i>R<sub>i</sub></i> ⊆ <i>R<sub>j</sub></i></span>）。\n    </li>\n</ul><div>\n<strong>例题演示（教材例 7-13）：</strong><span><i>R</i>(<i>A</i>,<i>B</i>,<i>C</i>,<i>D</i>,<i>E</i>)</span>，<span><i>F</i> = {<i>AB</i> → <i>C</i>, <i>C</i> → <i>DE</i>, <i>B</i> → <i>D</i>, <i>E</i> → <i>A</i>}</span>。<br/>\n    • <strong>候选码：</strong><span><i>AB</i>, <i>BC</i>, <i>BE</i></span>（主属性 <span><i>A</i>,<i>B</i>,<i>C</i>,<i>E</i></span>，非主属性 <span><i>D</i></span>）。<strong>判断：</strong><span><i>C</i> → <i>DE</i></span> 与 <span><i>B</i> → <i>D</i></span> 三条件均不满足，故<strong>不属于 3NF</strong>。<br/>\n    • <strong>分解：</strong><span><i>F<sub>C</sub></i> = <i>F</i></span> → 生成 <span>{<i>ABC</i>, <i>CDE</i>, <i>BD</i>, <i>EA</i>}</span>；候选码 <span><i>AB</i></span> 已包含在 <span><i>ABC</i></span> 中且无包含关系 → <strong>最终结果：<span><i>ρ</i> = {<i>ABC</i>, <i>CDE</i>, <i>BD</i>, <i>EA</i>}</span></strong>。\n  </div><h3>4、BCNF 的判断与分解算法（算法 7-5，含“只进行一轮分解”）</h3><ul>\n<li><strong>严格判定标准：</strong>只需检查原函数依赖集 <span><i>F</i></span>（不用求 <span><i>F</i><sup>+</sup></span>）中每条 <span><i>α</i> → <i>β</i></span>：① 平凡；② <span><i>α</i></span> 是超码。<strong>没有“右侧全为主属性”的豁免条件</strong>，故 <span>BCNF ⊂ 3NF</span>。</li>\n<li><strong>性质与一分为二公式（无损，不一定保持函数依赖）：</strong>找出 <span><i>R<sub>i</sub></i></span> 中违反 BCNF 的依赖 <span><i>α</i> → <i>β</i></span>（保证 <span><i>α</i> ∩ <i>β</i> = ∅</span>），拆分为：\n      <div class=\"sgFormula\"><i>R</i><sub><i>i</i>1</sub> = <i>α</i> ∪ <i>β</i>（违规依赖左右单独成表）   与   <i>R</i><sub><i>i</i>2</sub> = <i>R<sub>i</sub></i> − <i>β</i>（保留公共属性 <i>α</i> 保证无损）</div>\n</li>\n<li><strong>“只进行一轮分解”做法：</strong>在原模式 <span><i>R</i></span> 中任选一条违反 BCNF 的非平凡依赖 <span><i>α</i> → <i>β</i></span>（<span><i>α</i> ∩ <i>β</i> = ∅</span>），套用上述公式拆分<strong>一次</strong>得到 <span><i>ρ</i> = {<i>R</i><sub>1</sub>(<i>αβ</i>), <i>R</i><sub>2</sub>(<i>R</i> − <i>β</i>)}</span> 后即停止。</li>\n</ul><div>\n<strong>例题演示（教材例 7-14）：</strong><span><i>R</i>(<i>A</i>,<i>B</i>,<i>C</i>,<i>D</i>,<i>E</i>)</span>，<span><i>F</i> = {<i>AB</i> → <i>C</i>, <i>C</i> → <i>DE</i>, <i>B</i> → <i>D</i>, <i>E</i> → <i>A</i>}</span>（候选码 <span><i>AB</i>, <i>BC</i>, <i>BE</i></span>）。<br/>\n    • <strong>判断：</strong><span><i>C</i> → <i>DE</i></span>、<span><i>B</i> → <i>D</i></span>、<span><i>E</i> → <i>A</i></span> 左侧均非超码，故<strong>不属于 BCNF</strong>。<br/>\n    • <strong>一轮分解（选 <span><i>C</i> → <i>DE</i></span>）：</strong><span><i>α</i> = <i>C</i>, <i>β</i> = <i>DE</i></span> → <span><i>R</i><sub>1</sub> = <i>CDE</i></span>，<span><i>R</i><sub>2</sub> = <i>ABCDE</i> − <i>DE</i> = <i>ABC</i></span> → <strong><span><i>ρ</i> = {<i>R</i><sub>1</sub>(<i>CDE</i>), <i>R</i><sub>2</sub>(<i>ABC</i>)}</span></strong>。<br/>\n    • <strong>完整分解：</strong>因 <span><i>R</i><sub>2</sub>(<i>ABC</i>)</span> 上投影 <span><i>F</i><sub>2</sub> = {<i>AB</i> → <i>C</i>, <i>C</i> → <i>A</i>}</span> 中 <span><i>C</i> → <i>A</i></span> 仍违规，第二轮继续拆为 <span><i>AC</i></span> 和 <span><i>BC</i></span> → <strong>最终得 <span>{<i>CDE</i>, <i>AC</i>, <i>BC</i>}</span></strong>。\n  </div><h3>5、3NF 与 BCNF 核心特性速记对比</h3><div class=\"sgTableWrap\"><table>\n<thead>\n<tr>\n<th>对比维度</th>\n<th>3NF 分解</th>\n<th>BCNF 分解</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td><strong>判定依据</strong></td>\n<td>检查 <span><i>F</i><sup>+</sup></span>：平凡 / 左侧是超码 / 右侧全为主属性</td>\n<td>只需检查 <span><i>F</i></span>：平凡 / 左侧是超码</td>\n</tr>\n<tr>\n<td><strong>无损分解</strong></td>\n<td><strong>一定保证</strong></td>\n<td><strong>一定保证</strong></td>\n</tr>\n<tr>\n<td><strong>保持函数依赖</strong></td>\n<td><strong>一定保证</strong></td>\n<td><span>不一定保证</span></td>\n</tr>\n<tr>\n<td><strong>分解方法</strong></td>\n<td>求极小覆盖 → 建子模式 → 补候选码 → 去包含</td>\n<td>挑违规依赖 <span><i>α</i> → <i>β</i></span>，拆为 <span><i>αβ</i></span> 和 <span><i>R</i> − <i>β</i></span></td>\n</tr>\n</tbody>\n</table></div></div>"
+        },
+        {
+          "id": "db-ch6-s5",
+          "title": "四、典型例题与试卷真题精讲",
+          "badge": "核心考点",
+          "html": "<div><div>\n<div>例题 1：试卷第五大题（真题完整演练，满分 10 分）</div>\n<div>（1）证明 F5（分解律）：若 <span><i>α</i> → <i>βγ</i></span> 被 <span><i>F</i></span> 逻辑蕴涵，则 <span><i>α</i> → <i>β</i>, <i>α</i> → <i>γ</i></span> 被 <span><i>F</i></span> 逻辑蕴涵。（3 分）</div>\n<div>\n<strong>证明步骤（用阿姆斯特朗公理直接推导）：</strong><br/>\n      ① 因为 <span><i>β</i> ⊆ <i>βγ</i></span> 且 <span><i>γ</i> ⊆ <i>βγ</i></span>，由 <strong>F1（自反律）</strong> 可得：<span><i>βγ</i> → <i>β</i></span> 和 <span><i>βγ</i> → <i>γ</i></span> 被 <span><i>F</i></span> 逻辑蕴涵。<br/>\n      ② 已知 <span><i>α</i> → <i>βγ</i></span> 被 <span><i>F</i></span> 逻辑蕴涵，对 <span><i>α</i> → <i>βγ</i></span> 与 <span><i>βγ</i> → <i>β</i></span> 应用 <strong>F3（传递律）</strong>，可得 <span><i>α</i> → <i>β</i></span> 被 <span><i>F</i></span> 逻辑蕴涵。<br/>\n      ③ 同理，对 <span><i>α</i> → <i>βγ</i></span> 与 <span><i>βγ</i> → <i>γ</i></span> 应用 <strong>F3（传递律）</strong>，可得 <span><i>α</i> → <i>γ</i></span> 被 <span><i>F</i></span> 逻辑蕴涵。<strong>证毕。</strong>\n</div>\n<div>（2）已知关系模式 <span><i>R</i>{<i>A</i>, <i>B</i>, <i>C</i>, <i>D</i>, <i>E</i>}</span>，函数依赖集 <span><i>F</i> = {<i>A</i> → <i>BC</i>, <i>B</i> → <i>E</i>, <i>CD</i> → <i>E</i>}</span> 在 <span><i>R</i></span> 上成立：</div>\n<div>\n<strong>① 求 <span><i>R</i></span> 的所有候选码，并列出 <span><i>R</i></span> 的所有主属性（2 分）</strong><br/>\n      • <strong>左右分类法：</strong>只在左侧出现或未出现的属性：<span><i>A</i>, <i>D</i></span>（必在所有候选码中）；只在右侧出现的属性：<span><i>E</i></span>（必不在候选码中）；左右都出现的属性：<span><i>B</i>, <i>C</i></span>。<br/>\n      • <strong>求闭包验证：</strong>计算 <span>(<i>AD</i>)<sup>+</sup></span>：由 <span><i>A</i> → <i>BC</i></span> 得 <span><i>ABCD</i></span>，再由 <span><i>B</i> → <i>E</i></span> 得 <span><i>ABCDE</i> = <i>R</i></span>。由于 <span><i>AD</i></span> 已能推出全集且不含多余属性（<span><i>A</i><sup>+</sup> = <i>ABCE</i></span> 不含 <span><i>D</i></span>，<span><i>D</i><sup>+</sup> = <i>D</i></span>），故任何包含 <span><i>AD</i></span> 的更大集合都不是候选码。\n    </div>\n<div><strong>答案：</strong>唯一候选码为 <span><b><i>AD</i></b></span>；主属性为 <span><b><i>A</i>, <i>D</i></b></span>。</div>\n<div>\n<strong>② <span><i>R</i></span> 最高属于第几范式？为什么？（2 分）</strong><br/>\n      非主属性有 <span><i>B</i>, <i>C</i>, <i>E</i></span>。已知 <span><i>A</i> → <i>BC</i></span> 和 <span><i>A</i> → <i>E</i></span>（由 <span><i>A</i> → <i>B</i> → <i>E</i></span> 传递得到），即非主属性 <span><i>B</i>, <i>C</i>, <i>E</i></span> 均只需候选码 <span><i>AD</i></span> 的真子集 <span><i>A</i></span> 就能决定。存在非主属性对候选码的部分函数依赖（如 <span><i>AD</i> →<sub><i>P</i></sub> <i>B</i></span>），因此不满足 2NF。\n    </div>\n<div><strong>答案：</strong>最高属于 <strong>1NF</strong>，因为存在非主属性（<span><i>B</i>, <i>C</i>, <i>E</i></span>）对候选码 <span><i>AD</i></span> 的部分函数依赖。</div>\n<div>\n<strong>③ 给出 <span><i>R</i></span> 的一个满足 3NF 的分解（3 分）</strong><br/>\n      • <strong>步骤 1（求极小覆盖 <span><i>F<sub>C</sub></i></span>）：</strong>拆右侧得 <span>{<i>A</i> → <i>B</i>, <i>A</i> → <i>C</i>, <i>B</i> → <i>E</i>, <i>CD</i> → <i>E</i>}</span>；去冗余验证无冗余依赖；左侧最小化检查 <span><i>CD</i> → <i>E</i></span>：<span><i>C</i><sup>+</sup> = <i>C</i></span>、<span><i>D</i><sup>+</sup> = <i>D</i></span> 均推不出 <span><i>E</i></span>，故左侧无多余属性。因此 <span><i>F<sub>C</sub></i> = {<i>A</i> → <i>B</i>, <i>A</i> → <i>C</i>, <i>B</i> → <i>E</i>, <i>CD</i> → <i>E</i>}</span>。<br/>\n      • <strong>步骤 2（按 <span><i>F<sub>C</sub></i></span> 建子模式并合并相同决定因素）：</strong>得到 <span>{<i>ABC</i>, <i>BE</i>, <i>CDE</i>}</span>。<br/>\n      • <strong>步骤 3（检查候选码）：</strong>上述三个子模式均不包含候选码 <span><i>AD</i></span>，因此需补充候选码子模式 <span><i>AD</i></span>。\n    </div>\n<div><strong>答案：</strong><span><b><i>ρ</i> = {<i>R</i><sub>1</sub>(<i>ABC</i>), <i>R</i><sub>2</sub>(<i>BE</i>), <i>R</i><sub>3</sub>(<i>CDE</i>), <i>R</i><sub>4</sub>(<i>AD</i>)}</b></span></div>\n</div><div>\n<div>例题 2：求极小覆盖经典例题 <span>（出自《大题解题方法》）</span></div>\n<p><strong>题目：</strong>设 <span><i>F</i> = {<i>C</i> → <i>A</i>, <i>CG</i> → <i>BD</i>, <i>CE</i> → <i>A</i>, <i>ACD</i> → <i>B</i>}</span>，求 <span><i>F</i></span> 的最小函数依赖集（极小覆盖）。</p>\n<div>\n      • <strong>第 1 步（拆右侧）：</strong>将 <span><i>CG</i> → <i>BD</i></span> 拆为 <span><i>CG</i> → <i>B</i></span> 和 <span><i>CG</i> → <i>D</i></span>，得 <span>{<i>C</i> → <i>A</i>, <i>CG</i> → <i>B</i>, <i>CG</i> → <i>D</i>, <i>CE</i> → <i>A</i>, <i>ACD</i> → <i>B</i>}</span>。<br/>\n      • <strong>第 2 步（去冗余依赖）：</strong><br/>\n        – 试删 <span><i>CG</i> → <i>B</i></span>：用剩余依赖算 <span>(<i>CG</i>)<sup>+</sup> = <i>CGADB</i></span>（含 <span><i>B</i></span>），故删去 <span><i>CG</i> → <i>B</i></span>；<br/>\n        – 试删 <span><i>CE</i> → <i>A</i></span>：用剩余依赖算 <span>(<i>CE</i>)<sup>+</sup> = <i>CEA</i></span>（含 <span><i>A</i></span>），故删去 <span><i>CE</i> → <i>A</i></span>；<br/>\n        – 其余 <span><i>C</i> → <i>A</i>, <i>CG</i> → <i>D</i>, <i>ACD</i> → <i>B</i></span> 均不可删。<br/>\n      • <strong>第 3 步（左侧最小化）：</strong>在 <span><i>ACD</i> → <i>B</i></span> 中，因为 <span><i>C</i> → <i>A</i></span>，去掉多余属性 <span><i>A</i></span>，简化为 <span><i>CD</i> → <i>B</i></span>。\n    </div>\n<div><strong>最终结果：</strong><span><b><i>F</i><sub>min</sub> = {<i>C</i> → <i>A</i>, <i>CG</i> → <i>D</i>, <i>CD</i> → <i>B</i>}</b></span></div>\n</div></div>"
+        }
+      ]
+    },
+    {
+      "ch": 7,
+      "code": "第8章",
+      "title": "数据库编程",
+      "summary": "MySQL 流程控制与变量、存储过程与存储函数（IN/OUT/INOUT 参数）、触发器（BEFORE/AFTER INSERT/UPDATE/DELETE）与嵌入式 SQL / 游标 / JDBC。",
+      "focus": [
+        "存储过程支持 `IN`、`OUT`、`INOUT` 参数，用 `CALL` 调用；存储函数仅支持输入参数且必有 `RETURN`",
+        "触发器依附于表，由 `INSERT/UPDATE/DELETE` 事件在 `BEFORE` 或 `AFTER` 自动触发，可用 `NEW`/`OLD` 引用行",
+        "嵌入式 SQL 通过游标（Cursor）协调面向集合与主语言面向记录的阻抗失配，`SQLSTATE=00000` 表示成功"
+      ],
+      "difficult": [
+        "区分触发器行级 `FOR EACH ROW` 与语句级触发，级联删除在有外码约束时常需 `BEFORE DELETE`"
+      ],
+      "studySections": [
+        {
+          "id": "db-ch7-s1",
+          "title": "本章考试地位与考纲定位",
+          "badge": "考情总览",
+          "html": "<div><div class=\"sgMeta\">\n<strong>考试地位：</strong>通常不单独出大题（四大主观大题分别对应第 2–3 章、第 6 章、第 7 章和第 11 章），而是高频出现在<strong>选择题、判断题和问答题</strong>中。<br/>\n<strong>核心重点：</strong>存储过程与存储函数对比、触发器机制（<code>NEW</code>/<code>OLD</code> 表与触发时机）、游标四步曲、嵌入式 SQL / ODBC / JDBC。\n  </div></div>"
+        },
+        {
+          "id": "db-ch7-s2",
+          "title": "一、8.1 SQL 编程基础",
+          "badge": "以 MySQL 为例",
+          "html": "<div><p>各 DBMS 对标准 SQL 进行了过程化扩展：Oracle 中叫 <strong>PL/SQL</strong>，SQL Server 中叫 <strong>Transact-SQL（T-SQL）</strong>。</p><h3>1、变量（8.1.1）</h3><ul>\n<li><strong>用户变量：</strong>使用 <code>DECLARE var_name type [DEFAULT value];</code> 定义，未指定默认值时为 <code>NULL</code>。变量名一般以 <code>@</code> 开头以区分表名和字段名。</li>\n<li><strong>系统变量：</strong>分为<strong>全局变量（<code>GLOBAL</code>）</strong>（服务器启动时初始化，影响整体运行，修改需特殊权限）和<strong>会话变量（<code>SESSION</code>）</strong>（客户端连接时生成，初值为全局变量的副本，可用 <code>SET @@变量名 = 值;</code> 修改当前会话）。查看命令：<code>SHOW GLOBAL VARIABLES;</code> / <code>SHOW [SESSION] VARIABLES;</code>。</li>\n</ul><h3>2、控制语句（8.1.2）</h3><ul>\n<li><strong>分支语句：</strong><code>IF condition THEN ... [ELSEIF ... THEN ...] [ELSE ...] END IF;</code>  与  <code>CASE ... WHEN ... THEN ... [ELSE ...] END CASE;</code></li>\n<li><strong>循环语句（三种功能基本等价）：</strong>\n<strong>① <code>LOOP</code>：</strong>无条件循环，必须配合 <code>LEAVE label</code> 跳出循环；\n      <strong>② <code>REPEAT ... UNTIL condition END REPEAT</code>：</strong>先执行后判断，条件为 <code>TRUE</code> 时结束循环；\n      <strong>③ <code>WHILE condition DO ... END WHILE</code>：</strong>先判断后执行，条件为 <code>TRUE</code> 时继续循环。\n    </li>\n</ul><h3>3、游标（CURSOR，8.1.3）</h3><ul>\n<li><strong>作用：</strong>SQL 是面向集合的操作，而程序/过程化代码需要逐条处理记录；游标用于定位结果集中的每一条记录（<strong>顺序只读</strong>）。</li>\n<li><strong>使用四步曲：</strong>\n      ① <strong>声明：</strong><code>DECLARE cursor_name CURSOR FOR SELECT_statement;</code> →\n      ② <strong>打开：</strong><code>OPEN cursor_name;</code>（指针指向第一条记录之前）→\n      ③ <strong>读取：</strong><code>FETCH [[NEXT] FROM] cursor_name INTO var_name [, ...];</code> →\n      ④ <strong>关闭：</strong><code>CLOSE cursor_name;</code>（释放资源；未关闭时到达 <code>END</code> 会自动关闭）。\n    </li>\n</ul></div>"
+        },
+        {
+          "id": "db-ch7-s3",
+          "title": "二、8.2 存储过程与存储函数",
+          "badge": "高频考点",
+          "html": "<div><h3>1、四大核心优势（简答题考点）</h3><ul>\n<li><strong>① 提高数据处理性能：</strong>编译后存储在服务器端，调用时直接执行，减少解析编译开销与客户端数据传输。</li>\n<li><strong>② 减轻程序员负担：</strong>复杂逻辑封装在数据库端，DBA 修改内部实现只要接口不变就不影响应用程序，提高独立性。</li>\n<li><strong>③ 平衡负载，降低网络流量：</strong>客户端只需发送一条调用语句并接收最终结果，无需逐条传递 SQL 和中间结果。</li>\n<li><strong>④ 提高数据安全性：</strong>外部程序通过调用过程/函数操作数据，减少直接访问数据表的授权与误操作风险。</li>\n</ul><h3>2、存储过程 vs 存储函数 核心对比（客观题高频坑点）</h3><div class=\"sgTableWrap\"><table>\n<thead>\n<tr>\n<th>对比维度</th>\n<th>存储过程（Procedure）</th>\n<th>存储函数（Function）</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td><strong>创建关键字</strong></td>\n<td><code>CREATE PROCEDURE</code></td>\n<td><code>CREATE FUNCTION</code></td>\n</tr>\n<tr>\n<td><strong>返回值</strong></td>\n<td>没有直接返回值（需用 <code>OUT</code>/<code>INOUT</code> 返回）</td>\n<td>必须通过 <code>RETURNS &lt;type&gt;</code> 声明并用 <code>RETURN</code> 返回值</td>\n</tr>\n<tr>\n<td><strong>参数类型</strong></td>\n<td>支持 <span><code>IN</code>、<code>OUT</code>、<code>INOUT</code></span> 三种类型</td>\n<td><strong>仅输入参数</strong>（需返回多值时改用存储过程）</td>\n</tr>\n<tr>\n<td><strong>调用方式</strong></td>\n<td>使用 <code>CALL sp_name(...);</code> 语句单独调用</td>\n<td>与内置函数相同，放在 <code>SELECT func_name(...);</code> 或表达式中</td>\n</tr>\n<tr>\n<td><strong>查看 / 删除</strong></td>\n<td><code>SHOW PROCEDURE STATUS</code> / <code>SHOW CREATE PROCEDURE</code> / <code>DROP PROCEDURE</code></td>\n<td><code>SHOW FUNCTION STATUS</code> / <code>SHOW CREATE FUNCTION</code> / <code>DROP FUNCTION</code></td>\n</tr>\n</tbody>\n</table></div><div class=\"sgTip\"><strong>易错提示：</strong>过程体/函数体多条语句用 <code>BEGIN ... END</code> 包裹；若只有一条 SQL 语句可省略 <code>BEGIN</code> 和 <code>END</code>。</div></div>"
+        },
+        {
+          "id": "db-ch7-s4",
+          "title": "三、8.3 触发器",
+          "badge": "高频考点",
+          "html": "<div><ul>\n<li><strong>定义与作用：</strong>依附在数据表上的特殊存储过程，在指定表发生数据修改事件时<strong>自动触发执行</strong>，无需用户 <code>CALL</code>/<code>EXECUTE</code> 调用；用于实施比 <code>FOREIGN KEY</code>、<code>CHECK</code> 更复杂的完整性约束和业务规则。</li>\n<li><strong>三要素：</strong>① <strong>触发器事件</strong>（<code>INSERT</code>、<code>DELETE</code>、<code>UPDATE</code>）；② <strong>触发时间/条件</strong>（<code>BEFORE</code>、<code>AFTER</code>）；③ <strong>触发器动作</strong>（执行代码）。<span>注意：</span><code>LOAD DATA</code> 和 <code>REPLACE</code> 也能触发插入事件，<code>REPLACE</code> 也能触发删除事件。</li>\n</ul><pre>CREATE TRIGGER [IF NOT EXISTS] &lt;trigger_name&gt;\n    &lt;BEFORE | AFTER&gt; &lt;INSERT | UPDATE | DELETE&gt; ON &lt;tbl_name&gt;\n    FOR EACH ROW | FOR EACH STATEMENT\n    [{FOLLOWS | PRECEDES} other_trigger_name]\n    &lt;trigger_body&gt;</pre><div class=\"sgTableWrap\"><table>\n<thead>\n<tr>\n<th>触发事件</th>\n<th><code>OLD</code> 表（修改/删除前，Oracle 称 <code>DELETED</code>）</th>\n<th><code>NEW</code> 表（插入/修改后，Oracle 称 <code>INSERTED</code>）</th>\n</tr>\n</thead>\n<tbody>\n<tr><td><strong><code>INSERT</code></strong></td><td>无</td><td><strong>有</strong></td></tr>\n<tr><td><strong><code>DELETE</code></strong></td><td><strong>有</strong></td><td>无</td></tr>\n<tr><td><strong><code>UPDATE</code></strong></td><td><strong>有</strong></td><td><strong>有</strong></td></tr>\n</tbody>\n</table></div><ul>\n<li><strong>触发粒度：</strong><code>FOR EACH ROW</code> 为<strong>行级触发</strong>（每影响一行触发一次）；省略或写 <code>FOR EACH STATEMENT</code> 为<strong>语句级触发</strong>（每条语句触发一次）。</li>\n<li><strong>管理与禁用：</strong>查看用 <code>SHOW TRIGGERS;</code> / <code>SHOW CREATE TRIGGER &lt;name&gt;;</code>（或查 <code>information_schema.TRIGGERS</code>），删除用 <code>DROP TRIGGER &lt;name&gt;;</code>。<strong>MySQL 无直接禁用触发器命令</strong>，通常用 <code>IF</code> 判断会话变量（如 <code>@temp</code>）控制跳过执行。</li>\n<li><strong>级联与原子性：</strong>触发事件与所有级联触发器属于<strong>同一个事务</strong>，满足原子性（要么全做，要么全不做）。</li>\n</ul></div>"
+        },
+        {
+          "id": "db-ch7-s5",
+          "title": "四、8.4 在程序中使用数据库",
+          "badge": "核心考点",
+          "html": "<div><h3>1、嵌入式 SQL（8.4.1，选填题高频考点）</h3><ul>\n<li><strong>基本原理：</strong>将 SQL 直接写入 C、Java 等宿主语言源代码中，通过<strong>预编译</strong>把带前缀 <code>EXEC SQL</code> 的语句转换成宿主语言的函数调用，再交由宿主语言编译器编译。</li>\n<li><strong>核心组件：</strong>\n<ul>\n<li><strong>主变量（共享变量）：</strong>必须在 <code>EXEC SQL BEGIN DECLARE SECTION</code> 和 <code>END DECLARE SECTION</code> 之间声明，在 SQL 中使用时变量名前<strong>必须加冒号 <code>:</code></strong>。</li>\n<li><strong>指示变量：</strong>整型变量，附带在主变量后，用于指示主变量的值或状态（如是否为空）。</li>\n<li><strong>SQL 通信区（SQLCA）：</strong>用 <code>EXEC SQL INCLUDE SQLCA</code> 定义，传递执行状态信息，内含两个核心变量：\n          <br/>– <code>SQLCODE</code>（整型）：<strong><code>0</code> 表示成功</strong>，<strong><code>&gt; 0</code> 表示查询结果无更多数据</strong>，<strong><code>&lt; 0</code> 表示出错</strong>；\n          <br/>– <code>SQLSTATE</code>（5 字符字符串）：<strong><code>'00000'</code> 表示无错误或异常</strong>，其他值表示出现错误或异常。\n        </li>\n</ul>\n</li>\n<li><strong>连接与游标：</strong>连接/切换/断开用 <code>EXEC SQL CONNECT TO</code>、<code>SET CONNECTION</code>、<code>DISCONNECT</code>；游标同样遵循 <code>DECLARE → OPEN → FETCH ... INTO :主变量 → CLOSE</code>（协调 SQL 面向集合与主语言面向记录的差异）。</li>\n</ul><h3>2、ODBC / JDBC 与框架（8.4.2 &amp; 8.4.3）</h3><ul>\n<li><strong>ODBC（微软标准，C/C++/C#）与 JDBC（Java 标准）：</strong>提供统一的数据库访问 API，屏蔽不同 DBMS 及版本差异，提高应用程序可移植性，进一步实现 DBA 与程序员分工；缺点是访问效率受一定影响，且难以利用特定 DBMS 的专有特性。</li>\n<li><strong>JDBC 常见步骤：</strong>加载驱动（<code>Class.forName(...)</code>）→ 获取连接（<code>DriverManager.getConnection(...)</code>）→ 执行 SQL 并以 <code>ResultSet</code> 接收结果 → 事务提交/回滚 → 关闭资源。</li>\n<li><strong>持久层框架：</strong>将关系数据映射为面向对象操作（<strong>ORM</strong>），进一步提高软件重用性和可扩展性。</li>\n</ul></div>"
+        },
+        {
+          "id": "db-ch7-s6",
+          "title": "五、试卷真题与典型例题精讲",
+          "badge": "核心考点",
+          "html": "<div><div>\n<div>1.【单选题 · 试卷真题】关于触发器的说法，以下错误的选项是（ ）。</div>\n<div>\n      A. 当表中的数据发生指定事件时，系统自动执行预定义的操作    B. 触发器可以按行级或语句级触发<br/>\n      C. 触发器可以在数据事件发生前（BEFORE）或发生后（AFTER）执行    D. 触发器在数据库空闲时自动执行\n    </div>\n<div><strong>解析：选 D。</strong>触发器必须依附于表，并在表上发生 <code>INSERT</code>、<code>UPDATE</code>、<code>DELETE</code> 等指定数据修改事件时才自动触发，绝不是“数据库空闲时自动执行”。</div>\n</div><div>\n<div>2.【判断题 · 试卷第 16 题】MySQL 存储过程或存储函数只能使用 <code>IN</code> 和 <code>OUT</code> 两种类型的参数。（ ）</div>\n<div><strong>解析：×（错误）。</strong>MySQL 存储过程支持 <code>IN</code>、<code>OUT</code>、<code>INOUT</code> 三种参数类型（存储函数仅支持输入参数）。</div>\n</div><div>\n<div>3.【单选题 · 嵌入式 SQL 经典考点】在嵌入式 SQL 中，为了协调 SQL 面向集合与主语言面向记录的不同处理方式，通常引入（ ）；当执行某条嵌入式 SQL 语句后，<code>SQLCODE = 0</code> 表示（ ）。</div>\n<div><strong>解析：</strong>第一空为<strong>游标</strong>；第二空为<strong>语句已成功执行</strong>。</div>\n</div><div>\n<div>4.【编程思路题 · 教材习题 8-4】表 <code>s(a, b, c)</code>、<code>r(d, e, f, a)</code> 的主码分别是 <code>a</code>、<code>d</code>，表 <code>r</code> 的外码 <code>a</code> 引用表 <code>s</code> 的主码 <code>a</code>。请用触发器实现外码的 <code>ON DELETE CASCADE</code> 选项。</div>\n<p><strong>参考写法：</strong>在主表 <code>s</code> 上建删除触发器，利用 <code>OLD</code> 表获取被删除的 <code>a</code> 值，同步删除子表 <code>r</code> 中的对应行：</p>\n<pre>CREATE TRIGGER del_s_cascade\nAFTER DELETE ON s FOR EACH ROW\nBEGIN\n    DELETE FROM r WHERE a = OLD.a;\nEND;</pre>\n<div><strong>实战提醒：</strong>若子表 <code>r</code> 上已定义默认 <code>RESTRICT</code> 外码约束，实际在 MySQL 中应改用 <code>BEFORE DELETE</code>（先删子表 <code>r</code> 中引用行，再删主表 <code>s</code> 中行），避免删除主表时先被外码约束拒绝。</div>\n</div></div>"
+        }
+      ]
+    },
+    {
+      "ch": 8,
+      "code": "第11章",
+      "title": "事务处理技术",
+      "summary": "事务 ACID 特性、并发三大不一致（丢失修改/不可重复读/读脏数据）、封锁协议（一级/二级/三级与两段锁 2PL）、冲突可串行化与基于日志的故障恢复（UNDO/REDO）。",
+      "focus": [
+        "事务 ACID：原子性(Atomicity)、一致性(Consistency)、隔离性(Isolation)、持久性(Durability)",
+        "排他锁(X)与共享锁(S)相容矩阵；遵守两段锁协议（2PL）是可串行化调度的充分条件（非必要，仍可能死锁）",
+        "故障恢复三类日志策略：事务故障（逆向 UNDO）、系统故障（正向扫描分 UNDO/REDO 队列，先 REDO 后 UNDO）、介质故障（重装后备+REDO）"
+      ],
+      "difficult": [
+        "判断调度是否冲突可串行化：画优先图（前驱图），有环则非冲突可串行化，无环则可串行化且拓扑序即等价串行序"
+      ],
+      "studySections": [
+        {
+          "id": "db-ch8-s1",
+          "title": "本章考试地位与考纲定位",
+          "badge": "考情总览",
+          "html": "<div><div class=\"sgMeta\">\n<strong>考试地位：</strong>期末考试对应<strong>第六大题（事务操作题，满分 6 分）</strong>以及选择、判断和问答题。<br/>\n<strong>两条主线：</strong>① 如何让并发事务“既快又不错”（并发控制与可串行化）；② 系统崩溃后“如何恢复”（日志与检查点）。\n  </div></div>"
+        },
+        {
+          "id": "db-ch8-s2",
+          "title": "一、考纲与核心考法总览",
+          "badge": "核心考点",
+          "html": "<div><ul>\n<li><strong>概念与特性：</strong>事务定义、ACID 特性（及各自保障机制）、4 种并发异常、4 种隔离级别。</li>\n<li><strong>冲突可串行化：</strong>判断调度是否冲突可串行化（画<strong>前趋图</strong>），若可串行化则写出等价的串行调度。</li>\n<li><strong>基于锁的并发控制：</strong>X 锁 / S 锁、多粒度锁与意向锁、按<strong>两阶段锁协议（2PL）</strong>为事务添加 <code>Lock</code> 和 <code>Unlock</code>。</li>\n<li><strong>基于日志的恢复技术：</strong>给定日志序列、检查点和失效点，列出 <code>REDO</code> 列表、<code>UNDO</code> 列表及恢复后各数据项的值。</li>\n</ul></div>"
+        },
+        {
+          "id": "db-ch8-s3",
+          "title": "二、核心知识点梳理",
+          "badge": "核心考点",
+          "html": "<div><h3>1、事务与 ACID 特性（11.1）</h3><ul>\n<li><strong>定义：</strong>不可分割的数据库操作序列，要么全做，要么全不做；是数据库<strong>恢复和并发控制的基本单位</strong>。SQL 中以 <code>BEGIN TRANSACTION</code> 开始，以 <code>COMMIT</code>（提交）或 <code>ROLLBACK</code>（回滚）结束。</li>\n<li><strong>ACID 四大特性（<span>重点区分由谁保障</span>）：</strong>\n<ul>\n<li><strong>原子性（A）：</strong>要么全做，要么全不做（由 DBMS 通过<strong>日志技术</strong>保障）。</li>\n<li><strong>一致性（C）：</strong>使数据库从一个一致性状态转换到下一个一致性状态（由<strong>应用逻辑</strong>在划分事务时保障）。</li>\n<li><strong>隔离性（I）：</strong>并发执行的事务之间互不干扰（由 DBMS 通过<strong>并发控制/锁</strong>保障）。</li>\n<li><strong>持久性（D）：</strong>事务一旦提交，对数据库的修改就是永久的（由 DBMS 通过<strong>恢复技术</strong>保障）。</li>\n</ul>\n</li>\n</ul><h3>2、调度与冲突可串行化（11.2，<span>大题第 1 问核心</span>）</h3><ul>\n<li><strong>调度分类：</strong><strong>串行调度</strong>（同一时刻只运行一个事务，结果一定正确，<span><i>n</i></span> 个事务有 <span><i>n</i>!</span> 种串行调度）、<strong>并行调度</strong>（多事务交叉运行）、<strong>可串行化调度</strong>（执行结果与某个串行调度相同的并行调度）。</li>\n<li><strong>冲突操作（同时满足 3 个条件）：</strong>① 属于<strong>不同事务</strong>；② 操作<strong>同一个数据</strong>；③ <strong>至少有一个是写操作（W）</strong>（即 R-W、W-R、W-W 冲突；R-R 不冲突）。</li>\n<li><strong>冲突等价与冲突可串行化：</strong>交换调度中不同事务的相邻非冲突操作得到等价调度。若调度 <span><i>S</i></span> 冲突等价于某个串行调度，则称 <span><i>S</i></span> 为<strong>冲突可串行化调度</strong>。（<span>冲突可串行化一定是可串行化调度，反之不一定。</span>）</li>\n<li><strong>前趋图判定定理（做题必杀技）：</strong>以每个事务为顶点，按调度顺序找出所有冲突操作对；若 <span><i>T<sub>i</sub></i></span> 的操作在 <span><i>T<sub>j</sub></i></span> 的冲突操作之前，画有向边 <span><i>T<sub>i</sub></i> → <i>T<sub>j</sub></i></span>。若前趋图是<strong>有向无环图（DAG）</strong>，则是冲突可串行化的（<strong>拓扑排序</strong>可得等价串行顺序）；若<strong>存在环路</strong>，则不是冲突可串行化调度。</li>\n</ul><h3>3、基于锁的并发控制（11.3，<span>大题第 2 问核心</span>）</h3><ul>\n<li><strong>X 锁（排他锁/写锁）与 S 锁（共享锁/读锁）：</strong><strong>S 锁与 S 锁相容</strong>；<strong>X 锁与任何锁（X、S）都不相容</strong>。</li>\n</ul><div class=\"sgTableWrap\"><table>\n<thead>\n<tr>\n<th>协议级别</th>\n<th>加锁与解锁规则</th>\n<th>防止的数据不一致</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td><strong>一级封锁协议</strong></td>\n<td>写前加 X 锁，<strong>事务结束</strong>释放 X 锁</td>\n<td>防止<strong>丢失修改</strong></td>\n</tr>\n<tr>\n<td><strong>二级封锁协议</strong></td>\n<td>一级 + 读前加 S 锁，<strong>读完立即</strong>释放 S 锁</td>\n<td>防止丢失修改、<strong>读脏数据</strong></td>\n</tr>\n<tr>\n<td><strong>三级封锁协议</strong></td>\n<td>一级 + 读前加 S 锁，<strong>事务结束</strong>才释放 S 锁</td>\n<td>防止丢失修改、读脏数据、<strong>不可重复读</strong></td>\n</tr>\n</tbody>\n</table></div><ul>\n<li><strong>两阶段锁协议（2PL，保证调度的冲突可串行化）：</strong>分为<strong>增长阶段</strong>（只能获取锁，不能释放任何锁）和<strong>收缩阶段</strong>（只能释放锁，不能再获取任何新锁）。<br/>\n<span>写题口诀：</span><strong>所有 <code>Lock</code> 必须全部放在第一个 <code>Unlock</code> 之前</strong>（只读加 S 锁或直接加 X 锁，有写操作必加 X 锁；不要刚读完 A 就 <code>Unlock(A)</code>，否则后面再对 B/C 加锁就违反 2PL）。</li>\n<li><strong>多粒度锁与意向锁：</strong>粒度越粗开销越小、并发度越低；粒度越细开销越大、并发度越高。对下层节点加锁前，必须先对所有上层节点加意向锁：<strong>IS</strong>（子节点拟加 S/IS）、<strong>IX</strong>（子节点拟加 X/IX）、<strong>SIX</strong>（读本节点且更新子节点，即 S+IX）。<strong>IS 与 IX 相容，IX 与 IX 也相容。</strong></li>\n<li><strong>活锁与死锁：</strong><strong>活锁</strong>用“先来先服务”策略避免；<strong>2PL 无法避免死锁</strong>，预防死锁的方法有<strong>一次封锁法</strong>和<strong>顺序封锁法</strong>。</li>\n</ul><h3>4、事务隔离级别与并发异常（11.4）</h3><p>SQL-92 定义的 4 种隔离级别从低到高及可避免的异常（<strong>√</strong> 表示可能发生，<strong>·</strong> 表示已避免）：</p><div class=\"sgTableWrap\"><table>\n<thead>\n<tr>\n<th>隔离级别（从低到高）</th>\n<th>脏读</th>\n<th>不可重复读</th>\n<th>幻读</th>\n<th>丢失修改</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td><strong>1. 读未提交（Read Uncommitted）</strong>（最低）</td>\n<td>√</td><td>√</td><td>√</td><td>√</td>\n</tr>\n<tr>\n<td><strong>2. 读提交（Read Committed）</strong></td>\n<td>·</td><td>√</td><td>√</td><td>·</td>\n</tr>\n<tr>\n<td><strong>3. 可重复读（Repeatable Read）</strong></td>\n<td>·</td><td>·</td><td>√</td><td>·</td>\n</tr>\n<tr>\n<td><strong>4. 可串行化（Serializable）</strong>（最高）</td>\n<td>·</td><td>·</td><td>·</td><td>·</td>\n</tr>\n</tbody>\n</table></div><h3>5、基于日志与检查点的恢复技术（11.5）</h3><ul>\n<li><strong>登记日志两条原则：</strong>① 严格按并发事务执行的时间次序登记；② <span>必须先写日志文件，后写数据库（WAL）</span>。</li>\n<li><strong>故障恢复策略：</strong><strong>事务故障</strong> → 自动 <strong>UNDO</strong>；<strong>系统故障（软故障）</strong> → 重启后 <strong>UNDO</strong> 故障时未完成事务 + <strong>REDO</strong> 已提交事务；<strong>介质故障（硬故障）</strong> → 重装后备副本 + <strong>REDO</strong> 已完成事务。</li>\n<li><strong>检查点（Checkpoint）机制：</strong>在日志中记录检查点 <span><i>T<sub>c</sub></i></span> 与故障点 <span><i>T<sub>f</sub></i></span>，按事务位置决定策略：\n      <ul>\n<li><span><i>T<sub>c</sub></i></span> 之前已提交：修改已强制写入磁盘，<strong>不需要重做</strong>。</li>\n<li><span><i>T<sub>c</sub></i></span> 之前开始但在 <span><i>T<sub>c</sub></i> ~ <i>T<sub>f</sub></i></span> 之间提交，或 <span><i>T<sub>c</sub></i> ~ <i>T<sub>f</sub></i></span> 之间开始并提交：加入 <strong>REDO 列表</strong>（置为<strong>新值</strong>）。</li>\n<li><span><i>T<sub>f</sub></i></span> 发生时仍未提交（无论 <span><i>T<sub>c</sub></i></span> 前还是后开始）：加入 <strong>UNDO 列表</strong>（置为<strong>旧值</strong>）。</li>\n</ul>\n</li>\n</ul></div>"
+        },
+        {
+          "id": "db-ch8-s4",
+          "title": "三、试卷真题与经典大题精讲",
+          "badge": "核心考点",
+          "html": "<div><div>\n<div>例题 1：2025–2026 试卷第六大题 <span>（完整真题，满分 6 分）</span></div>\n<p><strong>题目：</strong>假设调度 <span><i>S</i></span> 包含 3 个并发事务 <span><i>T</i><sub>1</sub>, <i>T</i><sub>2</sub>, <i>T</i><sub>3</sub></span>，执行顺序为：</p>\n<pre class=\"sgCodeWrap\">R1(A)  R2(B)  W1(C)  R3(A)  R2(C)  R3(A)  W2(B)  R1(B)  W1(B)  R3(B)  W3(B)  W3(C)</pre>\n<p>（1）判断调度 <span><i>S</i></span> 是否冲突可串行化调度，说明原因。（3 分）  （2）按两阶段锁协议为事务 <span><i>T</i><sub>3</sub></span> 加上 <code>Lock</code> 和 <code>Unlock</code> 操作。（3 分）</p>\n<div>第 1 问解析：画前趋图找冲突对</div>\n<div>\n<div>\n<ul>\n<li><strong>数据 A：</strong>只有 <code>R1(A), R3(A), R3(A)</code>，全是读操作，<strong>无冲突</strong>。</li>\n<li><strong>数据 C：</strong><code>W1(C)</code> 在 <code>R2(C)</code> 前 ⇒ <strong>T<sub>1</sub> → T<sub>2</sub></strong>；<code>W1(C), R2(C)</code> 在 <code>W3(C)</code> 前 ⇒ <strong>T<sub>1</sub> → T<sub>3</sub></strong>、<strong>T<sub>2</sub> → T<sub>3</sub></strong>。</li>\n<li><strong>数据 B：</strong><code>R2(B), W2(B)</code> 在 <code>R1(B), W1(B)</code> 前 ⇒ <strong>T<sub>2</sub> → T<sub>1</sub></strong>；<code>W2(B), W1(B)</code> 均在 <code>R3(B), W3(B)</code> 前 ⇒ <strong>T<sub>2</sub> → T<sub>3</sub></strong>、<strong>T<sub>1</sub> → T<sub>3</sub></strong>。</li>\n</ul>\n</div>\n\n</div>\n<div><strong>结论：</strong>前趋图中存在 <span><b><i>T</i><sub>1</sub> → <i>T</i><sub>2</sub> → <i>T</i><sub>1</sub></b></span> 的有向环，因此调度 <span><i>S</i></span> <strong>不是冲突可串行化调度</strong>。</div>\n<div>第 2 问解析：为 <span><i>T</i><sub>3</sub></span> 加两阶段锁</div>\n<p>提取 <span><i>T</i><sub>3</sub></span> 操作序列：<code>R3(A), R3(A), R3(B), W3(B), W3(C)</code>。所有 <code>Lock</code> 必须在第一个 <code>Unlock</code> 前完成（A 只读加 S 锁；B 先读后写直接加 X 锁；C 要写加 X 锁）：</p>\n<pre class=\"sgCodeWrap\">Lock-S(A) → R3(A) → R3(A) → Lock-X(B) → R3(B) → W3(B) → Lock-X(C) → W3(C) → Unlock(A) → Unlock(B) → Unlock(C)</pre>\n<p>注：也可在 <code>R3(A)</code> 前一次性申请 <code>Lock-S(A)、Lock-X(B)、Lock-X(C)</code>，最后统一 <code>Unlock</code>，同样符合 2PL。</p>\n</div><div>\n<div>例题 2：日志恢复计算演练 <span>（教材例 11-6）</span></div>\n<p><strong>题目：</strong>假设系统在时刻 2 崩溃，日志记录如下（格式：<code>&lt;Ti, 数据项, 旧值, 新值&gt;</code>）：</p>\n<pre class=\"sgCodeWrap\">&lt;T1, start&gt;, &lt;T1, A, 1000, 950&gt;, &lt;T1, B, 2000, 2050&gt;, &lt;T2, start&gt;,\n&lt;T1, commit&gt;, &lt;T2, B, 2050, 1550&gt;, &lt;T3, start&gt;, &lt;T3, C, 700, 600&gt;</pre>\n<ul>\n<li><strong><code>T1</code>：</strong>既有 <code>&lt;T1, start&gt;</code> 又有 <code>&lt;T1, commit&gt;</code>（已提交）→ 加入 <strong>REDO 列表</strong>（将 <code>A</code> 置为新值 <strong>950</strong>，<code>B</code> 置为新值 <strong>2050</strong>）。</li>\n<li><strong><code>T2, T3</code>：</strong>只有 <code>start</code> 没有 <code>commit</code>（未完成）→ 加入 <strong>UNDO 列表</strong>（将 <code>T2</code> 修改的 <code>B</code> 恢复旧值 <strong>2050</strong>，<code>T3</code> 修改的 <code>C</code> 恢复旧值 <strong>700</strong>）。</li>\n</ul>\n<div><strong>恢复结果：</strong><code>REDO = {T1}</code>，<code>UNDO = {T2, T3}</code>；恢复后 <strong><code>A = 950，B = 2050，C = 700</code></strong>。</div>\n</div></div>"
+        }
+      ]
+    }
+  ],
+  "questions": [
+    {
+      "id": "db-zt-1",
+      "ch": 0,
+      "chCode": "第1章",
+      "paper": "DB-ZHENTI",
+      "paperLabel": "真题与核心例题",
+      "origType": "单项选择题",
+      "t": "单选题",
+      "n": 1,
+      "w": 2,
+      "q": "【单选题 · 试卷第 2 题】数据模型的组成是（ ）。",
+      "o": [
+        "数据结构、数据操作、数据存储结构",
+        "数据结构、数据操作、数据物理存储",
+        "数据存储、数据访问路径、数据约束",
+        "数据结构、数据约束、数据操作"
+      ],
+      "a": [
+        "D"
+      ],
+      "ans": "解析：选 D。数据模型三要素固定为数据结构、数据操作、数据约束。",
+      "key": "第1章高频真题考点"
+    },
+    {
+      "id": "db-zt-2",
+      "ch": 0,
+      "chCode": "第1章",
+      "paper": "DB-ZHENTI",
+      "paperLabel": "真题与核心例题",
+      "origType": "单项选择题",
+      "t": "单选题",
+      "n": 2,
+      "w": 2,
+      "q": "【单选题 · 试卷第 6 题】以下关于数据库三级模式结构正确的是（ ）。",
+      "o": [
+        "逻辑模式/物理模式映射的目标是保持物理模式相对独立，逻辑模式发生变化时物理模式保持不变",
+        "用户模式/逻辑模式映射的目标是数据库的逻辑模式相对独立，用户模式发生变化时，逻辑模式不受影响",
+        "当数据库用户模式发生变化时，使用这个用户模式的应用程序不受影响",
+        "当应用程序需要使用的数据发生变化时，它所使用的数据库的逻辑模式需要修改"
+      ],
+      "a": [
+        "B"
+      ],
+      "ans": "解析：选 B。A 把物理独立性的因果写反了（应为物理模式变、逻辑模式不变）；C 中用户模式本身变了，依赖它的应用程序会受影响；D 中只需改用户模式及用户模式/逻辑模式映像，无需改逻辑模式。",
+      "key": "第1章高频真题考点"
+    },
+    {
+      "id": "db-zt-3",
+      "ch": 2,
+      "chCode": "第3章",
+      "paper": "DB-ZHENTI",
+      "paperLabel": "真题与核心例题",
+      "origType": "单项选择题",
+      "t": "单选题",
+      "n": 3,
+      "w": 2,
+      "q": "【单选题】在 SQL 中，等价于运算符 `IN` 的是（ ）",
+      "o": [
+        "<>ALL",
+        "<>SOME",
+        "=ALL",
+        "=SOME"
+      ],
+      "a": [
+        "D"
+      ],
+      "ans": "解析：选 D。`IN` 表示等于集合中的任意一个元素，与 `=SOME`（或 `=ANY`）等价。",
+      "key": "第3章高频真题考点"
+    },
+    {
+      "id": "db-zt-4",
+      "ch": 2,
+      "chCode": "第3章",
+      "paper": "DB-ZHENTI",
+      "paperLabel": "真题与核心例题",
+      "origType": "单项选择题",
+      "t": "单选题",
+      "n": 4,
+      "w": 2,
+      "q": "【单选题】视图的数据（ ）",
+      "o": [
+        "在查询时根据视图的定义动态生成",
+        "在创建视图时存储在数据库中",
+        "在更新基本表时自动生成并永久保存",
+        "独立于基本表单独存储和维护"
+      ],
+      "a": [
+        "A"
+      ],
+      "ans": "解析：选 A。数据库只保存视图的定义，查询时才执行定义语句动态生成数据。",
+      "key": "第3章高频真题考点"
+    },
+    {
+      "id": "db-zt-5",
+      "ch": 3,
+      "chCode": "第4章",
+      "paper": "DB-ZHENTI",
+      "paperLabel": "真题与核心例题",
+      "origType": "判断题",
+      "t": "判断题",
+      "n": 5,
+      "w": 2,
+      "q": "【判断题】数据库的完整性是指数据的正确性和隔离性。（ ）",
+      "o": [],
+      "a": [
+        "错"
+      ],
+      "ans": "解析：×（错误）。完整性是指数据的正确性和相容性（隔离性属于第 11 章事务的 ACID 特性）。",
+      "key": "第4章高频判断排雷"
+    },
+    {
+      "id": "db-zt-6",
+      "ch": 2,
+      "chCode": "第3章",
+      "paper": "DB-ZHENTI",
+      "paperLabel": "真题与核心例题",
+      "origType": "SQL与设计大题",
+      "t": "SQL与设计大题",
+      "n": 6,
+      "w": 8,
+      "ex": true,
+      "q": "【背景模式】Customer(cid, cname, city), Product(pid, pname, price), Orders(oid, cid, pid, qty)\n查询那些没有购买过任何商品的顾客的 ID：\n注：也可用 `NOT EXISTS` 实现。",
+      "o": [],
+      "a": [],
+      "ans": "```sql\nSELECT CId\nFROM Customer\nWHERE CId NOT IN (SELECT CId FROM Purchase);\n```",
+      "key": "第3章真题核心大题"
+    },
+    {
+      "id": "db-zt-7",
+      "ch": 2,
+      "chCode": "第3章",
+      "paper": "DB-ZHENTI",
+      "paperLabel": "真题与核心例题",
+      "origType": "SQL与设计大题",
+      "t": "SQL与设计大题",
+      "n": 7,
+      "w": 8,
+      "ex": true,
+      "q": "【背景模式】Customer(cid, cname, city), Product(pid, pname, price), Orders(oid, cid, pid, qty)\n查询购买过价格低于 500 的商品的顾客姓名：",
+      "o": [],
+      "a": [],
+      "ans": "```sql\nSELECT DISTINCT c.CName\nFROM Customer c, Purchase pu, Product pr\nWHERE c.CId = pu.CId AND pu.PId = pr.PId AND pr.price < 500;\n```",
+      "key": "第3章真题核心大题"
+    },
+    {
+      "id": "db-zt-8",
+      "ch": 2,
+      "chCode": "第3章",
+      "paper": "DB-ZHENTI",
+      "paperLabel": "真题与核心例题",
+      "origType": "SQL与设计大题",
+      "t": "SQL与设计大题",
+      "n": 8,
+      "w": 8,
+      "ex": true,
+      "q": "【背景模式】Customer(cid, cname, city), Product(pid, pname, price), Orders(oid, cid, pid, qty)\n查询购买了 Product 表中价格最高的商品的顾客姓名：",
+      "o": [],
+      "a": [],
+      "ans": "```sql\nSELECT DISTINCT c.CName\nFROM Customer c, Purchase pu, Product pr\nWHERE c.CId = pu.CId AND pu.PId = pr.PId\n  AND pr.price = (SELECT MAX(price) FROM Product);\n```",
+      "key": "第3章真题核心大题"
+    },
+    {
+      "id": "db-zt-9",
+      "ch": 2,
+      "chCode": "第3章",
+      "paper": "DB-ZHENTI",
+      "paperLabel": "真题与核心例题",
+      "origType": "SQL与设计大题",
+      "t": "SQL与设计大题",
+      "n": 9,
+      "w": 8,
+      "ex": true,
+      "q": "【背景模式】Customer(cid, cname, city), Product(pid, pname, price), Orders(oid, cid, pid, qty)\n对于每一位有购买过商品的顾客，输出其姓名以及该顾客购买所有商品的总数量：\n提示：按 `c.CId, c.CName` 分组既能避免同名顾客被合并，又满足 `SELECT` 中未聚集属性必须在 `GROUP BY` 中的规则。",
+      "o": [],
+      "a": [],
+      "ans": "```sql\nSELECT c.CName, SUM(pu.quantity) AS total_quantity\nFROM Customer c, Purchase pu\nWHERE c.CId = pu.CId\nGROUP BY c.CId, c.CName;\n```",
+      "key": "第3章真题核心大题"
+    },
+    {
+      "id": "db-zt-10",
+      "ch": 2,
+      "chCode": "第3章",
+      "paper": "DB-ZHENTI",
+      "paperLabel": "真题与核心例题",
+      "origType": "SQL与设计大题",
+      "t": "SQL与设计大题",
+      "n": 10,
+      "w": 8,
+      "ex": true,
+      "q": "【背景模式】Customer(cid, cname, city), Product(pid, pname, price), Orders(oid, cid, pid, qty)\n将所有价格高于 2000 的商品进行打八折处理（价格修改为原来的 80%）：",
+      "o": [],
+      "a": [],
+      "ans": "```sql\nUPDATE Product\nSET price = price * 0.8\nWHERE price > 2000;\n```",
+      "key": "第3章真题核心大题"
+    },
+    {
+      "id": "db-zt-11",
+      "ch": 2,
+      "chCode": "第3章",
+      "paper": "DB-ZHENTI",
+      "paperLabel": "真题与核心例题",
+      "origType": "SQL与设计大题",
+      "t": "SQL与设计大题",
+      "n": 11,
+      "w": 8,
+      "ex": true,
+      "q": "题目：创建 `section` 表，包含属性 `course_id`、`sec_id`、`semester`、`year`、`building`、`room_number`。要求：\n1. `(course_id, sec_id, semester, year)` 为主码；\n2. `semester` 只能取 `'Fall'` 或 `'Spring'`，`year` 必须大于 `1701` 且小于 `2100`；\n3. `(building, room_number)` 为外码，参照 `classroom(building, room_number)`，当删除 `classroom` 表记录时采取 `SET NULL` 策略。\n参考 SQL：",
+      "o": [],
+      "a": [],
+      "ans": "```sql\nCREATE TABLE section (\n    course_id VARCHAR(8),\n    sec_id VARCHAR(8),\n    semester VARCHAR(6) CHECK (semester IN ('Fall', 'Spring')),\n    year NUMERIC(4,0) CHECK (year > 1701 AND year < 2100),\n    building VARCHAR(15),\n    room_number VARCHAR(7),\n    PRIMARY KEY (course_id, sec_id, semester, year),\n    FOREIGN KEY (building, room_number) REFERENCES classroom(building, room_number)\n        ON DELETE SET NULL\n);\n```",
+      "key": "第3章真题核心大题"
+    },
+    {
+      "id": "db-zt-12",
+      "ch": 4,
+      "chCode": "第5章",
+      "paper": "DB-ZHENTI",
+      "paperLabel": "真题与核心例题",
+      "origType": "单项选择题",
+      "t": "单选题",
+      "n": 12,
+      "w": 2,
+      "q": "【单选题 · 试卷真题】下面的（ ）语句能够把表 `user` 的查询权限授权给用户 `Alice`。",
+      "o": [
+        "GRANT SELECT TO Alice ON user",
+        "GRANT SELECT ON user TO Alice",
+        "GRANT SELECT TO user ON Alice",
+        "REVOKE SELECT ON Alice TO user"
+      ],
+      "a": [
+        "B"
+      ],
+      "ans": "解析：选 B。`GRANT` 的标准语序为 `GRANT <权限> ON <对象> TO <用户>`，先写 `ON 表名`，再写 `TO 用户名`。",
+      "key": "第5章高频真题考点"
+    },
+    {
+      "id": "db-zt-13",
+      "ch": 4,
+      "chCode": "第5章",
+      "paper": "DB-ZHENTI",
+      "paperLabel": "真题与核心例题",
+      "origType": "SQL与设计大题",
+      "t": "SQL与设计大题",
+      "n": 13,
+      "w": 8,
+      "ex": true,
+      "q": "【SQL 授权与收回例题 · 教材重点】\n① 把查询 `Student` 表的权限授给用户 `U1`，并允许其继续授权给其他用户：\n② 收回用户 `U4` 修改 `Student` 表 `Sno` 列的权限：",
+      "o": [],
+      "a": [],
+      "ans": "```sql\nGRANT SELECT ON TABLE Student TO U1 WITH GRANT OPTION;\n```\n```sql\nREVOKE UPDATE(Sno) ON TABLE Student FROM U4;\n```",
+      "key": "第5章真题核心大题"
+    },
+    {
+      "id": "db-zt-14",
+      "ch": 5,
+      "chCode": "第6章",
+      "paper": "DB-ZHENTI",
+      "paperLabel": "真题与核心例题",
+      "origType": "单项选择题",
+      "t": "单选题",
+      "n": 14,
+      "w": 2,
+      "q": "【单选题 · 试卷真题】将 E-R 模型转换成关系模型发生在数据库设计的（ ）阶段。",
+      "o": [
+        "概念结构设计",
+        "逻辑结构设计",
+        "物理结构设计",
+        "需求分析"
+      ],
+      "a": [
+        "B"
+      ],
+      "ans": "解析：选 B。概念结构设计产出 E-R 模型，逻辑结构设计负责把 E-R 模型转换为关系模型。",
+      "key": "第6章高频真题考点"
+    },
+    {
+      "id": "db-zt-15",
+      "ch": 5,
+      "chCode": "第6章",
+      "paper": "DB-ZHENTI",
+      "paperLabel": "真题与核心例题",
+      "origType": "单项选择题",
+      "t": "单选题",
+      "n": 15,
+      "w": 2,
+      "q": "【单选题 · 试卷真题】如果队长实体与队员实体之间是一对多的联系，这个联系的主码应该是（ ）。",
+      "o": [
+        "队长实体的主码",
+        "队员实体的主码",
+        "队长和队员主码合在一起",
+        "以上都不对"
+      ],
+      "a": [
+        "B"
+      ],
+      "ans": "解析：选 B。1:n 联系中将 1 端（队长）主码放入 n 端（队员）作为外码，n 端（队员）的主码即可唯一标识该联系。",
+      "key": "第6章高频真题考点"
+    },
+    {
+      "id": "db-zt-16",
+      "ch": 7,
+      "chCode": "第8章",
+      "paper": "DB-ZHENTI",
+      "paperLabel": "真题与核心例题",
+      "origType": "单项选择题",
+      "t": "单选题",
+      "n": 16,
+      "w": 2,
+      "q": "【单选题 · 试卷真题】关于触发器的说法，以下错误的选项是（ ）。",
+      "o": [
+        "当表中的数据发生指定事件时，系统自动执行预定义的操作",
+        "触发器可以按行级或语句级触发",
+        "触发器可以在数据事件发生前（BEFORE）或发生后（AFTER）执行",
+        "触发器在数据库空闲时自动执行"
+      ],
+      "a": [
+        "D"
+      ],
+      "ans": "解析：选 D。触发器必须依附于表，并在表上发生 `INSERT`、`UPDATE`、`DELETE` 等指定数据修改事件时才自动触发，绝不是“数据库空闲时自动执行”。",
+      "key": "第8章高频真题考点"
+    },
+    {
+      "id": "db-zt-17",
+      "ch": 7,
+      "chCode": "第8章",
+      "paper": "DB-ZHENTI",
+      "paperLabel": "真题与核心例题",
+      "origType": "判断题",
+      "t": "判断题",
+      "n": 17,
+      "w": 2,
+      "q": "【判断题 · 试卷第 16 题】MySQL 存储过程或存储函数只能使用 `IN` 和 `OUT` 两种类型的参数。（ ）",
+      "o": [],
+      "a": [
+        "错"
+      ],
+      "ans": "解析：×（错误）。MySQL 存储过程支持 `IN`、`OUT`、`INOUT` 三种参数类型（存储函数仅支持输入参数）。",
+      "key": "第8章高频判断排雷"
+    },
+    {
+      "id": "db-zt-18",
+      "ch": 7,
+      "chCode": "第8章",
+      "paper": "DB-ZHENTI",
+      "paperLabel": "真题与核心例题",
+      "origType": "简答与推导题",
+      "t": "简答与推导题",
+      "n": 18,
+      "w": 8,
+      "ex": true,
+      "q": "【单选题 · 嵌入式 SQL 经典考点】在嵌入式 SQL 中，为了协调 SQL 面向集合与主语言面向记录的不同处理方式，通常引入（ ）；当执行某条嵌入式 SQL 语句后，`SQLCODE = 0` 表示（ ）。",
+      "o": [],
+      "a": [],
+      "ans": "解析：第一空为游标；第二空为语句已成功执行。",
+      "key": "第8章真题核心大题"
+    },
+    {
+      "id": "db-zt-19",
+      "ch": 7,
+      "chCode": "第8章",
+      "paper": "DB-ZHENTI",
+      "paperLabel": "真题与核心例题",
+      "origType": "SQL与设计大题",
+      "t": "SQL与设计大题",
+      "n": 19,
+      "w": 8,
+      "ex": true,
+      "q": "【编程思路题 · 教材习题 8-4】表 `s(a, b, c)`、`r(d, e, f, a)` 的主码分别是 `a`、`d`，表 `r` 的外码 `a` 引用表 `s` 的主码 `a`。请用触发器实现外码的 `ON DELETE CASCADE` 选项。\n参考写法：在主表 `s` 上建删除触发器，利用 `OLD` 表获取被删除的 `a` 值，同步删除子表 `r` 中的对应行：",
+      "o": [],
+      "a": [],
+      "ans": "```sql\nCREATE TRIGGER del_s_cascade\nAFTER DELETE ON s FOR EACH ROW\nBEGIN\n    DELETE FROM r WHERE a = OLD.a;\nEND;\n```\n实战提醒：若子表 `r` 上已定义默认 `RESTRICT` 外码约束，实际在 MySQL 中应改用 `BEFORE DELETE`（先删子表 `r` 中引用行，再删主表 `s` 中行），避免删除主表时先被外码约束拒绝。",
+      "key": "第8章真题核心大题"
+    },
+    {
+      "id": "db-case-1",
+      "ch": 5,
+      "chCode": "第6章",
+      "paper": "DB-ZHENTI",
+      "paperLabel": "真题完整演练",
+      "origType": "真题综合大题",
+      "t": "简答与推导题",
+      "n": 1,
+      "w": 10,
+      "ex": true,
+      "q": "E-R 图转关系模式全类型示范（教材例题）",
+      "o": [],
+      "a": [],
+      "ans": "E-R 图转关系模式全类型示范（教材例题）\n\n• 1 : 1 联系（班级—管理—班长）：\n`班级(`班级号`, 人数, 班长学号)`（外码：`班长学号`） 与 `班长(`学号`, 姓名, 联系电话)`；或把 `班级号` 放入 `班长` 表。\n• 1 : n 联系（学院—属于—学生）：\n`学院(`学院编号`, 学院名称, 联系电话, 地址)`；`学生(`学号`, 姓名, 生日, 性别, 专业, 学院编号)`（外码：`学院编号` 引用 `学院(学院编号)`）。\n• m : n 联系（教师—授课/选课—学生，带属性学年、学期、课程编号、课程名称）：\n`教师(`工号`, 姓名, ...)`、`学生(`学号`, 姓名, ...)`、`选课(`工号, 学号`, 学年, 学期, 课程编号, 课程名称)`（主码含两端实体主码 `工号`、`学号`，各自作为外码引用原表）。",
+      "key": "第6章期末压轴真题演练"
+    },
+    {
+      "id": "db-case-2",
+      "ch": 6,
+      "chCode": "第7章",
+      "paper": "DB-ZHENTI",
+      "paperLabel": "真题完整演练",
+      "origType": "真题综合大题",
+      "t": "简答与推导题",
+      "n": 2,
+      "w": 10,
+      "ex": true,
+      "q": "例题 1：试卷第五大题（真题完整演练，满分 10 分）\n（1）证明 F5（分解律）：若 α → βγ 被 F 逻辑蕴涵，则 α → β, α → γ 被 F 逻辑蕴涵。（3 分）\n（2）已知关系模式 R{A, B, C, D, E}，函数依赖集 F = {A → BC, B → E, CD → E} 在 R 上成立：",
+      "o": [],
+      "a": [],
+      "ans": "例题 1：试卷第五大题（真题完整演练，满分 10 分）\n\n（1）证明 F5（分解律）：若 α → βγ 被 F 逻辑蕴涵，则 α → β, α → γ 被 F 逻辑蕴涵。（3 分）\n\n证明步骤（用阿姆斯特朗公理直接推导）：\n① 因为 β ⊆ βγ 且 γ ⊆ βγ，由 F1（自反律） 可得：βγ → β 和 βγ → γ 被 F 逻辑蕴涵。\n② 已知 α → βγ 被 F 逻辑蕴涵，对 α → βγ 与 βγ → β 应用 F3（传递律），可得 α → β 被 F 逻辑蕴涵。\n③ 同理，对 α → βγ 与 βγ → γ 应用 F3（传递律），可得 α → γ 被 F 逻辑蕴涵。证毕。\n\n（2）已知关系模式 R{A, B, C, D, E}，函数依赖集 F = {A → BC, B → E, CD → E} 在 R 上成立：\n\n① 求 R 的所有候选码，并列出 R 的所有主属性（2 分）\n• 左右分类法：只在左侧出现或未出现的属性：A, D（必在所有候选码中）；只在右侧出现的属性：E（必不在候选码中）；左右都出现的属性：B, C。\n• 求闭包验证：计算 (AD)^+：由 A → BC 得 ABCD，再由 B → E 得 ABCDE = R。由于 AD 已能推出全集且不含多余属性（A^+ = ABCE 不含 D，D^+ = D），故任何包含 AD 的更大集合都不是候选码。\n\n答案：唯一候选码为 AD；主属性为 A, D。\n\n② R 最高属于第几范式？为什么？（2 分）\n非主属性有 B, C, E。已知 A → BC 和 A → E（由 A → B → E 传递得到），即非主属性 B, C, E 均只需候选码 AD 的真子集 A 就能决定。存在非主属性对候选码的部分函数依赖（如 AD →_P B），因此不满足 2NF。\n\n答案：最高属于 1NF，因为存在非主属性（B, C, E）对候选码 AD 的部分函数依赖。\n\n③ 给出 R 的一个满足 3NF 的分解（3 分）\n• 步骤 1（求极小覆盖 F_C）：拆右侧得 {A → B, A → C, B → E, CD → E}；去冗余验证无冗余依赖；左侧最小化检查 CD → E：C^+ = C、D^+ = D 均推不出 E，故左侧无多余属性。因此 F_C = {A → B, A → C, B → E, CD → E}。\n• 步骤 2（按 F_C 建子模式并合并相同决定因素）：得到 {ABC, BE, CDE}。\n• 步骤 3（检查候选码）：上述三个子模式均不包含候选码 AD，因此需补充候选码子模式 AD。\n\n答案：ρ = {R_1(ABC), R_2(BE), R_3(CDE), R_4(AD)}",
+      "key": "第7章期末压轴真题演练"
+    },
+    {
+      "id": "db-case-3",
+      "ch": 6,
+      "chCode": "第7章",
+      "paper": "DB-ZHENTI",
+      "paperLabel": "真题完整演练",
+      "origType": "真题综合大题",
+      "t": "简答与推导题",
+      "n": 3,
+      "w": 10,
+      "ex": true,
+      "q": "例题 2：求极小覆盖经典例题 （出自《大题解题方法》）",
+      "o": [],
+      "a": [],
+      "ans": "例题 2：求极小覆盖经典例题 （出自《大题解题方法》）\n\n题目：设 F = {C → A, CG → BD, CE → A, ACD → B}，求 F 的最小函数依赖集（极小覆盖）。\n\n• 第 1 步（拆右侧）：将 CG → BD 拆为 CG → B 和 CG → D，得 {C → A, CG → B, CG → D, CE → A, ACD → B}。\n• 第 2 步（去冗余依赖）：\n  – 试删 CG → B：用剩余依赖算 (CG)^+ = CGADB（含 B），故删去 CG → B；\n  – 试删 CE → A：用剩余依赖算 (CE)^+ = CEA（含 A），故删去 CE → A；\n  – 其余 C → A, CG → D, ACD → B 均不可删。\n• 第 3 步（左侧最小化）：在 ACD → B 中，因为 C → A，去掉多余属性 A，简化为 CD → B。\n\n最终结果：F_min = {C → A, CG → D, CD → B}",
+      "key": "第7章期末压轴真题演练"
+    },
+    {
+      "id": "db-case-4",
+      "ch": 8,
+      "chCode": "第11章",
+      "paper": "DB-ZHENTI",
+      "paperLabel": "真题完整演练",
+      "origType": "真题综合大题",
+      "t": "简答与推导题",
+      "n": 4,
+      "w": 10,
+      "ex": true,
+      "q": "例题 1：2025–2026 试卷第六大题 （完整真题，满分 6 分）\n第 1 问解析：画前趋图找冲突对\n第 2 问解析：为 T_3 加两阶段锁",
+      "o": [],
+      "a": [],
+      "ans": "例题 1：2025–2026 试卷第六大题 （完整真题，满分 6 分）\n\n题目：假设调度 S 包含 3 个并发事务 T_1, T_2, T_3，执行顺序为：\n\n```\nR1(A)  R2(B)  W1(C)  R3(A)  R2(C)  R3(A)  W2(B)  R1(B)  W1(B)  R3(B)  W3(B)  W3(C)\n```\n\n（1）判断调度 S 是否冲突可串行化调度，说明原因。（3 分）  （2）按两阶段锁协议为事务 T_3 加上 `Lock` 和 `Unlock` 操作。（3 分）\n\n第 1 问解析：画前趋图找冲突对\n\n• 数据 A：只有 `R1(A), R3(A), R3(A)`，全是读操作，无冲突。\n• 数据 C：`W1(C)` 在 `R2(C)` 前 ⇒ T_1 → T_2；`W1(C), R2(C)` 在 `W3(C)` 前 ⇒ T_1 → T_3、T_2 → T_3。\n• 数据 B：`R2(B), W2(B)` 在 `R1(B), W1(B)` 前 ⇒ T_2 → T_1；`W2(B), W1(B)` 均在 `R3(B), W3(B)` 前 ⇒ T_2 → T_3、T_1 → T_3。\n\n结论：前趋图中存在 T_1 → T_2 → T_1 的有向环，因此调度 S 不是冲突可串行化调度。\n\n第 2 问解析：为 T_3 加两阶段锁\n\n提取 T_3 操作序列：`R3(A), R3(A), R3(B), W3(B), W3(C)`。所有 `Lock` 必须在第一个 `Unlock` 前完成（A 只读加 S 锁；B 先读后写直接加 X 锁；C 要写加 X 锁）：\n\n```\nLock-S(A) → R3(A) → R3(A) → Lock-X(B) → R3(B) → W3(B) → Lock-X(C) → W3(C) → Unlock(A) → Unlock(B) → Unlock(C)\n```\n\n注：也可在 `R3(A)` 前一次性申请 `Lock-S(A)、Lock-X(B)、Lock-X(C)`，最后统一 `Unlock`，同样符合 2PL。",
+      "key": "第11章期末压轴真题演练"
+    },
+    {
+      "id": "db-case-5",
+      "ch": 8,
+      "chCode": "第11章",
+      "paper": "DB-ZHENTI",
+      "paperLabel": "真题完整演练",
+      "origType": "真题综合大题",
+      "t": "简答与推导题",
+      "n": 5,
+      "w": 10,
+      "ex": true,
+      "q": "例题 2：日志恢复计算演练 （教材例 11-6）",
+      "o": [],
+      "a": [],
+      "ans": "例题 2：日志恢复计算演练 （教材例 11-6）\n\n题目：假设系统在时刻 2 崩溃，日志记录如下（格式：`<Ti, 数据项, 旧值, 新值>`）：\n\n```\n<T1, start>, <T1, A, 1000, 950>, <T1, B, 2000, 2050>, <T2, start>,\n<T1, commit>, <T2, B, 2050, 1550>, <T3, start>, <T3, C, 700, 600>\n```\n\n• `T1`：既有 `<T1, start>` 又有 `<T1, commit>`（已提交）→ 加入 REDO 列表（将 `A` 置为新值 950，`B` 置为新值 2050）。\n• `T2, T3`：只有 `start` 没有 `commit`（未完成）→ 加入 UNDO 列表（将 `T2` 修改的 `B` 恢复旧值 2050，`T3` 修改的 `C` 恢复旧值 700）。\n\n恢复结果：`REDO = {T1}`，`UNDO = {T2, T3}`；恢复后 `A = 950，B = 2050，C = 700`。",
+      "key": "第11章期末压轴真题演练"
+    },
+    {
+      "id": "db-ex-ch1-1",
+      "ch": 0,
+      "chCode": "第1章",
+      "paper": "DB-EXERCISES",
+      "paperLabel": "教材课后习题",
+      "origType": "课后习题",
+      "t": "简答与推导题",
+      "n": 1,
+      "w": 6,
+      "q": "名词解释：数据、数据库、数据库管理系统、数据库系统、关系数据模型。",
+      "o": [],
+      "a": [],
+      "ans": "【解析】这 5 个概念是数据库课程最基础的术语，考试常以名词解释或选择题形式考查，答题时抓住关键词“符号记录”“长期存储、有组织、可共享”“系统软件”“四部分组成”“二维表”。",
+      "key": "第1章教材课后重点习题"
+    },
+    {
+      "id": "db-ex-ch1-2",
+      "ch": 0,
+      "chCode": "第1章",
+      "paper": "DB-EXERCISES",
+      "paperLabel": "教材课后习题",
+      "origType": "课后习题",
+      "t": "简答与推导题",
+      "n": 2,
+      "w": 6,
+      "q": "相比于文件系统，使用数据库管理数据有什么优势？",
+      "o": [],
+      "a": [],
+      "ans": "【解析】文件系统中数据面向特定应用，容易产生大量冗余与“信息孤岛”；数据库通过整体结构化和 DBMS 集中控制克服了上述缺陷。",
+      "key": "第1章教材课后重点习题"
+    },
+    {
+      "id": "db-ex-ch1-3",
+      "ch": 0,
+      "chCode": "第1章",
+      "paper": "DB-EXERCISES",
+      "paperLabel": "教材课后习题",
+      "origType": "课后习题",
+      "t": "简答与推导题",
+      "n": 3,
+      "w": 6,
+      "q": "试述数据库系统的特点。",
+      "o": [],
+      "a": [],
+      "ans": "【解析】简答题高频必背考点，按 4 条核心特点分点作答即可，注意“数据结构化”是本质特征。",
+      "key": "第1章教材课后重点习题"
+    },
+    {
+      "id": "db-ex-ch1-4",
+      "ch": 0,
+      "chCode": "第1章",
+      "paper": "DB-EXERCISES",
+      "paperLabel": "教材课后习题",
+      "origType": "课后习题",
+      "t": "简答与推导题",
+      "n": 4,
+      "w": 6,
+      "q": "数据库管理系统的功能是什么？",
+      "o": [],
+      "a": [],
+      "ans": "【解析】可围绕“定义、存储、操纵、事务与运行控制、维护、通信接口”6 个关键词记忆。",
+      "key": "第1章教材课后重点习题"
+    },
+    {
+      "id": "db-ex-ch1-5",
+      "ch": 0,
+      "chCode": "第1章",
+      "paper": "DB-EXERCISES",
+      "paperLabel": "教材课后习题",
+      "origType": "课后习题",
+      "t": "简答与推导题",
+      "n": 5,
+      "w": 6,
+      "q": "数据库系统的主要组成部分是什么？",
+      "o": [],
+      "a": [],
+      "ans": "【解析】考试中通常写明“DB + DBMS + 应用程序 + DBA”四大核心组成即可，注意与 DB、DBMS 区分。",
+      "key": "第1章教材课后重点习题"
+    },
+    {
+      "id": "db-ex-ch1-6",
+      "ch": 0,
+      "chCode": "第1章",
+      "paper": "DB-EXERCISES",
+      "paperLabel": "教材课后习题",
+      "origType": "课后习题",
+      "t": "简答与推导题",
+      "n": 6,
+      "w": 6,
+      "q": "什么是数据模型？其包括什么内容？",
+      "o": [],
+      "a": [],
+      "ans": "【解析】“静态特性—数据结构，动态特性—数据操作，约束规则—完整性约束条件”是选择题常考对应关系。",
+      "key": "第1章教材课后重点习题"
+    },
+    {
+      "id": "db-ex-ch1-7",
+      "ch": 0,
+      "chCode": "第1章",
+      "paper": "DB-EXERCISES",
+      "paperLabel": "教材课后习题",
+      "origType": "课后习题",
+      "t": "简答与推导题",
+      "n": 7,
+      "w": 6,
+      "q": "将数据存储到数据库的过程中需要使用哪些数据模型？如何使用这些数据模型？",
+      "o": [],
+      "a": [],
+      "ans": "【解析】转换流程为：现实世界 →（抽象）→ 信息世界（概念模型 / E-R 图）→（转化）→ 机器世界（逻辑模型 / 关系模式）→（存储实现）→ 物理模型。",
+      "key": "第1章教材课后重点习题"
+    },
+    {
+      "id": "db-ex-ch1-8",
+      "ch": 0,
+      "chCode": "第1章",
+      "paper": "DB-EXERCISES",
+      "paperLabel": "教材课后习题",
+      "origType": "课后习题",
+      "t": "简答与推导题",
+      "n": 8,
+      "w": 6,
+      "q": "有哪几种数据库的常用数据模型？它们主要的特征是什么？",
+      "o": [],
+      "a": [],
+      "ans": "【解析】传统三大逻辑模型是层次、网状、关系模型；本书还简要介绍了 XML/RDF/图等现代模型。",
+      "key": "第1章教材课后重点习题"
+    },
+    {
+      "id": "db-ex-ch1-9",
+      "ch": 0,
+      "chCode": "第1章",
+      "paper": "DB-EXERCISES",
+      "paperLabel": "教材课后习题",
+      "origType": "课后习题",
+      "t": "简答与推导题",
+      "n": 9,
+      "w": 6,
+      "q": "什么是数据库的三级模式结构？这种结构有什么优点？",
+      "o": [],
+      "a": [],
+      "ans": "【解析】记住“一个数据库：多个外模式、一个模式、一个内模式”，二级映像是实现两类数据独立性的关键。",
+      "key": "第1章教材课后重点习题"
+    },
+    {
+      "id": "db-ex-ch1-10",
+      "ch": 0,
+      "chCode": "第1章",
+      "paper": "DB-EXERCISES",
+      "paperLabel": "教材课后习题",
+      "origType": "课后习题",
+      "t": "简答与推导题",
+      "n": 10,
+      "w": 6,
+      "q": "我国国产数据库有哪些典型代表？",
+      "o": [],
+      "a": [],
+      "ans": "【解析】本题属常识了解题，答题时列举 4–6 个主流国产数据库名称即可。",
+      "key": "第1章教材课后重点习题"
+    },
+    {
+      "id": "db-ex-ch2-1",
+      "ch": 1,
+      "chCode": "第2章",
+      "paper": "DB-EXERCISES",
+      "paperLabel": "教材课后习题",
+      "origType": "课后习题",
+      "t": "简答与推导题",
+      "n": 1,
+      "w": 6,
+      "q": "名词解释：域、关系、关系模式、关系实例、关系数据库、超码、候选码、外码。",
+      "o": [],
+      "a": [],
+      "ans": "【解析】区分重点：超码只要求“唯一标识”，候选码额外要求“极小性”；外码不要求与被参照主码同名，但必须同域。",
+      "key": "第2章教材课后重点习题"
+    },
+    {
+      "id": "db-ex-ch2-2",
+      "ch": 1,
+      "chCode": "第2章",
+      "paper": "DB-EXERCISES",
+      "paperLabel": "教材课后习题",
+      "origType": "课后习题",
+      "t": "简答与推导题",
+      "n": 2,
+      "w": 6,
+      "q": "试述关系数据库模式和关系数据库实例的区别与联系。",
+      "o": [],
+      "a": [],
+      "ans": "【解析】简记：模式 = 骨架（静态），实例 = 血肉/当前数据（动态）。",
+      "key": "第2章教材课后重点习题"
+    },
+    {
+      "id": "db-ex-ch2-3",
+      "ch": 1,
+      "chCode": "第2章",
+      "paper": "DB-EXERCISES",
+      "paperLabel": "教材课后习题",
+      "origType": "课后习题",
+      "t": "简答与推导题",
+      "n": 3,
+      "w": 6,
+      "q": "什么是关系模型的完整性约束？具体包括哪些类型？",
+      "o": [],
+      "a": [],
+      "ans": "【解析】实体完整性和参照完整性是关系模型固有的、任何关系数据库都必须支持的两类基本完整性规则。",
+      "key": "第2章教材课后重点习题"
+    },
+    {
+      "id": "db-ex-ch2-4",
+      "ch": 1,
+      "chCode": "第2章",
+      "paper": "DB-EXERCISES",
+      "paperLabel": "教材课后习题",
+      "origType": "课后习题",
+      "t": "简答与推导题",
+      "n": 4,
+      "w": 6,
+      "q": "什么是实体完整性？什么是参照完整性？",
+      "o": [],
+      "a": [],
+      "ans": "【解析】实体完整性保障“每条记录可唯一识别”，参照完整性保障“表与表之间的引用一致不悬空”。",
+      "key": "第2章教材课后重点习题"
+    },
+    {
+      "id": "db-ex-ch2-5",
+      "ch": 1,
+      "chCode": "第2章",
+      "paper": "DB-EXERCISES",
+      "paperLabel": "教材课后习题",
+      "origType": "课后习题",
+      "t": "简答与推导题",
+      "n": 5,
+      "w": 6,
+      "q": "关系数据操作有哪些？它们之间是什么关系？",
+      "o": [],
+      "a": [],
+      "ans": "【解析】注意本课程考试范围说明：2.5.1 元组关系演算与 2.5.2 域关系演算不作计算考查，只需掌握“等价关系”这一概念。",
+      "key": "第2章教材课后重点习题"
+    },
+    {
+      "id": "db-ex-ch2-6",
+      "ch": 1,
+      "chCode": "第2章",
+      "paper": "DB-EXERCISES",
+      "paperLabel": "教材课后习题",
+      "origType": "课后习题",
+      "t": "简答与推导题",
+      "n": 6,
+      "w": 6,
+      "q": "公司雇员数据库模式：\n\nCompany(cname, city, asset)\n\nEmployee(ename, city, address, phoneNum)\n\nWorks(ename, cname, salary) FK(ename)→Employee, FK(cname)→Company\n\n写出完成下列查询的关系代数表达式：\n\n（1）查询所有广州市的公司的名称和资产。\n\n（2）查询工资大于 5000 元的雇员的姓名和电话。\n\n（3）查询资产大于 1000000 元的公司的雇员姓名和地址。",
+      "o": [],
+      "a": [],
+      "ans": "【解析】先执行选择 σ 过滤元组可减少连接的数据量（符合查询优化原则）；自然连接 ⋈ 自动按共同属性 ename 或 cname 相等连接并去掉重复列。",
+      "key": "第2章教材课后重点习题"
+    },
+    {
+      "id": "db-ex-ch2-7",
+      "ch": 1,
+      "chCode": "第2章",
+      "paper": "DB-EXERCISES",
+      "paperLabel": "教材课后习题",
+      "origType": "课后习题",
+      "t": "简答与推导题",
+      "n": 7,
+      "w": 6,
+      "q": "对 teaching 数据库，使用关系代数完成下列查询：\n\n（1）查询所有学生的学号、姓名、所在学院。\n\n（2）查询所有信息学院学生的学号、姓名、性别、所在学院、年龄。\n\n（3）查询所有选修 2022 年秋季学期“马克思主义原理”课程的学生的学号、姓名。\n\n（4）查询所有教授 2022 年秋季学期“马克思主义原理”课程的教师的工号、姓名、性别、所在学院。\n\n（5）查询选修了 2022 年秋季学期“马克思主义原理”课程第一个 section 的 A 同学的授课教师名单（含课程名称、学年、学期、section 号、授课教师工号、姓名）。",
+      "o": [],
+      "a": [],
+      "ans": "【解析】第（5）问中 student 和 instructor 都有 ID、name、college_name 等同名属性，必须先投影或使用更名运算 ρ 区分，否则自然连接会把学生姓名与教师姓名错误等值连接！",
+      "key": "第2章教材课后重点习题"
+    },
+    {
+      "id": "db-ex-ch2-8",
+      "ch": 1,
+      "chCode": "第2章",
+      "paper": "DB-EXERCISES",
+      "paperLabel": "教材课后习题",
+      "origType": "课后习题",
+      "t": "简答与推导题",
+      "n": 8,
+      "w": 6,
+      "q": "使用集合运算（并、差）完成下列插入、删除、修改操作：\n\n（1）插入新学生：202267488301 陈冬雨 信息学院 信息与计算科学 男 2004-10-17\n\n（2）删除 student 表中学号为 201935965727 的学生。\n\n（3）删除所有 2022 级农学院种子科学与工程专业学生的“M600005”号课程的选修记录。\n\n（4）若要修改农学院的名称为“农学学院”，需要同步修改哪些表中的数据才能保障参照完整性？",
+      "o": [],
+      "a": [],
+      "ans": "【解析】插入用并（∪），删除用差（−），修改可看作“先差去旧元组、再并入新元组”。第（4）问中，根据第 33 页 teaching 模式，共有 college、course、instructor、student 四张表含有 college_name。",
+      "key": "第2章教材课后重点习题"
+    },
+    {
+      "id": "db-ex-ch3-1",
+      "ch": 2,
+      "chCode": "第3章",
+      "paper": "DB-EXERCISES",
+      "paperLabel": "教材课后习题",
+      "origType": "课后习题",
+      "t": "SQL与设计大题",
+      "n": 1,
+      "w": 8,
+      "q": "SQL 有什么特点？",
+      "o": [],
+      "a": [],
+      "ans": "【解析】简答题高频题，记住“综合统一、非过程化、面向集合、两种使用方式、简洁易学”5 点。",
+      "key": "第3章教材课后重点习题"
+    },
+    {
+      "id": "db-ex-ch3-2",
+      "ch": 2,
+      "chCode": "第3章",
+      "paper": "DB-EXERCISES",
+      "paperLabel": "教材课后习题",
+      "origType": "课后习题",
+      "t": "SQL与设计大题",
+      "n": 2,
+      "w": 8,
+      "q": "SQL 与关系代数是等价的，请给出与第 2 章习题 7 等价的 SQL 语句。",
+      "o": [],
+      "a": [],
+      "ans": "【解析】关系代数的选择 σ 对应 WHERE，投影 Π 对应 SELECT DISTINCT，自然连接 ⋈ 对应等值连接条件。注意（5）中 takes 与 teaches 必须按 4 个共同属性（course_id, sec_id, semester, year）全部匹配。",
+      "key": "第3章教材课后重点习题"
+    },
+    {
+      "id": "db-ex-ch3-3",
+      "ch": 2,
+      "chCode": "第3章",
+      "paper": "DB-EXERCISES",
+      "paperLabel": "教材课后习题",
+      "origType": "课后习题",
+      "t": "简答与推导题",
+      "n": 3,
+      "w": 6,
+      "q": "利用 student 表和 takes 表，显示选课数量最多的学生的姓名和专业，思考有几种查询结构。",
+      "o": [],
+      "a": [],
+      "ans": "【解析】前两种写法可正确处理多名学生并列选课最多的情况；按 s.ID, s.name, s.major 分组可避免重名学生被错误合并。",
+      "key": "第3章教材课后重点习题"
+    },
+    {
+      "id": "db-ex-ch3-4",
+      "ch": 2,
+      "chCode": "第3章",
+      "paper": "DB-EXERCISES",
+      "paperLabel": "教材课后习题",
+      "origType": "课后习题",
+      "t": "SQL与设计大题",
+      "n": 4,
+      "w": 8,
+      "q": "使用 teaching 数据库，完成（1）–（9）的 SQL 查询。",
+      "o": [],
+      "a": [],
+      "ans": "【解析】重点注意：（5）和（9）要求包含未选课/未通过的学生，必须使用 LEFT JOIN（左外连接）；（3）中用 NOT IN 时若子查询可能含 NULL 应加 IS NOT NULL 或改用 NOT EXISTS；（8）中直接在 SELECT 列表用 NULL AS 列名 生成空列。",
+      "key": "第3章教材课后重点习题"
+    },
+    {
+      "id": "db-ex-ch3-5",
+      "ch": 2,
+      "chCode": "第3章",
+      "paper": "DB-EXERCISES",
+      "paperLabel": "教材课后习题",
+      "origType": "课后习题",
+      "t": "简答与推导题",
+      "n": 5,
+      "w": 6,
+      "q": "公司雇员数据库：建表、改列、插值、调薪、删除与视图定义。",
+      "o": [],
+      "a": [],
+      "ans": "【解析】（4）如果分两条 UPDATE 执行，先将低于 5000 的涨 10% 后可能超过 5000，第二条语句会重复涨薪！必须用 CASE 一次完成或先涨 ≥5000 再涨 <5000。（6）该视图不可更新，因为它是由 3 张表连接（并包含 DISTINCT）生成的视图，不满足可更新视图“FROM 仅含单个基本表、不含 DISTINCT/聚集/分组”的条件。",
+      "key": "第3章教材课后重点习题"
+    },
+    {
+      "id": "db-ex-ch3-6",
+      "ch": 2,
+      "chCode": "第3章",
+      "paper": "DB-EXERCISES",
+      "paperLabel": "教材课后习题",
+      "origType": "课后习题",
+      "t": "简答与推导题",
+      "n": 6,
+      "w": 6,
+      "q": "简述基本表和视图的区别与联系。",
+      "o": [],
+      "a": [],
+      "ans": "【解析】记住核心口诀：基本表“有定义有数据”，视图“只有定义没有数据（动态生成）”。",
+      "key": "第3章教材课后重点习题"
+    },
+    {
+      "id": "db-ex-ch4-1",
+      "ch": 3,
+      "chCode": "第4章",
+      "paper": "DB-EXERCISES",
+      "paperLabel": "教材课后习题",
+      "origType": "课后习题",
+      "t": "简答与推导题",
+      "n": 1,
+      "w": 6,
+      "q": "什么是数据库完整性？数据库管理系统为什么要提供数据库完整性约束机制？",
+      "o": [],
+      "a": [],
+      "ans": "【解析】注意与“数据库安全性”区分：安全性防范的是非法用户和恶意操作；完整性防范的是合法用户录入的错误/不一致数据。",
+      "key": "第4章教材课后重点习题"
+    },
+    {
+      "id": "db-ex-ch4-2",
+      "ch": 3,
+      "chCode": "第4章",
+      "paper": "DB-EXERCISES",
+      "paperLabel": "教材课后习题",
+      "origType": "课后习题",
+      "t": "简答与推导题",
+      "n": 2,
+      "w": 6,
+      "q": "数据库系统如何实现实体完整性约束？如何实现参照完整性约束？",
+      "o": [],
+      "a": [],
+      "ans": "【解析】借助唯一性索引检查重复值可以极大提升完整性检查的执行效率。",
+      "key": "第4章教材课后重点习题"
+    },
+    {
+      "id": "db-ex-ch4-3",
+      "ch": 3,
+      "chCode": "第4章",
+      "paper": "DB-EXERCISES",
+      "paperLabel": "教材课后习题",
+      "origType": "课后习题",
+      "t": "简答与推导题",
+      "n": 3,
+      "w": 6,
+      "q": "什么是列级约束、元组约束和表级约束？",
+      "o": [],
+      "a": [],
+      "ans": "【解析】多属性主码、多属性外码以及涉及多列的 CHECK 约束必须定义为表级约束。",
+      "key": "第4章教材课后重点习题"
+    },
+    {
+      "id": "db-ex-ch4-4",
+      "ch": 3,
+      "chCode": "第4章",
+      "paper": "DB-EXERCISES",
+      "paperLabel": "教材课后习题",
+      "origType": "课后习题",
+      "t": "简答与推导题",
+      "n": 4,
+      "w": 6,
+      "q": "数据更新不满足实体完整性、参照完整性或用户自定义完整性时，数据库系统应如何处理？",
+      "o": [],
+      "a": [],
+      "ans": "【解析】只有“被参照表删改主码”才有多种可选策略，其他违约一律拒绝。",
+      "key": "第4章教材课后重点习题"
+    },
+    {
+      "id": "db-ex-ch4-5",
+      "ch": 3,
+      "chCode": "第4章",
+      "paper": "DB-EXERCISES",
+      "paperLabel": "教材课后习题",
+      "origType": "课后习题",
+      "t": "SQL与设计大题",
+      "n": 5,
+      "w": 8,
+      "q": "在给定 employee、company、manages、works 4 张表上完成以下 SQL 操作与分析。",
+      "o": [],
+      "a": [],
+      "ans": "【（5）执行结果分析】① 能否删除 Alibaba 公司？能执行成功！因为 works 表引用 company 表定义了 ON DELETE CASCADE，删除 Alibaba 后，works 中 Johnson 和 Glenn 的两条工作记录会被级联删除。② 能否删除 manages 表的所有数据？能执行成功！因为 manages 是参照表，没有其他表参照它，删除其数据不会破坏参照完整性。③ 能否将 company_name 长度修改为 20？不能修改！一方面，当前存在记录 'Tencent computer system Co.' 长度为 27 > 20，会造成数据截断；另一方面，works 表中有外码引用 company_name，MySQL 不允许直接修改被外码引用列的数据类型/长度（除非先删除外码约束）。④ 将公司名称改为 'Tensent' 后再执行 ③ 能否成功？若仍保留外码约束则仍不能直接修改（被引用外码列需先解除外码约束，或同时修改 works.company_name 长度）；若解除外码约束后再改长度则可成功（因 'Tensent' 长度 7 ≤ 20）。注：原题第 184 行插入语句中拼写了 'Tensent' 而 company 表是 'Tencent'，实际执行该 INSERT 会因外码违约而被拒绝！",
+      "key": "第4章教材课后重点习题"
+    },
+    {
+      "id": "db-ex-ch5-1",
+      "ch": 4,
+      "chCode": "第5章",
+      "paper": "DB-EXERCISES",
+      "paperLabel": "教材课后习题",
+      "origType": "课后习题",
+      "t": "简答与推导题",
+      "n": 1,
+      "w": 6,
+      "q": "数据库面临哪些安全性问题？",
+      "o": [],
+      "a": [],
+      "ans": "【解析】答题时可从“技术层面（访问控制、漏洞）”和“管理层面（权限滥用、制度缺失）”两个维度展开。",
+      "key": "第5章教材课后重点习题"
+    },
+    {
+      "id": "db-ex-ch5-2",
+      "ch": 4,
+      "chCode": "第5章",
+      "paper": "DB-EXERCISES",
+      "paperLabel": "教材课后习题",
+      "origType": "课后习题",
+      "t": "简答与推导题",
+      "n": 2,
+      "w": 6,
+      "q": "查阅我国数据库安全方面的技术规范和标准，说明主要内容。",
+      "o": [],
+      "a": [],
+      "ans": "【解析】该题为文献调研题，列出国标 GB/T 20273、等保 2.0 及两部核心法规的主要内容即可。",
+      "key": "第5章教材课后重点习题"
+    },
+    {
+      "id": "db-ex-ch5-3",
+      "ch": 4,
+      "chCode": "第5章",
+      "paper": "DB-EXERCISES",
+      "paperLabel": "教材课后习题",
+      "origType": "课后习题",
+      "t": "简答与推导题",
+      "n": 3,
+      "w": 6,
+      "q": "基于角色的访问控制（RBAC）机制是数据库最常用的用户权限管理机制，试述其基本原理。",
+      "o": [],
+      "a": [],
+      "ans": "【解析】对比传统 DAC（直接把权限授给用户），RBAC 通过角色解耦了“人”和“具体表权限”。",
+      "key": "第5章教材课后重点习题"
+    },
+    {
+      "id": "db-ex-ch5-4",
+      "ch": 4,
+      "chCode": "第5章",
+      "paper": "DB-EXERCISES",
+      "paperLabel": "教材课后习题",
+      "origType": "课后习题",
+      "t": "SQL与设计大题",
+      "n": 4,
+      "w": 8,
+      "q": "在 employee 数据库上使用 MySQL SQL 完成（1）–（9）的角色、用户与授权操作。",
+      "o": [],
+      "a": [],
+      "ans": "【（8）（9）结论与总结】（8）U1 收回后，在 MySQL 中只要 U2 的权限是经过多方独立授予的，需要看 MySQL 的授权记录：由于 MySQL 的 mysql.tables_priv 表只按 (Host, Db, User, Table_name) 记录一条权限汇总而不记录“授权人”，因此一次 REVOKE 就可能直接撤销该表的 SELECT 权限；而在标准 SQL 的授权图中，U2 仍保有来自 root 的权限，直到 root 也收回后才彻底无权查询。（9）总结：MySQL 的授权管理采用集中权限表机制，多用户多次授权时需特别注意它不维护级联转授依赖链（不同于 Oracle/标准 SQL），回收权限应由管理员统一核查 SHOW GRANTS FOR 用户; 结果。",
+      "key": "第5章教材课后重点习题"
+    },
+    {
+      "id": "db-ex-ch5-5",
+      "ch": 4,
+      "chCode": "第5章",
+      "paper": "DB-EXERCISES",
+      "paperLabel": "教材课后习题",
+      "origType": "课后习题",
+      "t": "简答与推导题",
+      "n": 5,
+      "w": 6,
+      "q": "为什么对用户名、密码需要使用加密存储？如何提高其存取效率？",
+      "o": [],
+      "a": [],
+      "ans": "【解析】记住密码存储的黄金准则：“不存明文，不存可逆密文，存加盐慢哈希”。",
+      "key": "第5章教材课后重点习题"
+    },
+    {
+      "id": "db-ex-ch5-6",
+      "ch": 4,
+      "chCode": "第5章",
+      "paper": "DB-EXERCISES",
+      "paperLabel": "教材课后习题",
+      "origType": "课后习题",
+      "t": "简答与推导题",
+      "n": 6,
+      "w": 6,
+      "q": "什么是数据库审计？",
+      "o": [],
+      "a": [],
+      "ans": "【解析】访问控制属于“事前预防”，数据库审计属于“事中监控与事后追责”。",
+      "key": "第5章教材课后重点习题"
+    },
+    {
+      "id": "db-ex-ch5-7",
+      "ch": 4,
+      "chCode": "第5章",
+      "paper": "DB-EXERCISES",
+      "paperLabel": "教材课后习题",
+      "origType": "课后习题",
+      "t": "简答与推导题",
+      "n": 7,
+      "w": 6,
+      "q": "什么是数据库转储与恢复？如何用于数据库迁移？",
+      "o": [],
+      "a": [],
+      "ans": "【解析】转储分为静态转储/动态转储、海量转储/增量转储、逻辑转储/物理转储。逻辑转储生成的 .sql 文件跨平台、跨存储引擎兼容性最好，常用于数据库迁移。",
+      "key": "第5章教材课后重点习题"
+    },
+    {
+      "id": "db-ex-ch5-8",
+      "ch": 4,
+      "chCode": "第5章",
+      "paper": "DB-EXERCISES",
+      "paperLabel": "教材课后习题",
+      "origType": "课后习题",
+      "t": "SQL与设计大题",
+      "n": 8,
+      "w": 8,
+      "q": "MySQL 利用 .sql 文件实现数据库迁移的操作步骤。",
+      "o": [],
+      "a": [],
+      "ans": "【解析】如果只需迁移表结构（不含数据），在 mysqldump 中加 -d（--no-data）参数即可。",
+      "key": "第5章教材课后重点习题"
+    },
+    {
+      "id": "db-ex-ch6-1",
+      "ch": 5,
+      "chCode": "第6章",
+      "paper": "DB-EXERCISES",
+      "paperLabel": "教材课后习题",
+      "origType": "课后习题",
+      "t": "简答与推导题",
+      "n": 1,
+      "w": 6,
+      "q": "什么是数据库设计？",
+      "o": [],
+      "a": [],
+      "ans": "【解析】简言之：构造“最优”逻辑与物理模式，既准确表达业务语义，又高效支持业务查询与更新。",
+      "key": "第6章教材课后重点习题"
+    },
+    {
+      "id": "db-ex-ch6-2",
+      "ch": 5,
+      "chCode": "第6章",
+      "paper": "DB-EXERCISES",
+      "paperLabel": "教材课后习题",
+      "origType": "课后习题",
+      "t": "SQL与设计大题",
+      "n": 2,
+      "w": 8,
+      "q": "简述数据库设计的步骤及各个步骤的主要工作。",
+      "o": [],
+      "a": [],
+      "ans": "【解析】数据库设计的 6 个阶段是本章必考简答题；其中概念结构设计（E-R 图）与逻辑结构设计（转关系模式）也是设计大题的核心。",
+      "key": "第6章教材课后重点习题"
+    },
+    {
+      "id": "db-ex-ch6-3",
+      "ch": 5,
+      "chCode": "第6章",
+      "paper": "DB-EXERCISES",
+      "paperLabel": "教材课后习题",
+      "origType": "课后习题",
+      "t": "简答与推导题",
+      "n": 3,
+      "w": 6,
+      "q": "数据需求的主要内容是什么？",
+      "o": [],
+      "a": [],
+      "ans": "【解析】信息要求（要存什么数据）和处理要求（对数据做什么操作）是需求分析的两大核心内容。",
+      "key": "第6章教材课后重点习题"
+    },
+    {
+      "id": "db-ex-ch6-4",
+      "ch": 5,
+      "chCode": "第6章",
+      "paper": "DB-EXERCISES",
+      "paperLabel": "教材课后习题",
+      "origType": "课后习题",
+      "t": "简答与推导题",
+      "n": 4,
+      "w": 6,
+      "q": "数据字典的内容和作用是什么？",
+      "o": [],
+      "a": [],
+      "ans": "【解析】注意数据字典“只存数据的描述（元数据），不存实际业务数据本身”。",
+      "key": "第6章教材课后重点习题"
+    },
+    {
+      "id": "db-ex-ch6-5",
+      "ch": 5,
+      "chCode": "第6章",
+      "paper": "DB-EXERCISES",
+      "paperLabel": "教材课后习题",
+      "origType": "课后习题",
+      "t": "SQL与设计大题",
+      "n": 5,
+      "w": 8,
+      "q": "名词解释：实体、实体集、联系、属性、码。",
+      "o": [],
+      "a": [],
+      "ans": "【解析】这 5 个词构成 E-R 模型（实体—联系模型）的基本要素。",
+      "key": "第6章教材课后重点习题"
+    },
+    {
+      "id": "db-ex-ch6-6",
+      "ch": 5,
+      "chCode": "第6章",
+      "paper": "DB-EXERCISES",
+      "paperLabel": "教材课后习题",
+      "origType": "课后习题",
+      "t": "SQL与设计大题",
+      "n": 6,
+      "w": 8,
+      "q": "将 E-R 图转换为关系模式的规则有哪些？",
+      "o": [],
+      "a": [],
+      "ans": "【解析】牢记：“1:1 并任意端，1:n 并 n 端，m:n 必须单独成表”。",
+      "key": "第6章教材课后重点习题"
+    },
+    {
+      "id": "db-ex-ch6-7",
+      "ch": 5,
+      "chCode": "第6章",
+      "paper": "DB-EXERCISES",
+      "paperLabel": "教材课后习题",
+      "origType": "课后习题",
+      "t": "简答与推导题",
+      "n": 7,
+      "w": 6,
+      "q": "试述数据库物理结构设计的内容和步骤。",
+      "o": [],
+      "a": [],
+      "ans": "【解析】物理设计要综合考虑查询频率、更新代价与磁盘空间开销，避免“建太多索引拖慢写入”。",
+      "key": "第6章教材课后重点习题"
+    },
+    {
+      "id": "db-ex-ch6-8",
+      "ch": 5,
+      "chCode": "第6章",
+      "paper": "DB-EXERCISES",
+      "paperLabel": "教材课后习题",
+      "origType": "课后习题",
+      "t": "简答与推导题",
+      "n": 8,
+      "w": 6,
+      "q": "试述数据库运行与维护的主要内容和步骤。",
+      "o": [],
+      "a": [],
+      "ans": "【解析】高频考点区分：“重组织”不改模式/内模式；“重构造”部分修改模式和内模式。",
+      "key": "第6章教材课后重点习题"
+    },
+    {
+      "id": "db-ex-ch6-9",
+      "ch": 5,
+      "chCode": "第6章",
+      "paper": "DB-EXERCISES",
+      "paperLabel": "教材课后习题",
+      "origType": "课后习题",
+      "t": "简答与推导题",
+      "n": 9,
+      "w": 6,
+      "q": "BOM（物料清单）概念模型与逻辑模型设计（订单、产品、零件）。",
+      "o": [],
+      "a": [],
+      "ans": "【解析】“订单—产品”与“产品—零件”都是典型的 m:n 联系，按规则必须各自转化为独立的关联表 Order_Item 和 BOM。",
+      "key": "第6章教材课后重点习题"
+    },
+    {
+      "id": "db-ex-ch6-10",
+      "ch": 5,
+      "chCode": "第6章",
+      "paper": "DB-EXERCISES",
+      "paperLabel": "教材课后习题",
+      "origType": "课后习题",
+      "t": "简答与推导题",
+      "n": 10,
+      "w": 6,
+      "q": "图书馆读者管理及借还书系统：概念模型与逻辑模型设计。",
+      "o": [],
+      "a": [],
+      "ans": "【解析】将“借书证类别”独立成 CardType 表，符合题目“可添加新分类或修改类别约束”的扩展性需求；存放位置拆分为 stack_name、shelf_no、layer_no 三个原子属性以满足 1NF。",
+      "key": "第6章教材课后重点习题"
+    },
+    {
+      "id": "db-ex-ch7-1",
+      "ch": 6,
+      "chCode": "第7章",
+      "paper": "DB-EXERCISES",
+      "paperLabel": "教材课后习题",
+      "origType": "课后习题",
+      "t": "简答与推导题",
+      "n": 1,
+      "w": 6,
+      "q": "名词解释：函数依赖、完全函数依赖、传递函数依赖、超码、候选码、主属性、1NF、2NF、3NF、BCNF、4NF。",
+      "o": [],
+      "a": [],
+      "ans": "【解析】范式包含关系严格为：1NF ⊃ 2NF ⊃ 3NF ⊃ BCNF ⊃ 4NF。",
+      "key": "第7章教材课后重点习题"
+    },
+    {
+      "id": "db-ex-ch7-2",
+      "ch": 6,
+      "chCode": "第7章",
+      "paper": "DB-EXERCISES",
+      "paperLabel": "教材课后习题",
+      "origType": "课后习题",
+      "t": "简答与推导题",
+      "n": 2,
+      "w": 6,
+      "q": "实体集 R₁(ABCD)（码 A）与 R₂(EFG)（码 E）之间存在 1:1、1:m、m:n 联系时，转换后的函数依赖有哪些？",
+      "o": [],
+      "a": [],
+      "ans": "【解析】“多端函数决定一端”是 E-R 图向关系规范化理论过渡的本质联系。",
+      "key": "第7章教材课后重点习题"
+    },
+    {
+      "id": "db-ex-ch7-3",
+      "ch": 6,
+      "chCode": "第7章",
+      "paper": "DB-EXERCISES",
+      "paperLabel": "教材课后习题",
+      "origType": "课后习题",
+      "t": "简答与推导题",
+      "n": 3,
+      "w": 6,
+      "q": "利用 Armstrong 公理证明分解律（F5）与伪传递律（F6）。",
+      "o": [],
+      "a": [],
+      "ans": "【解析】Armstrong 三大基本公理是：自反律（Y⊆X ⇒ X→Y）、增广律（X→Y ⇒ XZ→YZ）、传递律（X→Y ∧ Y→Z ⇒ X→Z）。",
+      "key": "第7章教材课后重点习题"
+    },
+    {
+      "id": "db-ex-ch7-4",
+      "ch": 6,
+      "chCode": "第7章",
+      "paper": "DB-EXERCISES",
+      "paperLabel": "教材课后习题",
+      "origType": "课后习题",
+      "t": "简答与推导题",
+      "n": 4,
+      "w": 6,
+      "q": "证明：（1）3NF ⇒ 2NF；（2）BCNF ⇒ 3NF；（3）4NF ⇒ BCNF。",
+      "o": [],
+      "a": [],
+      "ans": "【解析】本题直接考察各范式定义之间的蕴涵（充分必要条件）关系，逻辑链条简洁严密。",
+      "key": "第7章教材课后重点习题"
+    },
+    {
+      "id": "db-ex-ch7-5",
+      "ch": 6,
+      "chCode": "第7章",
+      "paper": "DB-EXERCISES",
+      "paperLabel": "教材课后习题",
+      "origType": "课后习题",
+      "t": "简答与推导题",
+      "n": 5,
+      "w": 6,
+      "q": "什么是无损分解？为什么模式分解一定要取无损分解？",
+      "o": [],
+      "a": [],
+      "ans": "【解析】若分解不是无损的，自然连接时会产生原关系中并不存在的“虚假元组”，导致数据失真、信息丢失，因此无损分解是任何模式分解必须满足的底线要求。",
+      "key": "第7章教材课后重点习题"
+    },
+    {
+      "id": "db-ex-ch7-6",
+      "ch": 6,
+      "chCode": "第7章",
+      "paper": "DB-EXERCISES",
+      "paperLabel": "教材课后习题",
+      "origType": "课后习题",
+      "t": "简答与推导题",
+      "n": 6,
+      "w": 6,
+      "q": "什么是保持函数依赖的分解？为什么保持函数依赖不是模式分解的必要条件？",
+      "o": [],
+      "a": [],
+      "ans": "【解析】因为有时 3NF→BCNF 的分解无法同时做到“无损 + 保持函数依赖”；即便不保持函数依赖，仍可通过对各子表做自然连接后再校验依赖（只是代价较高），而无损性直接关系数据语义正确性，因此保持函数依赖不是必要条件。",
+      "key": "第7章教材课后重点习题"
+    },
+    {
+      "id": "db-ex-ch7-7",
+      "ch": 6,
+      "chCode": "第7章",
+      "paper": "DB-EXERCISES",
+      "paperLabel": "教材课后习题",
+      "origType": "课后习题",
+      "t": "简答与推导题",
+      "n": 7,
+      "w": 6,
+      "q": "关系模式 R(ABCDE)，F={AB→C, C→D, BE→A, E→DB}，完成（1）–（4）。",
+      "o": [],
+      "a": [],
+      "ans": "【解析】求候选码的通用捷径：只出现在左边或两边都不出现的属性（L 类/N 类）必属于每个候选码！先算这类属性的闭包往往能一步锁定候选码。",
+      "key": "第7章教材课后重点习题"
+    },
+    {
+      "id": "db-ex-ch7-8",
+      "ch": 6,
+      "chCode": "第7章",
+      "paper": "DB-EXERCISES",
+      "paperLabel": "教材课后习题",
+      "origType": "课后习题",
+      "t": "简答与推导题",
+      "n": 8,
+      "w": 6,
+      "q": "关系模式 R{A,B,C,D,E,G}，F={AB→C, C→A, BC→D, ACD→B, D→EG, BE→C, CG→BD, CE→AG}。",
+      "o": [],
+      "a": [],
+      "ans": "【解析】这道题非常经典地展示了“全部属性都是主属性 ⇒ 自动满足 3NF，但仍可能不满足 BCNF”。分解结果可用交集检验：D→(D,E,G) 且 C→(A,C)，确为无损分解。",
+      "key": "第7章教材课后重点习题"
+    },
+    {
+      "id": "db-ex-ch8-1",
+      "ch": 7,
+      "chCode": "第8章",
+      "paper": "DB-EXERCISES",
+      "paperLabel": "教材课后习题",
+      "origType": "课后习题",
+      "t": "SQL与设计大题",
+      "n": 1,
+      "w": 8,
+      "q": "在 teaching 数据库中编写存储过程或存储函数完成以下 3 项统计功能（MySQL 语法）。",
+      "o": [],
+      "a": [],
+      "ans": "【解析】MySQL 编写存储过程时必须先用 DELIMITER // 临时修改语句结束符，避免过程体内的分号提前终止定义，结束后再用 DELIMITER ; 恢复。",
+      "key": "第8章教材课后重点习题"
+    },
+    {
+      "id": "db-ex-ch8-2",
+      "ch": 7,
+      "chCode": "第8章",
+      "paper": "DB-EXERCISES",
+      "paperLabel": "教材课后习题",
+      "origType": "课后习题",
+      "t": "SQL与设计大题",
+      "n": 2,
+      "w": 8,
+      "q": "添加学生选课与学分统计表，并在 takes 表上编写触发器实现同步更新。",
+      "o": [],
+      "a": [],
+      "ans": "【解析】完整性联动需同时覆盖 INSERT、UPDATE、DELETE 三个事件，在 AFTER 触发器中分别利用 NEW 和 OLD 行引用获取变化前后的数据。",
+      "key": "第8章教材课后重点习题"
+    },
+    {
+      "id": "db-ex-ch8-3",
+      "ch": 7,
+      "chCode": "第8章",
+      "paper": "DB-EXERCISES",
+      "paperLabel": "教材课后习题",
+      "origType": "课后习题",
+      "t": "SQL与设计大题",
+      "n": 3,
+      "w": 8,
+      "q": "使用高级语言（Java JDBC）访问 teaching 数据库完成查询、调用存储过程与插入数据。",
+      "o": [],
+      "a": [],
+      "ans": "【解析】调用返回多个结果集的存储过程需用 CallableStatement 配合 getMoreResults() 循环遍历；插入相关联的两张表时应开启事务（setAutoCommit(false)），出错回滚以保障一致性。",
+      "key": "第8章教材课后重点习题"
+    },
+    {
+      "id": "db-ex-ch8-4",
+      "ch": 7,
+      "chCode": "第8章",
+      "paper": "DB-EXERCISES",
+      "paperLabel": "教材课后习题",
+      "origType": "课后习题",
+      "t": "SQL与设计大题",
+      "n": 4,
+      "w": 8,
+      "q": "表 s(a,b,c)、r(d,e,f,a)，主码分别是 a、d，r.a 引用 s.a。用触发器实现 ON DELETE CASCADE。",
+      "o": [],
+      "a": [],
+      "ans": "【解析】注意必须使用 BEFORE DELETE（而非 AFTER DELETE）：若外码默认是 RESTRICT，使用 AFTER DELETE 时 DBMS 会在触发器运行之前就因 r 中仍有引用记录而直接拒绝删除 s 中的元组；使用 BEFORE DELETE 先删子表 r 中对应行，再删父表 s 中行即可成功级联。",
+      "key": "第8章教材课后重点习题"
+    },
+    {
+      "id": "db-ex-ch11-1",
+      "ch": 8,
+      "chCode": "第11章",
+      "paper": "DB-EXERCISES",
+      "paperLabel": "教材课后习题",
+      "origType": "课后习题",
+      "t": "简答与推导题",
+      "n": 1,
+      "w": 6,
+      "q": "什么是事务？它具有什么特性？数据库系统为什么要保持事务的特性？",
+      "o": [],
+      "a": [],
+      "ans": "【解析】保持 ACID 特性是数据库在多用户并发访问和软硬件故障环境下依然保证数据正确、可靠、一致的根本前提。",
+      "key": "第11章教材课后重点习题"
+    },
+    {
+      "id": "db-ex-ch11-2",
+      "ch": 8,
+      "chCode": "第11章",
+      "paper": "DB-EXERCISES",
+      "paperLabel": "教材课后习题",
+      "origType": "课后习题",
+      "t": "简答与推导题",
+      "n": 2,
+      "w": 6,
+      "q": "考虑表 11-7 中的 3 个事务（初值 A=1000, B=2000, C=3000）：\n\nT1: Read(A); Read(B); A:=A−50; B:=B+50; Write(A); Write(B)\n\nT2: Read(B); Read(C); B:=B−500; C:=C+500; Write(B); Write(C)\n\nT3: Read(C); C:=C−100; Write(C)",
+      "o": [],
+      "a": [],
+      "ans": "【解析】两阶段锁协议（2PL）保证冲突可串行化，但本身不能避免死锁；配合“一次封锁法”或“顺序封锁法”即可预防死锁。",
+      "key": "第11章教材课后重点习题"
+    },
+    {
+      "id": "db-ex-ch11-3",
+      "ch": 8,
+      "chCode": "第11章",
+      "paper": "DB-EXERCISES",
+      "paperLabel": "教材课后习题",
+      "origType": "课后习题",
+      "t": "简答与推导题",
+      "n": 3,
+      "w": 6,
+      "q": "在数据库系统中为什么要进行并发控制？它能够保持事务的哪些特性？",
+      "o": [],
+      "a": [],
+      "ans": "【解析】对比记住：并发控制 → 隔离性、一致性；恢复技术 → 原子性、持久性（及一致性）。",
+      "key": "第11章教材课后重点习题"
+    },
+    {
+      "id": "db-ex-ch11-4",
+      "ch": 8,
+      "chCode": "第11章",
+      "paper": "DB-EXERCISES",
+      "paperLabel": "教材课后习题",
+      "origType": "课后习题",
+      "t": "简答与推导题",
+      "n": 4,
+      "w": 6,
+      "q": "数据库系统中为什么要有恢复技术？它能够保持事务的哪些特性？",
+      "o": [],
+      "a": [],
+      "ans": "【解析】未完成的事务要撤销（UNDO，保证原子性）；已提交的事务要重做（REDO，保证持久性）。",
+      "key": "第11章教材课后重点习题"
+    },
+    {
+      "id": "db-ex-ch11-5",
+      "ch": 8,
+      "chCode": "第11章",
+      "paper": "DB-EXERCISES",
+      "paperLabel": "教材课后习题",
+      "origType": "课后习题",
+      "t": "简答与推导题",
+      "n": 5,
+      "w": 6,
+      "q": "增加意向锁后 IS 锁、IX 锁分别是什么锁？为什么是相容的？",
+      "o": [],
+      "a": [],
+      "ans": "【解析】记住多粒度意向锁相容性：IS 与 IS、IX、S 相容，仅与 X 冲突；IX 与 IS、IX 相容，与 S、SIX、X 冲突。",
+      "key": "第11章教材课后重点习题"
+    },
+    {
+      "id": "db-ex-ch11-6",
+      "ch": 8,
+      "chCode": "第11章",
+      "paper": "DB-EXERCISES",
+      "paperLabel": "教材课后习题",
+      "origType": "课后习题",
+      "t": "简答与推导题",
+      "n": 6,
+      "w": 6,
+      "q": "恢复算法中的 REDO 序列和 UNDO 序列分别按什么顺序执行？为什么？",
+      "o": [],
+      "a": [],
+      "ans": "【解析】如果同一数据被同一事务连续修改两次（v0→v1→v2），正向 REDO 才能最终得到 v2，反向 UNDO 才能最终回到 v0。",
+      "key": "第11章教材课后重点习题"
+    },
+    {
+      "id": "db-ex-ch11-7",
+      "ch": 8,
+      "chCode": "第11章",
+      "paper": "DB-EXERCISES",
+      "paperLabel": "教材课后习题",
+      "origType": "课后习题",
+      "t": "简答与推导题",
+      "n": 7,
+      "w": 6,
+      "q": "基于日志的恢复技术为什么强调“先写日志后写数据库”（WAL）？",
+      "o": [],
+      "a": [],
+      "ans": "【解析】日志是恢复的唯一可靠依据，“日志先行”是所有现代关系数据库崩溃恢复的基石。",
+      "key": "第11章教材课后重点习题"
+    },
+    {
+      "id": "db-ex-ch11-8",
+      "ch": 8,
+      "chCode": "第11章",
+      "paper": "DB-EXERCISES",
+      "paperLabel": "教材课后习题",
+      "origType": "课后习题",
+      "t": "简答与推导题",
+      "n": 8,
+      "w": 6,
+      "q": "什么是检查点？系统在检查点需要执行哪些操作？",
+      "o": [],
+      "a": [],
+      "ans": "【解析】有了检查点，检查点之前已提交且已落盘的事务在故障恢复时无需再重做（REDO），大幅加快恢复速度。",
+      "key": "第11章教材课后重点习题"
+    },
+    {
+      "id": "db-ex-ch11-9",
+      "ch": 8,
+      "chCode": "第11章",
+      "paper": "DB-EXERCISES",
+      "paperLabel": "教材课后习题",
+      "origType": "课后习题",
+      "t": "简答与推导题",
+      "n": 9,
+      "w": 6,
+      "q": "数据库转储也可以用于故障恢复，为什么还需要基于日志的恢复技术？",
+      "o": [],
+      "a": [],
+      "ans": "【解析】实际生产中二者缺一不可：介质故障靠“最近转储副本 + 日志 REDO”，系统/事务故障靠“日志 UNDO + REDO”。",
+      "key": "第11章教材课后重点习题"
+    },
+    {
+      "id": "db-drill-1",
+      "ch": 0,
+      "chCode": "第1章",
+      "paper": "DB-DRILL",
+      "paperLabel": "高频客观精选",
+      "origType": "单选题",
+      "t": "单选题",
+      "n": 1,
+      "w": 2,
+      "q": "当数据库的物理存储结构（内模式）发生改变时，可以通过修改（ ），使逻辑模式和应用程序保持不变，这称为物理数据独立性。",
+      "o": [
+        "外模式/模式映像",
+        "模式/内模式映像",
+        "外模式/内模式映像",
+        "概念模式本身"
+      ],
+      "a": [
+        "B"
+      ],
+      "ans": "解析：选 B。模式/内模式映像定义逻辑模式与内模式的对应关系，修改该映像即可保证物理独立性；修改外模式/模式映像保证逻辑独立性。",
+      "key": "三级模式与两级映像"
+    },
+    {
+      "id": "db-drill-2",
+      "ch": 1,
+      "chCode": "第2章",
+      "paper": "DB-DRILL",
+      "paperLabel": "高频客观精选",
+      "origType": "单选题",
+      "t": "单选题",
+      "n": 2,
+      "w": 2,
+      "q": "关系代数中，从两个关系的笛卡尔积中选取满足属性间一定条件的元组，该运算是（ ）。",
+      "o": [
+        "投影（π）",
+        "选择（σ）",
+        "连接（⋈）",
+        "除（÷）"
+      ],
+      "a": [
+        "C"
+      ],
+      "ans": "解析：选 C。θ 连接定义为从 R×S 中选取满足连接条件 A θ B 的元组；投影选列、选择选行、除用于全称量词查询。",
+      "key": "关系代数专门运算"
+    },
+    {
+      "id": "db-drill-3",
+      "ch": 1,
+      "chCode": "第2章",
+      "paper": "DB-DRILL",
+      "paperLabel": "高频客观精选",
+      "origType": "判断题",
+      "t": "判断题",
+      "n": 3,
+      "w": 2,
+      "q": "关系模型中的候选码可以包含多余属性，只要能唯一标识元组即可。（ ）",
+      "o": [],
+      "a": [
+        "错"
+      ],
+      "ans": "解析：错误。能唯一标识元组的属性组叫超码（Superkey），候选码是“最小超码”，其任何真子集都不能唯一标识元组。",
+      "key": "超码与候选码区分"
+    },
+    {
+      "id": "db-drill-4",
+      "ch": 1,
+      "chCode": "第2章",
+      "paper": "DB-DRILL",
+      "paperLabel": "高频客观精选",
+      "origType": "单选题",
+      "t": "单选题",
+      "n": 4,
+      "w": 2,
+      "q": "若关系 R 的某属性组是主码，则主码中的任何属性均不能为空值，这一规则称为（ ）。",
+      "o": [
+        "参照完整性",
+        "实体完整性",
+        "用户自定义完整性",
+        "域完整性"
+      ],
+      "a": [
+        "B"
+      ],
+      "ans": "解析：选 B。实体完整性规定基本关系的主属性不能取空值（NULL），保证每个实体都可唯一标识。",
+      "key": "关系模型三大完整性"
+    },
+    {
+      "id": "db-drill-5",
+      "ch": 2,
+      "chCode": "第3章",
+      "paper": "DB-DRILL",
+      "paperLabel": "高频客观精选",
+      "origType": "单选题",
+      "t": "单选题",
+      "n": 5,
+      "w": 2,
+      "q": "在 SQL 查询中，若要对 GROUP BY 分组后的统计结果（如 AVG(grade) > 80）进行筛选，应使用的子句是（ ）。",
+      "o": [
+        "WHERE",
+        "HAVING",
+        "ORDER BY",
+        "DISTINCT"
+      ],
+      "a": [
+        "B"
+      ],
+      "ans": "解析：选 B。WHERE 在分组前过滤元组且不能直接包含聚集函数；HAVING 在 GROUP BY 分组之后对分组结果进行条件筛选。",
+      "key": "WHERE 与 HAVING 区别"
+    },
+    {
+      "id": "db-drill-6",
+      "ch": 2,
+      "chCode": "第3章",
+      "paper": "DB-DRILL",
+      "paperLabel": "高频客观精选",
+      "origType": "判断题",
+      "t": "判断题",
+      "n": 6,
+      "w": 2,
+      "q": "SQL 中聚合函数 COUNT(*) 会忽略包含 NULL 值的行，与 COUNT(列名) 结果完全相同。（ ）",
+      "o": [],
+      "a": [
+        "错"
+      ],
+      "ans": "解析：错误。COUNT(*) 统计所有元组行数（包含 NULL）；COUNT(列名) 只统计该列非 NULL 值的个数。",
+      "key": "SQL 聚集函数 NULL 规则"
+    },
+    {
+      "id": "db-drill-7",
+      "ch": 3,
+      "chCode": "第4章",
+      "paper": "DB-DRILL",
+      "paperLabel": "高频客观精选",
+      "origType": "单选题",
+      "t": "单选题",
+      "n": 7,
+      "w": 2,
+      "q": "当被参照表（主表）删除某条记录时，希望参照表（子表）中对应的外码记录也自动一并删除，应在定义外码时指定（ ）。",
+      "o": [
+        "ON DELETE NO ACTION",
+        "ON DELETE SET NULL",
+        "ON DELETE CASCADE",
+        "ON DELETE RESTRICT"
+      ],
+      "a": [
+        "C"
+      ],
+      "ans": "解析：选 C。ON DELETE CASCADE 表示级联删除；SET NULL 将子表外码置空；NO ACTION / RESTRICT 拒绝违约删除。",
+      "key": "参照完整性违约处理"
+    },
+    {
+      "id": "db-drill-8",
+      "ch": 4,
+      "chCode": "第5章",
+      "paper": "DB-DRILL",
+      "paperLabel": "高频客观精选",
+      "origType": "单选题",
+      "t": "单选题",
+      "n": 8,
+      "w": 2,
+      "q": "在 SQL 中，若要收回用户 U1 对表 Student 的查询权限，且同时级联收回 U1 转授给其他用户的该权限，正确语句是（ ）。",
+      "o": [
+        "REVOKE SELECT ON Student FROM U1 CASCADE;",
+        "REVOKE SELECT FROM U1 ON Student CASCADE;",
+        "DELETE SELECT ON Student FROM U1;",
+        "REVOKE SELECT ON Student TO U1 RESTRICT;"
+      ],
+      "a": [
+        "A"
+      ],
+      "ans": "解析：选 A。标准 REVOKE 语序为 `REVOKE <权限> ON <对象> FROM <用户> [CASCADE | RESTRICT]`。",
+      "key": "SQL 权限收回语法"
+    },
+    {
+      "id": "db-drill-9",
+      "ch": 5,
+      "chCode": "第6章",
+      "paper": "DB-DRILL",
+      "paperLabel": "高频客观精选",
+      "origType": "单选题",
+      "t": "单选题",
+      "n": 9,
+      "w": 2,
+      "q": "在将 E-R 图转换为关系模式时，两个实体之间的 m:n（多对多）联系应（ ）。",
+      "o": [
+        "将任意一端主码加入另一端作为外码",
+        "必须单独转换为一个独立的关系模式，主码为两端实体主码的组合",
+        "合并为一个大关系模式",
+        "无需处理直接忽略"
+      ],
+      "a": [
+        "B"
+      ],
+      "ans": "解析：选 B。m:n 联系必须独立建表，属性包含两端主码及联系自身属性，主码为两端主码之和。",
+      "key": "E-R 图转关系模式"
+    },
+    {
+      "id": "db-drill-10",
+      "ch": 6,
+      "chCode": "第7章",
+      "paper": "DB-DRILL",
+      "paperLabel": "高频客观精选",
+      "origType": "单选题",
+      "t": "单选题",
+      "n": 10,
+      "w": 2,
+      "q": "如果关系模式 R 属于 2NF，且不存在非主属性对任何候选码的传递函数依赖，则 R 至少属于（ ）。",
+      "o": [
+        "1NF",
+        "2NF",
+        "3NF",
+        "BCNF"
+      ],
+      "a": [
+        "C"
+      ],
+      "ans": "解析：选 C。3NF 的核心定义即在 2NF 基础上消除了非主属性对码的传递函数依赖；若所有非平凡依赖的决定因素均包含码则为 BCNF。",
+      "key": "范式层级判定"
+    },
+    {
+      "id": "db-drill-11",
+      "ch": 6,
+      "chCode": "第7章",
+      "paper": "DB-DRILL",
+      "paperLabel": "高频客观精选",
+      "origType": "判断题",
+      "t": "判断题",
+      "n": 11,
+      "w": 2,
+      "q": "任何一个关系模式都可以分解为既具有无损连接性又保持函数依赖的 BCNF 模式集。（ ）",
+      "o": [],
+      "a": [
+        "错"
+      ],
+      "ans": "解析：错误。分解到 3NF 可以同时保证无损连接与保持函数依赖；但分解到 BCNF 只能保证无损连接，不一定能保持全部函数依赖。",
+      "key": "3NF 与 BCNF 分解性质"
+    },
+    {
+      "id": "db-drill-12",
+      "ch": 6,
+      "chCode": "第7章",
+      "paper": "DB-DRILL",
+      "paperLabel": "高频客观精选",
+      "origType": "单选题",
+      "t": "单选题",
+      "n": 12,
+      "w": 2,
+      "q": "关系模式 $R(A, B, C)$ 分解为 $R_1(A, B)$ 和 $R_2(B, C)$，该分解具有无损连接性的充要条件是（ ）。",
+      "o": [
+        "$A \\to B$ 或 $C \\to B$",
+        "$B \\to A$ 或 $B \\to C$",
+        "$A \\to C$",
+        "$B$ 是 $R$ 的非主属性"
+      ],
+      "a": [
+        "B"
+      ],
+      "ans": "解析：选 B。一分为二的无损分解充要条件为公共属性 $R_1 \\cap R_2 = B$ 函数决定 $R_1 - R_2 = A$ 或 $R_2 - R_1 = C$，即 $B \\to A$ 或 $B \\to C$。",
+      "key": "二元无损分解判定"
+    },
+    {
+      "id": "db-drill-13",
+      "ch": 7,
+      "chCode": "第8章",
+      "paper": "DB-DRILL",
+      "paperLabel": "高频客观精选",
+      "origType": "单选题",
+      "t": "单选题",
+      "n": 13,
+      "w": 2,
+      "q": "在 MySQL 触发器中，对于 UPDATE 触发事件，引用修改前旧行数据与修改后新行数据的关键字分别是（ ）。",
+      "o": [
+        "BEFORE 和 AFTER",
+        "PRE 和 POST",
+        "OLD 和 NEW",
+        "IN 和 OUT"
+      ],
+      "a": [
+        "C"
+      ],
+      "ans": "解析：选 C。INSERT 中仅有 NEW，DELETE 中仅有 OLD，UPDATE 中同时提供 OLD（更新前）和 NEW（更新后）。",
+      "key": "触发器 OLD/NEW 引用"
+    },
+    {
+      "id": "db-drill-14",
+      "ch": 8,
+      "chCode": "第11章",
+      "paper": "DB-DRILL",
+      "paperLabel": "高频客观精选",
+      "origType": "单选题",
+      "t": "单选题",
+      "n": 14,
+      "w": 2,
+      "q": "事务的 ACID 特性中，保证一个事务内部的操作要么全部完成、要么全部不做的是（ ）。",
+      "o": [
+        "原子性（Atomicity）",
+        "一致性（Consistency）",
+        "隔离性（Isolation）",
+        "持久性（Durability）"
+      ],
+      "a": [
+        "A"
+      ],
+      "ans": "解析：选 A。原子性由恢复子系统保证；隔离性由并发控制子系统保证；持久性指提交后修改永久生效。",
+      "key": "事务 ACID 特性"
+    },
+    {
+      "id": "db-drill-15",
+      "ch": 8,
+      "chCode": "第11章",
+      "paper": "DB-DRILL",
+      "paperLabel": "高频客观精选",
+      "origType": "单选题",
+      "t": "单选题",
+      "n": 15,
+      "w": 2,
+      "q": "事务 T1 读取了事务 T2 修改但尚未提交的数据，随后 T2 回滚撤销了修改，导致 T1 读到无效数据，这种并发不一致现象称为（ ）。",
+      "o": [
+        "丢失修改",
+        "不可重复读",
+        "读“脏”数据",
+        "幻读"
+      ],
+      "a": [
+        "C"
+      ],
+      "ans": "解析：选 C。读取未提交（随后回滚）数据属于读“脏”数据；二级封锁协议可防止丢失修改和读脏数据，三级封锁协议还可防止不可重复读。",
+      "key": "并发三大不一致"
+    },
+    {
+      "id": "db-drill-16",
+      "ch": 8,
+      "chCode": "第11章",
+      "paper": "DB-DRILL",
+      "paperLabel": "高频客观精选",
+      "origType": "判断题",
+      "t": "判断题",
+      "n": 16,
+      "w": 2,
+      "q": "遵守两段锁协议（2PL）的并发调度一定是可串行化的，因此也一定不会发生死锁。（ ）",
+      "o": [],
+      "a": [
+        "错"
+      ],
+      "ans": "解析：错误。两段锁协议（2PL）是可串行化调度的充分条件（非必要条件），但遵守 2PL 仍然可能发生死锁（两事务互相等待对方持有的锁）。",
+      "key": "两段锁协议与死锁"
+    }
+  ],
+  "examples": [
+    {
+      "id": "db-ex1",
+      "kind": "高频真题母题 · 第3章",
+      "score": "8 分",
+      "source": "真题与核心例题",
+      "linkId": "db-zt-6",
+      "title": "【背景模式】Customer(cid, cname, city), Product(pid,",
+      "teacherKeys": "第3章真题核心大题",
+      "subQ": "【背景模式】Customer(cid, cname, city), Product(pid, pname, price), Orders(oid, cid, pid, qty)\n查询那些没有购买过任何商品的顾客的 ID：\n注：也可用 `NOT EXISTS` 实现。",
+      "ans": "```sql\nSELECT CId\nFROM Customer\nWHERE CId NOT IN (SELECT CId FROM Purchase);\n```"
+    },
+    {
+      "id": "db-ex2",
+      "kind": "高频真题母题 · 第3章",
+      "score": "8 分",
+      "source": "真题与核心例题",
+      "linkId": "db-zt-7",
+      "title": "【背景模式】Customer(cid, cname, city), Product(pid,",
+      "teacherKeys": "第3章真题核心大题",
+      "subQ": "【背景模式】Customer(cid, cname, city), Product(pid, pname, price), Orders(oid, cid, pid, qty)\n查询购买过价格低于 500 的商品的顾客姓名：",
+      "ans": "```sql\nSELECT DISTINCT c.CName\nFROM Customer c, Purchase pu, Product pr\nWHERE c.CId = pu.CId AND pu.PId = pr.PId AND pr.price < 500;\n```"
+    },
+    {
+      "id": "db-ex3",
+      "kind": "高频真题母题 · 第3章",
+      "score": "8 分",
+      "source": "真题与核心例题",
+      "linkId": "db-zt-8",
+      "title": "【背景模式】Customer(cid, cname, city), Product(pid,",
+      "teacherKeys": "第3章真题核心大题",
+      "subQ": "【背景模式】Customer(cid, cname, city), Product(pid, pname, price), Orders(oid, cid, pid, qty)\n查询购买了 Product 表中价格最高的商品的顾客姓名：",
+      "ans": "```sql\nSELECT DISTINCT c.CName\nFROM Customer c, Purchase pu, Product pr\nWHERE c.CId = pu.CId AND pu.PId = pr.PId\n  AND pr.price = (SELECT MAX(price) FROM Product);\n```"
+    },
+    {
+      "id": "db-ex4",
+      "kind": "高频真题母题 · 第3章",
+      "score": "8 分",
+      "source": "真题与核心例题",
+      "linkId": "db-zt-9",
+      "title": "【背景模式】Customer(cid, cname, city), Product(pid,",
+      "teacherKeys": "第3章真题核心大题",
+      "subQ": "【背景模式】Customer(cid, cname, city), Product(pid, pname, price), Orders(oid, cid, pid, qty)\n对于每一位有购买过商品的顾客，输出其姓名以及该顾客购买所有商品的总数量：\n提示：按 `c.CId, c.CName` 分组既能避免同名顾客被合并，又满足 `SELECT` 中未聚集属性必须在 `GROUP BY` 中的规则。",
+      "ans": "```sql\nSELECT c.CName, SUM(pu.quantity) AS total_quantity\nFROM Customer c, Purchase pu\nWHERE c.CId = pu.CId\nGROUP BY c.CId, c.CName;\n```"
+    },
+    {
+      "id": "db-ex5",
+      "kind": "高频真题母题 · 第3章",
+      "score": "8 分",
+      "source": "真题与核心例题",
+      "linkId": "db-zt-10",
+      "title": "【背景模式】Customer(cid, cname, city), Product(pid,",
+      "teacherKeys": "第3章真题核心大题",
+      "subQ": "【背景模式】Customer(cid, cname, city), Product(pid, pname, price), Orders(oid, cid, pid, qty)\n将所有价格高于 2000 的商品进行打八折处理（价格修改为原来的 80%）：",
+      "ans": "```sql\nUPDATE Product\nSET price = price * 0.8\nWHERE price > 2000;\n```"
+    },
+    {
+      "id": "db-ex6",
+      "kind": "高频真题母题 · 第3章",
+      "score": "8 分",
+      "source": "真题与核心例题",
+      "linkId": "db-zt-11",
+      "title": "题目：创建 `section` 表，包含属性 `course_id`、`sec_id`、`s",
+      "teacherKeys": "第3章真题核心大题",
+      "subQ": "题目：创建 `section` 表，包含属性 `course_id`、`sec_id`、`semester`、`year`、`building`、`room_number`。要求：\n1. `(course_id, sec_id, semester, year)` 为主码；\n2. `semester` 只能取 `'Fall'` 或 `'Spring'`，`year` 必须大于 `1701` 且小于 `2100`；\n3. `(building, room_number)` 为外码，参照 `classroom(build",
+      "ans": "```sql\nCREATE TABLE section (\n    course_id VARCHAR(8),\n    sec_id VARCHAR(8),\n    semester VARCHAR(6) CHECK (semester IN ('Fall', 'Spring')),\n    year NUMERIC(4,0) CHECK (year > 1701 AND year < 2100),\n    building VARCHAR(15),\n    room_number VARCHAR(7),\n    PRIMARY KEY (course_id, sec_id, semester, year),\n    FOREIGN KEY (building, room_number) REFERENCES classroom(building, room_number)\n       "
+    },
+    {
+      "id": "db-ex7",
+      "kind": "高频真题母题 · 第5章",
+      "score": "8 分",
+      "source": "真题与核心例题",
+      "linkId": "db-zt-13",
+      "title": "【SQL 授权与收回例题 · 教材重点】",
+      "teacherKeys": "第5章真题核心大题",
+      "subQ": "【SQL 授权与收回例题 · 教材重点】\n① 把查询 `Student` 表的权限授给用户 `U1`，并允许其继续授权给其他用户：\n② 收回用户 `U4` 修改 `Student` 表 `Sno` 列的权限：",
+      "ans": "```sql\nGRANT SELECT ON TABLE Student TO U1 WITH GRANT OPTION;\n```\n```sql\nREVOKE UPDATE(Sno) ON TABLE Student FROM U4;\n```"
+    },
+    {
+      "id": "db-ex8",
+      "kind": "高频真题母题 · 第8章",
+      "score": "8 分",
+      "source": "真题与核心例题",
+      "linkId": "db-zt-18",
+      "title": "【单选题 · 嵌入式 SQL 经典考点】在嵌入式 SQL 中，为了协调 SQL 面向集合与主",
+      "teacherKeys": "第8章真题核心大题",
+      "subQ": "【单选题 · 嵌入式 SQL 经典考点】在嵌入式 SQL 中，为了协调 SQL 面向集合与主语言面向记录的不同处理方式，通常引入（ ）；当执行某条嵌入式 SQL 语句后，`SQLCODE = 0` 表示（ ）。",
+      "ans": "解析：第一空为游标；第二空为语句已成功执行。"
+    },
+    {
+      "id": "db-ex9",
+      "kind": "高频真题母题 · 第8章",
+      "score": "8 分",
+      "source": "真题与核心例题",
+      "linkId": "db-zt-19",
+      "title": "【编程思路题 · 教材习题 8-4】表 `s(a, b, c)`、`r(d, e, f, a",
+      "teacherKeys": "第8章真题核心大题",
+      "subQ": "【编程思路题 · 教材习题 8-4】表 `s(a, b, c)`、`r(d, e, f, a)` 的主码分别是 `a`、`d`，表 `r` 的外码 `a` 引用表 `s` 的主码 `a`。请用触发器实现外码的 `ON DELETE CASCADE` 选项。\n参考写法：在主表 `s` 上建删除触发器，利用 `OLD` 表获取被删除的 `a` 值，同步删除子表 `r` 中的对应行：",
+      "ans": "```sql\nCREATE TRIGGER del_s_cascade\nAFTER DELETE ON s FOR EACH ROW\nBEGIN\n    DELETE FROM r WHERE a = OLD.a;\nEND;\n```\n实战提醒：若子表 `r` 上已定义默认 `RESTRICT` 外码约束，实际在 MySQL 中应改用 `BEFORE DELETE`（先删子表 `r` 中引用行，再删主表 `s` 中行），避免删除主表时先被外码约束拒绝。"
+    },
+    {
+      "id": "db-ex10",
+      "kind": "高频真题母题 · 第6章",
+      "score": "10 分",
+      "source": "真题完整演练",
+      "linkId": "db-case-1",
+      "title": "E-R 图转关系模式全类型示范（教材例题）",
+      "teacherKeys": "第6章期末压轴真题演练",
+      "subQ": "E-R 图转关系模式全类型示范（教材例题）",
+      "ans": "E-R 图转关系模式全类型示范（教材例题）\n\n• 1 : 1 联系（班级—管理—班长）：\n`班级(`班级号`, 人数, 班长学号)`（外码：`班长学号`） 与 `班长(`学号`, 姓名, 联系电话)`；或把 `班级号` 放入 `班长` 表。\n• 1 : n 联系（学院—属于—学生）：\n`学院(`学院编号`, 学院名称, 联系电话, 地址)`；`学生(`学号`, 姓名, 生日, 性别, 专业, 学院编号)`（外码：`学院编号` 引用 `学院(学院编号)`）。\n• m : n 联系（教师—授课/选课—学生，带属性学年、学期、课程编号、课程名称）：\n`教师(`工号`, 姓名, ...)`、`学生(`学号`, 姓名, ...)`、`选课(`工号, 学号`, 学年, 学期, 课程编号, 课程名称)`（主码含两端实体主码 `工号`、`学号`，各自作为外码引用原表）。"
+    }
+  ],
+  "cards": [
+    {
+      "id": "fc1",
+      "cat": "基础与模型",
+      "ask": "数据模型的三要素",
+      "back": "1. **数据结构**（静态特征）；\n2. **数据操作**（动态特征，如增删改查）；\n3. **数据完整性约束**（正确性与相容性规则）。",
+      "tip": "试卷高频单选原题，切勿选成“数据存储结构”！"
+    },
+    {
+      "id": "fc2",
+      "cat": "基础与模型",
+      "ask": "数据库三级模式与两级映像",
+      "back": "三级模式：外模式（用户模式）— 模式（逻辑模式）— 内模式（物理模式）。\n• 外模式/模式映像 → 保证**逻辑独立性**（模式变、程序不变）；\n• 模式/内模式映像 → 保证**物理独立性**（内模式变、逻辑模式不变）。",
+      "tip": "一个数据库只有一个模式和一个内模式，但可以有多个外模式。"
+    },
+    {
+      "id": "fc3",
+      "cat": "关系代数",
+      "ask": "关系代数的 5 种基本运算与组合运算",
+      "back": "5 种基本运算：并($\\cup$)、差($-$)、笛卡尔积($\\times$)、选择($\\sigma$，选行)、投影($\\pi$，选列)。\n组合运算：交($R\\cap S = R-(R-S)$)、连接($\\bowtie$)、除($\\div$)。",
+      "tip": "自然连接自动按同名属性等值连接并去掉重复列。"
+    },
+    {
+      "id": "fc4",
+      "cat": "关系代数",
+      "ask": "关系模型三大完整性约束",
+      "back": "1. **实体完整性**：主属性不能取空值（NULL）；\n2. **参照完整性**：外码要么为空，要么等于被参照关系某元组的主码值；\n3. **用户自定义完整性**：针对具体应用语义的约束（如性别、成绩范围）。",
+      "tip": "完整性保证数据的正确性与相容性；安全性防止非法访问。"
+    },
+    {
+      "id": "fc5",
+      "cat": "SQL与约束",
+      "ask": "SQL SELECT 完整执行顺序",
+      "back": "`FROM` → `WHERE`（行过滤）→ `GROUP BY`（分组）→ `HAVING`（组过滤）→ `SELECT`（投影/去重）→ `ORDER BY`（排序）。",
+      "tip": "因此 `WHERE` 不能用聚集函数，`HAVING` 才能用 `COUNT/AVG/SUM`！"
+    },
+    {
+      "id": "fc6",
+      "cat": "SQL与约束",
+      "ask": "SQL 嵌套查询：IN / SOME / ALL / EXISTS",
+      "back": "• `IN` 等价于 `=SOME`（或 `=ANY`）；`NOT IN` 等价于 `<>ALL`；\n• `EXISTS` 只返回真假，双重 `NOT EXISTS` 可实现“选修了全部课程”类全称量词查询。",
+      "tip": "视图只保存定义，查询时动态生成数据。"
+    },
+    {
+      "id": "fc7",
+      "cat": "SQL与约束",
+      "ask": "参照完整性外码违约处理策略",
+      "back": "定义 `FOREIGN KEY (x) REFERENCES T(y)` 后可跟：\n• `NO ACTION` / `RESTRICT`：拒绝违约操作（默认）；\n• `CASCADE`：级联删除或级联更新；\n• `SET NULL`：将子表外码置空。",
+      "tip": "常与建表 DDL 结合考查！"
+    },
+    {
+      "id": "fc8",
+      "cat": "安全与设计",
+      "ask": "SQL 授权与收回标准语句",
+      "back": "授权：`GRANT <权限> ON <表/视图> TO <用户> [WITH GRANT OPTION];`\n收回：`REVOKE <权限> ON <表/视图> FROM <用户> [CASCADE | RESTRICT];`",
+      "tip": "先 `ON 对象`，再 `TO/FROM 用户`，语序别写反！"
+    },
+    {
+      "id": "fc9",
+      "cat": "安全与设计",
+      "ask": "数据库设计的 5 个阶段（必背顺序）",
+      "back": "1. 需求分析（数据流图、数据字典）→\n2. 概念结构设计（**E-R 模型**）→\n3. 逻辑结构设计（**E-R 转关系模式**、规范化）→\n4. 物理结构设计（存取方法、索引、存储结构）→\n5. 数据库实施与运行维护。",
+      "tip": "考频极高：E-R 图在概念设计产出，在逻辑设计转换为关系模式。"
+    },
+    {
+      "id": "fc10",
+      "cat": "安全与设计",
+      "ask": "E-R 图转换为关系模式规则",
+      "back": "• 实体 → 独立关系，实体码即主码；\n• 1:1 联系 → 可合并到任一端或独立建表；\n• 1:n 联系 → 将 1 端主码并入 n 端作外码，主码为 n 端主码；\n• m:n 联系 → 必须独立建表，主码为两端主码组合。",
+      "tip": "联系自身的属性跟随联系所在的关系模式。"
+    },
+    {
+      "id": "fc11",
+      "cat": "规范化理论",
+      "ask": "阿姆斯特朗公理系统（3 基本 + 3 推论）",
+      "back": "基本公理：自反律($Y\\subseteq X \\Rightarrow X\\to Y$)、增广律($X\\to Y \\Rightarrow XZ\\to YZ$)、传递律($X\\to Y, Y\\to Z \\Rightarrow X\\to Z$)。\n推论：合并律、分解律、伪传递律。",
+      "tip": "常考证明题（如用基本公理证分解律/合并律）！"
+    },
+    {
+      "id": "fc12",
+      "cat": "规范化理论",
+      "ask": "1NF / 2NF / 3NF / BCNF 判定标准",
+      "back": "• **1NF**：所有属性均为不可再分的原子值；\n• **2NF**：1NF + 消除非主属性对码的**部分依赖**；\n• **3NF**：2NF + 消除非主属性对码的**传递依赖**（等价：每个非平凡 $X\\to A$ 中 $X$ 是超码或 $A$ 是主属性）；\n• **BCNF**：每个非平凡 $X\\to Y$ 的决定因素 $X$ 都是超码。",
+      "tip": "若候选码均为单属性，则 1NF 自动满足 2NF。"
+    },
+    {
+      "id": "fc13",
+      "cat": "规范化理论",
+      "ask": "求候选码与无损分解充要条件",
+      "back": "求候选码：N 类（未出现）与 L 类（仅左部出现）必属候选码；先求 $(N\\cup L)^+$，若已覆盖全部属性则唯一候选码，否则再与 LR 类组合测试。\n二元分解 $\\langle R_1, R_2 \\rangle$ 无损 $\\iff R_1\\cap R_2 \\to (R_1-R_2)$ 或 $R_1\\cap R_2 \\to (R_2-R_1)$。",
+      "tip": "分解到 3NF 可同时无损且保持依赖；BCNF 保证无损但不一定保持依赖。"
+    },
+    {
+      "id": "fc14",
+      "cat": "编程与事务",
+      "ask": "存储过程、存储函数与触发器对比",
+      "back": "• 存储过程：支持 `IN/OUT/INOUT`，用 `CALL` 调用；\n• 存储函数：仅支持输入参数，必有 `RETURN`，可在 SQL 表达式中调用；\n• 触发器：由 `INSERT/UPDATE/DELETE` 在 `BEFORE/AFTER` 自动触发，使用 `NEW`/`OLD` 访问行。",
+      "tip": "嵌入式 SQL 用游标（Cursor）解决集合 vs 记录阻抗失配。"
+    },
+    {
+      "id": "fc15",
+      "cat": "编程与事务",
+      "ask": "事务 ACID 特性",
+      "back": "• **A 原子性**：要么全做要么全不做；\n• **C 一致性**：事务前后数据库保持一致状态；\n• **I 隔离性**：并发事务互不干扰；\n• **D 持久性**：提交后修改永久保存。",
+      "tip": "原子性与持久性靠日志恢复实现，隔离性靠并发控制（封锁）实现。"
+    },
+    {
+      "id": "fc16",
+      "cat": "编程与事务",
+      "ask": "并发三大不一致与三级封锁协议",
+      "back": "三大不一致：丢失修改、读“脏”数据、不可重复读。\n• 一级封锁：写前加 X 锁至结束（防丢失修改）；\n• 二级封锁：一级 + 读前加 S 锁读完即放（再防读脏数据）；\n• 三级封锁：一级 + 读前加 S 锁至结束（再防不可重复读）。",
+      "tip": "S 锁与 S 锁相容；X 锁与任何锁互斥。"
+    },
+    {
+      "id": "fc17",
+      "cat": "编程与事务",
+      "ask": "两段锁协议（2PL）与冲突可串行化",
+      "back": "2PL：所有加锁操作必须在第一个解锁操作之前（扩展阶段 + 收缩阶段）。\n• 遵守 2PL $\\implies$ 调度必为冲突可串行化（充分非必要），但仍可能死锁；\n• 判冲突可串行化：画优先图（读-写、写-读、写-写冲突连有向边），无环即可串行化。",
+      "tip": "大题必考：画优先图并写出等价串行调度序列！"
+    },
+    {
+      "id": "fc18",
+      "cat": "编程与事务",
+      "ask": "基于日志的故障恢复（UNDO 与 REDO）",
+      "back": "• **事务故障**：逆向扫描日志做 `UNDO`；\n• **系统故障（含检查点）**：正向扫描确定故障时已提交事务入 `REDO` 队列、未提交事务入 `UNDO` 队列 → 对 REDO 正向重做、对 UNDO 逆向撤销；\n• **介质故障**：装入最新后备副本 + 重做已提交事务（REDO）。",
+      "tip": "遵循“先写日志原则（WAL）”：日志记录必须在数据写入磁盘前落盘。"
+    }
+  ],
+  "wiki": {
+    "teacher": "",
+    "major": "大二上 · 数学与信息学院",
+    "studyDuration": "",
+    "difficulty": "",
+    "examFormat": "闭卷笔试 120 分钟、满分 100 分（常规结构：单选/判断客观题 + SQL 查询与建表大题 + E-R 图转关系设计 + 规范化/模式分解 + 事务并发/日志恢复）。",
+    "scopeSummary": "针对数学与信息学院期末考纲整理的考点定制版，完整覆盖第 1–8、11 章核心知识点与教材课后习题（第 9、10 章非考点已剔除），共收录 107 题与 18 张高频速记卡，并附全书知识点汇总原版手册。",
+    "tips": [
+      {
+        "title": "SQL、E-R 转换、范式分解与日志恢复是四大核心得分块",
+        "tag": "数信同学经验",
+        "content": "第 3–4 章 SQL 嵌套查询与建表约束、第 6 章 E-R 图转关系模式、第 7 章求候选码/范式判定/无损分解、第 11 章冲突优先图与检查点 UNDO/REDO 几乎是固定压轴大题，对照真题演练逐一过关即可。",
+        "author": "violet（数学与信息学院）",
+        "date": "2026-12"
+      }
+    ],
+    "contributors": [
+      "violet（数学与信息学院）"
+    ],
+    "updatedAt": "2026-12-27"
+  }
+}

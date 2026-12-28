@@ -1,0 +1,25 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "final-exam-hub-comments",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-27",
+  "workers_dev": true,
+  "observability": {
+    "enabled": true,
+    "logs": {
+      "enabled": true,
+      "head_sampling_rate": 1
+    },
+    "traces": {
+      "enabled": true,
+      "head_sampling_rate": 0.2
+    }
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "final-exam-hub-comments-db",
+      "database_id": "8f52c378-f65b-4446-99ea-7ceeab130f7c"
+    }
+  ]
+}

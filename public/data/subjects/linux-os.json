@@ -1,0 +1,3074 @@
+{
+  "id": "linux-os",
+  "version": 1,
+  "meta": {
+    "title": "Linux 操作系统",
+    "subtitle": "华南农大三套期末真题全解析（共 97 题）· 第 1–10 章核心考点 + 速记卡",
+    "heroTitle": "Linux 操作系统 · 真题与命令自习室",
+    "examNotice": "<b>数学与信息学院《Linux 操作系统》期末真题库（共 97 题）：</b>完整收录华南农大三套期末真题（最新版 A 卷 31 题、2020-2021 B 卷 28 题、2017-2018 B 卷 38 题），含 70 道单选、12 道必考简答、5 道 Shell 代码题与 10 道命令/Makefile/crontab 综合应用题（原手册个人冲刺规划已按作者要求移除）。",
+    "examStrategyHtml": "<b>Linux 期末高分主线（三套真题规律总结）：</b><br>1. <b>选择题（20–30 分）</b>：高频覆盖软件分类、运行级别与目录、重定向/管道、权限数字与软硬链接、Shell 位置变量（`\\$@`/`\\$#`/`\\$?`）、gcc 选项、磁盘命名与 `systemd` PID=1。<br>2. <b>必考简答题（30–40 分）</b>：stand-alone vs xinetd（三套卷全考！）、软硬链接 5 大区别、VI 三模式切换图、Linux 系统体系结构、GDB 常用调试命令、动静态库区别。<br>3. <b>Shell 代码题（20 分）</b>：阅读 `case`/`for`/`while` 脚本写结果 + 编写统计/求和/批量处理脚本。<br>4. <b>综合应用题（30 分）</b>：10 条操作命令速写 + Makefile 与依赖关系图互转 + `crontab` 定时备份/日志清理任务设计。",
+    "examSummaryLine": "共收录 97 道华农真题（3 套完整试卷）与 24 张命令速记卡",
+    "types": [
+      "单选题",
+      "简答题",
+      "代码题",
+      "综合应用题"
+    ],
+    "typeMeta": {
+      "单选题": {
+        "exam": "共 70 题 · 三套真题全量客观题",
+        "desc": "覆盖命令选项、目录结构、权限、Shell 变量、GCC/GDB、进程与磁盘命名"
+      },
+      "简答题": {
+        "exam": "共 12 题 · 高频重复必背简答",
+        "desc": "涵盖软硬链接对比、stand-alone vs xinetd、VI 三模式、GDB 命令、动静态库与系统架构"
+      },
+      "代码题": {
+        "exam": "共 5 题 · Shell 脚本阅读与编写",
+        "desc": "训练 case 分支、位置参数、循环统计与 awk/cut/sort/uniq 文本处理脚本"
+      },
+      "综合应用题": {
+        "exam": "共 10 题 · 实战命令、Makefile 与 crontab 大题",
+        "desc": "含 10 小题命令集合、Makefile 与依赖层次图互转、定时备份与权限管理方案"
+      }
+    },
+    "examOverview": [
+      {
+        "type": "单选题",
+        "countText": "70 题",
+        "exam": "命令与概念送分"
+      },
+      {
+        "type": "简答题",
+        "countText": "12 题",
+        "exam": "高频原题重复考"
+      },
+      {
+        "type": "代码题",
+        "countText": "5 题",
+        "exam": "Shell 阅读与手写"
+      },
+      {
+        "type": "综合应用题",
+        "countText": "10 题",
+        "exam": "命令/Makefile/cron"
+      }
+    ],
+    "sourceFilters": [
+      {
+        "id": "all",
+        "label": "全部三套真题 (97题)"
+      },
+      {
+        "id": "paper:SCAU-LINUX-A-NEW",
+        "label": "最新版 A 卷 · 优先刷 (31题)"
+      },
+      {
+        "id": "paper:SCAU-LINUX-2021-B",
+        "label": "2020-2021 B 卷 (28题)"
+      },
+      {
+        "id": "paper:SCAU-LINUX-2018-B",
+        "label": "2017-2018 B 卷 (38题)"
+      },
+      {
+        "id": "example",
+        "label": "仅大题与简答"
+      },
+      {
+        "id": "wrong",
+        "label": "仅待巩固错题"
+      }
+    ],
+    "examTemplates": [
+      {
+        "id": "lx-paper-new",
+        "badge": "最新版 A 卷 · 强烈推荐",
+        "title": "华农 Linux 期末真题（最新版 A 卷 · 31 题）",
+        "desc": "完整还原最新版 A 卷结构：20 单选 + 5 简答 + 3 代码题 + 3 综合应用题（满分 100 分）。",
+        "cardMin": 120,
+        "rules": [
+          {
+            "paper": "SCAU-LINUX-A-NEW",
+            "keepOrder": true
+          }
+        ]
+      },
+      {
+        "id": "lx-paper-2021",
+        "badge": "2020-2021 B 卷",
+        "title": "华农 Linux 2020-2021 期末 B 卷（28 题）",
+        "desc": "20 单选 + 3 简答 + 2 编程题 + 3 综合应用题，限时 120 分钟自测。",
+        "cardMin": 120,
+        "rules": [
+          {
+            "paper": "SCAU-LINUX-2021-B",
+            "keepOrder": true
+          }
+        ]
+      },
+      {
+        "id": "lx-paper-2018",
+        "badge": "2017-2018 B 卷",
+        "title": "华农 Linux 2017-2018 期末 B 卷（38 题）",
+        "desc": "30 单选 + 4 简答 + 4 综合应用题，覆盖经典常考命令与脚本题。",
+        "cardMin": 120,
+        "rules": [
+          {
+            "paper": "SCAU-LINUX-2018-B",
+            "keepOrder": true
+          }
+        ]
+      }
+    ],
+    "cardCategories": [
+      "基础与目录",
+      "命令与管道",
+      "用户与权限",
+      "VI与服务",
+      "Shell编程",
+      "C工具链与进程"
+    ],
+    "tabLabels": {
+      "types": "分题型题库",
+      "examples": "高频大题母题",
+      "subjective": "简答与代码",
+      "cards": "命令速记卡",
+      "chapters": "第1–10章要点"
+    }
+  },
+  "chapters": [
+    {
+      "ch": 0,
+      "code": "第1章",
+      "title": "软件类型与基础概念",
+      "summary": "商业、共享、自由与免费软件的区别与联系，Linux 起源、GNU 与 GPL 协议及主流发行版。",
+      "focus": [
+        "1. 商业、共享、自由和免费软件的区别与联系",
+        "2. Linux 的起源、历史、特点与定义",
+        "3. GNU 与 GPL 协议",
+        "4. 常见的 Linux 发行版本"
+      ],
+      "difficult": [
+        "自由软件强调“自由使用/修改/分发源码”（GPL），不等于免费；共享软件（Shareware）通常先试用后付费且不开源"
+      ],
+      "studySections": [
+        {
+          "id": "lnx-ch0-syl",
+          "title": "本章考纲范围与高频焦点",
+          "badge": "考纲定位",
+          "html": "<div class=\"sgSyllabus\">\n<div class=\"sgSyllabus\">📋 考试大纲原话（第 1 讲）</div>\n<ul class=\"sgSyllabus\">\n<li>Linux 的起源、历史、特点、定义</li>\n<li>GNU GPL</li>\n<li>常见的发行版本</li>\n<li>商业、共享、自由和免费软件的区别和联系</li>\n</ul>\n</div>"
+        },
+        {
+          "id": "lnx-ch0-s1",
+          "title": "本章考情定位（怎么考）",
+          "badge": "考情定位",
+          "html": "<div>\n<div>\n<div>题型与分值</div>\n<div><strong>仅在选择题中出现</strong>（4 选 1，判断表述正误），分值约 <strong>1–2 分</strong>。</div>\n</div>\n<div>\n<div><span class=\"sgBadge\">高频必背</span></div>\n<div>商业、共享、自由、免费<strong>四类软件的区别与联系</strong>。</div>\n</div>\n<div>\n<div><span class=\"sgBadge\">低频送分</span></div>\n<div>Linux / UNIX <strong>关联人物</strong>（如创始人与核心贡献者）。</div>\n</div>\n<div>\n<div><span class=\"sgBadge\">极低频 / 基本不考</span></div>\n<div>具体发展历史年份细节、GPL 与其他协议的对比细节、各发行版的详细介绍。</div>\n</div>\n</div>"
+        },
+        {
+          "id": "lnx-ch0-s2-1",
+          "title": "1. 商业、共享、自由和免费软件的区别与联系",
+          "badge": "★ 最高频核心",
+          "html": "<div><p>\n        本章最容易出选择题的地方，考法通常围绕 <strong>“是否收费”</strong> 与 <strong>“是否提供源代码”</strong> 设陷阱：\n      </p><div>\n<div class=\"sgTableWrap\"><table>\n<thead>\n<tr>\n<th>软件类型</th>\n<th>典型代表</th>\n<th>是否收费</th>\n<th>是否提供源代码</th>\n<th>用户权限与核心特征</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td><strong>商业软件</strong><br/><span>Commercial</span></td>\n<td>Office、Windows</td>\n<td><span class=\"sgBadge\">收费</span></td>\n<td><span class=\"sgBadge\">不提供</span></td>\n<td>开发者出售拷贝并提供技术服务；用户<strong>只有使用权</strong>，不得非法复制、扩散、修改或销售。</td>\n</tr>\n<tr>\n<td><strong>共享软件</strong><br/><span>Shareware</span></td>\n<td>VMware</td>\n<td><span class=\"sgBadge\">先试用后收费</span></td>\n<td><span class=\"sgBadge\">不提供</span></td>\n<td>提供试用拷贝授权，试用一段时间后<strong>必须向开发者交纳使用费用</strong>。</td>\n</tr>\n<tr>\n<td><strong>自由软件</strong><br/><span>Free Software</span></td>\n<td>gcc、make</td>\n<td><span class=\"sgBadge\">不一定免费</span><br/><span>可收费也可不收费</span></td>\n<td><span class=\"sgBadge\">必须全部公开</span></td>\n<td>任何用户都有权使用、复制、扩散、修改和再发布。</td>\n</tr>\n<tr>\n<td><strong>免费软件</strong><br/><span>Freeware</span></td>\n<td>QQ、微信</td>\n<td><span class=\"sgBadge\">一定免费</span><br/><span>不需付钱</span></td>\n<td><span class=\"sgBadge\">不一定提供</span><br/><span>可提供也可不提供</span></td>\n<td>只有当“自由软件免费”或“免费软件提供源代码”时，两者才是一致的。</td>\n</tr>\n</tbody>\n</table></div>\n</div><div class=\"sgCallout\">\n<strong>一句话记忆口诀：</strong>自由看源码（<strong>必开源，可收费</strong>），免费看价钱（<strong>必免费，可闭源</strong>）。\n      </div></div>"
+        },
+        {
+          "id": "lnx-ch0-s2-2",
+          "title": "2. Linux 的起源、历史、特点与定义",
+          "badge": "★ 关联人物送分，其余了解",
+          "html": "<div><p>\n        历史部分不考细枝末节，若考到主要是<strong>关联人物</strong>这类基础认知题。\n      </p><div>\n<div>\n<span>1969 / 1972–1973</span>\n<div>Ken Thompson &amp; Dennis Ritchie</div>\n<p>分别是 <strong>UNIX 之父</strong> 与 <strong>C 语言之父</strong>。1969 年在贝尔实验室开发出第一版 UNIX（最初谐音戏称 UNICS）；1972 年推出 C 语言，1973 年用 C 语言重写 UNIX V3。</p>\n</div>\n<div>\n<span>1983 / 1985</span>\n<div>Richard Stallman</div>\n<p>1983 年发起 <strong>GNU 计划</strong>（GNU's Not UNIX），1985 年创办 <strong>FSF（自由软件基金会）</strong>。</p>\n</div>\n<div>\n<span>1984</span>\n<div>Andrew S. Tanenbaum</div>\n<p>仿照 UNIX 开发了用于教学的 <strong>Minix</strong> 操作系统。</p>\n</div>\n<div>\n<span>1991</span>\n<div>Linus Torvalds</div>\n<p><strong>Linux 之父</strong>。芬兰赫尔辛基大学学生，仿照 Minix 独立开发出与 UNIX 兼容的 <strong>Linux 内核</strong>。</p>\n</div>\n</div><h4>Linux 的定义与层次区分</h4><div>\n<div>\n<h4>狭义 Linux</h4>\n<p>类 UNIX <strong>内核</strong>的可自由发布实现版本，即操作系统的底层核心。</p>\n</div>\n<div>\n<h4>Linux 系统</h4>\n<p><strong>内核</strong> + 实用工具 + 配套软件。</p>\n</div>\n<div>\n<h4>Linux 发行版</h4>\n<p><strong>内核</strong> + 配套软件（集成图形界面、配置管理工具等，供普通用户使用）。</p>\n</div>\n</div><h4>Linux 的 8 大特点（了解关键词）</h4><div>\n<span>开放性（遵循 OSI 等国际标准）</span>\n<span>多用户</span>\n<span>多任务</span>\n<span>良好的用户界面（Shell + GUI）</span>\n<span>设备独立性（外部设备统一当作文件处理）</span>\n<span>完善的网络功能</span>\n<span>可靠的系统安全</span>\n<span>良好的可移植性</span>\n</div></div>"
+        },
+        {
+          "id": "lnx-ch0-s2-3",
+          "title": "3. GNU 与 GPL 协议",
+          "badge": "★ 低频，记 3 条核心原则",
+          "html": "<div><p>\n        不会考 GPL 与 Apache 等其他协议的区别。<strong>GNU 计划</strong>目标是创建完全自由的类 UNIX 系统；常见采用 GPL 的软件有：\n        <code>GCC</code>、<code>G++</code>、<code>GDB</code>、<code>GNU Make</code>、<code>GNU Emacs</code>、<code>bash</code>。\n      </p><ul>\n<li>\n<span>1</span>\n<div>任何人有权共享、修改并向公众发布，但<strong>必须无条件开放源代码</strong>；</div>\n</li>\n<li>\n<span>2</span>\n<div>自由软件的<strong>衍生软件必须继续以 GPL 发布</strong>（保证持续性）；</div>\n</li>\n<li>\n<span>3</span>\n<div><strong>允许商业公司销售自由软件</strong>（真题常将“GPL 不允许公司销售自由软件”设为错误选项）。</div>\n</li>\n</ul></div>"
+        },
+        {
+          "id": "lnx-ch0-s2-4",
+          "title": "4. 常见的 Linux 发行版本",
+          "badge": "★ 不考细节，但有真题陷阱",
+          "html": "<div><div>\n<span>Fedora</span>\n<span>Debian</span>\n<span>Ubuntu</span>\n<span>Red Hat（RHEL）</span>\n<span>CentOS</span>\n<span>SUSE</span>\n<span>Mandrake</span>\n</div><div class=\"sgCallout\">\n<strong>真题高频陷阱：FreeBSD 不是 Linux 发行版！</strong><br/>\n<code>FreeBSD</code>、<code>OpenBSD</code>、<code>AIX</code>、<code>HP-UX</code>、<code>Solaris</code> 属于<strong>传统 UNIX / 类 UNIX 系统</strong>，与 Linux 是并列关系（同源 UNIX）。选择题常把“FreeBSD 是 Linux 发行版之一”作为错误选项。\n      </div></div>"
+        }
+      ]
+    },
+    {
+      "ch": 1,
+      "code": "第2章",
+      "title": "体系结构、常见目录与开关机",
+      "summary": "Linux 内核空间与用户空间结构、FHS 常见根目录用途（/etc /var /dev /proc /usr 等）、关机重启命令与运行级别。",
+      "focus": [
+        "1. Linux 系统结构图与主要组件构成",
+        "2. Linux 目录结构、常见目录的作用和存放内容",
+        "3. 关机、重启命令与系统运行级别",
+        "4. 低频 / 不考内容速览 了解即可，无需背诵"
+      ],
+      "difficult": [
+        "`/etc` 放系统配置、`/var` 放日志与可变数据、`/dev` 放设备文件、`/proc` 为内存虚拟文件系统；运行级别 `0` 关机、`3` 多用户字符、`5` 图形、`6` 重启"
+      ],
+      "studySections": [
+        {
+          "id": "lnx-ch1-syl",
+          "title": "本章考纲范围与高频焦点",
+          "badge": "考纲定位",
+          "html": "<div class=\"sgSyllabus\">\n<div class=\"sgSyllabus\">📋 考试大纲原话（第 2 讲）</div>\n<ul class=\"sgSyllabus\">\n<li>Linux 的安装方式（区别和联系，如何选择）、安装过程、远程连接方式</li>\n<li>Linux 内核版本号</li>\n<li>Linux 目录结构、常见目录的作用和存放内容</li>\n<li>Linux 系统结构图、主要组件构成</li>\n<li>关机、重启命令</li>\n<li>说明文档查看</li>\n</ul>\n</div>"
+        },
+        {
+          "id": "lnx-ch1-s1",
+          "title": "本章考情定位（怎么考）",
+          "badge": "考情定位",
+          "html": "<div>\n<div>\n<div><span class=\"sgBadge\">高频必考</span></div>\n<div><strong>系统体系结构</strong>（用户空间与内核空间）、<strong>常见目录</strong>作用与内容、<strong>关机与重启命令</strong>、运行级别 <code>init 0</code> / <code>init 6</code>（含 <code>3</code> 和 <code>5</code>）。</div>\n</div>\n<div>\n<div><span class=\"sgBadge\">极低频 / 不考</span></div>\n<div>Linux 安装方式与过程、远程连接方式、内核版本号（奇偶稳定版细节）、说明文档查看（<code>man</code> / <code>info</code>）。</div>\n</div>\n<div>\n<div>选择题</div>\n<div>常见目录识别、用户/内核空间归属、内核模块组成、关机/重启命令正误判断、运行级别。</div>\n</div>\n<div>\n<div><span class=\"sgBadge\">简答题（10 分）</span></div>\n<div><strong>画出 Linux 系统体系结构图</strong>，并说明各模块的功能与联系。</div>\n</div>\n</div>"
+        },
+        {
+          "id": "lnx-ch1-s2-1",
+          "title": "1. Linux 系统结构图与主要组件构成",
+          "badge": "★ 简答题高频 · 选择题必考",
+          "html": "<div><div class=\"sgFlow\">\n\n<div class=\"sgFlow\">Linux 操作系统体系结构框图（简答题照此结构绘制即可）</div>\n</div><div>\n<div>\n<h4>用户空间（两层组成）</h4>\n<ul>\n<li>包含：<strong>应用程序</strong>、<strong>GNU C 函数库</strong>。</li>\n<li><strong>陷阱</strong>：<strong>GNU C 函数库属于用户空间，不属于内核空间！</strong></li>\n<li><strong>对接方式</strong>：应用程序可<strong>直接</strong>对接系统调用接口，也可<strong>经 GNU C 函数库</strong>再对接系统调用接口。</li>\n<li>地址空间：用户应用程序使用各自的虚拟地址空间，与内核空间相互隔离保护。</li>\n</ul>\n</div>\n<div>\n<h4>内核空间（自上而下三层）</h4>\n<ol>\n<li><strong>系统调用接口（SCI）</strong>：连接用户空间与内核的桥梁，实现 <code>read</code>、<code>write</code> 等基本调用，提供函数调用及多路复用/多路分解服务。</li>\n<li><strong>内核（独立于体系结构的内核代码）</strong>：核心资源管理器，对所有支持的处理器体系结构通用。</li>\n<li><strong>依赖于体系结构的内核代码（BSP）</strong>：位于源码 <code>arch</code> 子目录，服务于特定处理器和硬件平台。</li>\n</ol>\n</div>\n</div><h4>Linux 内核的主要组件（选择题考归属）</h4><div>\n<span>系统调用接口（SCI）</span>\n<span>进程管理（PM）</span>\n<span>虚拟文件系统（VFS）</span>\n<span>内存管理（MM）</span>\n<span>网络堆栈（NS）</span>\n<span>设备驱动（DD）</span>\n<span>依赖于体系结构的代码</span>\n<span>IO 管理（不属于！）</span>\n</div></div>"
+        },
+        {
+          "id": "lnx-ch1-s2-2",
+          "title": "2. Linux 目录结构、常见目录的作用和存放内容",
+          "badge": "★ 选择题高频",
+          "html": "<div><p>\n        Linux 不分 C、D、E 盘，以<strong>根目录 <code>/</code></strong> 为起点通过目录树统一管理所有文件。常见考法：给出目录问作用，或给出内容问目录。\n      </p><div>\n<span>黄色底纹为真题超高频目录（★★★）</span>\n\n</div><div>\n<div class=\"sgTableWrap\"><table>\n<thead>\n<tr>\n<th>目录名</th>\n<th>存放内容与核心作用</th>\n<th>真题高频度</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td><code>/sbin</code>、<code>/usr/sbin</code></td>\n<td>存放<strong>系统管理员常用指令集</strong></td>\n<td><span>★★★</span> 示例 1、示例 3 均考</td>\n</tr>\n<tr>\n<td><code>/bin</code>、<code>/usr/bin</code></td>\n<td>存放<strong>一般可执行文件 / 常用系统程序</strong></td>\n<td><span>★★☆</span></td>\n</tr>\n<tr>\n<td><code>/home</code></td>\n<td><strong>普通用户的默认主目录所在位置</strong>（新建普通用户时在此生成同名主目录）</td>\n<td><span>★★★</span> 示例 3 第 4 题</td>\n</tr>\n<tr>\n<td><code>/root</code></td>\n<td><strong>系统管理员（root）的主目录</strong>（常作 <code>/home</code> 的干扰项）</td>\n<td><span>★★☆</span></td>\n</tr>\n<tr>\n<td><code>/etc</code></td>\n<td><strong>系统配置文件目录</strong>（尤其是 <code>passwd</code>、<code>shadow</code> 等）</td>\n<td><span>★★★</span> 示例 2 第 7 题</td>\n</tr>\n<tr>\n<td><code>/etc/rc.d/init.d</code></td>\n<td>存放系统开机时载入服务的脚本</td>\n<td><span>★☆☆</span></td>\n</tr>\n<tr>\n<td><code>/dev</code></td>\n<td>存放<strong>系统设备装置文件</strong>（如硬盘 <code>/dev/sda</code>）</td>\n<td><span>★★☆</span></td>\n</tr>\n<tr>\n<td><code>/boot</code></td>\n<td>开机设定目录，存放内核文件 <code>vmlinuz</code> 和引导配置 <code>grub</code></td>\n<td><span>★☆☆</span></td>\n</tr>\n<tr>\n<td><code>/var</code></td>\n<td>存放<strong>系统日志文件</strong>（如 <code>/var/log</code>）、缓存、脱机文件等</td>\n<td><span>★★☆</span></td>\n</tr>\n<tr>\n<td><code>/proc</code></td>\n<td>虚拟目录，存放系统核心与执行程序的一些实时信息</td>\n<td><span>★☆☆</span></td>\n</tr>\n<tr>\n<td><code>/lib</code></td>\n<td>存放 Linux 执行或编译程序的<strong>函数库</strong></td>\n<td><span>★☆☆</span></td>\n</tr>\n<tr>\n<td><code>/mnt</code></td>\n<td><strong>挂载点目录</strong>（光驱、软驱、U 盘接入挂载的地方）</td>\n<td><span>★★☆</span></td>\n</tr>\n<tr>\n<td><code>/tmp</code></td>\n<td><strong>临时文件目录</strong></td>\n<td><span>★☆☆</span></td>\n</tr>\n<tr>\n<td><code>/lost+found</code></td>\n<td>存放系统不正常产生错误时遗失的文件片段</td>\n<td><span>★☆☆</span></td>\n</tr>\n</tbody>\n</table></div>\n</div></div>"
+        },
+        {
+          "id": "lnx-ch1-s2-3",
+          "title": "3. 关机、重启命令与系统运行级别",
+          "badge": "★ 选择题必考",
+          "html": "<div><p>\n<strong>权限限制：</strong>普通用户<strong>不允许</strong>执行关机和重启操作，需要超级管理员权限。\n      </p><div>\n<div>\n<h4>实现关机的命令</h4>\n<div>\n<span><code>shutdown -h now</code></span>\n<span><code>init 0</code></span>\n<span><code>halt -p</code></span>\n<span><code>poweroff -p</code></span>\n</div>\n<p>\n<code>shutdown</code> 常用参数：<code>-h</code> 停机、<code>-r</code> 重启、<code>-c</code> 取消正在进行的关机、<code>-k</code> 仅发警告不真关机。\n          </p>\n</div>\n<div>\n<h4>实现重启的命令</h4>\n<div>\n<span><code>shutdown -r now</code></span>\n<span><code>init 6</code></span>\n<span><code>reboot</code></span>\n</div>\n<p>\n<code>reboot</code> 常用参数：<code>-f</code> 强制重启，<code>-d</code> 不写入 <code>wtmp</code> 记录。\n          </p>\n</div>\n</div><div class=\"sgCallout\">\n<strong>真题高频陷阱：</strong>\n<code>shutdown -r</code> 是<strong>重启</strong>，不能实现关机（《试卷示例3》第 6 题）；\n        <code>halt -f</code> 是不管运行级别强制<strong>关机</strong>，不能实现重启（《试卷示例2》第 29 题与 PPT 例题均考此项）。\n      </div><h4>系统运行级别 <code>init</code>（0～6）</h4><div>\n<div>\n<div>0</div>\n<div><strong>关机级别</strong><br/>（重点记忆）</div>\n</div>\n<div>\n<div>1</div>\n<div>单用户字符模式</div>\n</div>\n<div>\n<div>2</div>\n<div>多用户字符模式<br/>无 NFS</div>\n</div>\n<div>\n<div>3</div>\n<div><strong>多用户字符模式</strong><br/>有网络（真题考）</div>\n</div>\n<div>\n<div>4</div>\n<div>用户自定义级别</div>\n</div>\n<div>\n<div>5</div>\n<div><strong>图形用户界面</strong><br/>（Red Hat 常用）</div>\n</div>\n<div>\n<div>6</div>\n<div><strong>重启级别</strong><br/>（重点记忆）</div>\n</div>\n</div></div>"
+        },
+        {
+          "id": "lnx-ch1-s2-4",
+          "title": "4. 低频 / 不考内容速览",
+          "badge": "了解即可，无需背诵",
+          "html": "<div><div>\n<ol>\n<li><strong>安装方式与远程连接</strong>：本地安装（光盘、硬盘 ISO）与远程安装（HTTP、NFS、FTP）；SSH 远程连接等，一般不考。</li>\n<li><strong>Linux 内核版本号</strong>：早期以中间数字奇偶区分开发版（奇）与稳定版（偶），现在全为稳定版，很少考。</li>\n<li><strong>说明文档查看</strong>：<code>man 命令</code> / <code>info 命令</code>（空格翻页、回车下一行、<code>q</code> 退出），基本不考。</li>\n</ol>\n</div></div>"
+        }
+      ]
+    },
+    {
+      "ch": 2,
+      "code": "第3章",
+      "title": "重定向、管道与核心文件命令",
+      "summary": "标准输入/输出/错误重定向（> >> 2>&1 1>&2）、管道 |、more 与 less 区别、文件类型及 ls/cp/mv/rm/grep/wc/cut/sort/uniq 等 16 核心命令。",
+      "focus": [
+        "1. 重定向与管道",
+        "2. more 与 less 的区别",
+        "3. 文件类型、路径、用户主目录与特殊目录",
+        "4. 大纲要求的 16 个核心命令及高频选项",
+        "5. 极低频 / 了解即可的内容 几乎不考"
+      ],
+      "difficult": [
+        "`2>&1` 必须写在 `> file` 之后才能把标准错误合并到同一文件；`more` 只能向后翻页，`less` 支持前后翻页与查找"
+      ],
+      "studySections": [
+        {
+          "id": "lnx-ch2-syl",
+          "title": "本章考纲范围与高频焦点",
+          "badge": "考纲定位",
+          "html": "<div class=\"sgSyllabus\">\n<div class=\"sgSyllabus\">📋 考试大纲原话（第 3 讲）</div>\n<ul class=\"sgSyllabus\">\n<li>Linux 交互方式</li>\n<li>shell 的作用、种类、默认 shell</li>\n<li>Shell 的功能（命令行提示符、自动补齐、历史记录查看、常用的快捷键、重定向、管道）</li>\n<li>clear、echo、ls、cd、pwd、mkdir、rmdir、rm、touch、cat、more、less、head、tail、cp、mv</li>\n<li>文件类型、相对路径、绝对路径、用户主目录、特殊目录</li>\n</ul>\n</div>"
+        },
+        {
+          "id": "lnx-ch2-s1",
+          "title": "本章考情定位（怎么考）",
+          "badge": "考情定位",
+          "html": "<div>\n<div>\n<div><span class=\"sgBadge\">高频必考</span></div>\n<div>输入输出重定向（<code>1&gt;&amp;2</code>、<code>2&gt;&amp;1</code>、<code>&gt;</code>、<code>&gt;&gt;</code>）、管道 <code>|</code>、<code>more</code> 与 <code>less</code> 区别、文件类型识别、绝对/相对路径、<code>~</code> 主目录、<code>ls</code> / <code>mv</code> / <code>head</code> / <code>tail</code>。</div>\n</div>\n<div>\n<div><span class=\"sgBadge\">极低频 / 基本不考</span></div>\n<div>Shell 种类（<code>ash</code>、<code>tcsh</code>、<code>ksh</code>、<code>zsh</code> 等默认差异）、提示符（<code>#</code>、<code>$</code>）、<code>Tab</code> 自动补齐、编辑快捷键。</div>\n</div>\n<div>\n<div><span class=\"sgBadge\">题型分布</span></div>\n<div><strong>选择题</strong> + <strong>综合应用题</strong>（10 道根据要求写出操作命令的小题）；也是第 8 讲手写 Shell 编程的命令基础。</div>\n</div>\n<div>\n<div>大纲列举范围</div>\n<div>Linux 交互方式、Shell 功能、16 个基础命令、文件类型、路径与特殊目录。</div>\n</div>\n</div>"
+        },
+        {
+          "id": "lnx-ch2-s2-1",
+          "title": "1. 重定向与管道",
+          "badge": "★ 最高频核心",
+          "html": "<div><p>\n        执行每个程序时，默认都有 3 个通道（文件描述符）：\n      </p><div>\n<div>\n<div>0</div>\n<div><strong>标准输入（stdin）</strong><span>默认：键盘</span></div>\n</div>\n<div>\n<div>1</div>\n<div><strong>标准输出（stdout）</strong><span>默认：命令行界面</span></div>\n</div>\n<div>\n<div>2</div>\n<div><strong>标准错误输出（stderr）</strong><span>默认：命令行界面</span></div>\n</div>\n</div><div>\n<div class=\"sgTableWrap\"><table>\n<thead>\n<tr>\n<th>符号 / 写法</th>\n<th>类型</th>\n<th>作用与示例</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td><code>&lt; 文件</code></td>\n<td>输入重定向</td>\n<td>将命令所需输入直接从文件读取，如 <code>wc -l &lt; list.txt</code>。</td>\n</tr>\n<tr>\n<td><code>&gt; 文件</code></td>\n<td>输出重定向（覆盖）</td>\n<td>将标准输出写入文件，<strong>覆盖原有内容</strong>，如 <code>ls &gt; list.txt</code>。</td>\n</tr>\n<tr>\n<td><code>&gt;&gt; 文件</code></td>\n<td>输出重定向（追加）</td>\n<td>将标准输出<strong>追加到文件末尾</strong>，不覆盖原内容，如 <code>echo abc &gt;&gt; list.txt</code>。</td>\n</tr>\n<tr>\n<td><code>1&gt;&amp;2</code></td>\n<td>高级重定向</td>\n<td>将<strong>标准输出</strong>重定向到<strong>标准错误输出</strong>（看清数字顺序！）。</td>\n</tr>\n<tr>\n<td><code>2&gt;&amp;1</code></td>\n<td>高级重定向</td>\n<td>将<strong>标准错误输出</strong>重定向到<strong>标准输出</strong>。</td>\n</tr>\n<tr>\n<td><code>/dev/null</code></td>\n<td>黑洞设备</td>\n<td>垃圾回收站：<code>ls /usr /abc 1&gt;/dev/null 2&gt;&amp;1</code> 将正常与错误输出全部丢弃。</td>\n</tr>\n<tr>\n<td><code>命令1 | 命令2</code></td>\n<td>管道（Pipe）</td>\n<td>把<strong>前一个命令的标准输出作为后一个命令的标准输入</strong>，如 <code>cat /etc/passwd | grep root | wc -l</code>。</td>\n</tr>\n</tbody>\n</table></div>\n</div></div>"
+        },
+        {
+          "id": "lnx-ch2-s2-2",
+          "title": "2. more 与 less 的区别",
+          "badge": "★ 选择题高频陷阱",
+          "html": "<div><p>\n        两者都用于分页显示文件内容，按 <code>空格</code> 翻下一页、<code>回车</code> 下一行、<code>q</code> 退出。考题专挑以下差异：\n      </p><div>\n<div class=\"sgTableWrap\"><table>\n<thead>\n<tr>\n<th>对比维度</th>\n<th><code>more</code></th>\n<th><code>less</code></th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td><strong>翻页方向</strong></td>\n<td><strong>只能往下翻</strong>（PPT 明确强调点；部分环境按 <code>b</code> 可上翻）</td>\n<td><strong>支持上下自由翻页 / 浏览</strong></td>\n</tr>\n<tr>\n<td><strong>加载机制</strong></td>\n<td><strong>一次性把整个文档读入内存</strong></td>\n<td><strong>按需加载</strong>，不会一开始读入整个文件</td>\n</tr>\n<tr>\n<td><strong>打开大文件速度</strong></td>\n<td>较慢</td>\n<td><strong>更快</strong>（真题常反过来出成错项！）</td>\n</tr>\n</tbody>\n</table></div>\n</div></div>"
+        },
+        {
+          "id": "lnx-ch2-s2-3",
+          "title": "3. 文件类型、路径、用户主目录与特殊目录",
+          "badge": "★ 高频基础",
+          "html": "<div><p>\n<strong>Linux 文件类型</strong>（<code>ls -l</code> 输出的第一位字符）：\n      </p><div>\n<div>\n<div>-</div>\n<div>普通文件<br/>（文本/二进制）</div>\n</div>\n<div>\n<div>d</div>\n<div>目录文件</div>\n</div>\n<div>\n<div>l</div>\n<div>链接文件<br/>（符号链接）</div>\n</div>\n<div>\n<div>b</div>\n<div>块设备文件<br/>（多在 /dev）</div>\n</div>\n<div>\n<div>c</div>\n<div>字符设备文件<br/>（多在 /dev）</div>\n</div>\n<div>\n<div>p</div>\n<div>管道文件<br/>（Pipe）</div>\n</div>\n<div>\n<div>s</div>\n<div><strong>Socket 套接字</strong><br/>（大题考过！）</div>\n</div>\n</div><div class=\"sgGrid\">\n<div>\n<h4>绝对路径 vs 相对路径</h4>\n<ul>\n<li>Linux 路径用<strong>正斜线 <code>/</code></strong> 分隔（Windows 用反斜线 <code>\\</code>）。</li>\n<li><strong>绝对路径</strong>：以根目录 <code>/</code> 开头，如 <code>/usr/local/bin</code>。</li>\n<li><strong>相对路径</strong>：从当前工作目录开始，如 <code>local/bin</code>。</li>\n</ul>\n</div>\n<div>\n<h4>用户主目录与特殊目录</h4>\n<ul>\n<li><strong><code>~</code></strong>：表示当前用户的主目录（普通用户在 <code>/home</code> 下，root 在 <code>/root</code> 下）；执行 <code>cd ~</code> 或直接 <code>cd</code> 回到个人主目录。</li>\n<li><strong><code>.</code></strong>：代表当前目录自己。</li>\n<li><strong><code>..</code></strong>：代表父目录（上一级目录）；根目录 <code>/</code> 的 <code>.</code> 与 <code>..</code> 都指向自己。</li>\n</ul>\n</div>\n</div></div>"
+        },
+        {
+          "id": "lnx-ch2-s2-4",
+          "title": "4. 大纲要求的 16 个核心命令及高频选项",
+          "badge": "★ 写命令大题核心",
+          "html": "<div><div>\n<span>黄色底纹为真题超高频命令（★★★）</span>\n\n</div><div>\n<div class=\"sgTableWrap\"><table>\n<thead>\n<tr>\n<th>分类</th>\n<th>命令</th>\n<th>核心作用与必背选项 / 用法</th>\n<th>真题高频度</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td>目录导航</td>\n<td><code>clear</code> / <code>echo</code></td>\n<td><code>clear</code> 清屏；<code>echo [-n] 字符串</code> 打印内容（<code>-n</code> 不换行）。</td>\n<td><span>★☆☆</span></td>\n</tr>\n<tr>\n<td>目录导航</td>\n<td><code>pwd</code> / <code>cd</code></td>\n<td><code>pwd</code> 显示当前绝对路径；<code>cd 路径</code> 切换目录（<code>cd ~</code> 回主目录）。</td>\n<td><span>★★☆</span></td>\n</tr>\n<tr>\n<td>目录导航</td>\n<td><code>ls</code></td>\n<td>显示目录内容：<code>-a</code>（含隐藏文件）、<code>-l</code>（长格式）、<code>-i</code>（inode 号）、<code>-t</code>（按时间排序）、<strong><code>-S</code>（按文件大小降序）</strong>、<code>-d</code>（只显目录本身）、<code>-R</code>（递归）。</td>\n<td><span>★★★</span></td>\n</tr>\n<tr>\n<td>文件/目录操作</td>\n<td><code>mkdir</code> / <code>rmdir</code></td>\n<td><code>mkdir -p dir4/dir5</code>（<code>-p</code> 自动创建中间目录）；<code>rmdir [-p]</code> 只能删除<strong>空目录</strong>。</td>\n<td><span>★★☆</span></td>\n</tr>\n<tr>\n<td>文件/目录操作</td>\n<td><code>rm</code></td>\n<td>删除文件或目录：<code>-r</code> 递归删目录，<code>-f</code> 强制不提示（<code>rm -rf</code>）。</td>\n<td><span>★★☆</span></td>\n</tr>\n<tr>\n<td>文件/目录操作</td>\n<td><code>touch</code></td>\n<td>创建空文件或修改时间戳（<code>-r</code> 参考另一文件时间）。</td>\n<td><span>★☆☆</span></td>\n</tr>\n<tr>\n<td>文件/目录操作</td>\n<td><code>cp</code></td>\n<td>复制文件/目录：<code>-r</code> 递归复制目录，<code>-p</code> 保留修改时间和权限，<code>-a</code> 保留链接属性并递归复制，<code>-f</code> 强制覆盖。</td>\n<td><span>★★☆</span></td>\n</tr>\n<tr>\n<td>文件/目录操作</td>\n<td><code>mv</code></td>\n<td>移动文件/目录或<strong>重命名</strong>（如 <code>mv /tmp/c.txt /tmp/c.txt.bak</code>）。</td>\n<td><span>★★★</span></td>\n</tr>\n<tr>\n<td>文本查看</td>\n<td><code>cat</code></td>\n<td>连接并打印文件内容：<code>-n</code> 所有行编号，<code>-b</code> 非空行编号。</td>\n<td><span>★★☆</span></td>\n</tr>\n<tr>\n<td>文本查看</td>\n<td><code>more</code> / <code>less</code></td>\n<td>分页查看（<code>less</code> 支持上下翻、大文件更快；<code>-s</code> 合并连续空行）。</td>\n<td><span>★★★</span></td>\n</tr>\n<tr>\n<td>文本查看</td>\n<td><code>head</code></td>\n<td>查看文件<strong>前 N 行</strong>（默认 10 行）：<strong><code>head -n 5 文件</code></strong> 或 <code>head -5 文件</code>；<code>-c</code> 按字节。</td>\n<td><span>★★★</span></td>\n</tr>\n<tr>\n<td>文本查看</td>\n<td><code>tail</code></td>\n<td>查看文件<strong>后 N 行</strong>（默认 10 行）：<code>tail -n 5 文件</code>；<strong><code>-f</code> 动态监控文件新增内容</strong>。</td>\n<td><span>★★☆</span></td>\n</tr>\n</tbody>\n</table></div>\n</div></div>"
+        },
+        {
+          "id": "lnx-ch2-s2-5",
+          "title": "5. 极低频 / 了解即可的内容",
+          "badge": "几乎不考",
+          "html": "<div><div>\n<ul>\n<li><strong>Shell 概念</strong>：用户与内核之间的命令解释器，可查看 <code>/etc/shells</code> 和 <code>echo $SHELL</code>，默认使用 <strong>bash</strong>（<code>/bin/sh</code> 链接到 <code>/bin/bash</code>）。<code>ash</code>、<code>tcsh</code>、<code>ksh</code>、<code>zsh</code> 差异不考。</li>\n<li><strong>提示符与快捷键</strong>：root 提示符为 <code>#</code>，普通用户为 <code>$</code>；<code>Tab</code> 自动补齐，上下键或 <code>Ctrl+p/n/r</code> 翻历史记录，<code>Ctrl+a/e</code> 移至行首/行尾等。</li>\n</ul>\n</div></div>"
+        }
+      ]
+    },
+    {
+      "ch": 3,
+      "code": "第4章",
+      "title": "用户、权限、软硬链接与查找",
+      "summary": "/etc/passwd 与 /etc/shadow 结构、useradd/usermod/passwd、chmod 数字与符号权限、chown、软链接与硬链接对比、find 与 tar 打包压缩。",
+      "focus": [
+        "1. 用户类型与核心配置文件",
+        "2. 用户与用户组管理命令",
+        "3. 文件权限、所属关系与链接",
+        "4. 文件打包与压缩命令",
+        "5. 文本处理、查找筛选与正则表达式"
+      ],
+      "difficult": [
+        "硬链接共用 inode 不能跨文件系统、不能链目录、删原文件仍可读；软链接独立 inode、可跨文件系统和目录、删原文件变死链"
+      ],
+      "studySections": [
+        {
+          "id": "lnx-ch3-syl",
+          "title": "本章考纲范围与高频焦点",
+          "badge": "考纲定位",
+          "html": "<div class=\"sgSyllabus\">\n<div class=\"sgSyllabus\">📋 考试大纲原话（第 4 讲）</div>\n<ul class=\"sgSyllabus\">\n<li>用户类型</li>\n<li>/etc/passwd 作用和内容</li>\n<li>/etc/shadow /etc/group 作用</li>\n<li>useradd、passwd、usermod、userdel、groupadd、groupdel、chmod、chown、chgrp、ln、tar、gzip、unzip、awk、sed、cut、tr、find、grep</li>\n<li>软连接和硬连接的区别和联系</li>\n<li>常见正则表达式</li>\n</ul>\n</div>"
+        },
+        {
+          "id": "lnx-ch3-s1",
+          "title": "本章考情定位（怎么考）",
+          "badge": "考情定位",
+          "html": "<div>\n<div>\n<div><span class=\"sgBadge\">高频必考</span></div>\n<div>用户密码存储（<code>passwd</code> vs <code>shadow</code>）、<code>useradd</code> 选项、<code>chmod</code> 数字/符号法、<code>chown</code>、<strong>软硬链接与复制区别</strong>、<code>find</code>、<code>grep</code>、<code>tar</code>、<code>awk</code>/<code>sed</code>。</div>\n</div>\n<div>\n<div><span class=\"sgBadge\">极低频</span></div>\n<div><strong>正则表达式</strong>考频很低，最多考最基础的<strong>行首 <code>^</code> 与行尾 <code>$</code> 匹配</strong>。</div>\n</div>\n<div>\n<div><span class=\"sgBadge\">题型分布</span></div>\n<div><strong>选择题</strong> + <strong>简答题</strong>（软硬链接必考常客）+ <strong>综合应用题</strong>（写命令小题 &amp; 日志字符处理大题）。</div>\n</div>\n<div>\n<div>核心拿分点</div>\n<div><code>passwd/shadow</code> 字段判断 + 软硬链接对比表 + <code>useradd / chmod / chown / tar / find / grep</code> 6 个命令精准拼写。</div>\n</div>\n</div>"
+        },
+        {
+          "id": "lnx-ch3-s2-1",
+          "title": "1. 用户类型与核心配置文件",
+          "badge": "★ 选择题必考",
+          "html": "<div><div>\n<div>\n<h4>超级用户（<code>root</code>）</h4>\n<p>拥有最高权限，完全控制系统，<strong>UID = 0</strong>。</p>\n</div>\n<div>\n<h4>普通用户</h4>\n<p>权限受限，资源隔离，<strong>UID 从 1000 开始往上编号</strong>。</p>\n</div>\n<div>\n<h4>系统用户（特殊用户）</h4>\n<p>与服务相关，<strong>UID 在 1000 以内（999 以下）</strong>；默认不能登录，Shell 常为 <code>/sbin/nologin</code>。</p>\n</div>\n</div><p>\n<strong><code>/etc/passwd</code> 的 7 个字段</strong>（用冒号 <code>:</code> 分隔）：\n      </p><div>\n<div>\n<div>第 1 字段</div>\n<div>用户名</div>\n<div>games</div>\n</div>\n<div>\n<div>第 2 字段</div>\n<div>密码占位符</div>\n<div>x</div>\n</div>\n<div>\n<div>第 3 字段</div>\n<div>用户 ID (UID)</div>\n<div>12</div>\n</div>\n<div>\n<div>第 4 字段</div>\n<div>组 ID (GID)</div>\n<div>100</div>\n</div>\n<div>\n<div>第 5 字段</div>\n<div>用户描述</div>\n<div>games</div>\n</div>\n<div>\n<div>第 6 字段</div>\n<div>用户主目录</div>\n<div>/usr/games</div>\n</div>\n<div>\n<div>第 7 字段</div>\n<div>登录 Shell</div>\n<div>/sbin/nologin</div>\n</div>\n</div><div class=\"sgCallout\">\n<strong>必考陷阱：</strong><code>/etc/passwd</code> <strong>并不保存真实加密密码</strong>（第 2 字段只用 <code>x</code> 占位），只存用户基本信息。<br/>\n        真实加密密码保存在 <strong><code>/etc/shadow</code></strong>（按行与 passwd 一一对应，仅 <code>root</code> 可读）；用户组信息保存在 <strong><code>/etc/group</code></strong>。\n      </div></div>"
+        },
+        {
+          "id": "lnx-ch3-s2-2",
+          "title": "2. 用户与用户组管理命令",
+          "badge": "★ useradd 高频",
+          "html": "<div><p>以下管理命令通常需要 <code>root</code> 权限。</p><div>\n<div>\n<strong><code>useradd [选项] 用户名</code></strong>（新增用户，写命令必考）：\n          <code>-s shellName</code> 指定登录 Shell（默认 <code>/bin/sh</code>）；\n          <code>-u uid</code> 指定 UID（默认最高 UID+1）；\n          <code>-d dirName</code> 指定主目录（默认 <code>/home/用户名</code>）；\n          <code>-g groupName</code> 指定<strong>主组</strong>；\n          <code>-G groupList</code> 指定<strong>附属组</strong>。\n        </div>\n<div>\n<strong><code>passwd [用户名]</code></strong>：修改密码（普通用户只能改自己，root 可改所有人）。无交互设密码：<code>echo xxx | passwd --stdin root</code>。\n        </div>\n<div>\n<strong><code>usermod [选项] 用户名</code></strong>：修改已有用户属性，常用选项（<code>-d</code>、<code>-s</code>、<code>-g</code>、<code>-G</code>、<code>-u</code>）与 <code>useradd</code> 一致。\n        </div>\n<div>\n<strong><code>userdel [-r] 用户名</code></strong>：删除用户；加 <strong><code>-r</code></strong> 同时删除家目录、日志、邮箱等相关文件。\n        </div>\n<div>\n<strong><code>groupadd [-g GID] 组名</code> / <code>groupdel 组名</code></strong>：增加（<code>-g</code> 指定 GID）/ 删除用户组。\n        </div>\n</div></div>"
+        },
+        {
+          "id": "lnx-ch3-s2-3",
+          "title": "3. 文件权限、所属关系与链接",
+          "badge": "★ 简答 + 写命令核心",
+          "html": "<div><div>\n<strong>权限换算：</strong>\n<span class=\"sgBadge\">r = 4</span>\n<span class=\"sgBadge\">w = 2</span>\n<span class=\"sgBadge\">x = 1</span>\n<span>按 <strong>u</strong>（拥有者）· <strong>g</strong>（同组）· <strong>o</strong>（其他人）累加：如 <code>rwxr-xr--</code> = <strong><code>754</code></strong>，<code>rw-r-----</code> = <strong><code>640</code></strong></span>\n</div><div>\n<div>\n<strong><code>chmod [-R] 权限模式 路径</code></strong>（必考，<code>-R</code> 递归修改目录及内部文件）：\n          数字法（如 <code>chmod 754 /tmp/a.txt</code>）；\n          符号法 <code>[ugoa][+-=][rwx]</code>（<code>a</code> 所有人，<code>+</code> 增加，<code>-</code> 取消，<code>=</code> 唯一设定，如 <code>chmod u=rwx,g=rx,o=r</code>）。\n        </div>\n<div>\n<strong><code>chown [-R] 用户名[:组名] 路径</code></strong>（高频）：改变所属用户，可同时改所属组（如 <code>chown wilson:wilson a.txt</code>）。\n        </div>\n<div>\n<strong><code>chgrp [-R] 组名 路径</code></strong>：单独改变文件或目录的所属组。\n        </div>\n</div><p>\n<strong>硬链接（<code>ln</code>） vs 软链接（<code>ln -s</code>） vs 复制（<code>cp</code>）</strong>（Linux 文件含文件名、<strong>inode 索引节点</strong>、磁盘数据块；一个 inode 表示一个文件）：\n      </p><div>\n<div class=\"sgTableWrap\"><table>\n<thead>\n<tr>\n<th>对比维度</th>\n<th>硬链接（<code>ln</code>）</th>\n<th>软链接 / 符号链接（<code>ln -s</code>）</th>\n<th>复制（<code>cp</code>）</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td><strong>适用对象</strong></td>\n<td>只能针对<strong>文件</strong>（不能对目录）</td>\n<td>可用于<strong>文件和目录</strong></td>\n<td>文件和目录均可</td>\n</tr>\n<tr>\n<td><strong>inode 节点</strong></td>\n<td>与原文件共用<strong>同一个 inode</strong></td>\n<td>拥有<strong>独立的 inode</strong>（指向原路径）</td>\n<td>拥有<strong>独立的 inode</strong></td>\n</tr>\n<tr>\n<td><strong>跨文件系统</strong></td>\n<td><strong>不可以</strong>（须同一文件系统内）</td>\n<td><strong>可以</strong>跨越不同文件系统</td>\n<td>可以</td>\n</tr>\n<tr>\n<td><strong>链接数变化</strong></td>\n<td>增加原文件的链接数</td>\n<td>不改变原文件链接数</td>\n<td>不改变</td>\n</tr>\n<tr>\n<td><strong>删除原文件后</strong></td>\n<td><strong>硬链接依然有效</strong>（删光所有链接才释放数据）</td>\n<td><strong>软链接失效</strong>（变成无效快捷方式）</td>\n<td>副本完全独立不受影响</td>\n</tr>\n<tr>\n<td><strong>修改内容影响</strong></td>\n<td>修改任一方，另一方<strong>同步变化</strong></td>\n<td>通过软链接修改即修改原文件</td>\n<td>互不影响</td>\n</tr>\n<tr>\n<td><strong>路径与空间</strong></td>\n<td>磁盘只占一份数据空间</td>\n<td>需指定<strong>绝对路径</strong>否则易失效；只占极小空间</td>\n<td>磁盘上<strong>多占一份完整空间</strong></td>\n</tr>\n</tbody>\n</table></div>\n</div></div>"
+        },
+        {
+          "id": "lnx-ch3-s2-4",
+          "title": "4. 文件打包与压缩命令",
+          "badge": "★ tar 高频",
+          "html": "<div><div>\n<div>\n<strong><code>tar [选项] 压缩文件名 路径</code></strong>：<code>-c</code> 创建、<code>-x</code> 还原、<code>-f</code> 指定文件名、<code>-v</code> 显示过程、<code>-z</code> 调用 gzip、<code>-C path</code> 解压到指定目录、<code>-t</code> 测试。<br/>\n          高频组合：<code>tar -cvf out.tar /tmp</code>（打包） · <code>tar -zcvf dir1.tar.gz dir1</code>（打包并压缩） · <code>tar -zxvf dir1.tar.gz -C /tmp</code>（解压到 <code>/tmp</code>）。\n        </div>\n<div>\n<strong><code>gzip [选项] 文件</code></strong>：压缩生成 <code>.gz</code>（<code>-d</code> 解压、<code>-r</code> 递归、<code>-l</code> 列信息、<code>-v</code> 显示过程、<code>-t</code> 测试）。\n        </div>\n<div>\n<strong><code>unzip [选项] 路径</code></strong>：解压 <code>.zip</code>（<code>-d dir</code> 指定目录、<code>-n</code> 不覆盖、<code>-l</code> 列信息）。\n        </div>\n</div></div>"
+        },
+        {
+          "id": "lnx-ch3-s2-5",
+          "title": "5. 文本处理、查找筛选与正则表达式",
+          "badge": "★ 大题高频",
+          "html": "<div><div>\n<div class=\"sgTableWrap\"><table>\n<thead>\n<tr>\n<th>命令 / 符号</th>\n<th>核心用法与必背选项</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td><code>find 路径 [选项]</code></td>\n<td><code>-name \"模式\"</code>（如 <code>*.conf</code>）；<code>-type f</code>（普通文件）；<code>-perm 765</code>（按权限）；<code>-amin/-atime/-cmin/-ctime n</code>（按时间）；<code>-exec 命令 '{}' \\;</code>（对结果执行操作）。</td>\n</tr>\n<tr>\n<td><code>grep [选项] pattern 文件</code></td>\n<td>按行匹配字符串，常配合管道 <code>|</code>。选项：<strong><code>-i</code></strong> 忽略大小写、<strong><code>-v</code></strong> 反向筛选（不含匹配项）、<strong><code>-n</code></strong> 显示行号。</td>\n</tr>\n<tr>\n<td><code>awk [选项] '脚本' 文件</code></td>\n<td><strong><code>-F fs</code></strong> 指定分隔符，如 <code>awk -F: '{print $1,$5}' /etc/passwd</code> 打印第 1、5 列；<code>-v</code> 定义变量；<code>-f</code> 从脚本读命令。</td>\n</tr>\n<tr>\n<td><code>sed [选项] 处理格式 路径</code></td>\n<td>动作：<code>a</code> 行后插入、<code>i</code> 行前插入、<code>c</code> 整行替换、<strong><code>s</code></strong> 匹配替换（如 <code>sed 's/l/L/g'</code> 全局替换）、<code>d</code> 删除。加 <strong><code>-i</code></strong> 直接修改原文件。</td>\n</tr>\n<tr>\n<td><code>cut [选项] 路径</code></td>\n<td>提取指定列或字符：<code>-d</code> 分隔符（默认制表符）、<code>-f</code> 列号（如 <code>cut -d: -f1,3,5 /etc/passwd</code>）、<code>-c2-5</code> 按字符、<code>-b</code> 按字节。</td>\n</tr>\n<tr>\n<td><code>tr [-d] 串1 串2</code></td>\n<td>从标准输入转换或删除字符（<code>-d</code> 删除），如 <code>tr 'a-z' 'A-Z' &lt; /etc/passwd</code> 转大写。</td>\n</tr>\n<tr>\n<td>正则表达式<br/><span class=\"sgBadge\">极低频</span></td>\n<td>记最基础两条：<strong><code>^</code> 锚定行首</strong>（如 <code>'^grep'</code>、<code>'^d'</code>）、<strong><code>$</code> 锚定行尾</strong>（如 <code>'grep$'</code>）。了解：<code>.</code> 单字符、<code>*</code> 零或多前导字符、<code>[]</code> 集合、<code>[^]</code> 反向集合。</td>\n</tr>\n</tbody>\n</table></div>\n</div></div>"
+        }
+      ]
+    },
+    {
+      "ch": 4,
+      "code": "第5章",
+      "title": "VI/VIM 三模式切换与格式转换",
+      "summary": "VI 命令模式、插入模式与末行（底线）模式的切换与常用编辑/查找替换命令，以及 unix2dos / dos2unix 换行符转换。",
+      "focus": [
+        "1. 常用命令（9 个大纲命令精要） 大题高频配合 wc / sort / date",
+        "2. VI/VIM 三种工作模式的功能与切换",
+        "3. 末行模式常用操作 先按 : / ? 进入",
+        "4. 命令模式常用操作",
+        "5. vi 与 Shell 交互、冲突处理与文本格式转换"
+      ],
+      "difficult": [
+        "VI 三模式切换：插入模式与末行模式不能直接互转，必须先按 `Esc` 回到命令模式！"
+      ],
+      "studySections": [
+        {
+          "id": "lnx-ch4-syl",
+          "title": "本章考纲范围与高频焦点",
+          "badge": "考纲定位",
+          "html": "<div class=\"sgSyllabus\">\n<div class=\"sgSyllabus\">📋 考试大纲原话（第 5 讲）</div>\n<ul class=\"sgSyllabus\">\n<li>cal、date、wc、sort、which、whereis、su、yum、sudo</li>\n<li>vi 三种模式的功能、切换</li>\n<li>末行模式：保存、退出、显示/取消行号、搜索、替换</li>\n<li>命令模式：光标移动、删除恢复、复制粘贴、替换、切换到插入模式（含课外补充内容）（含课后作业）</li>\n<li>vi 与 shell 交互</li>\n<li>vi 冲突处理</li>\n<li>文本格式转换</li>\n</ul>\n</div>"
+        },
+        {
+          "id": "lnx-ch4-s1",
+          "title": "本章考情定位（怎么考）",
+          "badge": "考情定位",
+          "html": "<div>\n<div>\n<div><span class=\"sgBadge\">最高频必考</span></div>\n<div><strong>VI/VIM 三种工作模式的功能与切换图</strong>（整个第 5 讲最重要的图，简答题常客）。</div>\n</div>\n<div>\n<div><span class=\"sgBadge\">高频重点</span></div>\n<div>文本格式转换（<code>unix2dos</code> / <code>dos2unix</code>）、命令模式下<strong>会/不会引起模式切换</strong>的操作、<code>wc</code> / <code>sort</code> / <code>date</code>。</div>\n</div>\n<div>\n<div>题型分布</div>\n<div><strong>选择题</strong>（模式切换判断、命令作用）+ <strong>简答题</strong>（三模式功能与切换图）+ <strong>综合应用题</strong>（<code>wc</code>、<code>date</code> 组合）。</div>\n</div>\n<div>\n<div>拿分诀窍</div>\n<div>背熟三模式切换图 + 记住 <code>r</code> / <code>gg</code> / <code>dgg</code> <strong>不切模式</strong> + <code>unix2dos</code> / <code>dos2unix</code> 与 <code>*.swp</code>。</div>\n</div>\n</div>"
+        },
+        {
+          "id": "lnx-ch4-s2-1",
+          "title": "1. 常用命令（9 个大纲命令精要） 大题高频配合 wc / sort / date",
+          "badge": "知识精讲",
+          "html": "<div><div>\n<div class=\"sgTableWrap\"><table>\n<thead>\n<tr>\n<th>命令</th>\n<th>核心作用</th>\n<th>必背常用选项与真题用法</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td><code>cal</code></td>\n<td>打印日历</td>\n<td><code>cal</code>（当月）、<code>cal -3</code>（近三月）、<code>cal -y</code>（当年）、<code>cal -s/-m</code>（周日/周一作第一天）、<code>cal 2 2022</code>（指定年月）。</td>\n</tr>\n<tr>\n<td><code>date</code></td>\n<td>显示或设定系统日期与时间</td>\n<td><code>date '+%Y-%m-%d %H:%M:%S'</code>（常用于日志按日期归档命名）；<code>%Y</code> 年 <code>%m</code> 月 <code>%d</code> 日 <code>%H</code> 时 <code>%M</code> 分 <code>%S</code> 秒。</td>\n</tr>\n<tr>\n<td><code>wc</code></td>\n<td>统计文件行数、字数、字节数</td>\n<td><strong><code>-l</code>（按行数统计，最常考</strong>，如 <code>ls -l /dev | grep \"^s\" | wc -l</code>）、<code>-w</code>（单词数）、<code>-c</code>（字节）、<code>-m</code>（字符）。</td>\n</tr>\n<tr>\n<td><code>sort</code></td>\n<td>对文本内容进行排序</td>\n<td><code>-r</code>（反向）、<code>-n</code>（按数值）、<code>-u</code>（去重）、<code>-f</code>（忽略大小写）、<code>-o file</code>（存入文件）、<code>-t</code> 指定分隔符、<code>-k</code> 指定列。</td>\n</tr>\n<tr>\n<td><code>which</code> / <code>whereis</code></td>\n<td>查找命令 / 文件所在路径</td>\n<td><code>which useradd</code>（查可执行命令路径）；<code>whereis ls</code>（查二进制、源码及帮助页路径）。</td>\n</tr>\n<tr>\n<td><code>su</code></td>\n<td>切换用户身份（除 root 外需密码）</td>\n<td><code>su</code>（默认切到 root）、<code>su - 用户名</code>（完整切换环境变量与主目录）、<code>-c 命令</code>（执行完切回原用户）。</td>\n</tr>\n<tr>\n<td><code>yum</code></td>\n<td>RPM 软件包管理器（自动解决依赖）</td>\n<td><code>yum install -y 包名</code>（自动确认安装）、<code>remove</code>（卸载）、<code>update</code>（更新）、<code>list</code>（列信息）、<code>clean</code>（清缓存）。</td>\n</tr>\n<tr>\n<td><code>sudo</code></td>\n<td>以系统管理员身份执行指令</td>\n<td>CentOS 7 默认普通用户无 sudo 权限；需切 root 后给 <code>/etc/sudoers</code> 加写权限并用 vi 修改配置。</td>\n</tr>\n</tbody>\n</table></div>\n</div></div>"
+        },
+        {
+          "id": "lnx-ch4-s2-2",
+          "title": "2. VI/VIM 三种工作模式的功能与切换",
+          "badge": "★ 简答题必考 · 选择题高频",
+          "html": "<div><p>\n<code>vim</code> 是 <code>vi</code> 的增强版（支持语法高亮、多窗口分屏等），两者操作完全兼容。\n      </p><div class=\"sgFlow\">\n\n<div class=\"sgFlow\">VI/VIM 三种工作模式状态切换图（简答题照此图绘制并配文字说明）</div>\n</div><div class=\"sgCallout\">\n<strong>核心原则：</strong><strong>插入模式</strong>和<strong>末行模式</strong>之间<strong>不能直接切换</strong>，必须先按 <code>Esc</code> 回到<strong>命令模式</strong>！\n      </div></div>"
+        },
+        {
+          "id": "lnx-ch4-s2-3",
+          "title": "3. 末行模式常用操作",
+          "badge": "先按 : / ? 进入",
+          "html": "<div><div class=\"sgGrid\">\n<div>\n<h4>保存与退出</h4>\n<ul>\n<li><code>:w</code> 保存；<code>:w 文件名</code> 另存为</li>\n<li><code>:q</code> 退出（未修改时可用）；<code>:q!</code> <strong>强制退出不保存</strong></li>\n<li><code>:wq</code> / <code>:x</code> 保存并退出；<code>:wq!</code> 强制保存退出</li>\n</ul>\n</div>\n<div>\n<h4>行号与搜索</h4>\n<ul>\n<li><code>:set nu</code> / <code>:set number</code> 显示所有行号；<code>:set nonu</code> 取消</li>\n<li><code>:nu</code> / <code>:number</code> 仅显示光标所在行号</li>\n<li><code>/关键字</code> 向下搜、<code>?关键字</code> 向上搜；<code>n</code> 下一个，<code>N</code> 上一个</li>\n</ul>\n</div>\n</div><div>\n<h4>替换操作</h4>\n<ul>\n<li><code>:s/old/new</code> 替换当前行第 1 个匹配项；<code>:s/old/new/g</code> 替换当前行所有匹配项</li>\n<li><code>:n,m s/old/new/g</code> 替换第 <code>n</code> 到 <code>m</code> 行的所有匹配项</li>\n<li><code>:% s/old/new/g</code> <strong>全文全局替换</strong>（如把文中所有 <code>localhost</code> 替换为 <code>LOCALHOST</code>）</li>\n</ul>\n</div></div>"
+        },
+        {
+          "id": "lnx-ch4-s2-4",
+          "title": "4. 命令模式常用操作",
+          "badge": "★ 选择题陷阱高发区",
+          "html": "<div><div class=\"sgGrid\">\n<div>\n<h4>光标移动</h4>\n<ul>\n<li>方向：<code>h</code> 左 · <code>j</code> 下 · <code>k</code> 上 · <code>l</code> 右</li>\n<li>行首/行尾：<code>0</code> 或 <code>^</code>（行首），<code>$</code>（行尾）</li>\n<li>行跳转：<code>gg</code>（第 1 行首）、<code>G</code>（末行首）、<code>nG</code>（第 n 行首）、<code>n+</code>/<code>n-</code></li>\n<li>单词/翻页：<code>w</code>/<code>nw</code>、<code>e</code>、<code>b</code>；<code>Ctrl+f</code>/<code>b</code> 整页，<code>Ctrl+d</code>/<code>u</code> 半页</li>\n</ul>\n</div>\n<div>\n<h4>删除、复制、粘贴与恢复</h4>\n<ul>\n<li>删除：<code>x</code>/<code>nx</code> 删字符，<code>dd</code>/<code>ndd</code> 删行；范围 <code>d[w|e|b|$|^|G|gg]</code>（<code>dgg</code> 删至首行，<code>dG</code> 删至末行）</li>\n<li>恢复：<code>u</code> 撤销上一步、<code>U</code> 撤销当前行、<code>Ctrl+r</code> 重做</li>\n<li>复制/粘贴：<code>yy</code>/<code>nyy</code>、<code>y[w|e|b|$|^|G|gg]</code>；<code>p</code> 粘贴光标后，<code>P</code> 光标前</li>\n</ul>\n</div>\n</div><div class=\"sgCallout\">\n<strong>高频考点区分：小写 <code>r</code> vs 大写 <code>R</code></strong><br/>\n        · 小写 <strong><code>r</code> / <code>nr</code></strong>：仅替换光标所在字符，<strong>替换后自动留在命令模式，不会进入插入模式</strong>（真题常考！）<br/>\n        · 大写 <strong><code>R</code></strong>：进入替换模式，持续替换光标所在字符，直到按 <code>Esc</code> 退出（<strong>会导致模式切换</strong>）。\n      </div><h4>切换到插入模式的 8 个常用键</h4><div>\n<div><span>i</span><span>光标<strong>左侧</strong>插入</span></div>\n<div><span>I</span><span><strong>行首</strong>插入</span></div>\n<div><span>a</span><span>光标<strong>右侧</strong>插入</span></div>\n<div><span>A</span><span><strong>行尾</strong>插入</span></div>\n<div><span>o</span><span>当前行<strong>下方</strong>新建行</span></div>\n<div><span>O</span><span>当前行<strong>上方</strong>新建行</span></div>\n<div><span>s</span><span>删当前<strong>字符</strong>后插入</span></div>\n<div><span>S</span><span>删当前<strong>行</strong>后插入</span></div>\n</div><div class=\"sgCallout\">\n<strong>课外补充操作：</strong>命令模式下按 <code>ZZ</code>（或末行 <code>:x</code>）等同于 <code>:wq</code> 保存退出；快速清空文本：<code>gg</code> 定位首行 + <code>dG</code> 删至末行；删除指定行范围：末行模式 <code>:n,m d</code>。\n      </div></div>"
+        },
+        {
+          "id": "lnx-ch4-s2-5",
+          "title": "5. vi 与 Shell 交互、冲突处理与文本格式转换",
+          "badge": "★ 录音重点提醒",
+          "html": "<div><div>\n<div>\n<h4>vi 与 Shell 交互</h4>\n<p>末行模式下用 <code>!</code> 执行外部命令：<code>:! 命令</code>（如 <code>:!cat /etc/passwd | more</code>）；或 <code>:! /bin/bash</code> 暂时切到 Shell，用 <code>exit</code> / <code>Ctrl+D</code> 返回 vi。</p>\n</div>\n<div>\n<h4>vi 文件冲突处理</h4>\n<p>打开文件时会创建隐藏临时交换文件 <strong><code>*.swp</code></strong>（如 <code>.out.txt.swp</code>）。多界面同时编辑或异常崩溃后重开报错时，<strong>删除对应 <code>*.swp</code> 文件</strong>即可解决。</p>\n</div>\n<div>\n<h4>文本格式转换（重点）</h4>\n<p>Windows 换行符为 <code>^M^J</code>（回车+换行），Linux 仅用 <code>\\n</code>（<code>^J</code>）。<br/>\n<code>unix2dos 文件名</code>（Linux→Win）<br/>\n<code>dos2unix 文件名</code>（Win→Linux）<br/>\n          加 <code>-n</code> 另存新文件：<code>unix2dos -n old.txt new.txt</code>。</p>\n</div>\n</div></div>"
+        }
+      ]
+    },
+    {
+      "ch": 5,
+      "code": "第6章",
+      "title": "网络诊断命令与 systemctl",
+      "summary": "systemctl 服务管理（start/stop/restart/enable/disable/status）、ifconfig/ip、ping、netstat/ss 端口查看与网络基础排错。",
+      "focus": [
+        "1. 常用网络配置与诊断命令",
+        "2. 服务管理命令： service 、 chkconfig 与 systemctl",
+        "3. 网络配置文件的作用与设置静态 IP",
+        "4. 开机自启动三种方式"
+      ],
+      "difficult": [
+        "`systemctl start` 立即启动当前生效，`systemctl enable` 设置开机自启不立即启动"
+      ],
+      "studySections": [
+        {
+          "id": "lnx-ch5-syl",
+          "title": "本章考纲范围与高频焦点",
+          "badge": "考纲定位",
+          "html": "<div class=\"sgSyllabus\">\n<div class=\"sgSyllabus\">📋 考试大纲原话（第 6 讲）</div>\n<ul class=\"sgSyllabus\">\n<li>ifconfig、ifup、ifdown、ping、netstat、service、chkconfig、systemctl（选讲不考）</li>\n<li>网络配置文件的各自作用、设置静态 IP 方法</li>\n<li>开机自启动三种方式（选讲不考）</li>\n</ul>\n</div>"
+        },
+        {
+          "id": "lnx-ch5-s1",
+          "title": "本章考情定位（怎么考）",
+          "badge": "考情定位",
+          "html": "<div>\n<div>\n<div><span class=\"sgBadge\">高频必考</span></div>\n<div><strong><code>systemctl</code> 基础命令</strong>（尤其是 <code>enable</code> 与 <code>start</code> 区别）、<strong><code>netstat</code> 查看端口占用</strong>、<code>ping</code> 与 <code>ifconfig</code> 基础功能。</div>\n</div>\n<div>\n<div><span class=\"sgBadge\">低频 / 仅作了解</span></div>\n<div>网络配置文件的具体配置项细节、开机自启动三种方式的繁琐目录步骤。</div>\n</div>\n<div>\n<div><span class=\"sgBadge\">明确不考</span></div>\n<div><code>systemctl</code> 标注“选讲”的进阶内容、开机自启动选讲内容、SSH 服务选讲内容。</div>\n</div>\n<div>\n<div>题型分布</div>\n<div><strong>主要在选择题中考察</strong>（每套卷子通常占 <strong>1–2 道选择题</strong>）。</div>\n</div>\n</div>"
+        },
+        {
+          "id": "lnx-ch5-s2-1",
+          "title": "1. 常用网络配置与诊断命令",
+          "badge": "★ netstat 高频",
+          "html": "<div><div>\n<div class=\"sgTableWrap\"><table>\n<thead>\n<tr>\n<th>命令</th>\n<th>核心作用</th>\n<th>必背常用参数与真题用法</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td><code>ifconfig</code></td>\n<td>查看、禁用/激活网络接口，或临时修改 IP 与子网掩码</td>\n<td><code>ifconfig eth0 up</code> / <code>down</code>（启用/禁用网卡）；<code>ifconfig &lt;设备名&gt; &lt;IP&gt; netmask &lt;掩码&gt;</code>（<strong>临时修改</strong>，重启网络或系统后失效；修改接口配置会导致 SSH 客户端断开）。</td>\n</tr>\n<tr>\n<td><code>ifup</code> / <code>ifdown</code></td>\n<td>激活或禁用指定网络接口</td>\n<td><code>ifup eth0</code>、<code>ifdown eth0</code>。</td>\n</tr>\n<tr>\n<td><code>ping</code></td>\n<td>测试本地与目的主机之间的网络连通性（基于 ICMP 协议）</td>\n<td><code>ping -c 4 www.baidu.com</code>（<code>-c</code> 指定发送次数；Linux 下默认持续发送，需按 <code>Ctrl+C</code> 终止）；<code>-s</code> 设置数据包大小，<code>-t</code> 设置 TTL 存活数值。</td>\n</tr>\n<tr>\n<td><code>netstat</code></td>\n<td>显示网络状态、路由表、接口统计与<strong>端口占用情况</strong></td>\n<td><strong><code>netstat -ntlp | grep port</code></strong>（查看端口使用情况）；<code>-a</code> 所有连线中的 Socket，<code>-l</code> 监控中的服务器 Socket，<code>-n</code> 直接使用 IP 不做域名解析，<code>-p</code> 显示程序识别码与名称，<code>-t</code> TCP，<code>-u</code> UDP。</td>\n</tr>\n<tr>\n<td><code>traceroute</code></td>\n<td>显示数据包到目的主机间的路径（补充了解）</td>\n<td><code>traceroute www.scau.edu.cn</code>（<code>-n</code> 直接使用 IP，<code>-v</code> 详细显示过程）。</td>\n</tr>\n</tbody>\n</table></div>\n</div></div>"
+        },
+        {
+          "id": "lnx-ch5-s2-2",
+          "title": "2. 服务管理命令： service 、 chkconfig 与 systemctl",
+          "badge": "★ 最高频核心",
+          "html": "<div><p>\n        CentOS 7 开始使用 <strong>systemd</strong> 取代传统的 SysV init 系统，<code>systemctl</code> 用于取代旧版的 <code>service</code> 和 <code>chkconfig</code>。\n      </p><div class=\"sgCallout\">\n<strong>录音重点澄清：</strong>大纲写“<code>systemctl</code>(选讲不考)”<strong>不是整个命令不考</strong>，只排除 PPT 标了“(选讲)”的细分用法；最基础的 <strong><code>systemctl start</code></strong>、<strong><code>systemctl enable</code></strong> 等核心命令<strong>一定会考</strong>。\n      </div><div>\n<div class=\"sgTableWrap\"><table>\n<thead>\n<tr>\n<th>功能</th>\n<th>旧版命令（CentOS 7 之前）</th>\n<th>新版命令（CentOS 7 及之后）</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td><strong>立即启动服务</strong></td>\n<td><code>service 服务名 start</code></td>\n<td><strong><code>systemctl start 服务名</code></strong></td>\n</tr>\n<tr>\n<td><strong>立即停止服务</strong></td>\n<td><code>service 服务名 stop</code></td>\n<td><strong><code>systemctl stop 服务名</code></strong></td>\n</tr>\n<tr>\n<td><strong>重启服务</strong></td>\n<td><code>service 服务名 restart</code></td>\n<td><strong><code>systemctl restart 服务名</code></strong></td>\n</tr>\n<tr>\n<td><strong>查看服务状态</strong></td>\n<td><code>service 服务名 status</code></td>\n<td><code>systemctl status 服务名</code></td>\n</tr>\n<tr>\n<td><strong>设置开机自启动</strong></td>\n<td><strong><code>chkconfig 服务名 on</code></strong></td>\n<td><strong><code>systemctl enable 服务名</code></strong></td>\n</tr>\n<tr>\n<td><strong>禁止开机自启动</strong></td>\n<td><code>chkconfig 服务名 off</code></td>\n<td><strong><code>systemctl disable 服务名</code></strong></td>\n</tr>\n</tbody>\n</table></div>\n</div><p>\n<strong>选讲不考（直接跳过）：</strong><code>list-units</code>、<code>list-unit-files</code>、<code>is-active</code>、<code>is-enabled</code>、<code>mask</code>/<code>unmask</code>、<code>systemctl poweroff/reboot/suspend/hibernate</code>、自定义 <code>.service</code> 文件编写。\n      </p></div>"
+        },
+        {
+          "id": "lnx-ch5-s2-3",
+          "title": "3. 网络配置文件的作用与设置静态 IP",
+          "badge": "★ 低频，记住定位即可",
+          "html": "<div><div>\n<div>\n<strong>1. <code>/etc/sysconfig/network-scripts/ifcfg-xxx</code></strong>（如 <code>ifcfg-eth0</code>）：各网卡初始化与<strong>长期 / 静态 IP 配置文件</strong>。\n          <div>\n<strong>静态 IP 核心字段：</strong>\n<code>BOOTPROTO=none</code>（或 <code>static</code>；<code>dhcp</code> 为动态获取） ·\n            <code>ONBOOT=yes</code>（开机激活） ·\n            <code>IPADDR=...</code>（IP 地址） ·\n            <code>NETMASK=...</code>（子网掩码） ·\n            <code>GATEWAY=...</code>（网关） ·\n            <code>DNS1=...</code>（DNS 服务器）\n          </div>\n</div>\n<div><strong>2. <code>/etc/sysconfig/network</code></strong>：系统启动时读取的基本全局网络配置文件（<code>NETWORKING=yes</code>、<code>HOSTNAME</code>、<code>GATEWAY</code>）。</div>\n<div><strong>3. <code>/etc/hosts</code></strong>：<strong>域名或主机名与 IP 地址的本地映射文件</strong>。</div>\n<div><strong>4. <code>/etc/resolv.conf</code></strong>：<strong>域名服务器（DNS）配置文件</strong>（通过 <code>nameserver</code> 指定 DNS IP）。</div>\n<div><strong>5. <code>/etc/host.conf</code></strong>：指定<strong>域名解析查询顺序</strong>（如 <code>order bind, hosts</code> 先查 DNS 再查 hosts）。</div>\n<div><strong>6. <code>/etc/services</code></strong>：<strong>网络服务名与端口号的映射文件</strong>。</div>\n<div><strong>7. <code>/etc/protocols</code></strong>：定义使用的<strong>网络互联协议及协议号</strong>。</div>\n</div></div>"
+        },
+        {
+          "id": "lnx-ch5-s2-4",
+          "title": "4. 开机自启动三种方式",
+          "badge": "★ 大纲标注不考，了解名称即可",
+          "html": "<div><div>\n<ul>\n<li>修改 <code>/etc/rc.d/rc.local</code>（需给脚本和 <code>rc.local</code> 都加 <code>+x</code> 权限）</li>\n<li><code>chkconfig</code>（脚本移入 <code>/etc/rc.d/init.d</code> 后 <code>--add</code> 并 <code>on</code>）</li>\n<li><code>systemctl</code>（单元文件放 <code>/usr/lib/systemd/system</code> 后 <code>enable</code>）</li>\n</ul>\n</div></div>"
+        }
+      ]
+    },
+    {
+      "ch": 6,
+      "code": "第7章",
+      "title": "stand-alone 与 xinetd 网络服务模式",
+      "summary": "独立守护进程（stand-alone）与超级守护进程（xinetd）的工作原理、响应速度与内存占用对比及选型原则。",
+      "focus": [
+        "1. 两种网络服务工作模式的原理图解",
+        "2. 两者对比与选择原则",
+        "3. Telnet 与 vsFTPd 基础认知 低频，记核心常识"
+      ],
+      "difficult": [
+        "高频、大并发服务（如 httpd/sshd）用 stand-alone（常驻内存、响应快）；低频服务用 xinetd（按需唤醒、省内存）"
+      ],
+      "studySections": [
+        {
+          "id": "lnx-ch6-syl",
+          "title": "本章考纲范围与高频焦点",
+          "badge": "考纲定位",
+          "html": "<div class=\"sgSyllabus\">\n<div class=\"sgSyllabus\">📋 考试大纲原话（第 7 讲）</div>\n<ul class=\"sgSyllabus\">\n<li>两个网络模式的区别与联系（含图），如何选择哪种？</li>\n<li>telnet 服务的配置过程、telnet 命令使用</li>\n<li>ftp 两种工作模式的区别与联系（含图）</li>\n<li>ftp 的配置过程、ftp 命令的使用</li>\n</ul>\n</div>"
+        },
+        {
+          "id": "lnx-ch6-s1",
+          "title": "本章考情定位（怎么考）",
+          "badge": "考情定位",
+          "html": "<div>\n<div>\n<div><span class=\"sgBadge\">最高频必考</span></div>\n<div><strong><code>stand-alone</code> 与 <code>xinetd</code> 原理图解、区别与选择原则</strong>。三套模拟卷的简答题<strong>每一套都考了这一题</strong>。</div>\n</div>\n<div>\n<div><span class=\"sgBadge\">极低频 / 基本不考</span></div>\n<div><code>telnet</code> / <code>vsftpd</code> 复杂配置文件编写、FTP 主动/被动模式握手流程与图解、上机实验步骤。</div>\n</div>\n<div>\n<div>题型分布</div>\n<div><strong>简答题必考题（5–6 分）</strong> + 少量综合写命令涉及查看 <code>vsftpd</code> 进程（<code>ps -ef | grep vsftpd</code>）。</div>\n</div>\n<div>\n<div>大纲列举范围</div>\n<div><code>stand-alone</code> vs <code>xinetd</code>、<code>telnet</code> 配置与命令、FTP <code>PORT/PASV</code> 模式、<code>ftp</code> 配置与命令。</div>\n</div>\n</div>"
+        },
+        {
+          "id": "lnx-ch6-s2-1",
+          "title": "1. 两种网络服务工作模式的原理图解",
+          "badge": "★ 简答题必考核心",
+          "html": "<div><div class=\"sgFlow\">\n<div class=\"sgFlow\">（1）独立守护进程模式（<code>stand-alone</code>）</div>\n\n<ul class=\"sgFlow\">\n<li><strong>典型代表：</strong>Web 服务器 <strong>Apache</strong>、邮件服务器 <strong>Sendmail</strong>、域名服务器 <strong>Bind</strong>。</li>\n<li><strong>特点：</strong>预先创建子进程，<strong>大幅提高响应速度</strong>；但每种服务常驻守护进程，空闲时占用较多系统资源。</li>\n</ul>\n</div><div class=\"sgFlow\">\n<div class=\"sgFlow\">（2）基于 <code>xinetd</code> 的工作模式（超级服务器模式）</div>\n\n<ul class=\"sgFlow\">\n<li><strong>别称：</strong><code>Internet Super-Server</code>（超级服务器）。单个主进程统一监听多个指定端口，按请求端口号动态启停对应服务进程。</li>\n<li><strong>特点：</strong><strong>降低系统开销、节省资源</strong>；但高并发下频繁启动服务进程会导致<strong>系统性能下降</strong>。</li>\n</ul>\n</div></div>"
+        },
+        {
+          "id": "lnx-ch6-s2-2",
+          "title": "2. 两者对比与选择原则",
+          "badge": "★ 必背答题要点",
+          "html": "<div><div>\n<div class=\"sgTableWrap\"><table>\n<thead>\n<tr>\n<th>对比维度</th>\n<th><code>stand-alone</code>（独立守护进程）</th>\n<th><code>xinetd</code>（超级服务器托管）</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td><strong>监听方式</strong></td>\n<td>每个服务各自运行主进程，单独监听特定端口</td>\n<td>由一个 <code>xinetd</code> 主进程统一监听多个服务端口</td>\n</tr>\n<tr>\n<td><strong>资源开销</strong></td>\n<td>占用较多常驻内存与系统资源</td>\n<td><strong>节省系统资源与内存开销</strong></td>\n</tr>\n<tr>\n<td><strong>响应与并发性能</strong></td>\n<td>响应极快，适合高并发</td>\n<td>高并发下频繁启停进程会导致<strong>性能下降</strong></td>\n</tr>\n<tr>\n<td><strong>选择原则</strong></td>\n<td><strong>访问量大、经常并发、对响应速度要求高</strong>的服务（如 Apache、Bind）</td>\n<td><strong>访问量小、不常使用、并发连接少</strong>的服务（如 Telnet）</td>\n</tr>\n</tbody>\n</table></div>\n</div><p>\n<strong><code>xinetd</code> 附加特点（了解即可）：</strong>支持 TCP/UDP/RPC 管理、基于时间段的访问控制、日志及大小限制、防 DoS 攻击、限制同类型服务器数目、绑定私网接口、充当代理。\n      </p></div>"
+        },
+        {
+          "id": "lnx-ch6-s2-3",
+          "title": "3. Telnet 与 vsFTPd 基础认知",
+          "badge": "低频，记核心常识",
+          "html": "<div><div class=\"sgGrid\">\n<div>\n<h4>Telnet 服务</h4>\n<ul>\n<li>默认端口 <strong><code>23</code></strong>，<strong>明文传输</strong>（安全性不如 SSH），默认禁用。</li>\n<li>基于 <strong><code>xinetd</code></strong> 管理（配置在 <code>/etc/xinetd.d/telnet</code>），<code>systemctl restart xinetd</code> 启停。</li>\n<li><strong>默认不允许 <code>root</code> 直接远程登录</strong>，需普通用户登录后再 <code>su</code> 切换。</li>\n</ul>\n</div>\n<div>\n<h4>vsFTPd（FTP 服务）</h4>\n<ul>\n<li>默认端口 <strong><code>21</code></strong>，可运行在 <code>stand-alone</code> 或 <code>xinetd</code> 模式。</li>\n<li>检查命令：<code>ps -ef | grep vsftpd</code>、<code>netstat -ntlp | grep 21</code>。</li>\n<li>配置文件（<code>/etc/vsftpd/</code>）：<code>vsftpd.conf</code>、<code>ftpusers</code>（黑名单）、<code>user_list</code>。</li>\n<li>常用命令：<code>ftp IP</code>（匿名 <code>ftp</code>/<code>anonymous</code>）、<code>get/mget</code>、<code>put/mput</code>、<code>cd</code>、<code>lcd</code>、<code>binary/ascii</code>、<code>quit/close</code>。</li>\n</ul>\n</div>\n</div><div class=\"sgCallout\">\n<strong>FTP 两种工作模式（大纲有列，考频极低，一句话区分）：</strong><br/>\n        · <strong>主动模式（PORT）</strong>：客户端连 21 端口发 <code>PORT N+1</code>，由<strong>服务器从 20 端口主动连</strong>客户端 <code>N+1</code> 端口传数据。<br/>\n        · <strong>被动模式（PASV）</strong>：客户端连 21 端口发 <code>PASV</code>，服务器开 &gt;1024 的端口 <code>P</code>，由<strong>客户端主动连服务器的 <code>P</code> 端口</strong>传数据。\n      </div></div>"
+        }
+      ]
+    },
+    {
+      "ch": 7,
+      "code": "第8章",
+      "title": "Shell 程序设计（脚本阅读与编写）",
+      "summary": "Shell 执行方式、单/双/反引号区别、变量与位置参数（\\$0 \\$1 \\$# \\$@ \\$?）、test/[ ] 条件判断、if/for/while/case 控制流与函数。",
+      "focus": [
+        "1. Shell 程序的特点、结构、执行与调试",
+        "2. 变量、三种引号与输入 read",
+        "3. 简单数学运算（ expr 与 let ）",
+        "4. 条件判断与逻辑运算",
+        "5. 分支、循环结构与函数"
+      ],
+      "difficult": [
+        "Shell 变量赋值 `=` 两侧严禁空格；单引号原样输出不展开变量，双引号展开变量，反引号/`\\$(...)` 执行命令替换；`[ ]` 内侧必须留空格"
+      ],
+      "studySections": [
+        {
+          "id": "lnx-ch7-syl",
+          "title": "本章考纲范围与高频焦点",
+          "badge": "考纲定位",
+          "html": "<div class=\"sgSyllabus\">\n<div class=\"sgSyllabus\">📋 考试大纲原话（第 8 讲）</div>\n<ul class=\"sgSyllabus\">\n<li>shell 程序的特点与用途</li>\n<li>shell 程序的编写、执行和调试</li>\n<li>变量声明与使用、read、位置变量、$HOME、$PATH、$?</li>\n<li>双引号、单引号和倒引号的区别和联系</li>\n<li>简单数学运算、条件判断（字符串、数字）、逻辑运算</li>\n<li>if、case、for、while、until</li>\n<li>要求可以 手写 shell 程序</li>\n</ul>\n</div>"
+        },
+        {
+          "id": "lnx-ch7-s1",
+          "title": "本章考情定位（怎么考）",
+          "badge": "考情定位",
+          "html": "<div>\n<div>\n<div><span class=\"sgBadge\">选择题（2–3 题）</span></div>\n<div>Shell 程序特点与执行方式、<strong>单/双/倒引号区别</strong>、变量赋值/引用/判空正误、位置变量与 <code>$?</code>。</div>\n</div>\n<div>\n<div><span class=\"sgBadge\">代码题（3 题，共 20 分）</span></div>\n<div><strong>代码阅读题</strong>（读 <code>case</code> 分支写作用）+ <strong>手写 Shell 编程题</strong>（参数校验+<code>expr</code>、<code>while</code>+<code>read</code>+函数、成绩分级、序列输出等）。</div>\n</div>\n<div>\n<div>核心语法防坑</div>\n<div><code>[ ... ]</code> 两边<strong>必须有空格</strong>、<code>expr</code> 运算符空格与 <code>\\*</code>、<code>变量=值</code> <strong>无空格</strong>、<code>fi</code>/<code>done</code>/<code>esac</code> 闭合。</div>\n</div>\n</div>"
+        },
+        {
+          "id": "lnx-ch7-s2-1",
+          "title": "1. Shell 程序的特点、结构、执行与调试",
+          "badge": "知识精讲",
+          "html": "<div><div class=\"sgGrid\">\n<div>\n<h4>特点与局限（选择题高频）</h4>\n<ul>\n<li><strong>解释执行</strong>：解释型语言，<strong>无需先编译成可执行二进制文件</strong>，边解释边执行。</li>\n<li>不同 Shell 语法不同（并非所有解释器通用）。</li>\n<li>适合配置、维护类简单任务；<strong>不适合时间紧迫型和处理器忙碌型任务</strong>。</li>\n</ul>\n</div>\n<div>\n<h4>基本结构、执行与调试</h4>\n<ul>\n<li>首行 <code>#!/bin/bash</code>（或 <code>#!/bin/sh</code>）；注释以 <code>#</code> 开头；<strong>函数定义必须写在调用之前</strong>。</li>\n<li>方式一：<code>/bin/bash filename</code>（<strong>无需可执行权限</strong>）。</li>\n<li>方式二：<code>chmod +x filename</code> 后 <code>./filename</code>。</li>\n<li><strong>调试跟踪</strong>：<code>/bin/bash -x 脚本名 [参数]</code>（打印每条执行命令与参数）。</li>\n</ul>\n</div>\n</div></div>"
+        },
+        {
+          "id": "lnx-ch7-s2-2",
+          "title": "2. 变量、三种引号与输入 read",
+          "badge": "★ 选择题必考",
+          "html": "<div><div>\n<ul>\n<li><strong>弱类型、区分大小写</strong>，默认按字符串处理。<strong>赋值铁律：<code>变量=值</code>（等号两侧绝对不能有空格）</strong>；值含空格需加引号。</li>\n<li><strong>引用</strong>：<code>$变量名</code> 或 <code>${变量名}</code>（紧连其他字符时必须用 <code>{}</code>，如 <code>${abc}123</code>）。</li>\n<li><strong>键盘输入</strong>：<code>read 变量名</code>（常配合 <code>echo -n</code> 不换行提示）。</li>\n</ul>\n</div><div>\n<div class=\"sgTableWrap\"><table>\n<thead>\n<tr>\n<th>引号类型</th>\n<th>符号</th>\n<th>核心规则</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td><strong>双引号</strong></td>\n<td><code>\"...\"</code></td>\n<td>弱引用：保留字符串，但<strong>会解释</strong>其中的 <code>$变量</code> 并替换值（<code>\\</code> 可转义）；含空白字符的参数必须加双引号。</td>\n</tr>\n<tr>\n<td><strong>单引号</strong></td>\n<td><code>'...'</code></td>\n<td>强引用：<strong>不解释任何特殊字符</strong>，所有内容作为普通字符原样输出。</td>\n</tr>\n<tr>\n<td><strong>倒引号</strong></td>\n<td><code>`...`</code></td>\n<td>命令替换：<strong>先执行</strong>其中的 Shell 命令，再用标准输出结果替换整个倒引号部分（等价于 <code>$(...)</code>）。</td>\n</tr>\n</tbody>\n</table></div>\n</div><p>\n<strong>位置变量与常用环境变量</strong>（选择题 + 编程题必考）：\n      </p><div>\n<div><code>$0</code> 当前脚本的名称</div>\n<div><code>$1, $2...$n</code> 第 1、2…n 个命令行参数</div>\n<div><code>$#</code> 传入参数的<strong>总个数</strong>（常用于校验）</div>\n<div><code>$@</code> 参数列表（<strong>数组形式，可 <code>for</code> 遍历</strong>）</div>\n<div><code>$*</code> 参数列表（字符串，不可直接 <code>for</code>）</div>\n<div><code>$?</code> <strong>前一条命令退出状态</strong>（<code>0</code> 成功，非 <code>0</code> 失败）</div>\n<div><code>$$</code> 当前脚本进程号（PID）</div>\n<div><code>$HOME</code> 主目录 · <code>$PATH</code> 命令搜索路径 · <code>$IFS</code> 域分隔符</div>\n</div></div>"
+        },
+        {
+          "id": "lnx-ch7-s2-3",
+          "title": "3. 简单数学运算（ expr 与 let ）",
+          "badge": "知识精讲",
+          "html": "<div><div class=\"sgGrid\">\n<div>\n<h4><code>expr</code> 命令（大题高频）</h4>\n<ul>\n<li>格式：<code>expr 操作数 运算符 操作数</code>（<strong>两侧必须有空格</strong>）。</li>\n<li><strong>乘法陷阱</strong>：<code>*</code> 必须转义为 <strong><code>\\*</code></strong>，如 <code>s=`expr $1 \\* $2`</code>。</li>\n<li>嵌套优先级：<code>expr `expr 2 + 3` \\* 4</code>。</li>\n</ul>\n</div>\n<div>\n<h4><code>let</code> 命令</h4>\n<ul>\n<li>格式：<code>let s=(2+3)*4</code>。</li>\n<li>语法更直观，<strong>运算符和参数之间不能有空格</strong>。</li>\n</ul>\n</div>\n</div></div>"
+        },
+        {
+          "id": "lnx-ch7-s2-4",
+          "title": "4. 条件判断与逻辑运算",
+          "badge": "★ 手写代码扣分重灾区",
+          "html": "<div><div class=\"sgCallout\">\n<strong>注意：</strong>Shell 条件判断 <strong><code>0</code> 表示真，非 <code>0</code> 表示假</strong>（与 C 语言相反）！<br/>\n        等价格式：<code>test condition</code> 或 <strong><code>[ condition ]</code></strong>（<strong>方括号内侧与运算符两侧都必须有空格</strong>）。\n      </div><div class=\"sgGrid\">\n<div>\n<h4>整数比较（禁用 &gt;/&lt;）</h4>\n<p>\n<code>-eq</code> 等于 · <code>-ne</code> 不等于 · <code>-gt</code> 大于 · <code>-ge</code> 大于等于 · <code>-lt</code> 小于 · <code>-le</code> 小于等于\n          </p>\n<h4>字符串比较</h4>\n<p>\n<code>=</code> 相等 · <code>!=</code> 不等 · <code>-z 串</code> 长度为 0 · <code>-n 串</code> 长度非 0。<br/>\n<em>陷阱：</em><code>[ -f $foo ]</code> 是测文件，不是测空串！\n          </p>\n</div>\n<div>\n<h4>文件属性判断（高频）</h4>\n<p>\n<code>-e fn</code> 存在 · <code>-f fn</code> <strong>普通文件</strong> · <code>-d fn</code> <strong>目录</strong><br/>\n<code>-r</code> 可读 · <code>-w</code> 可写 · <code>-x</code> 可执行 · <code>-L</code> 符号链接 · <code>-b</code> 块设备 · <code>-O</code> 当前用户拥有\n          </p>\n<h4>逻辑运算</h4>\n<p>\n<code>-a</code> 逻辑与 · <code>-o</code> 逻辑或 · <code>!</code> 逻辑非\n          </p>\n</div>\n</div></div>"
+        },
+        {
+          "id": "lnx-ch7-s2-5",
+          "title": "5. 分支、循环结构与函数",
+          "badge": "知识精讲",
+          "html": "<div><div class=\"sgGrid\">\n<div>\n<h4><code>if</code> 分支结构（以 <code>fi</code> 结束）</h4>\n<pre><code>if [ 条件1 ]; then\n    命令\nelif [ 条件2 ]; then\n    命令\nelse\n    命令\nfi</code></pre>\n</div>\n<div>\n<h4><code>case</code> 分支结构（以 <code>esac</code> 结束）</h4>\n<pre><code>case 条件 in\n    模式1)     命令1 ;;\n    模式2|3)   命令2 ;;\n    *)         默认命令 ;;\nesac</code></pre>\n<p>支持 <code>?</code>、<code>*</code>、<code>[...]</code>、<code>[!...]</code>；每分支以 <code>;;</code> 结束。</p>\n</div>\n</div><div>\n<ul>\n<li><strong><code>for 变量 in 列表; do ... done</code></strong>：省略 <code>in 列表</code> 时默认遍历 <code>in $@</code>；也可用命令替换如 <code>for file in `ls $dir`</code>。</li>\n<li><strong><code>while 条件</code></strong>：条件为<strong>真（0）</strong>时循环；<strong><code>until 条件</code></strong>：条件<strong>非真（非 0）</strong>时循环。</li>\n<li><strong>循环控制</strong>：<code>break</code> 跳出、<code>continue</code> 下轮、<strong><code>shift</code></strong> 使位置变量左移一位（<code>$2</code> 变 <code>$1</code>）。</li>\n<li><strong>函数</strong>：<code>[function] 函数名() { 命令 }</code>（先定义后调用）；内部同样用 <code>$1, $2...$#</code> 接收参数，调用写 <code>函数名 参数1 参数2</code>。</li>\n</ul>\n</div></div>"
+        }
+      ]
+    },
+    {
+      "ch": 8,
+      "code": "第9章",
+      "title": "GCC 编译、Makefile、GDB 与动静态库",
+      "summary": "gcc -c/-o/-I/-L/-l/-g/-Wall 选项、Makefile 规则与依赖层次图互转、gdb 常用调试命令、静态库(.a)与动态库(.so)制作与对比。",
+      "focus": [
+        "1. GCC 编译过程与常用选项 Makefile 编写基础",
+        "2. make 工具、 Makefile 与依赖层次图",
+        "3. GDB 调试工具",
+        "4. 静态函数库与动态函数库"
+      ],
+      "difficult": [
+        "Makefile 命令行前必须是 Tab 键不能是空格；头文件不在当前目录用 `-I` 指定，链接库用 `-L` 路径和 `-l` 库名"
+      ],
+      "studySections": [
+        {
+          "id": "lnx-ch8-syl",
+          "title": "本章考纲范围与高频焦点",
+          "badge": "考纲定位",
+          "html": "<div class=\"sgSyllabus\">\n<div class=\"sgSyllabus\">📋 考试大纲原话（第 9 讲）</div>\n<ul class=\"sgSyllabus\">\n<li>gcc 命令使用（一次编译、分开编译、不同目录、指定头文件）</li>\n<li>make 工具</li>\n<li>make 层次图、makefile 文件</li>\n<li>gdb 调试工具的基本使用</li>\n<li>静态函数库的创建与使用</li>\n<li>动态函数库的创建与使用</li>\n</ul>\n</div>"
+        },
+        {
+          "id": "lnx-ch8-s1",
+          "title": "本章考情定位（怎么考）",
+          "badge": "考情定位",
+          "html": "<div>\n<div>\n<div><span class=\"sgBadge\">最高频必考（10 分）</span></div>\n<div><strong><code>Makefile</code> 与目标依赖关系图（层次图）互转</strong>；头文件与 <code>.c</code> 不在同目录时用 <strong><code>-I</code></strong> 指定目录。</div>\n</div>\n<div>\n<div><span class=\"sgBadge\">高频重点</span></div>\n<div><strong><code>gdb</code> 常用调试命令</strong>（简答写 5 个及作用；选择题区分 <code>next</code> 与 <code>step</code>）。</div>\n</div>\n<div>\n<div><span class=\"sgBadge\">低频 / 仅考概念</span></div>\n<div><strong>静态库 vs 动态库区别</strong>（不考手动创建过程，重点记动态库节省硬盘空间的优势）。</div>\n</div>\n<div>\n<div>题型分布</div>\n<div>选择题 + 简答题 + <strong>综合应用题（必考 10 分）</strong>。</div>\n</div>\n</div>"
+        },
+        {
+          "id": "lnx-ch8-s2-1",
+          "title": "1. GCC 编译过程与常用选项",
+          "badge": "Makefile 编写基础",
+          "html": "<div><div>\n<div class=\"sgBadge\"><strong>1. 预处理</strong><span><code>-E</code> 生成 <code>.i</code> 文件</span></div>\n<span class=\"sgBadge\">→</span>\n<div class=\"sgBadge\"><strong>2. 编译</strong><span><code>-S</code> 生成 <code>.s</code> 汇编</span></div>\n<span class=\"sgBadge\">→</span>\n<div class=\"sgBadge\"><strong>3. 汇编</strong><span><code>-c</code> 生成 <code>.o</code> 目标</span></div>\n<span class=\"sgBadge\">→</span>\n<div class=\"sgBadge\"><strong>4. 链接</strong><span>生成可执行文件</span></div>\n</div><div>\n<div class=\"sgTableWrap\"><table>\n<thead>\n<tr>\n<th>选项</th>\n<th>含义与核心用法</th>\n</tr>\n</thead>\n<tbody>\n<tr><td><code>-o file</code></td><td>指定输出文件名（默认可执行文件 <code>a.out</code>，目标文件 <code>source.o</code>）。</td></tr>\n<tr><td><code>-c</code></td><td><strong>只编译不链接</strong>，生成 <code>.o</code> 目标文件（<code>Makefile</code> 生成 <code>.o</code> 必用）。</td></tr>\n<tr><td><code>-g</code></td><td>加入调试信息，<strong>使用 <code>gdb</code> 调试前编译必须加此选项</strong>。</td></tr>\n<tr><td><code>-Idir</code></td><td><strong>（大写 <code>I</code>）指定搜索头文件的额外目录</strong>（<code>.h</code> 不在当前目录或 <code>/usr/include</code> 时必用）。</td></tr>\n<tr><td><code>-Ldir</code> / <code>-llib</code></td><td>大写 <code>L</code> 增加库搜索目录；小写 <code>l</code> 链接名为 <code>lib</code> 的库文件。</td></tr>\n<tr><td><code>-Wall</code> / <code>-E</code> / <code>-S</code></td><td><code>-Wall</code> 显示所有警告；<code>-E</code> 停在预处理 <code>.i</code>；<code>-S</code> 停在汇编 <code>.s</code>。</td></tr>\n</tbody>\n</table></div>\n</div><div>\n<h4>三种多文件编译场景</h4>\n<ol>\n<li><strong>一次编译</strong>：<code>gcc hello.c say_hello.c -o hello</code>（不产生中间 <code>.o</code> 文件）。</li>\n<li><strong>分开编译</strong>：先 <code>gcc -c say_hello.c -o say_hello.o</code>、<code>gcc -c hello.c -o hello.o</code>，再 <code>gcc hello.o say_hello.o -o hello</code>。</li>\n<li><strong>不同目录 + 指定头文件</strong>：<code>gcc hello.c functions/say_hello.c -o hello -I functions</code>。</li>\n</ol>\n</div></div>"
+        },
+        {
+          "id": "lnx-ch8-s2-2",
+          "title": "2. make 工具、 Makefile 与依赖层次图",
+          "badge": "★ 必考 10 分大题",
+          "html": "<div><p>\n<strong>增量编译原理：</strong>根据文件<strong>最新修改时间</strong>判断依赖项是否比目标更新；只有依赖项较新或目标不存在时才重新编译。\n      </p><div class=\"sgGrid\">\n<div>\n<h4>基本语法规则</h4>\n<pre><code>目标: 依赖项列表\n\t生成命令   # 开头必须是 Tab！\n\nclean:\n\trm -f *.o hello</code></pre>\n</div>\n<div>\n<h4>宏定义（阅读理解必备）</h4>\n<pre><code>CC=gcc\nCFLAGS=-Wall -c\nOBJS=hello.o say_hello.o\nhello: ${OBJS}\n\t${CC} ${OBJS} -o hello</code></pre>\n</div>\n</div><div class=\"sgCallout\">\n<strong>手写两条铁律：</strong><br/>\n        1. 命令行开头<strong>必须是 <code>Tab</code> 键缩进</strong>，不能用空格替代；<br/>\n        2. 依赖项中<strong>要写 <code>.h</code> 头文件</strong>，但 <code>gcc -c</code> 命令中<strong>只编译 <code>.c</code> 文件，不直接编译 <code>.h</code></strong>！\n      </div><div class=\"sgFlow\">\n\n<div class=\"sgFlow\">依赖层次图示例（《试卷示例.pdf》第 2 题）· 共用头文件画一个框，分多条线向上连接</div>\n</div></div>"
+        },
+        {
+          "id": "lnx-ch8-s2-3",
+          "title": "3. GDB 调试工具",
+          "badge": "★ 简答 + 选择高频",
+          "html": "<div><p>\n        静态调试（编译阶段查语法） vs <strong>动态调试</strong>（运行阶段用 <code>gdb</code> 查逻辑错误）。前提：编译必须加 <strong><code>-g</code></strong>（如 <code>gcc -g sum.c -o sum</code>）。\n      </p><div>\n<div class=\"sgTableWrap\"><table>\n<thead>\n<tr>\n<th>命令</th>\n<th>功能与作用</th>\n</tr>\n</thead>\n<tbody>\n<tr><td><code>file</code></td><td>指定/加载需要调试的可执行文件。</td></tr>\n<tr><td><code>list</code></td><td>查看源代码并标出行号。</td></tr>\n<tr><td><code>break</code></td><td>在指定行或函数处设置断点，执行到断点会暂停。</td></tr>\n<tr><td><code>run</code></td><td>启动运行被调试的程序。</td></tr>\n<tr><td><code>next</code></td><td><strong>单步执行，遇到函数不会进入函数内部</strong>（选择题高频）。</td></tr>\n<tr><td><code>step</code></td><td><strong>单步执行，遇到函数会进入函数内部</strong>（与 <code>next</code> 对比）。</td></tr>\n<tr><td><code>print</code></td><td>查看变量或表达式当前的值。</td></tr>\n<tr><td><code>quit</code></td><td>退出 <code>gdb</code> 调试环境。</td></tr>\n<tr><td><code>kill</code> / <code>watch</code> / <code>shell</code></td><td>终止调试程序 / 监视变量变化 / 执行外部 Shell 命令。</td></tr>\n</tbody>\n</table></div>\n</div></div>"
+        },
+        {
+          "id": "lnx-ch8-s2-4",
+          "title": "4. 静态函数库与动态函数库",
+          "badge": "★ 只考概念区别，不考创建",
+          "html": "<div><div>\n<div class=\"sgTableWrap\"><table>\n<thead>\n<tr>\n<th>对比维度</th>\n<th>静态函数库</th>\n<th>动态函数库（共享库）</th>\n</tr>\n</thead>\n<tbody>\n<tr><td><strong>命名规范</strong></td><td><code>libxxx.a</code></td><td><code>libxxx.so</code></td></tr>\n<tr><td><strong>链接时机</strong></td><td>编译链接时<strong>整个库代码整合进目标代码</strong></td><td>编译时不整合，<strong>运行时才动态加载</strong></td></tr>\n<tr><td><strong>可执行文件大小</strong></td><td>体积较大</td><td><strong>体积较小</strong></td></tr>\n<tr><td><strong>硬盘与内存空间</strong></td><td>多个程序各含一份副本，浪费空间</td><td><strong>多程序共享同一份库，极大节省硬盘空间</strong>（最大优势）</td></tr>\n<tr><td><strong>运行依赖与升级</strong></td><td>不依赖外部库；库更新后程序<strong>必须重编译</strong></td><td>依赖运行环境提供库；升级库后<strong>无需重编译程序</strong></td></tr>\n</tbody>\n</table></div>\n</div></div>"
+        }
+      ]
+    },
+    {
+      "ch": 9,
+      "code": "第10章",
+      "title": "磁盘命名、VFS、进程与 crontab 定时任务",
+      "summary": "磁盘与分区命名（sda1/sdb2）、VFS 虚拟文件系统、systemd/init(PID=1)、前后台作业控制（& jobs fg bg Ctrl+Z）、ps/kill 与 crontab 定时表达式。",
+      "focus": [
+        "1. 磁盘设备命名方式",
+        "2. Linux 文件系统与 VFS 虚拟文件系统",
+        "3. 设备挂载过程与磁盘 / 用户查看命令",
+        "4. 进程管理与前后台控制",
+        "5. 定时任务调度： at 与 crontab"
+      ],
+      "difficult": [
+        "crontab 五字段顺序：`分 时 日 月 周 命令`（注意日期与星期是“或”关系，脚本内尽量写绝对路径）"
+      ],
+      "studySections": [
+        {
+          "id": "lnx-ch9-syl",
+          "title": "本章考纲范围与高频焦点",
+          "badge": "考纲定位",
+          "html": "<div class=\"sgSyllabus\">\n<div class=\"sgSyllabus\">📋 考试大纲原话（第 10 讲）</div>\n<ul class=\"sgSyllabus\">\n<li>磁盘设备的命名方式</li>\n<li>Linux 的文件系统、VFS 的功能和作用（含图）</li>\n<li>设备挂载过程</li>\n<li>mkfs、fdisk、mount、umount、df、du、whoami、who、w、jobs、bg、fg、&amp;（后台进程启动）</li>\n<li>进程的概念、进程和程序的区别与联系</li>\n<li>at 和 crontab 的区别和联系、各自的创建、删除、查看</li>\n<li>ps、kill、free</li>\n<li>日志文件</li>\n</ul>\n</div>"
+        },
+        {
+          "id": "lnx-ch9-s1",
+          "title": "本章考情定位（怎么考）",
+          "badge": "考情定位",
+          "html": "<div>\n<div>\n<div><span class=\"sgBadge\">选择题（高频 3–5 题）</span></div>\n<div>磁盘命名（如 <code>sdb1</code>）、<code>systemd</code>/<code>init</code> 的 <code>PID=1</code>、前后台控制（<code>&amp;</code>/<code>jobs</code>/<code>Ctrl+Z</code>/<code>Ctrl+C</code>）、<code>crontab</code> 五位格式与 <code>-r/-l/-e</code>、<code>du/free/top</code>。</div>\n</div>\n<div>\n<div><span class=\"sgBadge\">简答题（高频必考）</span></div>\n<div><strong>画出 VFS（虚拟文件系统）结构图</strong>，并说明 VFS 的功能与作用。</div>\n</div>\n<div>\n<div>综合应用题（必考）</div>\n<div><code>ps</code> 查看进程、<code>crontab</code> 规则编写，以及压轴大题“<strong>定时任务 + 日志处理脚本</strong>”。</div>\n</div>\n<div>\n<div><span class=\"sgBadge\">明确不考</span></div>\n<div><strong>进程间通信（IPC）整章不考</strong>；第 11 章 Docker 大纲明确暂不考。</div>\n</div>\n</div>"
+        },
+        {
+          "id": "lnx-ch9-s2-1",
+          "title": "1. 磁盘设备命名方式",
+          "badge": "★ 选择题必考",
+          "html": "<div><p>\n        所有设备抽象为设备文件，集中存放在 <code>/dev</code> 目录下。以高频考例 <strong><code>/dev/sdb1</code></strong> 为例：\n      </p><div>\n<div><div>/dev/</div><div>设备文件目录</div></div>\n<div><div>sd</div><div>SCSI/SATA/U 盘（<code>hd</code> 为 IDE）</div></div>\n<div><div>b</div><div>第 <strong>2</strong> 块设备（<code>a</code>=第 1 块）</div></div>\n<div><div>1</div><div>第 <strong>1</strong> 个分区（1–4 主分区，≥5 逻辑分区）</div></div>\n</div></div>"
+        },
+        {
+          "id": "lnx-ch9-s2-2",
+          "title": "2. Linux 文件系统与 VFS 虚拟文件系统",
+          "badge": "★ 简答题高频",
+          "html": "<div><p>\n        常见文件系统：<code>Minix</code>、<code>ext</code>、<code>ext2</code>、日志文件系统 <strong><code>ext3/ext4</code></strong>、CentOS 7 默认 <strong><code>XFS</code></strong>（查看支持列表：<code>cat /proc/filesystems</code>）。\n        VFS 是内核中的软件接口层，<strong>并非实际文件系统，只存在于内存中，随系统启动建立、关闭消亡</strong>。\n      </p><div class=\"sgFlow\">\n\n<div class=\"sgFlow\">VFS（虚拟文件系统）结构图（简答题照此图绘制并配 4 大功能与作用说明）</div>\n</div><div class=\"sgGrid\">\n<div>\n<h4>VFS 的 4 大功能</h4>\n<ol>\n<li>记录可用文件系统的类型；</li>\n<li>将设备与对应的文件系统联系起来；</li>\n<li>处理面向文件的通用操作；</li>\n<li>涉及针对文件系统的操作时，映射到相关物理文件系统。</li>\n</ol>\n</div>\n<div>\n<h4>VFS 的核心作用</h4>\n<p>隐藏具体文件系统的实现细节，<strong>屏蔽下层物理文件系统的差异，向上层用户空间程序提供统一、标准的文件系统调用接口</strong>。</p>\n</div>\n</div></div>"
+        },
+        {
+          "id": "lnx-ch9-s2-3",
+          "title": "3. 设备挂载过程与磁盘 / 用户查看命令",
+          "badge": "知识精讲",
+          "html": "<div><div>\n<div><strong>① 获取设备名</strong>插入 U 盘后执行 <code>fdisk -l</code> 或 <code>lsblk</code> 确认设备名（如 <code>/dev/sdb1</code>）。</div>\n<div><strong>② 建目录并挂载</strong><code>mkdir -p /mnt/usb</code><br/><code>mount /dev/sdb1 /mnt/usb</code>（中文乱码加 <code>-o iocharset=cp936</code>）。</div>\n<div><strong>③ 使用设备</strong>进入 <code>/mnt/usb</code> 读写文件（挂载点并非只能是 <code>/mnt</code>）。</div>\n<div><strong>④ 卸载设备</strong><code>umount /dev/sdb1</code>（<strong>当前目录不能在挂载点内</strong>，否则提示忙）。</div>\n</div><div>\n<ul>\n<li><code>fdisk -l</code> 查看分区 · <code>mkfs -t ext4 /dev/sdb1</code> 格式化建文件系统 · <code>df -hT</code> 查看文件系统磁盘空间使用</li>\n<li><code>du -sh 目录</code> 统计指定目录/文件大小 · <code>whoami</code> 当前用户名 · <code>who</code> 登录列表 · <code>w</code> 增强版（含负载与任务）</li>\n</ul>\n</div></div>"
+        },
+        {
+          "id": "lnx-ch9-s2-4",
+          "title": "4. 进程管理与前后台控制",
+          "badge": "★ 选择题必考",
+          "html": "<div><div class=\"sgGrid\">\n<div>\n<h4>进程 vs 程序 &amp; PID=1</h4>\n<ul>\n<li><strong>程序</strong>：静态指令集合，仅占磁盘空间。</li>\n<li><strong>进程</strong>：动态运行实例，占 CPU/内存；一个程序可启动多个进程。</li>\n<li><strong>3 种类型</strong>：交互进程、批处理进程、守护进程。</li>\n<li><strong><code>init</code> / <code>systemd</code></strong> 是所有进程的父进程，<strong><code>PID = 1</code></strong>。</li>\n</ul>\n</div>\n<div>\n<h4>前台 vs 后台进程 &amp; 控制</h4>\n<ul>\n<li><strong>前台</strong>：需实时交互、占用终端；<code>Ctrl+C</code> 终止，<strong><code>Ctrl+Z</code></strong> 移至后台并暂停。</li>\n<li><strong>后台</strong>：运行久且无需交互，末尾加 <strong><code>&amp;</code></strong>；<code>Ctrl+C</code> 不能终止后台进程。</li>\n<li><code>jobs</code> 查看列表 · <code>fg 编号</code> 调回前台 · <code>bg 编号</code> 后台继续运行。</li>\n</ul>\n</div>\n</div><div>\n<strong>进程与资源监控命令：</strong>\n<code>ps -ef</code> / <code>ps -aux</code>（查看进程，常配合 <code>grep</code>） ·\n        <code>pstree -p</code>（树形结构） ·\n        <code>kill -9 PID</code>（强制终止，<code>-HUP</code> 重启） ·\n        <code>top</code>（实时监控，<code>P</code>/<code>M</code> 排序，<code>q</code> 退出） ·\n        <code>free -m/-h/-t</code>（内存与 Swap）。\n      </div></div>"
+        },
+        {
+          "id": "lnx-ch9-s2-5",
+          "title": "5. 定时任务调度： at 与 crontab",
+          "badge": "★ 选择 + 大题必考",
+          "html": "<div><p>\n<strong>区别：</strong><code>at</code>（<code>atd</code>）<strong>仅执行一次</strong>（<code>at -l</code>/<code>atq</code> 查、<code>at -d</code>/<code>atrm</code> 删）；\n        <code>crontab</code>（<code>crond</code>）<strong>周期性重复执行</strong>（文件在 <code>/var/spool/cron/用户名</code>，用 <strong><code>-e</code></strong> 编辑、<strong><code>-l</code></strong> 查看、<strong><code>-r</code></strong> 删除）。\n      </p><div>\n<div><div>f1</div><div>分钟</div><div>00–59</div></div>\n<div><div>f2</div><div>小时</div><div>00–23</div></div>\n<div><div>f3</div><div>日期</div><div>01–31</div></div>\n<div><div>f4</div><div>月份</div><div>01–12</div></div>\n<div><div>f5</div><div>星期</div><div>0–6 (0=周日)</div></div>\n<div><div>command</div><div>命令/脚本</div><div>建议绝对路径</div></div>\n</div><div class=\"sgCallout\">\n<strong>注意顺序：</strong>5 点整写成 <strong><code>0 5</code></strong>，不是 <code>5 0</code>！符号：<code>*</code> 每、<code>a-b</code> 范围、<code>*/n</code> 每隔 n、<code>a,b,c</code> 离散点。<br/>\n<strong>日志文件：</strong>多在 <code>/var/log</code> 下，多为纯文本，可用 <code>cat/head/tail/vi</code> 查看（通常需 root）。\n      </div></div>"
+        }
+      ]
+    }
+  ],
+  "questions": [
+    {
+      "id": "lx-p3-q1",
+      "ch": 9,
+      "chCode": "第10章",
+      "paper": "SCAU-LINUX-A-NEW",
+      "paperLabel": "最新版 A 卷（优先刷）",
+      "origType": "单项选择题",
+      "t": "单选题",
+      "n": 1,
+      "w": 1,
+      "q": "systemd 进程作为所有进程的父进程，它的进程号 PID 为_____。",
+      "o": [
+        "0",
+        "1",
+        "2",
+        "100"
+      ],
+      "a": [
+        "B"
+      ],
+      "ans": "答案：B。\n系统启动的第一个进程（CentOS 7+ 为 `systemd`，旧版为 `init`）PID 恒为 `1`。",
+      "key": "第10章 · 进程 PID=1"
+    },
+    {
+      "id": "lx-p3-q2",
+      "ch": 0,
+      "chCode": "第1章",
+      "paper": "SCAU-LINUX-A-NEW",
+      "paperLabel": "最新版 A 卷（优先刷）",
+      "origType": "单项选择题",
+      "t": "单选题",
+      "n": 2,
+      "w": 1,
+      "q": "下列说法正确的是_____。",
+      "o": [
+        "自由软件一定是不收费的",
+        "用户购买商业软件后拥有其复制销售权",
+        "自由软件可以提供源代码也可以不提供源代码",
+        "免费软件可以提供源代码也可以不提供源代码"
+      ],
+      "a": [
+        "D"
+      ],
+      "ans": "答案：D。\n口诀“自由看源码（必开源，可收费），免费看价钱（必免费，可闭源）”；商业软件用户仅有使用权。",
+      "key": "第1章 · 四类软件区别"
+    },
+    {
+      "id": "lx-p3-q3",
+      "ch": 1,
+      "chCode": "第2章",
+      "paper": "SCAU-LINUX-A-NEW",
+      "paperLabel": "最新版 A 卷（优先刷）",
+      "origType": "单项选择题",
+      "t": "单选题",
+      "n": 3,
+      "w": 1,
+      "q": "用于存放系统管理员常用指令的目录是_____。",
+      "o": [
+        "/bin",
+        "/sbin",
+        "/proc",
+        "/lib"
+      ],
+      "a": [
+        "B"
+      ],
+      "ans": "答案：B。\n`s` = superuser/system，管理员常用指令存放在 `/sbin` 和 `/usr/sbin`；普通可执行程序在 `/bin`。",
+      "key": "第2章 · 常见目录"
+    },
+    {
+      "id": "lx-p3-q4",
+      "ch": 1,
+      "chCode": "第2章",
+      "paper": "SCAU-LINUX-A-NEW",
+      "paperLabel": "最新版 A 卷（优先刷）",
+      "origType": "单项选择题",
+      "t": "单选题",
+      "n": 4,
+      "w": 1,
+      "q": "默认情况下创建了一个新用户，就会在_____目录下创建一个对应的用户主目录。",
+      "o": [
+        "/usr",
+        "/home",
+        "/root",
+        "/etc"
+      ],
+      "a": [
+        "B"
+      ],
+      "ans": "答案：B。\n新建普通用户默认在 `/home/用户名` 下建立主目录；`/root` 仅是超级管理员 root 的主目录。",
+      "key": "第2章 · 常见目录"
+    },
+    {
+      "id": "lx-p3-q5",
+      "ch": 1,
+      "chCode": "第2章",
+      "paper": "SCAU-LINUX-A-NEW",
+      "paperLabel": "最新版 A 卷（优先刷）",
+      "origType": "单项选择题",
+      "t": "单选题",
+      "n": 5,
+      "w": 1,
+      "q": "以下不属于内核空间的内容的是_____。",
+      "o": [
+        "GNC C 函数库（注：指 GNU C 函数库）",
+        "系统调用接口",
+        "内核",
+        "依赖于体系结构的内核代码"
+      ],
+      "a": [
+        "A"
+      ],
+      "ans": "答案：A。\nGNU C 函数库（glibc）与应用程序位于用户空间；B、C、D 是内核空间的自上而下三层。",
+      "key": "第2章 · 系统体系结构"
+    },
+    {
+      "id": "lx-p3-q6",
+      "ch": 1,
+      "chCode": "第2章",
+      "paper": "SCAU-LINUX-A-NEW",
+      "paperLabel": "最新版 A 卷（优先刷）",
+      "origType": "单项选择题",
+      "t": "单选题",
+      "n": 6,
+      "w": 1,
+      "q": "以下指令不能实现关机的是_____。",
+      "o": [
+        "shutdown -h",
+        "init 0",
+        "shutdown -r",
+        "halt -p"
+      ],
+      "a": [
+        "C"
+      ],
+      "ans": "答案：C。\n`-r` 表示 reboot（重启），不是关机；`-h`、`init 0`、`halt -p` 均为关机。",
+      "key": "第2章 · 开关机命令"
+    },
+    {
+      "id": "lx-p3-q7",
+      "ch": 3,
+      "chCode": "第4章",
+      "paper": "SCAU-LINUX-A-NEW",
+      "paperLabel": "最新版 A 卷（优先刷）",
+      "origType": "单项选择题",
+      "t": "单选题",
+      "n": 7,
+      "w": 1,
+      "q": "Linux 系统中的文件权限属性分为三组，其中第二组代表的是_____的权限属性。",
+      "o": [
+        "同组用户",
+        "所有者",
+        "其他人",
+        "超级用户"
+      ],
+      "a": [
+        "A"
+      ],
+      "ans": "答案：A。\n9 位权限按顺序分为 `u`（所有者）· `g`（同组用户）· `o`（其他人），第 2 组是同组用户。",
+      "key": "第4章 · 文件权限"
+    },
+    {
+      "id": "lx-p3-q8",
+      "ch": 3,
+      "chCode": "第4章",
+      "paper": "SCAU-LINUX-A-NEW",
+      "paperLabel": "最新版 A 卷（优先刷）",
+      "origType": "单项选择题",
+      "t": "单选题",
+      "n": 8,
+      "w": 1,
+      "q": "假设文件权限属性是 `rw---xr-x`，执行命令 `chmod u+x, g+r, o-x` 后，权限变为_____。",
+      "o": [
+        "543",
+        "754",
+        "653",
+        "764"
+      ],
+      "a": [
+        "B"
+      ],
+      "ans": "答案：B。\n先拆三组：`u=rw-`、`g=--x`、`o=r-x`；执行 `u+x` → `rwx(7)`，`g+r` → `r-x(5)`，`o-x` → `r--(4)`，合为 754。",
+      "key": "第4章 · chmod 权限换算"
+    },
+    {
+      "id": "lx-p3-q9",
+      "ch": 2,
+      "chCode": "第3章",
+      "paper": "SCAU-LINUX-A-NEW",
+      "paperLabel": "最新版 A 卷（优先刷）",
+      "origType": "单项选择题",
+      "t": "单选题",
+      "n": 9,
+      "w": 1,
+      "q": "执行_____命令可以回到上一级目录。",
+      "o": [
+        "cd .",
+        "cd ..",
+        "cd ~",
+        "cd /"
+      ],
+      "a": [
+        "B"
+      ],
+      "ans": "答案：B。\n`..` 表示父目录（上一级）；`.` 当前目录；`~` 主目录；`/` 根目录。",
+      "key": "第3章 · 特殊目录"
+    },
+    {
+      "id": "lx-p3-q10",
+      "ch": 5,
+      "chCode": "第6章",
+      "paper": "SCAU-LINUX-A-NEW",
+      "paperLabel": "最新版 A 卷（优先刷）",
+      "origType": "单项选择题",
+      "t": "单选题",
+      "n": 10,
+      "w": 1,
+      "q": "能够设置 vsftpd 服务开机启动的命令是_____。",
+      "o": [
+        "systemctl enable vsftpd.service",
+        "/etc/rc.d/init.d/network start",
+        "systemctl start vsftpd.service",
+        "ifup vsftdp"
+      ],
+      "a": [
+        "A"
+      ],
+      "ans": "答案：A。\n`enable` 才是设置开机自启；C 项 `start` 只是立即启动当前服务。",
+      "key": "第6章 · systemctl"
+    },
+    {
+      "id": "lx-p3-q11",
+      "ch": 2,
+      "chCode": "第3章",
+      "paper": "SCAU-LINUX-A-NEW",
+      "paperLabel": "最新版 A 卷（优先刷）",
+      "origType": "单项选择题",
+      "t": "单选题",
+      "n": 11,
+      "w": 1,
+      "q": "下面关于 less 和 more 命令说法正确的是_____。",
+      "o": [
+        "more 不能实现分页查看功能",
+        "more 提供上下浏览的功能",
+        "less 会把整个文档读入到内存中",
+        "打开大型文档时，less 命令的速度要快一点"
+      ],
+      "a": [
+        "D"
+      ],
+      "ans": "答案：D。\n`less` 按需加载且支持上下浏览，打开大文件比一次性读入内存的 `more` 更快。",
+      "key": "第3章 · more vs less"
+    },
+    {
+      "id": "lx-p3-q12",
+      "ch": 4,
+      "chCode": "第5章",
+      "paper": "SCAU-LINUX-A-NEW",
+      "paperLabel": "最新版 A 卷（优先刷）",
+      "origType": "单项选择题",
+      "t": "单选题",
+      "n": 12,
+      "w": 1,
+      "q": "在 vi 的命令模式下，不能导致工作模式切换的是_____。",
+      "o": [
+        "dgg",
+        "I",
+        "/",
+        "R"
+      ],
+      "a": [
+        "A"
+      ],
+      "ans": "答案：A。\n`I` 进插入模式、`/` 进末行模式、`R` 进替换模式；`dgg`（删至首行）始终留在命令模式。",
+      "key": "第5章 · VI 模式切换"
+    },
+    {
+      "id": "lx-p3-q13",
+      "ch": 9,
+      "chCode": "第10章",
+      "paper": "SCAU-LINUX-A-NEW",
+      "paperLabel": "最新版 A 卷（优先刷）",
+      "origType": "单项选择题",
+      "t": "单选题",
+      "n": 13,
+      "w": 1,
+      "q": "sdb1 表示的含义是_____。",
+      "o": [
+        "第一块 SCSI 硬盘的第一个分区",
+        "第一块 SCSI 硬盘第二个分区",
+        "第二块 SCSI 硬盘的第一个分区",
+        "第二块 SCSI 硬盘第二个分区"
+      ],
+      "a": [
+        "C"
+      ],
+      "ans": "答案：C。\n`sd` = SCSI 硬盘，`b` = 第 2 块，`1` = 第 1 分区。",
+      "key": "第10章 · 磁盘命名"
+    },
+    {
+      "id": "lx-p3-q14",
+      "ch": 2,
+      "chCode": "第3章",
+      "paper": "SCAU-LINUX-A-NEW",
+      "paperLabel": "最新版 A 卷（优先刷）",
+      "origType": "单项选择题",
+      "t": "单选题",
+      "n": 14,
+      "w": 1,
+      "q": "在 bash 中，在一条命令后加入 `\"2>&1\"` 意味着_____。",
+      "o": [
+        "标准错误输出重定向到标准输入",
+        "标准输入重定向到标准错误输出",
+        "标准错误输出重定向到标准输出",
+        "标准输出重定向到标准错误输入"
+      ],
+      "a": [
+        "C"
+      ],
+      "ans": "答案：C。\n按数字顺序读：`2`（标准错误输出）→ `1`（标准输出）。",
+      "key": "第3章 · 重定向"
+    },
+    {
+      "id": "lx-p3-q15",
+      "ch": 3,
+      "chCode": "第4章",
+      "paper": "SCAU-LINUX-A-NEW",
+      "paperLabel": "最新版 A 卷（优先刷）",
+      "origType": "单项选择题",
+      "t": "单选题",
+      "n": 15,
+      "w": 1,
+      "q": "假设执行 `cat /etc/passwd` 命令后，发现以下记录信息：`scau:x:1001:1002:scau:/usr/scau:/bin/bash`，下列说法正确的是_____。",
+      "o": [
+        "该用户的用户 ID 为 1001",
+        "该用户的 home 目录为 /home/scau",
+        "该用户是一个特殊用户",
+        "该用户不能登录 shell"
+      ],
+      "a": [
+        "A"
+      ],
+      "ans": "答案：A。\n第 3 字段 UID=1001（≥1000 普通用户）；第 6 字段主目录为 `/usr/scau`；第 7 字段 `/bin/bash` 可正常登录。",
+      "key": "第4章 · /etc/passwd 字段"
+    },
+    {
+      "id": "lx-p3-q16",
+      "ch": 9,
+      "chCode": "第10章",
+      "paper": "SCAU-LINUX-A-NEW",
+      "paperLabel": "最新版 A 卷（优先刷）",
+      "origType": "单项选择题",
+      "t": "单选题",
+      "n": 16,
+      "w": 1,
+      "q": "关于前台进程和后台进程，说法错误的是_____。",
+      "o": [
+        "要启动一个后台进程，需要在命令后面加 &",
+        "需要等待前台进程执行完毕后，才能执行下一个命令",
+        "前台进程一般是执行时间比较长的，又不需要用户交互的程序",
+        "可以通过 jobs 命令查看后台进程"
+      ],
+      "a": [
+        "C"
+      ],
+      "ans": "答案：C。\n“运行久且无需交互”是后台进程的特点，前台进程需要交互。",
+      "key": "第10章 · 前后台进程"
+    },
+    {
+      "id": "lx-p3-q17",
+      "ch": 9,
+      "chCode": "第10章",
+      "paper": "SCAU-LINUX-A-NEW",
+      "paperLabel": "最新版 A 卷（优先刷）",
+      "origType": "单项选择题",
+      "t": "单选题",
+      "n": 17,
+      "w": 1,
+      "q": "将一个前台进程变成后台进程，用到的命令是_____。",
+      "o": [
+        "Ctrl+C",
+        "Ctrl+Z",
+        "Ctrl+X",
+        "Ctrl+Q"
+      ],
+      "a": [
+        "B"
+      ],
+      "ans": "答案：B。\n`Ctrl+Z` 将当前前台进程挂起并放入后台；`Ctrl+C` 是直接强制终止前台进程。",
+      "key": "第10章 · 前后台控制"
+    },
+    {
+      "id": "lx-p3-q18",
+      "ch": 9,
+      "chCode": "第10章",
+      "paper": "SCAU-LINUX-A-NEW",
+      "paperLabel": "最新版 A 卷（优先刷）",
+      "origType": "单项选择题",
+      "t": "单选题",
+      "n": 18,
+      "w": 1,
+      "q": "crontab 文件的格式为：`f1 f2 f3 f4 f5 program`，其中 `f5` 表示的是_____。",
+      "o": [
+        "小时",
+        "一个月中的天数",
+        "月份",
+        "一个星期中的天数"
+      ],
+      "a": [
+        "D"
+      ],
+      "ans": "答案：D。\n顺序记忆：`分(f1) 时(f2) 日(f3) 月(f4) 周(f5)`。",
+      "key": "第10章 · crontab 格式"
+    },
+    {
+      "id": "lx-p3-q19",
+      "ch": 7,
+      "chCode": "第8章",
+      "paper": "SCAU-LINUX-A-NEW",
+      "paperLabel": "最新版 A 卷（优先刷）",
+      "origType": "单项选择题",
+      "t": "单选题",
+      "n": 19,
+      "w": 1,
+      "q": "shell 程序中，为了要获取上一个命令的执行结果，需要用到_____。",
+      "o": [
+        "\\$\\$",
+        "\\$?",
+        "\\$!",
+        "\\$@"
+      ],
+      "a": [
+        "B"
+      ],
+      "ans": "答案：B。\n`\\$?` 获取上一条命令的退出状态（0 成功，非 0 失败）；`\\$\\$` 是当前脚本 PID；`\\$@` 是参数列表。",
+      "key": "第8章 · 特殊变量"
+    },
+    {
+      "id": "lx-p3-q20",
+      "ch": 7,
+      "chCode": "第8章",
+      "paper": "SCAU-LINUX-A-NEW",
+      "paperLabel": "最新版 A 卷（优先刷）",
+      "origType": "单项选择题",
+      "t": "单选题",
+      "n": 20,
+      "w": 1,
+      "q": "下列 shell 对变量 `foo` 的操作，正确的是_____。",
+      "o": [
+        "为变量赋值：foo=apple tree",
+        "显示变量 foo 的值：echo foo",
+        "测试变量是否为空串：[ -f \\$foo ]",
+        "判断变量是否等于 foo：test \\$foo = \"foo\""
+      ],
+      "a": [
+        "D"
+      ],
+      "ans": "答案：D。\nA 值含空格未加引号错；B 漏写 `\\$foo`；C `-f` 测普通文件，测空串应是 `-z`。",
+      "key": "第8章 · 变量与条件判断"
+    },
+    {
+      "id": "lx-p3-s1",
+      "ch": 3,
+      "chCode": "第4章",
+      "paper": "SCAU-LINUX-A-NEW",
+      "paperLabel": "最新版 A 卷（优先刷）",
+      "origType": "简答题",
+      "t": "简答题",
+      "n": 1,
+      "w": 6,
+      "ex": true,
+      "q": "列出至少 5 个软连接和硬连接的区别。",
+      "o": [],
+      "a": [],
+      "ans": "① 创建命令：硬链接用 `ln`，软链接用 `ln -s`； ② 适用对象：硬链接只能用于文件，软链接可用于文件和目录； ③ inode 节点：硬链接与原文件共用同一个 inode，软链接有独立的 inode； ④ 跨文件系统：硬链接不能跨文件系统，软链接可以跨文件系统； ⑤ 删除原文件后：硬链接依然有效（删光所有链接才释放磁盘数据），软链接会立即失效； ⑥ 链接数：硬链接会增加原文件链接数，软链接不改变。",
+      "key": "从“命令、对象、inode、跨文件系统、链接数、删原文件后”6 个维度挑 5 条分点写即可满分。"
+    },
+    {
+      "id": "lx-p3-s2",
+      "ch": 4,
+      "chCode": "第5章",
+      "paper": "SCAU-LINUX-A-NEW",
+      "paperLabel": "最新版 A 卷（优先刷）",
+      "origType": "简答题",
+      "t": "简答题",
+      "n": 2,
+      "w": 6,
+      "ex": true,
+      "q": "列出 VI 的模式有哪些，每个模式如何切换？",
+      "o": [],
+      "a": [],
+      "ans": "VI 有三种工作模式：命令模式（启动默认进入，用于移动/删除/复制/粘贴）、插入模式（用于输入文本）、末行模式（用于保存/退出/查找/替换/显示行号）。\n切换方式：命令模式 → 插入模式按 `i / a / o / s / I / A / O / S / R`；插入模式 → 命令模式按 `Esc`；命令模式 → 末行模式按 `: / ?`；末行模式 → 命令模式按 `Esc` 或命令执行结束自动返回。插入模式与末行模式之间不能直接切换，必须先回到命令模式。",
+      "key": "写全三种模式名称与作用 + 四个切换方向 + “插入与末行不能直接切换”，顺手画三框图最稳。"
+    },
+    {
+      "id": "lx-p3-s3",
+      "ch": 6,
+      "chCode": "第7章",
+      "paper": "SCAU-LINUX-A-NEW",
+      "paperLabel": "最新版 A 卷（优先刷）",
+      "origType": "简答题",
+      "t": "简答题",
+      "n": 3,
+      "w": 6,
+      "ex": true,
+      "q": "以图解方式说明 xinetd 工作模式，并说明选择该工作模式的原则。",
+      "o": [],
+      "a": [],
+      "ans": "① 图解：点击右上角跳转查看第 7 章 `xinetd` 矢量框图（左客户端 ↔ 中服务器 `xinetd` 主进程监听指定端口列表 ↔ 右 A/B/C 独立服务进程处理请求并响应）。\n② 原理：`xinetd`（超级服务器）以单个主进程监听多个端口，收到某端口请求时动态创建并启动对应的服务进程处理。\n③ 选择原则：适用于访问量小、不常使用、并发连接少的服务（如 Telnet），可节省内存与系统开销；高并发、访问量大的服务应选 `stand-alone` 模式。",
+      "key": "画图（客户端 ↔ 服务器 xinetd 主进程监听端口列表 ↔ A/B/C 服务进程）+ 原理 + 选择原则三步走。"
+    },
+    {
+      "id": "lx-p3-s4",
+      "ch": 2,
+      "chCode": "第3章",
+      "paper": "SCAU-LINUX-A-NEW",
+      "paperLabel": "最新版 A 卷（优先刷）",
+      "origType": "简答题",
+      "t": "简答题",
+      "n": 4,
+      "w": 6,
+      "ex": true,
+      "q": "以图解方式说明 X Window 中每个组成部分的功能与作用。",
+      "o": [],
+      "a": [],
+      "ans": "结构：`硬件（显示/键鼠） ↔ X Server ↔ [X Protocol 通信协议] ↔ X Client（应用程序） & Window Manager（窗口管理器）`。\n① X Server：直接管理本机显示卡、显示器、键盘和鼠标，负责把图形画到屏幕上并把用户输入传给 Client；\n② X Client：负责图形应用程序的逻辑运算，向 X Server 发送绘图请求；\n③ X Protocol：X Server 与 X Client 之间的标准通信协议（可跨网络通信）；\n④ Window Manager（窗口管理器）：特殊的 X Client，负责控制窗口外观、移动、缩放、焦点与任务栏。",
+      "key": "注意：2027 考纲及录音中已不再列 X Window，但以防万一花 30 秒记住 C/S 架构四大件：X Server、X Client、X Protocol、Window Manager。"
+    },
+    {
+      "id": "lx-p3-s5",
+      "ch": 8,
+      "chCode": "第9章",
+      "paper": "SCAU-LINUX-A-NEW",
+      "paperLabel": "最新版 A 卷（优先刷）",
+      "origType": "简答题",
+      "t": "简答题",
+      "n": 5,
+      "w": 6,
+      "ex": true,
+      "q": "写出至少 5 个 gdb 调试过程中常用的指令，并说明指令的作用。",
+      "o": [],
+      "a": [],
+      "ans": "1. `file`：指定加载需要调试的可执行文件；2. `list`：查看源代码并显示行号；3. `break`：在指定行或函数处设置断点；4. `run`：启动运行被调试程序；5. `next`：单步执行，遇到函数不进入内部（`step` 则进入函数内部）；6. `print`：查看变量或表达式当前值；7. `quit`：退出 gdb。",
+      "key": "按调试顺序顺口背：加载(`file`) → 看代码(`list`) → 打断点(`break`) → 跑起来(`run`) → 单步(`next`/`step`) → 看变量(`print`) → 退出(`quit`)。"
+    },
+    {
+      "id": "lx-p3-c1",
+      "ch": 7,
+      "chCode": "第8章",
+      "paper": "SCAU-LINUX-A-NEW",
+      "paperLabel": "最新版 A 卷（优先刷）",
+      "origType": "代码阅读/编程题",
+      "t": "代码题",
+      "n": 1,
+      "w": 8,
+      "ex": true,
+      "q": "代码阅读题：请写出每个 `case` 分支的作用。\n```\n#!/bin/bash\necho \"Enter your age: \"\nread age\ncase \\$age in\n[1-5])   echo \"You belong to the Preschool class.\" ;;\n[6-10])  echo \"You belong to the Elementary School class.\" ;;\n[11-14]) echo \"You belong to the Middle School class.\" ;;\n[15-18]) echo \"You belong to the High School class.\" ;;\n*)       echo \"You are not in the specified age range for a school class.\" ;;\nesac\n```",
+      "o": [],
+      "a": [],
+      "ans": "① `[1-5])`：若输入年龄在 1~5 岁，输出属于学前班（Preschool）；\n② `[6-10])`：若输入年龄在 6~10 岁，输出属于小学（Elementary School）；\n③ `[11-14])`：若输入年龄在 11~14 岁，输出属于初中（Middle School）；\n④ `[15-18])`：若输入年龄在 15~18 岁，输出属于高中（High School）；\n⑤ `*)`：默认分支，当年龄不在上述指定范围时，提示不属于指定学龄班级范围。",
+      "key": "按题目字面年龄段逐条翻译即可：Preschool=学前班，Elementary=小学，Middle=初中，High=高中，`*`=其余默认情况。"
+    },
+    {
+      "id": "lx-p3-c2",
+      "ch": 7,
+      "chCode": "第8章",
+      "paper": "SCAU-LINUX-A-NEW",
+      "paperLabel": "最新版 A 卷（优先刷）",
+      "origType": "代码阅读/编程题",
+      "t": "代码题",
+      "n": 2,
+      "w": 8,
+      "ex": true,
+      "q": "编写一个 shell 程序实现简单的运算：1) 命令行输入两个参数，若数量不等于 2 提示 `Usage Error` 并退出；2) 判断输入参数是否小于 1000，若不是提示 `Usage Error` 并退出；3) 使用 `expr` 输出两数乘积（示例：`./cal.sh 20 30` 输出 `20 * 30 = 600`）。",
+      "o": [],
+      "a": [],
+      "ans": "```\n#!/bin/bash\nif [ \\$# -ne 2 ]; then\necho \"Usage Error\"\nexit 1\nfi\nif [ \\$1 -ge 1000 -o \\$2 -ge 1000 ]; then\necho \"Usage Error\"\nexit 1\nfi\nres=`expr \\$1 \\* \\$2`\necho \"\\$1 * \\$2 = \\$res\"\n```",
+      "key": "3 个扣分点：`\\$# -ne 2`；`-ge 1000`（不小于即 ≥）；`expr \\$1 \\* \\$2` 必须有空格且转义 `\\*`。"
+    },
+    {
+      "id": "lx-p3-c3",
+      "ch": 7,
+      "chCode": "第8章",
+      "paper": "SCAU-LINUX-A-NEW",
+      "paperLabel": "最新版 A 卷（优先刷）",
+      "origType": "代码阅读/编程题",
+      "t": "代码题",
+      "n": 3,
+      "w": 8,
+      "ex": true,
+      "q": "编写一个 shell 程序：循环提示 `Input a list of number:`，输入一组数字（如 `1 2 3 4 5`）后调用自定义函数计算累乘并输出 `The result is 120`；输入 `q` 退出。",
+      "o": [],
+      "a": [],
+      "ans": "```\n#!/bin/bash\nfunction mul() {\nres=1\nfor num in \\$@\ndo\nres=`expr \\$res \\* \\$num`\ndone\necho \"The result is \\$res\"\n}\n\nwhile true\ndo\necho \"Input a list of number:\"\nread list\nif [ \"\\$list\" = \"q\" ]; then\nbreak\nfi\nmul \\$list\ndone\n```",
+      "key": "函数定义写在主循环前面；累乘初值 `res=1`；调用 `mul \\$list` 不要给 `\\$list` 加引号。"
+    },
+    {
+      "id": "lx-p3-a1",
+      "ch": 2,
+      "chCode": "第3章",
+      "paper": "SCAU-LINUX-A-NEW",
+      "paperLabel": "最新版 A 卷（优先刷）",
+      "origType": "综合应用题",
+      "t": "综合应用题",
+      "n": 1,
+      "w": 10,
+      "ex": true,
+      "q": "根据要求写出相应的操作命令（假设文件和目录已存在，共 10 小题，每题 1 分）：\n1) 统计 `/dev` 目录下有多少个 socket 文件。\n2) 创建一个名为 `usertest` 的用户，同时指定 shell 为 `/bin/sh`。\n3) 把 `/etc/passwd` 中包含 `root` 的行追加到 `/tmp/c.txt` 文件中。\n4) 把 `/etc/passwd` 的前 5 行追加到 `/tmp/a.txt` 文件中。\n5) 查找根目录下包含 `common` 路径的所有普通文件并输出到终端。\n6) 打包 `/tmp` 目录下的所有内容，生成名为 `out.tar` 文件。\n7) 假设 `vsftpd` 正在运行，打印 `vsftpd` 的进程运行信息。\n8) 把 `/tmp/a.txt` 权限设为：拥有者读写执行、同组读和执行、其他用户读权限。\n9) 写出 crontab：每月的星期三晚上 9 点–11 点，执行 `/usr/bin/run` 脚本。\n10) 把 `/var/log` 目录下 size 最大的文件以长格式输出到 `/tmp/bb.txt`。",
+      "o": [],
+      "a": [],
+      "ans": "1) 统计 `/dev` 目录下有多少个 socket 文件。\n→ `ls -l /dev | grep \"^s\" | wc -l`\n\n2) 创建一个名为 `usertest` 的用户，同时指定 shell 为 `/bin/sh`。\n→ `useradd -s /bin/sh usertest`\n\n3) 把 `/etc/passwd` 中包含 `root` 的行追加到 `/tmp/c.txt` 文件中。\n→ `grep \"root\" /etc/passwd >> /tmp/c.txt`\n\n4) 把 `/etc/passwd` 的前 5 行追加到 `/tmp/a.txt` 文件中。\n→ `head -n 5 /etc/passwd >> /tmp/a.txt`\n\n5) 查找根目录下包含 `common` 路径的所有普通文件并输出到终端。\n→ `find / -type f -path \"*common*\"`\n\n6) 打包 `/tmp` 目录下的所有内容，生成名为 `out.tar` 文件。\n→ `tar -cvf out.tar /tmp`\n\n7) 假设 `vsftpd` 正在运行，打印 `vsftpd` 的进程运行信息。\n→ `ps -ef | grep vsftpd`\n\n8) 把 `/tmp/a.txt` 权限设为：拥有者读写执行、同组读和执行、其他用户读权限。\n→ `chmod 754 /tmp/a.txt`\n\n9) 写出 crontab：每月的星期三晚上 9 点–11 点，执行 `/usr/bin/run` 脚本。\n→ `0 21-23 * * 3 /usr/bin/run`\n\n10) 把 `/var/log` 目录下 size 最大的文件以长格式输出到 `/tmp/bb.txt`。\n→ `ls -lS /var/log | head -n 2 | tail -n 1 > /tmp/bb.txt`（注：`ls -lS` 第 1 行为 `total ...`，第 2 行为最大文件）",
+      "key": "逐条写出标准 Linux 命令，注意管道、权限数字与选项参数。"
+    },
+    {
+      "id": "lx-p3-a2",
+      "ch": 8,
+      "chCode": "第9章",
+      "paper": "SCAU-LINUX-A-NEW",
+      "paperLabel": "最新版 A 卷（优先刷）",
+      "origType": "综合应用题",
+      "t": "综合应用题",
+      "n": 2,
+      "w": 10,
+      "ex": true,
+      "q": "根据依赖关系图写出对应的 Makefile 文件内容（假设 Makefile 与 `hello.c` 在同一层目录下；图中 `hello` 依赖 `hi.o / hello.o / hey.o`；`hi.o` 依赖 `hi.c hi.h`；`hello.o` 依赖 `hi.h hello.c hey.h`；`hey.o` 依赖 `hey.h hey.c`）。",
+      "o": [],
+      "a": [],
+      "ans": "```\nhello: hi.o hello.o hey.o\ngcc -Wall hi.o hello.o hey.o -o hello\nhi.o: hi.c hi.h\ngcc -Wall -c hi.c -o hi.o\nhello.o: hello.c hi.h hey.h\ngcc -Wall -c hello.c -o hello.o\nhey.o: hey.c hey.h\ngcc -Wall -c hey.c -o hey.o\n```",
+      "key": "仔细看图连线：`hi.h` 同时连向 `hi.o` 和 `hello.o`；`hey.h` 同时连向 `hello.o` 和 `hey.o`；最终链接 `hello` 时不要加 `-c`，命令开头必须 `Tab`！"
+    },
+    {
+      "id": "lx-p3-a3",
+      "ch": 9,
+      "chCode": "第10章",
+      "paper": "SCAU-LINUX-A-NEW",
+      "paperLabel": "最新版 A 卷（优先刷）",
+      "origType": "综合应用题",
+      "t": "综合应用题",
+      "n": 3,
+      "w": 10,
+      "ex": true,
+      "q": "定时统计访问数据：`MyOut.log` 每行格式为 `id#time#runner#command#result`，每周一凌晨 2 点执行 `/tmp/count.sh` 统计每个 `id` 出现次数并输出到 `yyyy-mm-dd.out`（格式如 `Li#22`）。请写出 `/tmp/count.sh` 的文件内容。",
+      "o": [],
+      "a": [],
+      "ans": "```\n#!/bin/bash\noutfile=\\$(date +%Y-%m-%d).out\nawk -F'#' '{count[\\$1]++} END {for (id in count) print id\"#\"count[id]}' MyOut.log > \\$outfile\n```",
+      "key": "两步拆解：① 用 `\\$(date +%Y-%m-%d).out` 生成当日文件名；② 用 `awk -F'#'` 按第 1 列计数输出（或 `cut + sort + uniq -c`）。"
+    },
+    {
+      "id": "lx-p1-q1",
+      "ch": 7,
+      "chCode": "第8章",
+      "paper": "SCAU-LINUX-2021-B",
+      "paperLabel": "2020-2021 B 卷",
+      "origType": "单项选择题",
+      "t": "单选题",
+      "n": 1,
+      "w": 1,
+      "q": "为了遍历 shell 脚本调用时传入的参数，需要在 shell 脚本中使用_____。",
+      "o": [
+        "\\$#",
+        "\\$@",
+        "\\$0",
+        "\\$1"
+      ],
+      "a": [
+        "B"
+      ],
+      "ans": "答案：B。\n`\\$@` 是数组形式的参数列表，可直接用于 `for` 循环遍历。",
+      "key": "第8章 · 位置变量"
+    },
+    {
+      "id": "lx-p1-q2",
+      "ch": 1,
+      "chCode": "第2章",
+      "paper": "SCAU-LINUX-2021-B",
+      "paperLabel": "2020-2021 B 卷",
+      "origType": "单项选择题",
+      "t": "单选题",
+      "n": 2,
+      "w": 1,
+      "q": "安装了带图形化界面的 RedHat Linux 系统，默认的运行级别为_____。",
+      "o": [
+        "0",
+        "3",
+        "5",
+        "6"
+      ],
+      "a": [
+        "C"
+      ],
+      "ans": "答案：C。\n0 关机、3 多用户字符界面、5 图形用户界面、6 重启。",
+      "key": "第2章 · 运行级别"
+    },
+    {
+      "id": "lx-p1-q3",
+      "ch": 2,
+      "chCode": "第3章",
+      "paper": "SCAU-LINUX-2021-B",
+      "paperLabel": "2020-2021 B 卷",
+      "origType": "单项选择题",
+      "t": "单选题",
+      "n": 3,
+      "w": 1,
+      "q": "为了回到个人的 home 目录，可以执行_____。",
+      "o": [
+        "cd .",
+        "cd ..",
+        "cd ~",
+        "cd /"
+      ],
+      "a": [
+        "C"
+      ],
+      "ans": "答案：C。\n`~` 代表当前用户主目录，执行 `cd ~` 或直接 `cd` 均可返回。",
+      "key": "第3章 · 用户主目录"
+    },
+    {
+      "id": "lx-p1-q4",
+      "ch": 2,
+      "chCode": "第3章",
+      "paper": "SCAU-LINUX-2021-B",
+      "paperLabel": "2020-2021 B 卷",
+      "origType": "单项选择题",
+      "t": "单选题",
+      "n": 4,
+      "w": 1,
+      "q": "在 bash 中，在一条命令后加入 `\"1>&2\"` 意味着_____。",
+      "o": [
+        "错误输出重定向到标准输入",
+        "标准输出重定向到标准输入",
+        "错误输出重定向到标准输出",
+        "标准输出重定向到错误输出"
+      ],
+      "a": [
+        "D"
+      ],
+      "ans": "答案：D。\n`1`（标准输出）→ `2`（标准错误输出）。注意与试卷 3 第 14 题 `2>&1` 对比！",
+      "key": "第3章 · 重定向"
+    },
+    {
+      "id": "lx-p1-q5",
+      "ch": 9,
+      "chCode": "第10章",
+      "paper": "SCAU-LINUX-2021-B",
+      "paperLabel": "2020-2021 B 卷",
+      "origType": "单项选择题",
+      "t": "单选题",
+      "n": 5,
+      "w": 1,
+      "q": "Linux 启动时第一个启动的进程为 init 进程，它的进程号 PID 为_____。",
+      "o": [
+        "0",
+        "1",
+        "2",
+        "100"
+      ],
+      "a": [
+        "B"
+      ],
+      "ans": "答案：B。\n`init` / `systemd` 是所有进程的父进程，PID 恒为 `1`。",
+      "key": "第10章 · PID=1"
+    },
+    {
+      "id": "lx-p1-q6",
+      "ch": 3,
+      "chCode": "第4章",
+      "paper": "SCAU-LINUX-2021-B",
+      "paperLabel": "2020-2021 B 卷",
+      "origType": "单项选择题",
+      "t": "单选题",
+      "n": 6,
+      "w": 1,
+      "q": "假设执行 `cat /etc/passwd` 命令后，发现以下记录信息：`games:x:12:100:games:/usr/games:/sbin/nologin`，下列说法错误的是_____。",
+      "o": [
+        "该用户的用户 ID 为 100",
+        "该用户的 home 目录为 /usr/games",
+        "该用户是一个特殊用户",
+        "该用户不能登录 shell"
+      ],
+      "a": [
+        "A"
+      ],
+      "ans": "答案：A。\n第 3 字段 `12` 才是 UID，第 4 字段 `100` 是 GID（用户组 ID）。",
+      "key": "第4章 · /etc/passwd 字段"
+    },
+    {
+      "id": "lx-p1-q7",
+      "ch": 9,
+      "chCode": "第10章",
+      "paper": "SCAU-LINUX-2021-B",
+      "paperLabel": "2020-2021 B 卷",
+      "origType": "单项选择题",
+      "t": "单选题",
+      "n": 7,
+      "w": 1,
+      "q": "某系统已存在一块名为 `/dev/sda` 的 SCSI 硬盘，现在再插入一个 U 盘，该 U 盘的设备名可能为_____。",
+      "o": [
+        "/dev/sda1",
+        "/dev/sda2",
+        "/dev/sdb1",
+        "/dev/sdb2"
+      ],
+      "a": [
+        "C"
+      ],
+      "ans": "答案：C。\n已有 `sda`（第 1 块），新插 U 盘为第 2 块 SCSI 设备 `sdb`，首个分区即 `/dev/sdb1`。",
+      "key": "第10章 · 磁盘命名"
+    },
+    {
+      "id": "lx-p1-q8",
+      "ch": 5,
+      "chCode": "第6章",
+      "paper": "SCAU-LINUX-2021-B",
+      "paperLabel": "2020-2021 B 卷",
+      "origType": "单项选择题",
+      "t": "单选题",
+      "n": 8,
+      "w": 1,
+      "q": "为了查看端口占用情况，可以用_____命令。",
+      "o": [
+        "netstat",
+        "ifconfig",
+        "ping",
+        "traceroute"
+      ],
+      "a": [
+        "A"
+      ],
+      "ans": "答案：A。\n查端口占用认准 `netstat`（如 `netstat -ntlp`）。",
+      "key": "第6章 · netstat"
+    },
+    {
+      "id": "lx-p1-q9",
+      "ch": 0,
+      "chCode": "第1章",
+      "paper": "SCAU-LINUX-2021-B",
+      "paperLabel": "2020-2021 B 卷",
+      "origType": "单项选择题",
+      "t": "单选题",
+      "n": 9,
+      "w": 1,
+      "q": "下列说法正确的是_____。",
+      "o": [
+        "开源软件一定是免费的，同时可以获取源代码",
+        "GPL 协议不允许公司销售自由软件",
+        "FreeBSD（原卷印作 FressBSD）是众多 Linux 发行版本中的其中一个",
+        "系统管理员常用指令一般保存在 /sbin 和 /usr/sbin 目录"
+      ],
+      "a": [
+        "D"
+      ],
+      "ans": "答案：D。\nA 错（可收费）；B 错（GPL 允许商业销售）；C 错（FreeBSD 是类 UNIX，不是 Linux 发行版）。",
+      "key": "第1章 · 软件/GPL/FreeBSD"
+    },
+    {
+      "id": "lx-p1-q10",
+      "ch": 9,
+      "chCode": "第10章",
+      "paper": "SCAU-LINUX-2021-B",
+      "paperLabel": "2020-2021 B 卷",
+      "origType": "单项选择题",
+      "t": "单选题",
+      "n": 10,
+      "w": 1,
+      "q": "不能查看系统资源信息的命令是_____。",
+      "o": [
+        "du",
+        "free",
+        "shfs",
+        "top"
+      ],
+      "a": [
+        "C"
+      ],
+      "ans": "答案：C。\n`du` 查磁盘占用、`free` 查内存、`top` 实时监控 CPU/内存；`shfs` 不是资源查看命令。",
+      "key": "第10章 · 资源监控命令"
+    },
+    {
+      "id": "lx-p1-q11",
+      "ch": 9,
+      "chCode": "第10章",
+      "paper": "SCAU-LINUX-2021-B",
+      "paperLabel": "2020-2021 B 卷",
+      "origType": "单项选择题",
+      "t": "单选题",
+      "n": 11,
+      "w": 1,
+      "q": "关于前台进程和后台进程，说法正确的是_____。",
+      "o": [
+        "要启动一个前台进程，需要在命令后面加 &",
+        "可以通过 jobs 命令查看后台进程",
+        "需要等待后台进程执行完毕后，才能执行下一个命令",
+        "D（原卷印作 C）可以利用 Ctrl+C 组合键来强制终止一个后台进程"
+      ],
+      "a": [
+        "B"
+      ],
+      "ans": "答案：B。\nA 错（`&` 是后台）；C 错（后台不阻塞终端）；D 错（`Ctrl+C` 不能终止后台进程）。",
+      "key": "第10章 · 前后台进程"
+    },
+    {
+      "id": "lx-p1-q12",
+      "ch": 4,
+      "chCode": "第5章",
+      "paper": "SCAU-LINUX-2021-B",
+      "paperLabel": "2020-2021 B 卷",
+      "origType": "单项选择题",
+      "t": "单选题",
+      "n": 12,
+      "w": 1,
+      "q": "下列命令中，不能实现文件保存的是_____。",
+      "o": [
+        ":wq",
+        ":w",
+        ":x",
+        ":q!"
+      ],
+      "a": [
+        "D"
+      ],
+      "ans": "答案：D。\n`:q!` 是强制退出且不保存；`:w`、`:wq`、`:x` 均可保存。",
+      "key": "第5章 · VI 末行模式"
+    },
+    {
+      "id": "lx-p1-q13",
+      "ch": 4,
+      "chCode": "第5章",
+      "paper": "SCAU-LINUX-2021-B",
+      "paperLabel": "2020-2021 B 卷",
+      "origType": "单项选择题",
+      "t": "单选题",
+      "n": 13,
+      "w": 1,
+      "q": "下列命令中，没有导致 vi 工作模式切换的是_____。",
+      "o": [
+        ":wq",
+        "o",
+        "gg",
+        "?wq"
+      ],
+      "a": [
+        "C"
+      ],
+      "ans": "答案：C。\n`:` 和 `?` 切末行模式，`o` 切插入模式，只有 `gg`（跳首行）留在命令模式。",
+      "key": "第5章 · VI 模式切换"
+    },
+    {
+      "id": "lx-p1-q14",
+      "ch": 4,
+      "chCode": "第5章",
+      "paper": "SCAU-LINUX-2021-B",
+      "paperLabel": "2020-2021 B 卷",
+      "origType": "单项选择题",
+      "t": "单选题",
+      "n": 14,
+      "w": 1,
+      "q": "下列命令中，不能使 vi 进入插入模式的是_____。",
+      "o": [
+        "a",
+        "i",
+        "o",
+        "r"
+      ],
+      "a": [
+        "D"
+      ],
+      "ans": "答案：D。\n小写 `r` 只替换单个字符后自动留在命令模式，不进入插入模式。",
+      "key": "第5章 · r vs R 陷阱"
+    },
+    {
+      "id": "lx-p1-q15",
+      "ch": 7,
+      "chCode": "第8章",
+      "paper": "SCAU-LINUX-2021-B",
+      "paperLabel": "2020-2021 B 卷",
+      "origType": "单项选择题",
+      "t": "单选题",
+      "n": 15,
+      "w": 1,
+      "q": "当字符串用单引号括起来时，shell 将_____。",
+      "o": [
+        "解释引号内的特殊字符",
+        "返回引号中命令的执行结果",
+        "执行引号中的命令",
+        "不解释引号内的特殊字符"
+      ],
+      "a": [
+        "D"
+      ],
+      "ans": "答案：D。\n单引号是强引用，原样输出；双引号解释 `\\$变量`；倒引号执行命令。",
+      "key": "第8章 · 三种引号"
+    },
+    {
+      "id": "lx-p1-q16",
+      "ch": 7,
+      "chCode": "第8章",
+      "paper": "SCAU-LINUX-2021-B",
+      "paperLabel": "2020-2021 B 卷",
+      "origType": "单项选择题",
+      "t": "单选题",
+      "n": 16,
+      "w": 1,
+      "q": "以下关于 shell 程序的说法正确的是_____。",
+      "o": [
+        "shell 程序是通用的，所有的 shell 解释器都可以执行",
+        "shell 程序适合用来完成时间紧迫型和处理器忙碌型的任务",
+        "shell 程序一边解释一边执行，不需要先编译成可执行文件",
+        "shell 程序在执行前一定要赋予执行权限"
+      ],
+      "a": [
+        "C"
+      ],
+      "ans": "答案：C。\nA 错（不同 Shell 语法不同）；B 错（不适合时间紧迫/CPU 密集）；D 错（用 `/bin/bash 脚本` 执行无需 `+x`）。",
+      "key": "第8章 · Shell 特点"
+    },
+    {
+      "id": "lx-p1-q17",
+      "ch": 9,
+      "chCode": "第10章",
+      "paper": "SCAU-LINUX-2021-B",
+      "paperLabel": "2020-2021 B 卷",
+      "origType": "单项选择题",
+      "t": "单选题",
+      "n": 17,
+      "w": 1,
+      "q": "将光盘 `/dev/hdc` 卸载的命令是_____。",
+      "o": [
+        "umount /dev/hdc",
+        "unmount /dev/hdc",
+        "umount /mnt/cdrom /dev/hdc",
+        "unmount /mnt/cdrom /dev/hdc"
+      ],
+      "a": [
+        "A"
+      ],
+      "ans": "答案：A。\n拼写陷阱：卸载命令是 `umount`（没有字母 `n`），后面跟设备名或挂载点其一即可。",
+      "key": "第10章 · 挂载与卸载"
+    },
+    {
+      "id": "lx-p1-q18",
+      "ch": 8,
+      "chCode": "第9章",
+      "paper": "SCAU-LINUX-2021-B",
+      "paperLabel": "2020-2021 B 卷",
+      "origType": "单项选择题",
+      "t": "单选题",
+      "n": 18,
+      "w": 1,
+      "q": "在利用 gdb 进行调试过程中，如果需要单步执行，且不进入函数内部，应该使用_____。",
+      "o": [
+        "next",
+        "step",
+        "run",
+        "go"
+      ],
+      "a": [
+        "A"
+      ],
+      "ans": "答案：A。\n`next` 不进函数，`step` 进函数。",
+      "key": "第9章 · GDB 调试"
+    },
+    {
+      "id": "lx-p1-q19",
+      "ch": 2,
+      "chCode": "第3章",
+      "paper": "SCAU-LINUX-2021-B",
+      "paperLabel": "2020-2021 B 卷",
+      "origType": "单项选择题",
+      "t": "单选题",
+      "n": 19,
+      "w": 1,
+      "q": "下面关于 less 和 more 的说法错误的是_____。",
+      "o": [
+        "less 和 more 都可以实现分页查看功能",
+        "打开大容量文档时，more 命令的速度要快一点",
+        "less 提供上下浏览的功能",
+        "more 会把整个文档读入到内存中"
+      ],
+      "a": [
+        "B"
+      ],
+      "ans": "答案：B。\n按需加载的 `less` 打开大文档才更快。",
+      "key": "第3章 · more vs less"
+    },
+    {
+      "id": "lx-p1-q20",
+      "ch": 3,
+      "chCode": "第4章",
+      "paper": "SCAU-LINUX-2021-B",
+      "paperLabel": "2020-2021 B 卷",
+      "origType": "单项选择题",
+      "t": "单选题",
+      "n": 20,
+      "w": 1,
+      "q": "系统默认的_____用户对整个系统拥有完全的控制权。",
+      "o": [
+        "administrator",
+        "guest",
+        "root",
+        "supervistor"
+      ],
+      "a": [
+        "C"
+      ],
+      "ans": "答案：C。\nLinux 超级用户为 `root`（UID=0）。",
+      "key": "第4章 · 用户类型"
+    },
+    {
+      "id": "lx-p1-s1",
+      "ch": 3,
+      "chCode": "第4章",
+      "paper": "SCAU-LINUX-2021-B",
+      "paperLabel": "2020-2021 B 卷",
+      "origType": "简答题",
+      "t": "简答题",
+      "n": 1,
+      "w": 6,
+      "ex": true,
+      "q": "解释软链接、硬链接以及复制三者之间的联系与区别。",
+      "o": [],
+      "a": [],
+      "ans": "联系：都能通过新路径访问原文件内容。\n区别：① inode 与空间：硬链接与原文件共用 inode（只占 1 份数据空间）；软链接有独立 inode（存路径，占极小空间）；复制有独立 inode 且多占 1 份完整数据空间。② 适用对象与跨分区：硬链接仅限同一文件系统内的文件；软链接与复制可用于文件和目录且可跨文件系统。③ 删除原文件后：硬链接仍有效；软链接失效；复制副本完全独立不受影响。④ 修改同步性：硬/软链接与原文件同步变化；复制副本与原文件互不影响。",
+      "key": "按第 4 章 7 维表格展开回答：inode、数据空间、适用对象、跨文件系统、删原文件后、修改同步性。"
+    },
+    {
+      "id": "lx-p1-s2",
+      "ch": 9,
+      "chCode": "第10章",
+      "paper": "SCAU-LINUX-2021-B",
+      "paperLabel": "2020-2021 B 卷",
+      "origType": "简答题",
+      "t": "简答题",
+      "n": 2,
+      "w": 6,
+      "ex": true,
+      "q": "画出 VFS 的结构图，并说明 VFS 的功能与作用。",
+      "o": [],
+      "a": [],
+      "ans": "① 结构图：见第 10 章 VFS 矢量框图；\n② 4 大功能：记录可用文件系统类型；将设备与对应文件系统联系起来；处理面向文件的通用操作；将针对文件系统的操作映射到具体物理文件系统；\n③ 作用：存在于内存中，屏蔽下层不同物理文件系统的实现细节差异，向上层应用程序提供统一、标准的文件系统调用接口。",
+      "key": "画图（应用 → VFS → ext2/ext4/XFS/NFS/proc → Buffer Cache → 设备驱动 → 物理设备）+ 4 大功能 + 统一接口作用。"
+    },
+    {
+      "id": "lx-p1-s3",
+      "ch": 6,
+      "chCode": "第7章",
+      "paper": "SCAU-LINUX-2021-B",
+      "paperLabel": "2020-2021 B 卷",
+      "origType": "简答题",
+      "t": "简答题",
+      "n": 3,
+      "w": 6,
+      "ex": true,
+      "q": "以图解方式解释 xinetd 工作模式，并说明选择该工作模式的原则。",
+      "o": [],
+      "a": [],
+      "ans": "同试卷 3 简答题第 3 题（点击右上角跳转查看第 7 章完整图解与文字模板）。",
+      "key": "与试卷 3 简答题第 3 题完全一致！画图 + 超级服务器单进程监听多端口原理 + 访问量小/低并发选 xinetd。"
+    },
+    {
+      "id": "lx-p1-c1",
+      "ch": 7,
+      "chCode": "第8章",
+      "paper": "SCAU-LINUX-2021-B",
+      "paperLabel": "2020-2021 B 卷",
+      "origType": "代码阅读/编程题",
+      "t": "代码题",
+      "n": 1,
+      "w": 8,
+      "ex": true,
+      "q": "编写一个 shell 程序完成以下执行过程：循环提示 `Input a list of number:`，输入 `1 2 3 4 5 6` 输出 `the result is 21`，输入 `1 1 1` 输出 `the result is 3`，输入 `q` 退出。",
+      "o": [],
+      "a": [],
+      "ans": "```\n#!/bin/bash\nwhile true\ndo\necho \"Input a list of number:\"\nread list\nif [ \"\\$list\" = \"q\" ]; then\nbreak\nfi\nres=0\nfor num in \\$list\ndo\nres=`expr \\$res + \\$num`\ndone\necho \"the result is \\$res\"\ndone\n```",
+      "key": "注意这里是累加（`1+2+3+4+5+6=21`），初值 `res=0`，运算符 `+`；输出前缀小写 `the result is`。"
+    },
+    {
+      "id": "lx-p1-c2",
+      "ch": 7,
+      "chCode": "第8章",
+      "paper": "SCAU-LINUX-2021-B",
+      "paperLabel": "2020-2021 B 卷",
+      "origType": "代码阅读/编程题",
+      "t": "代码题",
+      "n": 2,
+      "w": 8,
+      "ex": true,
+      "q": "编写一段 shell 程序：根据键盘输入的学生成绩显示等级：`<60` 为 `\"Failed!\"`，`60~69` 为 `\"Passed!\"`，`70~79` 为 `\"Medium!\"`，`80~89` 为 `\"Good!\"`，`90~100` 为 `\"Excellent!\"`；超过 100 显示 `\"Error score\"`；输入负数退出，否则一直提示输入。",
+      "o": [],
+      "a": [],
+      "ans": "```\n#!/bin/bash\nwhile true\ndo\necho -n \"Input score: \"\nread s\nif [ \\$s -lt 0 ]; then\nbreak\nelif [ \\$s -gt 100 ]; then\necho \"Error score\"\nelif [ \\$s -ge 90 ]; then\necho \"Excellent!\"\nelif [ \\$s -ge 80 ]; then\necho \"Good!\"\nelif [ \\$s -ge 70 ]; then\necho \"Medium!\"\nelif [ \\$s -ge 60 ]; then\necho \"Passed!\"\nelse\necho \"Failed!\"\nfi\ndone\n```",
+      "key": "整数比较用 `-lt` / `-gt` / `-ge`，方括号内侧必须留空格；先判断负数和 >100，再从 90 往下依次 `elif` 最简洁。"
+    },
+    {
+      "id": "lx-p1-a1",
+      "ch": 2,
+      "chCode": "第3章",
+      "paper": "SCAU-LINUX-2021-B",
+      "paperLabel": "2020-2021 B 卷",
+      "origType": "综合应用题",
+      "t": "综合应用题",
+      "n": 1,
+      "w": 10,
+      "ex": true,
+      "q": "根据要求写出相应的操作命令（假设文件和目录已存在，10 分，每小题 1 分）：\n1) 以长格式的形式打印 `/tmp` 目录下的所有文件，包括隐藏文件\n2) 把 `/tmp/a.txt` 文件的权限修改为 `rwxr-xr--`\n3) 把 `/tmp/b.txt` 的拥有者改为 `mail`，同组用户改为 `games`\n4) 把 `/tmp/c.txt` 重命名为 `/tmp/c.txt.bak`\n5) 把当前时间追加到当前用户主目录下的 `d.txt` 文件\n6) 把系统当前用户的个数追加到当前用户主目录下的 `d.txt` 文件\n7) 创建当前用户主目录下 `d.txt` 的软链接，链接到 `/tmp/e.txt`\n8) 利用 tar 打包 `/tmp` 目录，生成 `tmp.tar` 压缩包，并保存在当前目录下\n9) 查看进程名为 `vsftpd` 的进程信息\n10) 查找 `/usr` 目录下以 `xml` 结尾的所有文件",
+      "o": [],
+      "a": [],
+      "ans": "1) 以长格式的形式打印 `/tmp` 目录下的所有文件，包括隐藏文件\n→ `ls -al /tmp`\n\n2) 把 `/tmp/a.txt` 文件的权限修改为 `rwxr-xr--`\n→ `chmod 754 /tmp/a.txt`\n\n3) 把 `/tmp/b.txt` 的拥有者改为 `mail`，同组用户改为 `games`\n→ `chown mail:games /tmp/b.txt`\n\n4) 把 `/tmp/c.txt` 重命名为 `/tmp/c.txt.bak`\n→ `mv /tmp/c.txt /tmp/c.txt.bak`\n\n5) 把当前时间追加到当前用户主目录下的 `d.txt` 文件\n→ `date >> ~/d.txt`\n\n6) 把系统当前用户的个数追加到当前用户主目录下的 `d.txt` 文件\n→ `who | wc -l >> ~/d.txt`（注：若指系统总账号数则为 `cat /etc/passwd | wc -l >> ~/d.txt`）\n\n7) 创建当前用户主目录下 `d.txt` 的软链接，链接到 `/tmp/e.txt`\n→ `ln -s ~/d.txt /tmp/e.txt`\n\n8) 利用 tar 打包 `/tmp` 目录，生成 `tmp.tar` 压缩包，并保存在当前目录下\n→ `tar -cvf tmp.tar /tmp`\n\n9) 查看进程名为 `vsftpd` 的进程信息\n→ `ps -ef | grep vsftpd`\n\n10) 查找 `/usr` 目录下以 `xml` 结尾的所有文件\n→ `find /usr -name \"*.xml\"`",
+      "key": "逐条写出标准 Linux 命令，注意管道、权限数字与选项参数。"
+    },
+    {
+      "id": "lx-p1-a2",
+      "ch": 8,
+      "chCode": "第9章",
+      "paper": "SCAU-LINUX-2021-B",
+      "paperLabel": "2020-2021 B 卷",
+      "origType": "综合应用题",
+      "t": "综合应用题",
+      "n": 2,
+      "w": 10,
+      "ex": true,
+      "q": "根据下面的依赖关系图，写出对应的 Makefile 文件内容（`main` 依赖 `a.o / main.o / b.o`；`a.o` 依赖 `f1/a.c f1/a.h`；`main.o` 依赖 `f1/a.h main.c f2/b.h`；`b.o` 依赖 `f2/b.h f2/b.c`）。",
+      "o": [],
+      "a": [],
+      "ans": "```\nmain: a.o main.o b.o\ngcc a.o main.o b.o -o main\na.o: f1/a.c f1/a.h\ngcc -c f1/a.c -o a.o -If1\nmain.o: main.c f1/a.h f2/b.h\ngcc -c main.c -o main.o -If1 -If2\nb.o: f2/b.c f2/b.h\ngcc -c f2/b.c -o b.o -If2\n```",
+      "key": "头文件在 `f1/` 和 `f2/` 子目录，编译 `main.o` 必须加 `-If1 -If2`；命令开头必须 `Tab`！"
+    },
+    {
+      "id": "lx-p1-a3",
+      "ch": 9,
+      "chCode": "第10章",
+      "paper": "SCAU-LINUX-2021-B",
+      "paperLabel": "2020-2021 B 卷",
+      "origType": "综合应用题",
+      "t": "综合应用题",
+      "n": 3,
+      "w": 10,
+      "ex": true,
+      "q": "系统定期做数据库备份：(1) 每月第一天凌晨 2:30 以 oracle 用户执行主目录下的 `exportdata.sh`，导出 5 个 `*.dmp` 到 `/oracle/tmp`；(2) 约 2 小时结束后打包成 `/oracle/tmp/datafile.tar`；(3) 打包约 10 分钟结束后移动到 `/oracle/backup`；(4) 修改权限为仅拥有者可读，其他用户无任何权限；(5) 每月第一天凌晨 1:00 删除 `/oracle/tmp/*.dmp`。请给出相应的 crontab 文件内容。",
+      "o": [],
+      "a": [],
+      "ans": "```\n0 1 1 * * rm -f /oracle/tmp/*.dmp\n30 2 1 * * su - oracle -c \"~/exportdata.sh\"\n40 4 1 * * tar -cvf /oracle/tmp/datafile.tar /oracle/tmp/*.dmp\n0 5 1 * * mv /oracle/tmp/datafile.tar /oracle/backup/\n5 5 1 * * chmod 400 /oracle/backup/datafile.tar\n```",
+      "key": "算准时间线（都在每月 `1` 号，即第 3 位 `1`）：`1:00` 删旧 dmp → `2:30` 导出（约 2 小时至 4:30）→ 留余量 `4:40`（或 `5:00`）打包 → 约 10 分钟后 `5:00`（或 `5:20`）移动 → `chmod 400`（仅拥有者可读）。"
+    },
+    {
+      "id": "lx-p2-q1",
+      "ch": 8,
+      "chCode": "第9章",
+      "paper": "SCAU-LINUX-2018-B",
+      "paperLabel": "2017-2018 B 卷",
+      "origType": "单项选择题",
+      "t": "单选题",
+      "n": 1,
+      "w": 1,
+      "q": "通过指定 gcc 的_____选项，可以指定生成的可执行文件名。",
+      "o": [
+        "-o",
+        "-g",
+        "-c",
+        "-w"
+      ],
+      "a": [
+        "A"
+      ],
+      "ans": "答案：A。\n`-o` 指定输出名；`-g` 加调试信息；`-c` 只编译不链接。",
+      "key": "第9章 · GCC 选项"
+    },
+    {
+      "id": "lx-p2-q2",
+      "ch": 2,
+      "chCode": "第3章",
+      "paper": "SCAU-LINUX-2018-B",
+      "paperLabel": "2017-2018 B 卷",
+      "origType": "单项选择题",
+      "t": "单选题",
+      "n": 2,
+      "w": 1,
+      "q": "文件类型标识 `d` 表示的是_____。",
+      "o": [
+        "普通文件",
+        "设备文件",
+        "目录文件",
+        "链接文件"
+      ],
+      "a": [
+        "C"
+      ],
+      "ans": "答案：C。\n`d` = directory（目录）；`-` 普通、`l` 链接、`b/c` 设备、`p` 管道、`s` Socket。",
+      "key": "第3章 · 文件类型"
+    },
+    {
+      "id": "lx-p2-q3",
+      "ch": 5,
+      "chCode": "第6章",
+      "paper": "SCAU-LINUX-2018-B",
+      "paperLabel": "2017-2018 B 卷",
+      "origType": "单项选择题",
+      "t": "单选题",
+      "n": 3,
+      "w": 1,
+      "q": "为了要找到服务名和端口号的映射关系，需要查看_____。",
+      "o": [
+        "/etc/hosts",
+        "/etc/services",
+        "/etc/protocols",
+        "/etc/sysconfig/network"
+      ],
+      "a": [
+        "B"
+      ],
+      "ans": "答案：B。\n`/etc/services` 存服务名与端口号映射；`/etc/hosts` 存主机名与 IP 映射。",
+      "key": "第6章 · 网络配置文件"
+    },
+    {
+      "id": "lx-p2-q4",
+      "ch": 2,
+      "chCode": "第3章",
+      "paper": "SCAU-LINUX-2018-B",
+      "paperLabel": "2017-2018 B 卷",
+      "origType": "单项选择题",
+      "t": "单选题",
+      "n": 4,
+      "w": 1,
+      "q": "下面关于 less 和 more 的说法错误的是_____。",
+      "o": [
+        "less 和 more 都可以实现分页查看功能",
+        "打开大型文档时，more 命令的速度要快一点",
+        "less 提供上下浏览的功能",
+        "more 会把整个文档读入到内存中"
+      ],
+      "a": [
+        "B"
+      ],
+      "ans": "答案：B。\n`less` 按需加载，打开大文件更快。",
+      "key": "第3章 · more vs less"
+    },
+    {
+      "id": "lx-p2-q5",
+      "ch": 3,
+      "chCode": "第4章",
+      "paper": "SCAU-LINUX-2018-B",
+      "paperLabel": "2017-2018 B 卷",
+      "origType": "单项选择题",
+      "t": "单选题",
+      "n": 5,
+      "w": 1,
+      "q": "下列说法，不正确的是_____。",
+      "o": [
+        "根用户具有对整个系统的控制权",
+        "特殊用户的账号也可以登录",
+        "普通用户之间的私有资源是可以相互隔离的",
+        "普通用户只能访问自己的 Home 目录"
+      ],
+      "a": [
+        "B"
+      ],
+      "ans": "答案：B。\n系统/特殊用户默认登录 Shell 为 `/sbin/nologin`，不能登录系统。",
+      "key": "第4章 · 用户类型"
+    },
+    {
+      "id": "lx-p2-q6",
+      "ch": 3,
+      "chCode": "第4章",
+      "paper": "SCAU-LINUX-2018-B",
+      "paperLabel": "2017-2018 B 卷",
+      "origType": "单项选择题",
+      "t": "单选题",
+      "n": 6,
+      "w": 1,
+      "q": "执行 `cat /etc/passwd` 看到 `games:x:12:100:games:/usr/games:/sbin/nologin`，下列说法错误的是_____。",
+      "o": [
+        "该用户的用户 ID 为 100",
+        "该用户的 home 目录为 /usr/games",
+        "该用户是一个特殊用户",
+        "该用户不能登录 shell"
+      ],
+      "a": [
+        "A"
+      ],
+      "ans": "答案：A。\n第 3 字段 `12` 是 UID，第 4 字段 `100` 是 GID。",
+      "key": "第4章 · /etc/passwd"
+    },
+    {
+      "id": "lx-p2-q7",
+      "ch": 1,
+      "chCode": "第2章",
+      "paper": "SCAU-LINUX-2018-B",
+      "paperLabel": "2017-2018 B 卷",
+      "origType": "单项选择题",
+      "t": "单选题",
+      "n": 7,
+      "w": 1,
+      "q": "用于存放系统配置文件的目录是_____。",
+      "o": [
+        "/boot",
+        "/sbin",
+        "/etc",
+        "/proc"
+      ],
+      "a": [
+        "C"
+      ],
+      "ans": "答案：C。\n`/etc` 专门存放系统配置文件（如 `passwd`、`shadow`）。",
+      "key": "第2章 · 常见目录"
+    },
+    {
+      "id": "lx-p2-q8",
+      "ch": 1,
+      "chCode": "第2章",
+      "paper": "SCAU-LINUX-2018-B",
+      "paperLabel": "2017-2018 B 卷",
+      "origType": "单项选择题",
+      "t": "单选题",
+      "n": 8,
+      "w": 1,
+      "q": "为了使系统启动时进入多用户的字符模式，需要把运行级别设定为_____。",
+      "o": [
+        "2",
+        "3",
+        "5",
+        "6"
+      ],
+      "a": [
+        "B"
+      ],
+      "ans": "答案：B。\n3 = 多用户字符模式（带网络，Red Hat 常用）；5 = 图形界面。",
+      "key": "第2章 · 运行级别"
+    },
+    {
+      "id": "lx-p2-q9",
+      "ch": 2,
+      "chCode": "第3章",
+      "paper": "SCAU-LINUX-2018-B",
+      "paperLabel": "2017-2018 B 卷",
+      "origType": "单项选择题",
+      "t": "单选题",
+      "n": 9,
+      "w": 1,
+      "q": "不属于 Linux 系统中的文件类型的是_____。",
+      "o": [
+        "链接文件",
+        "设备文件",
+        "套接字文件",
+        "Swap 文件"
+      ],
+      "a": [
+        "D"
+      ],
+      "ans": "答案：D。\nLinux 7 种文件类型：普通(-)、目录(d)、链接(l)、块设备(b)、字符设备(c)、管道(p)、套接字(s)；不含 Swap 文件。",
+      "key": "第3章 · 文件类型"
+    },
+    {
+      "id": "lx-p2-q10",
+      "ch": 0,
+      "chCode": "第1章",
+      "paper": "SCAU-LINUX-2018-B",
+      "paperLabel": "2017-2018 B 卷",
+      "origType": "单项选择题",
+      "t": "单选题",
+      "n": 10,
+      "w": 1,
+      "q": "下列选项中，不属于 Linux 特点的是_____。",
+      "o": [
+        "单用户",
+        "设备独立性",
+        "可移植性",
+        "多任务"
+      ],
+      "a": [
+        "A"
+      ],
+      "ans": "答案：A。\nLinux 是多用户、多任务操作系统。",
+      "key": "第1章 · Linux 特点"
+    },
+    {
+      "id": "lx-p2-q11",
+      "ch": 7,
+      "chCode": "第8章",
+      "paper": "SCAU-LINUX-2018-B",
+      "paperLabel": "2017-2018 B 卷",
+      "origType": "单项选择题",
+      "t": "单选题",
+      "n": 11,
+      "w": 1,
+      "q": "为了要获取上一个命令的执行结果，需要用到_____。",
+      "o": [
+        "\\$\\$",
+        "\\$?",
+        "\\$!",
+        "\\$@"
+      ],
+      "a": [
+        "B"
+      ],
+      "ans": "答案：B。\n`\\$?` 获取上一条命令退出状态（0 成功，非 0 失败）。",
+      "key": "第8章 · 特殊变量"
+    },
+    {
+      "id": "lx-p2-q12",
+      "ch": 3,
+      "chCode": "第4章",
+      "paper": "SCAU-LINUX-2018-B",
+      "paperLabel": "2017-2018 B 卷",
+      "origType": "单项选择题",
+      "t": "单选题",
+      "n": 12,
+      "w": 1,
+      "q": "假设文件权限属性是 `654`，那么通过 `ls -l` 命令查看时，应该看到_____。",
+      "o": [
+        "rwxrw-r--",
+        "rwxr-xr--",
+        "rw-rw-r--",
+        "rw-r-xr--"
+      ],
+      "a": [
+        "D"
+      ],
+      "ans": "答案：D。\n`6 = 4+2 = rw-`，`5 = 4+1 = r-x`，`4 = r--` → `rw-r-xr--`。",
+      "key": "第4章 · 权限换算"
+    },
+    {
+      "id": "lx-p2-q13",
+      "ch": 9,
+      "chCode": "第10章",
+      "paper": "SCAU-LINUX-2018-B",
+      "paperLabel": "2017-2018 B 卷",
+      "origType": "单项选择题",
+      "t": "单选题",
+      "n": 13,
+      "w": 1,
+      "q": "系统的监控命令是_____。",
+      "o": [
+        "free",
+        "top",
+        "du",
+        "pstree"
+      ],
+      "a": [
+        "B"
+      ],
+      "ans": "答案：B。\n`top` 动态实时监控系统进程与 CPU/内存资源。",
+      "key": "第10章 · 资源监控"
+    },
+    {
+      "id": "lx-p2-q14",
+      "ch": 1,
+      "chCode": "第2章",
+      "paper": "SCAU-LINUX-2018-B",
+      "paperLabel": "2017-2018 B 卷",
+      "origType": "单项选择题",
+      "t": "单选题",
+      "n": 14,
+      "w": 1,
+      "q": "某企业需要安装最新的内核稳定版本，应该安装_____。",
+      "o": [
+        "2.6.3",
+        "2.6.4",
+        "2.7.5",
+        "2.7.6"
+      ],
+      "a": [
+        "B"
+      ],
+      "ans": "答案：B。\n旧版规则：中间数字为偶数是稳定版（2.6.x），奇数是开发版（2.7.x）；稳定版里最新为 `2.6.4`。（注：今年录音表示几乎不考此点）",
+      "key": "第2章 · 内核版本号（低频）"
+    },
+    {
+      "id": "lx-p2-q15",
+      "ch": 4,
+      "chCode": "第5章",
+      "paper": "SCAU-LINUX-2018-B",
+      "paperLabel": "2017-2018 B 卷",
+      "origType": "单项选择题",
+      "t": "单选题",
+      "n": 15,
+      "w": 1,
+      "q": "下列命令中，不能实现文件保存的是_____。",
+      "o": [
+        ":wq",
+        ":w",
+        ":x",
+        ":q!"
+      ],
+      "a": [
+        "D"
+      ],
+      "ans": "答案：D。\n`:q!` 强制退出不保存。",
+      "key": "第5章 · VI 末行模式"
+    },
+    {
+      "id": "lx-p2-q16",
+      "ch": 1,
+      "chCode": "第2章",
+      "paper": "SCAU-LINUX-2018-B",
+      "paperLabel": "2017-2018 B 卷",
+      "origType": "单项选择题",
+      "t": "单选题",
+      "n": 16,
+      "w": 1,
+      "q": "用于存放系统外部设备的目录是_____。",
+      "o": [
+        "/dev",
+        "/mnt",
+        "/proc",
+        "/lib"
+      ],
+      "a": [
+        "A"
+      ],
+      "ans": "答案：A。\n`/dev`（device）存放系统设备装置文件；`/mnt` 是挂载点目录。",
+      "key": "第2章 · 常见目录"
+    },
+    {
+      "id": "lx-p2-q17",
+      "ch": 2,
+      "chCode": "第3章",
+      "paper": "SCAU-LINUX-2018-B",
+      "paperLabel": "2017-2018 B 卷",
+      "origType": "单项选择题",
+      "t": "单选题",
+      "n": 17,
+      "w": 1,
+      "q": "为了回到个人的 home 目录，可以执行_____。",
+      "o": [
+        "cd .",
+        "cd ..",
+        "cd ~",
+        "cd /"
+      ],
+      "a": [
+        "C"
+      ],
+      "ans": "答案：C。\n`cd ~` 回个人主目录。",
+      "key": "第3章 · 用户主目录"
+    },
+    {
+      "id": "lx-p2-q18",
+      "ch": 8,
+      "chCode": "第9章",
+      "paper": "SCAU-LINUX-2018-B",
+      "paperLabel": "2017-2018 B 卷",
+      "origType": "单项选择题",
+      "t": "单选题",
+      "n": 18,
+      "w": 1,
+      "q": "在利用 gdb 进行调试过程中，如果需要单步执行，且不进入函数内部，应该使用_____。",
+      "o": [
+        "next",
+        "step",
+        "run",
+        "go"
+      ],
+      "a": [
+        "A"
+      ],
+      "ans": "答案：A。\n`next` 不进函数，`step` 进函数。",
+      "key": "第9章 · GDB 调试"
+    },
+    {
+      "id": "lx-p2-q19",
+      "ch": 9,
+      "chCode": "第10章",
+      "paper": "SCAU-LINUX-2018-B",
+      "paperLabel": "2017-2018 B 卷",
+      "origType": "单项选择题",
+      "t": "单选题",
+      "n": 19,
+      "w": 1,
+      "q": "`sdb2` 表示的含义是_____。",
+      "o": [
+        "第一块 SCSI 硬盘的第一个分区",
+        "第一块 SCSI 硬盘第二个分区",
+        "第二块 SCSI 硬盘的第一个分区",
+        "第二块 SCSI 硬盘第二个分区"
+      ],
+      "a": [
+        "D"
+      ],
+      "ans": "答案：D。\n`sd`=SCSI，`b`=第 2 块，`2`=第 2 分区。",
+      "key": "第10章 · 磁盘命名"
+    },
+    {
+      "id": "lx-p2-q20",
+      "ch": 9,
+      "chCode": "第10章",
+      "paper": "SCAU-LINUX-2018-B",
+      "paperLabel": "2017-2018 B 卷",
+      "origType": "单项选择题",
+      "t": "单选题",
+      "n": 20,
+      "w": 1,
+      "q": "关于文件系统的安装和卸载，下面描述错误的是_____。",
+      "o": [
+        "不管光驱中是否有光盘，系统都可以安装 CD-ROM 设备",
+        "外部设备只能 mount 在 /mnt 目录下",
+        "使用 fdisk 查看系统设备信息",
+        "所有的存储设备都是以目录树的形式对文件进行管理"
+      ],
+      "a": [
+        "B"
+      ],
+      "ans": "答案：B。\n课程 PPT 明确强调：外部设备可以挂载到任意已存在的目录，并非只能 mount 在 `/mnt` 目录下（注：实际系统中光驱无盘也无法 mount，若遇原题优先选最明确的考点 B）。",
+      "key": "第10章 · 设备挂载"
+    },
+    {
+      "id": "lx-p2-q21",
+      "ch": 2,
+      "chCode": "第3章",
+      "paper": "SCAU-LINUX-2018-B",
+      "paperLabel": "2017-2018 B 卷",
+      "origType": "单项选择题",
+      "t": "单选题",
+      "n": 21,
+      "w": 1,
+      "q": "需要把 `ls` 命令的输出追加到 `tmp` 文件中，需要这样书写_____。",
+      "o": [
+        "ls < tmp",
+        "ls > tmp",
+        "ls >> tmp",
+        "ls | tmp"
+      ],
+      "a": [
+        "C"
+      ],
+      "ans": "答案：C。\n“追加”用双大于号 `>>`；单大于号 `>` 会覆盖。",
+      "key": "第3章 · 重定向"
+    },
+    {
+      "id": "lx-p2-q22",
+      "ch": 9,
+      "chCode": "第10章",
+      "paper": "SCAU-LINUX-2018-B",
+      "paperLabel": "2017-2018 B 卷",
+      "origType": "单项选择题",
+      "t": "单选题",
+      "n": 22,
+      "w": 1,
+      "q": "关于前台进程和后台进程，说法正确的是_____。",
+      "o": [
+        "要启动一个前台进程，需要在命令后面加 &",
+        "需要等待后台进程执行完毕后，才能执行下一个命令",
+        "前台进程一般是执行时间比较长的，又不需要用户交互的程序",
+        "可以通过 jobs 命令查看后台进程"
+      ],
+      "a": [
+        "D"
+      ],
+      "ans": "答案：D。\n`jobs` 查看当前终端下的后台进程列表。",
+      "key": "第10章 · 前后台进程"
+    },
+    {
+      "id": "lx-p2-q23",
+      "ch": 9,
+      "chCode": "第10章",
+      "paper": "SCAU-LINUX-2018-B",
+      "paperLabel": "2017-2018 B 卷",
+      "origType": "单项选择题",
+      "t": "单选题",
+      "n": 23,
+      "w": 1,
+      "q": "要删除已经设定的 crontab 内容，可以使用的命令是_____。",
+      "o": [
+        "crontab -e",
+        "crontab -r",
+        "crontab -l",
+        "deltab"
+      ],
+      "a": [
+        "B"
+      ],
+      "ans": "答案：B。\n`-e` 编辑、`-l` 查看、`-r`（remove）删除。",
+      "key": "第10章 · crontab"
+    },
+    {
+      "id": "lx-p2-q24",
+      "ch": 5,
+      "chCode": "第6章",
+      "paper": "SCAU-LINUX-2018-B",
+      "paperLabel": "2017-2018 B 卷",
+      "origType": "单项选择题",
+      "t": "单选题",
+      "n": 24,
+      "w": 1,
+      "q": "能够启动 vsftpd 服务的命令是_____。",
+      "o": [
+        "ifconfig vsftpd up",
+        "/etc/rc.d/init.d/network start",
+        "chkconfig vsftpd on",
+        "ifup vsftdp"
+      ],
+      "a": [
+        "C"
+      ],
+      "ans": "答案：C。\n旧版 CentOS 6 用 `chkconfig vsftpd on`；新版 CentOS 7+ 对应 `systemctl enable vsftpd.service`。",
+      "key": "第6章 · 服务管理"
+    },
+    {
+      "id": "lx-p2-q25",
+      "ch": 4,
+      "chCode": "第5章",
+      "paper": "SCAU-LINUX-2018-B",
+      "paperLabel": "2017-2018 B 卷",
+      "origType": "单项选择题",
+      "t": "单选题",
+      "n": 25,
+      "w": 1,
+      "q": "使 vi 显示行号的命令是_____。",
+      "o": [
+        ":nu",
+        ":set num",
+        ":set nonu",
+        ":set number"
+      ],
+      "a": [
+        "D"
+      ],
+      "ans": "答案：D。\n`:set nu` 或 `:set number` 显示全部行号；`:nu` 仅显示光标所在行号。",
+      "key": "第5章 · VI 末行模式"
+    },
+    {
+      "id": "lx-p2-q26",
+      "ch": 7,
+      "chCode": "第8章",
+      "paper": "SCAU-LINUX-2018-B",
+      "paperLabel": "2017-2018 B 卷",
+      "origType": "单项选择题",
+      "t": "单选题",
+      "n": 26,
+      "w": 1,
+      "q": "下列 shell 对变量 `foo` 的操作，正确的是_____。",
+      "o": [
+        "为变量赋值: \\$foo=apple",
+        "判断变量是否等于 abc: test \\$foo = \"abc\"",
+        "测试变量是否为空串: [ -f \\$foo ]",
+        "显示变量的值: echo foo"
+      ],
+      "a": [
+        "B"
+      ],
+      "ans": "答案：B。\nA 赋值不能带 `\\$`；C `-f` 是测普通文件；D 漏写 `\\$foo`。",
+      "key": "第8章 · 变量与条件判断"
+    },
+    {
+      "id": "lx-p2-q27",
+      "ch": 9,
+      "chCode": "第10章",
+      "paper": "SCAU-LINUX-2018-B",
+      "paperLabel": "2017-2018 B 卷",
+      "origType": "单项选择题",
+      "t": "单选题",
+      "n": 27,
+      "w": 1,
+      "q": "init 进程作为所有进程的父进程，它的进程号 PID 为_____。",
+      "o": [
+        "0",
+        "1",
+        "2",
+        "100"
+      ],
+      "a": [
+        "B"
+      ],
+      "ans": "答案：B。\n三套卷高频送分题：`PID = 1`。",
+      "key": "第10章 · PID=1"
+    },
+    {
+      "id": "lx-p2-q28",
+      "ch": 0,
+      "chCode": "第1章",
+      "paper": "SCAU-LINUX-2018-B",
+      "paperLabel": "2017-2018 B 卷",
+      "origType": "单项选择题",
+      "t": "单选题",
+      "n": 28,
+      "w": 1,
+      "q": "下列说法不正确的是_____。",
+      "o": [
+        "自由软件可以收费也可以不收费",
+        "免费软件一定是不收费的",
+        "自由软件可以提供源代码也可以不提供源代码",
+        "免费软件可以提供源代码也可以不提供源代码"
+      ],
+      "a": [
+        "C"
+      ],
+      "ans": "答案：C。\n自由软件必须全部公开源代码。",
+      "key": "第1章 · 四类软件"
+    },
+    {
+      "id": "lx-p2-q29",
+      "ch": 1,
+      "chCode": "第2章",
+      "paper": "SCAU-LINUX-2018-B",
+      "paperLabel": "2017-2018 B 卷",
+      "origType": "单项选择题",
+      "t": "单选题",
+      "n": 29,
+      "w": 1,
+      "q": "下面命令不能实现系统重启的是_____。",
+      "o": [
+        "reboot",
+        "shutdown -r",
+        "init 6",
+        "halt -f"
+      ],
+      "a": [
+        "D"
+      ],
+      "ans": "答案：D。\n`halt -f` 是强制关机，不能实现重启。",
+      "key": "第2章 · 关机重启命令"
+    },
+    {
+      "id": "lx-p2-q30",
+      "ch": 1,
+      "chCode": "第2章",
+      "paper": "SCAU-LINUX-2018-B",
+      "paperLabel": "2017-2018 B 卷",
+      "origType": "单项选择题",
+      "t": "单选题",
+      "n": 30,
+      "w": 1,
+      "q": "下列选项不属于 Linux 内核模块的是_____。",
+      "o": [
+        "内存管理",
+        "进程管理",
+        "IO 管理",
+        "设备管理"
+      ],
+      "a": [
+        "C"
+      ],
+      "ans": "答案：C。\n标准内核组件列表含 SCI、进程管理、VFS、内存管理、网络堆栈、设备驱动、体系结构相关代码，不含“IO 管理”。",
+      "key": "第2章 · 内核主要组件"
+    },
+    {
+      "id": "lx-p2-s1",
+      "ch": 1,
+      "chCode": "第2章",
+      "paper": "SCAU-LINUX-2018-B",
+      "paperLabel": "2017-2018 B 卷",
+      "origType": "简答题",
+      "t": "简答题",
+      "n": 1,
+      "w": 6,
+      "ex": true,
+      "q": "画出 Linux 操作系统的体系结构图，并说明每个模块的功能与联系。（10 分）",
+      "o": [],
+      "a": [],
+      "ans": "见第 2 章矢量框图：用户空间应用程序可直接或经 GNU C 函数库调用内核空间的系统调用接口（SCI）；SCI 调度独立于体系结构的内核代码管理进程/内存/VFS/网络等资源；最终通过依赖于体系结构的内核代码（BSP）操作底层硬件平台。",
+      "key": "画出用户空间（应用程序、GNU C 函数库）—虚线—内核空间（系统调用接口 SCI、内核、依赖于体系结构的内核代码 BSP）—硬件平台，并说明调用流向。"
+    },
+    {
+      "id": "lx-p2-s2",
+      "ch": 9,
+      "chCode": "第10章",
+      "paper": "SCAU-LINUX-2018-B",
+      "paperLabel": "2017-2018 B 卷",
+      "origType": "简答题",
+      "t": "简答题",
+      "n": 2,
+      "w": 6,
+      "ex": true,
+      "q": "画出 VFS（虚拟文件系统）的结构图，并说明 VFS 的功能与作用。（10 分）",
+      "o": [],
+      "a": [],
+      "ans": "同试卷 1 简答题第 2 题（点击右上角直达第 10 章 VFS 图解与 4 大功能）。",
+      "key": "第10章 · VFS 结构图"
+    },
+    {
+      "id": "lx-p2-s3",
+      "ch": 3,
+      "chCode": "第4章",
+      "paper": "SCAU-LINUX-2018-B",
+      "paperLabel": "2017-2018 B 卷",
+      "origType": "简答题",
+      "t": "简答题",
+      "n": 3,
+      "w": 6,
+      "ex": true,
+      "q": "说明软链接和硬链接的区别。（4 分）",
+      "o": [],
+      "a": [],
+      "ans": "同试卷 3 简答题第 1 题（写清命令、对象、inode、跨文件系统、删原文件后状态即可满分）。",
+      "key": "第4章 · 软硬链接对比"
+    },
+    {
+      "id": "lx-p2-s4",
+      "ch": 6,
+      "chCode": "第7章",
+      "paper": "SCAU-LINUX-2018-B",
+      "paperLabel": "2017-2018 B 卷",
+      "origType": "简答题",
+      "t": "简答题",
+      "n": 4,
+      "w": 6,
+      "ex": true,
+      "q": "以图解方式解释 xinetd 工作模式和 stand-alone 工作模式，并说明选择不同工作模式的原则。（16 分）",
+      "o": [],
+      "a": [],
+      "ans": "选择原则：访问量大、高并发、对响应速度要求高的服务（如 Apache、Bind）选 `stand-alone`（预创建子进程池响应快）；访问量小、不常使用、低并发的服务（如 Telnet）选 `xinetd`（单进程监听多端口，节省内存与系统开销）。",
+      "key": "将第 7 章两张矢量框图并排画出（`stand-alone` 进程池图 + `xinetd` 多服务进程图），再答选择原则。"
+    },
+    {
+      "id": "lx-p2-a1",
+      "ch": 8,
+      "chCode": "第9章",
+      "paper": "SCAU-LINUX-2018-B",
+      "paperLabel": "2017-2018 B 卷",
+      "origType": "综合应用题",
+      "t": "综合应用题",
+      "n": 1,
+      "w": 10,
+      "ex": true,
+      "q": "根据下面 Makefile 文件内容，画出目标依赖关系图：\n```\nCC=gcc\nOBJS=main.o fun1.o fun2.o\nCFLAGS=-Wall -c\nmain: main.o fun1.o fun2.o\n\\${CC} \\${CFLAGS} \\${OBJS} -o main\nfun2.o: fun2.c fun2.h\n\\${CC} \\${CFLAGS} fun2.c -o fun2.o\nfun1.o: fun1.c fun1.h\n\\${CC} \\${CFLAGS} fun1.c -o fun1.o\nmain.o: main.c fun1.h fun2.h\n\\${CC} \\${CFLAGS} main.c -o main.o\n```",
+      "o": [],
+      "a": [],
+      "ans": "详见教材与复习手册标准答案。",
+      "key": "共用头文件 `fun1.h` 和 `fun2.h` 各画一个框，分别向上连向两个 `.o` 节点即可，不要重复画节点！"
+    },
+    {
+      "id": "lx-p2-a2",
+      "ch": 2,
+      "chCode": "第3章",
+      "paper": "SCAU-LINUX-2018-B",
+      "paperLabel": "2017-2018 B 卷",
+      "origType": "综合应用题",
+      "t": "综合应用题",
+      "n": 2,
+      "w": 10,
+      "ex": true,
+      "q": "根据要求写出相应的操作命令（10 分，每小题 1 分）：\n1) 以长格式的形式打印 `/tmp` 目录下的所有文件，包括隐藏文件\n2) 创建一个名为 `test` 的用户，同时指定 shell 为 `/bin/sh`\n3) 把 `/tmp/b.txt` 文件的拥有者修改为 `mail`，同组用户修改为 `games`\n4) 把 `/tmp/c.txt` 重命名为 `/tmp/c.txt.bak`\n5) 把当前时间追加到当前用户主目录下的 `d.txt` 文件\n6) 把系统当前用户的个数追加到当前用户主目录下的 `d.txt` 文件\n7) 创建当前用户主目录下 `d.txt` 的软链接，链接到 `/tmp/e.txt`\n8) 打包 `/tmp` 目录下的所有内容，生成名为 `out.tar.gz` 文件\n9) 假设 `xinetd` 正在运行，打印 `xinetd` 的进程运行信息\n10) 把 `/tmp/a.txt` 权限设为：拥有者读写执行、同组读和执行、其他用户读权限",
+      "o": [],
+      "a": [],
+      "ans": "1) 以长格式的形式打印 `/tmp` 目录下的所有文件，包括隐藏文件\n→ `ls -al /tmp`\n\n2) 创建一个名为 `test` 的用户，同时指定 shell 为 `/bin/sh`\n→ `useradd -s /bin/sh test`\n\n3) 把 `/tmp/b.txt` 文件的拥有者修改为 `mail`，同组用户修改为 `games`\n→ `chown mail:games /tmp/b.txt`\n\n4) 把 `/tmp/c.txt` 重命名为 `/tmp/c.txt.bak`\n→ `mv /tmp/c.txt /tmp/c.txt.bak`\n\n5) 把当前时间追加到当前用户主目录下的 `d.txt` 文件\n→ `date >> ~/d.txt`\n\n6) 把系统当前用户的个数追加到当前用户主目录下的 `d.txt` 文件\n→ `who | wc -l >> ~/d.txt`（或总账号数 `cat /etc/passwd | wc -l >> ~/d.txt`）\n\n7) 创建当前用户主目录下 `d.txt` 的软链接，链接到 `/tmp/e.txt`\n→ `ln -s ~/d.txt /tmp/e.txt`\n\n8) 打包 `/tmp` 目录下的所有内容，生成名为 `out.tar.gz` 文件\n→ `tar -zcvf out.tar.gz /tmp`（注意 `.tar.gz` 要加 `-z`！）\n\n9) 假设 `xinetd` 正在运行，打印 `xinetd` 的进程运行信息\n→ `ps -ef | grep xinetd`\n\n10) 把 `/tmp/a.txt` 权限设为：拥有者读写执行、同组读和执行、其他用户读权限\n→ `chmod 754 /tmp/a.txt`",
+      "key": "逐条写出标准 Linux 命令，注意管道、权限数字与选项参数。"
+    },
+    {
+      "id": "lx-p2-a3",
+      "ch": 7,
+      "chCode": "第8章",
+      "paper": "SCAU-LINUX-2018-B",
+      "paperLabel": "2017-2018 B 卷",
+      "origType": "综合应用题",
+      "t": "综合应用题",
+      "n": 3,
+      "w": 10,
+      "ex": true,
+      "q": "编写一个 shell 程序完成以下执行过程：循环提示 `Input a list of number(or q):`，输入 `1 2 3 4 5 6` 输出 `the result is: 21`，输入 `1 1 1` 输出 `the result is: 3`，输入 `q` 退出。",
+      "o": [],
+      "a": [],
+      "ans": "```\n#!/bin/bash\nwhile true\ndo\necho \"Input a list of number(or q):\"\nread list\nif [ \"\\$list\" = \"q\" ]; then\nbreak\nfi\nres=0\nfor num in \\$list\ndo\nres=`expr \\$res + \\$num`\ndone\necho \"the result is: \\$res\"\ndone\n```",
+      "key": "与试卷 1 编程题第 1 题几乎完全相同，注意提示文案多了 `(or q)` 和冒号 `the result is:`。"
+    },
+    {
+      "id": "lx-p2-a4",
+      "ch": 9,
+      "chCode": "第10章",
+      "paper": "SCAU-LINUX-2018-B",
+      "paperLabel": "2017-2018 B 卷",
+      "origType": "综合应用题",
+      "t": "综合应用题",
+      "n": 4,
+      "w": 10,
+      "ex": true,
+      "q": "日志备份（10 分）：Nginx 每天在 `/var/log/nginx` 生成 `yyyymmdd.log`。(1) 每月第一天凌晨 1:30 执行 admin 用户主目录下的 `backuplog.sh`，生成 8~15 个 `*.log.bk` 保存在 `/var/tmp`；(2) 备份持续约 1 小时（肯定少于 1 小时），结束后打包成 `/var/tmp/backup.tar.gz` 并删除所有 `*.log.bk`；(3) 当天凌晨 6:00 把 `backup.tar.gz` 移动到 `/var/log/backup` 目录下。请写出对应的 crontab 配置。",
+      "o": [],
+      "a": [],
+      "ans": "```\n30 1 1 * * /home/admin/backuplog.sh\n0 3 1 * * tar -zcvf /var/tmp/backup.tar.gz /var/tmp/*.log.bk && rm -f /var/tmp/*.log.bk\n0 6 1 * * mv /var/tmp/backup.tar.gz /var/log/backup/\n```",
+      "key": "时间线均在每月 `1` 号（第 3 位填 `1`）：`1:30` 执行备份（<1 小时，2:30 前必完成）→ `3:00` 打包并删除 `*.log.bk` → `6:00` 移动至 `/var/log/backup/`。"
+    }
+  ],
+  "examples": [
+    {
+      "id": "lx-ex1",
+      "kind": "简答题母题 · 第4章",
+      "score": "6 分",
+      "source": "最新版 A 卷（优先刷）",
+      "linkId": "lx-p3-s1",
+      "title": "列出至少 5 个软连接和硬连接的区别。",
+      "teacherKeys": "从“命令、对象、inode、跨文件系统、链接数、删原文件后”6 个维度挑 5 条分点写即可满分。",
+      "subQ": "列出至少 5 个软连接和硬连接的区别。",
+      "ans": "① 创建命令：硬链接用 `ln`，软链接用 `ln -s`； ② 适用对象：硬链接只能用于文件，软链接可用于文件和目录； ③ inode 节点：硬链接与原文件共用同一个 inode，软链接有独立的 inode； ④ 跨文件系统：硬链接不能跨文件系统，软链接可以跨文件系统； ⑤ 删除原文件后：硬链接依然有效（删光所有链接才释放磁盘数据），软链接会立即失效； ⑥ 链接数：硬链接会增加原文件链接数，软链接不改变。"
+    },
+    {
+      "id": "lx-ex2",
+      "kind": "简答题母题 · 第5章",
+      "score": "6 分",
+      "source": "最新版 A 卷（优先刷）",
+      "linkId": "lx-p3-s2",
+      "title": "列出 VI 的模式有哪些，每个模式如何切换？",
+      "teacherKeys": "写全三种模式名称与作用 + 四个切换方向 + “插入与末行不能直接切换”，顺手画三框图最稳。",
+      "subQ": "列出 VI 的模式有哪些，每个模式如何切换？",
+      "ans": "VI 有三种工作模式：命令模式（启动默认进入，用于移动/删除/复制/粘贴）、插入模式（用于输入文本）、末行模式（用于保存/退出/查找/替换/显示行号）。\n切换方式：命令模式 → 插入模式按 `i / a / o / s / I / A / O / S / R`；插入模式 → 命令模式按 `Esc`；命令模式 → 末行模式按 `: / ?`；末行模式 → 命令模式按 `Esc` 或命令执行结束自动返回。插入模式与末行模式之间不能直接切换，必须先回到命令模式。"
+    },
+    {
+      "id": "lx-ex3",
+      "kind": "简答题母题 · 第7章",
+      "score": "6 分",
+      "source": "最新版 A 卷（优先刷）",
+      "linkId": "lx-p3-s3",
+      "title": "以图解方式说明 xinetd 工作模式，并说明选择该工作模式的原则。",
+      "teacherKeys": "画图（客户端 ↔ 服务器 xinetd 主进程监听端口列表 ↔ A/B/C 服务进程）+ 原理 + 选择原则三步走。",
+      "subQ": "以图解方式说明 xinetd 工作模式，并说明选择该工作模式的原则。",
+      "ans": "① 图解：点击右上角跳转查看第 7 章 `xinetd` 矢量框图（左客户端 ↔ 中服务器 `xinetd` 主进程监听指定端口列表 ↔ 右 A/B/C 独立服务进程处理请求并响应）。\n② 原理：`xinetd`（超级服务器）以单个主进程监听多个端口，收到某端口请求时动态创建并启动对应的服务进程处理。\n③ 选择原则：适用于访问量小、不常使用、并发连接少的服务（如 Telnet），可节省内存与系统开销；高并发、访问量大的服务应选 `stand-alone` 模式。"
+    },
+    {
+      "id": "lx-ex4",
+      "kind": "简答题母题 · 第3章",
+      "score": "6 分",
+      "source": "最新版 A 卷（优先刷）",
+      "linkId": "lx-p3-s4",
+      "title": "以图解方式说明 X Window 中每个组成部分的功能与作用。",
+      "teacherKeys": "注意：2027 考纲及录音中已不再列 X Window，但以防万一花 30 秒记住 C/S 架构四大件：X Server、X Client、X Protocol、Window Manager。",
+      "subQ": "以图解方式说明 X Window 中每个组成部分的功能与作用。",
+      "ans": "结构：`硬件（显示/键鼠） ↔ X Server ↔ [X Protocol 通信协议] ↔ X Client（应用程序） & Window Manager（窗口管理器）`。\n① X Server：直接管理本机显示卡、显示器、键盘和鼠标，负责把图形画到屏幕上并把用户输入传给 Client；\n② X Client：负责图形应用程序的逻辑运算，向 X Server 发送绘图请求；\n③ X Protocol：X Server 与 X Client 之间的标准通信协议（可跨网络通信）；\n④ Window Manager（窗口管理器）：特殊的 X Client，负责控制窗口外观、移动、缩放、焦点与任务栏。"
+    },
+    {
+      "id": "lx-ex5",
+      "kind": "简答题母题 · 第9章",
+      "score": "6 分",
+      "source": "最新版 A 卷（优先刷）",
+      "linkId": "lx-p3-s5",
+      "title": "写出至少 5 个 gdb 调试过程中常用的指令，并说明指令的作用。",
+      "teacherKeys": "按调试顺序顺口背：加载(`file`) → 看代码(`list`) → 打断点(`break`) → 跑起来(`run`) → 单步(`next`/`step`) → 看变量(`print`) → 退",
+      "subQ": "写出至少 5 个 gdb 调试过程中常用的指令，并说明指令的作用。",
+      "ans": "1. `file`：指定加载需要调试的可执行文件；2. `list`：查看源代码并显示行号；3. `break`：在指定行或函数处设置断点；4. `run`：启动运行被调试程序；5. `next`：单步执行，遇到函数不进入内部（`step` 则进入函数内部）；6. `print`：查看变量或表达式当前值；7. `quit`：退出 gdb。"
+    },
+    {
+      "id": "lx-ex6",
+      "kind": "代码题母题 · 第8章",
+      "score": "8 分",
+      "source": "最新版 A 卷（优先刷）",
+      "linkId": "lx-p3-c1",
+      "title": "代码阅读题：请写出每个 `case` 分支的作用。",
+      "teacherKeys": "按题目字面年龄段逐条翻译即可：Preschool=学前班，Elementary=小学，Middle=初中，High=高中，`*`=其余默认情况。",
+      "subQ": "代码阅读题：请写出每个 `case` 分支的作用。\n```\n#!/bin/bash\necho \"Enter your age: \"\nread age\ncase \\$age in\n[1-5])   echo \"You belong to the Preschool class.\" ;;\n[6-10])  echo \"You belong to the Elementary School class.\" ;;\n[11-14]) echo \"You belong to the Middle School class.\" ",
+      "ans": "① `[1-5])`：若输入年龄在 1~5 岁，输出属于学前班（Preschool）；\n② `[6-10])`：若输入年龄在 6~10 岁，输出属于小学（Elementary School）；\n③ `[11-14])`：若输入年龄在 11~14 岁，输出属于初中（Middle School）；\n④ `[15-18])`：若输入年龄在 15~18 岁，输出属于高中（High School）；\n⑤ `*)`：默认分支，当年龄不在上述指定范围时，提示不属于指定学龄班级范围。"
+    },
+    {
+      "id": "lx-ex7",
+      "kind": "代码题母题 · 第8章",
+      "score": "8 分",
+      "source": "最新版 A 卷（优先刷）",
+      "linkId": "lx-p3-c2",
+      "title": "编写一个 shell 程序实现简单的运算：1) 命令行输入两个参数，若数量不等于 2 提示 ",
+      "teacherKeys": "3 个扣分点：`\\$# -ne 2`；`-ge 1000`（不小于即 ≥）；`expr \\$1 \\* \\$2` 必须有空格且转义 `\\*`。",
+      "subQ": "编写一个 shell 程序实现简单的运算：1) 命令行输入两个参数，若数量不等于 2 提示 `Usage Error` 并退出；2) 判断输入参数是否小于 1000，若不是提示 `Usage Error` 并退出；3) 使用 `expr` 输出两数乘积（示例：`./cal.sh 20 30` 输出 `20 * 30 = 600`）。",
+      "ans": "```\n#!/bin/bash\nif [ \\$# -ne 2 ]; then\necho \"Usage Error\"\nexit 1\nfi\nif [ \\$1 -ge 1000 -o \\$2 -ge 1000 ]; then\necho \"Usage Error\"\nexit 1\nfi\nres=`expr \\$1 \\* \\$2`\necho \"\\$1 * \\$2 = \\$res\"\n```"
+    },
+    {
+      "id": "lx-ex8",
+      "kind": "代码题母题 · 第8章",
+      "score": "8 分",
+      "source": "最新版 A 卷（优先刷）",
+      "linkId": "lx-p3-c3",
+      "title": "编写一个 shell 程序：循环提示 `Input a list of number:`，输",
+      "teacherKeys": "函数定义写在主循环前面；累乘初值 `res=1`；调用 `mul \\$list` 不要给 `\\$list` 加引号。",
+      "subQ": "编写一个 shell 程序：循环提示 `Input a list of number:`，输入一组数字（如 `1 2 3 4 5`）后调用自定义函数计算累乘并输出 `The result is 120`；输入 `q` 退出。",
+      "ans": "```\n#!/bin/bash\nfunction mul() {\nres=1\nfor num in \\$@\ndo\nres=`expr \\$res \\* \\$num`\ndone\necho \"The result is \\$res\"\n}\n\nwhile true\ndo\necho \"Input a list of number:\"\nread list\nif [ \"\\$list\" = \"q\" ]; then\nbreak\nfi\nmul \\$list\ndone\n```"
+    },
+    {
+      "id": "lx-ex9",
+      "kind": "综合应用题母题 · 第3章",
+      "score": "10 分",
+      "source": "最新版 A 卷（优先刷）",
+      "linkId": "lx-p3-a1",
+      "title": "根据要求写出相应的操作命令（假设文件和目录已存在，共 10 小题，每题 1 分）：",
+      "teacherKeys": "逐条写出标准 Linux 命令，注意管道、权限数字与选项参数。",
+      "subQ": "根据要求写出相应的操作命令（假设文件和目录已存在，共 10 小题，每题 1 分）：\n1) 统计 `/dev` 目录下有多少个 socket 文件。\n2) 创建一个名为 `usertest` 的用户，同时指定 shell 为 `/bin/sh`。\n3) 把 `/etc/passwd` 中包含 `root` 的行追加到 `/tmp/c.txt` 文件中。\n4) 把 `/etc/passwd` 的前 5 行追加到 `/tmp/a.txt` 文件中。\n5) 查找根目录下包含 `common` 路径的所有普通文件并输出到终端",
+      "ans": "1) 统计 `/dev` 目录下有多少个 socket 文件。\n→ `ls -l /dev | grep \"^s\" | wc -l`\n\n2) 创建一个名为 `usertest` 的用户，同时指定 shell 为 `/bin/sh`。\n→ `useradd -s /bin/sh usertest`\n\n3) 把 `/etc/passwd` 中包含 `root` 的行追加到 `/tmp/c.txt` 文件中。\n→ `grep \"root\" /etc/passwd >> /tmp/c.txt`\n\n4) 把 `/etc/passwd` 的前 5 行追加到 `/tmp/a.txt` 文件中。\n→ `head -n 5 /etc/passwd >> /tmp/a.txt`\n\n5) 查找根目录下包含 `common` 路径的所有普通文件并输出到终端。\n→ `find / -type f -path \"*c"
+    },
+    {
+      "id": "lx-ex10",
+      "kind": "综合应用题母题 · 第9章",
+      "score": "10 分",
+      "source": "最新版 A 卷（优先刷）",
+      "linkId": "lx-p3-a2",
+      "title": "根据依赖关系图写出对应的 Makefile 文件内容（假设 Makefile 与 `hell",
+      "teacherKeys": "仔细看图连线：`hi.h` 同时连向 `hi.o` 和 `hello.o`；`hey.h` 同时连向 `hello.o` 和 `hey.o`；最终链接 `hello` 时不要加 `-c`，命令开头必须",
+      "subQ": "根据依赖关系图写出对应的 Makefile 文件内容（假设 Makefile 与 `hello.c` 在同一层目录下；图中 `hello` 依赖 `hi.o / hello.o / hey.o`；`hi.o` 依赖 `hi.c hi.h`；`hello.o` 依赖 `hi.h hello.c hey.h`；`hey.o` 依赖 `hey.h hey.c`）。",
+      "ans": "```\nhello: hi.o hello.o hey.o\ngcc -Wall hi.o hello.o hey.o -o hello\nhi.o: hi.c hi.h\ngcc -Wall -c hi.c -o hi.o\nhello.o: hello.c hi.h hey.h\ngcc -Wall -c hello.c -o hello.o\nhey.o: hey.c hey.h\ngcc -Wall -c hey.c -o hey.o\n```"
+    }
+  ],
+  "cards": [
+    {
+      "id": "fc1",
+      "cat": "基础与目录",
+      "ask": "商业、共享、自由、免费软件的核心区别",
+      "back": "• 商业软件：闭源收费、受版权保护；\n• 共享软件(Shareware)：免费试用但闭源，高级功能或到期需付费；\n• 自由软件(Free Software)：遵循 GPL，强调使用/研究/修改/再分发源码的自由（可收费）；\n• 免费软件(Freeware)：免费使用但不一定开源。",
+      "tip": "“自由软件”强调自由(Free as in freedom)，不等于免费！"
+    },
+    {
+      "id": "fc2",
+      "cat": "基础与目录",
+      "ask": "Linux 核心根目录用途速查",
+      "back": "• `/etc`：系统与服务配置文件；\n• `/var`：日志文件、邮件、缓存等动态变化数据；\n• `/dev`：设备文件；\n• `/proc`：内存虚拟文件系统（进程与内核状态）；\n• `/usr`：用户程序与共享库；`/bin` `/sbin`：基础/管理员命令；`/home`：普通用户主目录；`/root`：超级用户主目录。",
+      "tip": "配置文件必在 `/etc`，日志必在 `/var/log`。"
+    },
+    {
+      "id": "fc3",
+      "cat": "基础与目录",
+      "ask": "Linux 系统运行级别（Runlevel）",
+      "back": "• `0`：关机（halt）；\n• `1`：单用户维护模式；\n• `3`：完全多用户命令行模式（无图形界面）；\n• `5`：多用户图形界面模式（X11）；\n• `6`：重启（reboot）。",
+      "tip": "千万不能把默认运行级别设为 0 或 6！"
+    },
+    {
+      "id": "fc4",
+      "cat": "命令与管道",
+      "ask": "标准输入/输出/错误重定向符号",
+      "back": "• `0` stdin、`1` stdout、`2` stderr；\n• `>` 覆盖输出、`>>` 追加输出；\n• `2>` 重定向错误输出；\n• `cmd > out.log 2>&1` 或 `&>`：将标准输出和错误合并输出到同一文件；\n• `|` 管道：将前一条命令的 stdout 传给后一条命令的 stdin。",
+      "tip": "顺序口诀：`> file 2>&1` 先定向文件再合并 stderr！"
+    },
+    {
+      "id": "fc5",
+      "cat": "命令与管道",
+      "ask": "more 与 less 命令的区别",
+      "back": "`more` 仅支持向下（向后）翻页查看文件，到文件末尾自动退出；\n`less` 支持上下（前后）自由滚动、关键词前后查找（`/`、`?`），需按 `q` 退出且启动时不一次读入整个大文件。",
+      "tip": "选择题高频陷阱：“less is more” 功能更强。"
+    },
+    {
+      "id": "fc6",
+      "cat": "命令与管道",
+      "ask": "ls -l 首字符代表的文件类型",
+      "back": "• `-` 普通文件；`d` 目录；`l` 符号（软）链接；\n• `b` 块设备（硬盘）；`c` 字符设备（键盘/终端）；\n• `s` 套接字（socket）；`p` 命名管道（FIFO）。",
+      "tip": "统计 `/dev` 下 socket 文件：`ls -l /dev | grep \"^s\" | wc -l`。"
+    },
+    {
+      "id": "fc7",
+      "cat": "用户与权限",
+      "ask": "/etc/passwd 与 /etc/shadow 的分工",
+      "back": "`/etc/passwd` 所有用户可读，保存用户名、UID、GID、家目录、默认 Shell，密码位用 `x` 占位；\n`/etc/shadow` 仅 root 可读，真正保存加密后的口令哈希与密码过期策略。",
+      "tip": "shadow 影子口令机制大大提升了系统密码安全性。"
+    },
+    {
+      "id": "fc8",
+      "cat": "用户与权限",
+      "ask": "chmod 权限数字换算与默认权限",
+      "back": "`r=4, w=2, x=1`，按 属主(u)/属组(g)/其他人(o) 三位组合：\n• `755` = `rwxr-xr-x`（目录/可执行脚本常用）；\n• `644` = `rw-r--r--`（普通文件常用）；\n• `400` = `r--------`（仅拥有者只读）；\n• `700` = `rwx------`。",
+      "tip": "修改属主与属组用 `chown user:group file`；递归加 `-R`。"
+    },
+    {
+      "id": "fc9",
+      "cat": "用户与权限",
+      "ask": "软链接（符号链接）与硬链接的 6 大区别",
+      "back": "① 命令：硬 `ln`，软 `ln -s`；\n② 对象：硬仅限文件，软支持文件与目录；\n③ inode：硬共用同一 inode，软独立新 inode；\n④ 跨分区：硬不可跨文件系统，软可以；\n⑤ 删原文件：硬仍可正常访问（链接数减 1），软失效成死链；\n⑥ 大小：硬与原文件一致，软仅为路径字符串长度。",
+      "tip": "简答题高频必背，至少写出 5 条即可稳拿满分！"
+    },
+    {
+      "id": "fc10",
+      "cat": "用户与权限",
+      "ask": "tar 打包压缩与 find 查找常用组合",
+      "back": "• 打包 gzip：`tar -czvf a.tar.gz dir/`；\n• 解压 gzip：`tar -xzvf a.tar.gz -C /dest`；\n• 打包 bzip2：`tar -cjvf a.tar.bz2 dir/`；\n• 查找：`find /path -name \"*.log\" -mtime +7 -exec rm -f {} \\;`。",
+      "tip": "记字母：`c` 创建、`x` 解压、`z` gzip、`j` bzip2、`v` 详细、`f` 文件名（放最后）。"
+    },
+    {
+      "id": "fc11",
+      "cat": "VI与服务",
+      "ask": "VI/VIM 三种工作模式及切换方式",
+      "back": "1. **命令模式**（默认进入）：移动光标、复制 `yy`、删除 `dd`、粘贴 `p`、撤销 `u`；\n2. **插入模式**（按 `i/a/o` 进入）：输入文本；按 `Esc` 回命令模式；\n3. **末行模式**（按 `:` 进入）：保存 `:w`、退出 `:q`、强退 `:q!`、保存退出 `:wq`、替换 `:%s/old/new/g`、显示行号 `:set nu`。",
+      "tip": "插入模式与末行模式不能直接切换，必须经 `Esc` 返回命令模式！"
+    },
+    {
+      "id": "fc12",
+      "cat": "VI与服务",
+      "ask": "stand-alone 与 xinetd 网络服务模式对比",
+      "back": "• **stand-alone**：独立守护进程常驻内存，响应快、适合高并发高频访问（如 httpd/sshd），但闲时仍占内存；\n• **xinetd**：由超级守护进程统一监听端口，有请求时按需启动目标服务并处理完毕释放，省内存且可统一做访问控制，但首次启动稍慢，适合低频服务。",
+      "tip": "三套真题卷每套必考简答题！"
+    },
+    {
+      "id": "fc13",
+      "cat": "VI与服务",
+      "ask": "systemctl 与网络诊断常用命令",
+      "back": "• `systemctl start/stop/restart/status/enable/disable svc`；\n• `netstat -tunlp`（或 `ss -tunlp`）查看监听端口与对应进程；\n• `ping` 测试连通性；`ifconfig`/`ip addr` 查看网卡 IP。",
+      "tip": "`enable` 仅管开机自启，不立即启动服务；`start` 立即启动。"
+    },
+    {
+      "id": "fc14",
+      "cat": "Shell编程",
+      "ask": "Shell 单引号、双引号与反引号区别",
+      "back": "• 单引号 `'...'`：强引用，原样输出，内部变量和转义符均不解释；\n• 双引号 `\"...\"`：弱引用，允许展开 `\\$var` 与命令替换；\n• 反引号 `` `cmd` `` 或 `\\$(cmd)`：命令替换，先执行命令再将输出替换到此处。",
+      "tip": "示例：`a=5; echo '\\$a'` 输出 `\\$a`；`echo \"\\$a\"` 输出 `5`。"
+    },
+    {
+      "id": "fc15",
+      "cat": "Shell编程",
+      "ask": "Shell 特殊位置变量速查",
+      "back": "• `\\$0`：脚本自身文件名；\n• `\\$1`~`\\$9`：第 1~9 个传入参数；\n• `\\$#`：参数个数；\n• `\\$@` / `\\$*`：所有参数列表（遍历参数优先用 `\"\\$@\"`）；\n• `\\$?`：上一条命令的退出状态码（`0` 表示成功，非 0 失败）；\n• `\\$\\$`：当前 Shell 进程 PID。",
+      "tip": "选择题几乎必考 `\\$@`、`\\$#`、`\\$?`！"
+    },
+    {
+      "id": "fc16",
+      "cat": "Shell编程",
+      "ask": "Shell 数值比较与文件测试运算符",
+      "back": "数值比较：`-eq`(==)、`-ne`(!=)、`-gt`(>)、`-ge`(>=)、`-lt`(<)、`-le`(<=)；\n字符串：`=`、`!=`、`-z`(空串)、`-n`(非空)；\n文件测试：`-e`(存在)、`-f`(普通文件)、`-d`(目录)、`-r/-w/-x`(可读/写/执行)。",
+      "tip": "记住：`[ \\$a -gt \\$b ]` 中括号内部首尾必须有空格！"
+    },
+    {
+      "id": "fc17",
+      "cat": "Shell编程",
+      "ask": "Shell case 与 for/while 循环模板",
+      "back": "```bash\nfor ((i=1; i<=100; i++)); do\n  sum=\\$((sum + i))\ndone\n```\n`case \\$x in pat1) cmd ;; *) default ;; esac`（每个分支末尾必写双分号 `;;`）。",
+      "tip": "算术运算推荐 `\\$((a + b))` 或 `expr \\$a + \\$b`（expr 运算符两侧必须有空格）。"
+    },
+    {
+      "id": "fc18",
+      "cat": "C工具链与进程",
+      "ask": "GCC 常用编译选项",
+      "back": "• `-E` 仅预处理；`-S` 生成汇编；`-c` 只编译生成 `.o` 不链接；\n• `-o file` 指定输出可执行文件名；\n• `-g` 加入 GDB 调试信息；\n• `-I dir` 指定头文件搜索目录；\n• `-L dir` 指定库目录，`-l name` 链接库；`-Wall` 开启全部警告。",
+      "tip": "多文件构建时头文件不在同目录必考 `-I`！"
+    },
+    {
+      "id": "fc19",
+      "cat": "C工具链与进程",
+      "ask": "Makefile 核心规则与自动变量",
+      "back": "格式：\n```makefile\n目标: 依赖文件列表\n\t生成命令（行首必须是 Tab）\n```\n常用自动变量：`\\$@` 目标名、`\\$^` 所有依赖、`\\$<` 第一个依赖。",
+      "tip": "画依赖层次图：最终可执行文件在最顶层，向下连各 `.o`，再向下连 `.c` 与 `.h`。"
+    },
+    {
+      "id": "fc20",
+      "cat": "C工具链与进程",
+      "ask": "GDB 常用调试命令（简答至少背 6 个）",
+      "back": "• `l` (list) 查看源码；`b` (break) 设断点；`r` (run) 启动运行；\n• `n` (next) 单步跳过函数；`s` (step) 单步进入函数；\n• `c` (continue) 继续运行至下个断点；`p` (print) 打印变量值；`bt` 查看调用栈；`q` 退出。",
+      "tip": "使用 GDB 前编译必须带 `gcc -g`！"
+    },
+    {
+      "id": "fc21",
+      "cat": "C工具链与进程",
+      "ask": "静态库 (.a) 与动态库 (.so) 区别",
+      "back": "• 静态库：`ar rcs libfoo.a foo.o`，编译链接时整份拷进可执行文件，体积大、不依赖外部库、更新需重新编译；\n• 动态/共享库：`gcc -shared -fPIC -o libfoo.so foo.c`，运行时动态加载，体积小、多进程共享内存、易升级维护。",
+      "tip": "制作动态库必考 `-fPIC`（位置无关代码）与 `-shared`！"
+    },
+    {
+      "id": "fc22",
+      "cat": "C工具链与进程",
+      "ask": "进程管理与前后台作业控制",
+      "back": "• 系统第一个进程 `systemd`（旧版 `init`）PID 恒为 `1`；\n• `cmd &` 后台运行；`Ctrl+C` 终止前台进程；`Ctrl+Z` 挂起前台进程至后台暂停；\n• `jobs` 查看作业；`bg %n` 后台继续；`fg %n` 调回前台；`kill -9 PID` 强制杀死。",
+      "tip": "`ps -ef` 或 `ps aux` 查看进程快照，`top` 实时动态监控。"
+    },
+    {
+      "id": "fc23",
+      "cat": "C工具链与进程",
+      "ask": "Linux 磁盘与分区命名规则",
+      "back": "SATA/SCSI/USB 硬盘命名 `/dev/sd[a-z][1-N]`：\n• `sda` 第 1 块硬盘、`sdb` 第 2 块硬盘；\n• `1~4` 保留给主分区和扩展分区，`5` 及以上为逻辑分区。",
+      "tip": "如 `/dev/sdb1` 表示第 2 块 SCSI/SATA 硬盘的第 1 个主分区。"
+    },
+    {
+      "id": "fc24",
+      "cat": "C工具链与进程",
+      "ask": "crontab 定时任务 5 字段语法",
+      "back": "格式：`分(0-59) 时(0-23) 日(1-31) 月(1-12) 周(0-7) 命令`\n• `30 2 1 * * /home/oracle/exportdata.sh`：每月 1 号 02:30；\n• `0 2 * * 1 /tmp/count.sh`：每周一 02:00；\n• `*/5 * * * *`：每 5 分钟。",
+      "tip": "管理命令：`crontab -e` 编辑、`-l` 查看、`-r` 删除、`-u user` 指定用户。"
+    }
+  ],
+  "wiki": {
+    "teacher": "",
+    "major": "大二上 · 数学与信息学院",
+    "studyDuration": "",
+    "difficulty": "",
+    "examFormat": "闭卷笔试 120 分钟、满分 100 分（常规结构：选择题 20–30 分 + 简答题 30 分 + Shell 代码题 20 分 + 命令/Makefile/crontab 综合应用题 30 分）。",
+    "scopeSummary": "面向数学与信息学院期末考纲整理的定制考点版，涵盖第 1–10 章核心知识点与三套华农历年真题共 97 题、24 张高频命令速记卡（原手册中的个人复习计划已移除）。",
+    "tips": [
+      {
+        "title": "三套真题重复率极高，先啃透最新版 A 卷与固定简答",
+        "tag": "数信同学经验",
+        "content": "stand-alone 与 xinetd 对比在三套真题里全考了！软硬链接区别、VI 三模式、Makefile 与依赖关系图互转、crontab 定时备份任务都是绝对送分大题，务必亲手默写一遍。",
+        "author": "violet（数学与信息学院）",
+        "date": "2026-12"
+      }
+    ],
+    "contributors": [
+      "violet（数学与信息学院）"
+    ],
+    "updatedAt": "2026-12-27"
+  }
+}
