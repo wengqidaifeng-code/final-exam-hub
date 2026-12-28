@@ -20,6 +20,18 @@ test('P0/P1 Offline Hardening: SW cache aligns with offlineCache, manifest inclu
     swSource.includes("req.mode === 'navigate'"),
     'sw.js should only fall back to ./index.html for navigate requests'
   );
+  assert.ok(
+    swSource.includes("cache: 'no-cache'"),
+    'sw.js should bypass browser max-age cache on navigations and data fetches'
+  );
+  assert.ok(
+    swSource.includes("url.pathname.includes('/assets/')"),
+    'sw.js should serve immutable hashed /assets/* chunks cache-first'
+  );
+  assert.ok(
+    swSource.includes("ct.includes('text/html')"),
+    'sw.js must refuse to cache HTML fallback responses under .js/.css URLs'
+  );
 
   // 1. Vite plugin emits offline-manifest.json containing lazy chunks and excluding sourcemaps
   const emitted = [];
@@ -47,8 +59,8 @@ test('P0/P1 Offline Hardening: SW cache aligns with offlineCache, manifest inclu
     './index.html'
   ]);
 
-  // 2. precacheAllResources fetches offline-manifest.json and caches all lazy-loaded chunks
-  const cachedMap = new Map();
+  // 2. precacheAllResources fetches offline-manifest.json, caches lazy chunks, and prunes stale hashed assets
+  const cachedMap = new Map([['./assets/subjectApp-OLDSTALE.js', new Response('old', { status: 200 })]]);
   const prevCaches = globalThis.caches;
   const prevFetch = globalThis.fetch;
   try {
@@ -61,6 +73,9 @@ test('P0/P1 Offline Hardening: SW cache aligns with offlineCache, manifest inclu
           },
           async keys() {
             return [...cachedMap.keys()];
+          },
+          async delete(key) {
+            return cachedMap.delete(key);
           }
         };
       }
@@ -89,16 +104,126 @@ test('P0/P1 Offline Hardening: SW cache aligns with offlineCache, manifest inclu
     assert.ok(cachedMap.has('./assets/subjectApp-def.js'), 'subjectApp lazy chunk must be precached');
     assert.ok(cachedMap.has('./assets/settingsHub-xyz.js'), 'settingsHub lazy chunk must be precached');
     assert.ok(cachedMap.has('./images/demo.png'), 'subject question images must still be precached');
+    assert.equal(
+      cachedMap.has('./assets/subjectApp-OLDSTALE.js'),
+      false,
+      'precacheAllResources must prune obsolete hashed /assets/* chunks'
+    );
   } finally {
     if (prevCaches === undefined) delete globalThis.caches;
     else globalThis.caches = prevCaches;
     globalThis.fetch = prevFetch;
   }
 
-  // 3. Verify src/main.js wraps lazy dynamic imports with error handling
+  // 3. Verify src/main.js wraps EVERY dynamic import with loadLazyModule, registers SW with updateViaCache: 'none',
+  //    and guards subject route catch with seq !== routeSeq & renderRouteLoadError (no inline onclick)
   const mainSource = fs.readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
   assert.ok(mainSource.includes('function renderRouteLoadError'), 'main.js should provide lazy route error fallback');
-  assert.ok(mainSource.includes("import('./views/subjectApp.js')"));
+  assert.ok(mainSource.includes("updateViaCache: 'none'"), 'SW registration must disable HTTP cache for sw.js');
+  const rawImports = mainSource.match(/\bimport\(['"][^'"]+['"]\)/g) || [];
+  const wrappedImports = mainSource.match(/loadLazyModule\(\(\) => import\(['"][^'"]+['"]\)\)/g) || [];
+  assert.ok(rawImports.length >= 8, `Expected at least 8 lazy dynamic imports, got ${rawImports.length}`);
+  assert.equal(
+    wrappedImports.length,
+    rawImports.length,
+    'Every dynamic import() in src/main.js must be wrapped in loadLazyModule()'
+  );
+  assert.equal(mainSource.includes('onclick='), false, 'main.js error fallback must not use inline onclick handlers');
+});
+
+test('P0 Stale-Deploy Chunk Recovery: detects dynamic import failures, reloads once with cache-bust preserving hash, and strips _v on boot', async () => {
+  const {
+    CHUNK_RELOAD_STORAGE_KEY,
+    isChunkLoadError,
+    buildCacheBustUrl,
+    stripCacheBustParam,
+    tryAutoReloadForChunkError,
+    loadLazyModule,
+    installVitePreloadErrorHandler
+  } = await import('../src/core/chunkRecovery.js');
+
+  assert.equal(
+    isChunkLoadError(new TypeError('Failed to fetch dynamically imported module: https://example.com/assets/subjectApp-BU83BbGH.js')),
+    true
+  );
+  assert.equal(isChunkLoadError(new Error('Importing a module script failed.')), true);
+  assert.equal(isChunkLoadError(new Error('Unable to preload CSS for assets/index-abc.css')), true);
+  assert.equal(isChunkLoadError(new Error('加载科目数据失败（HTTP 500）')), false);
+
+  const busted = buildCacheBustUrl('https://wengqidaifeng-code.github.io/final-exam-hub/#/subject/maogai', 1700000000000);
+  assert.equal(busted, 'https://wengqidaifeng-code.github.io/final-exam-hub/?_v=1700000000000#/subject/maogai');
+
+  // stripCacheBustParam removes _v while preserving other params and hash
+  let replacedTo = null;
+  const stripped = stripCacheBustParam({
+    location: { href: 'https://wengqidaifeng-code.github.io/final-exam-hub/?_v=1700000000000&foo=1#/subject/maogai' },
+    history: {
+      state: { ok: true },
+      replaceState(_st, _t, url) {
+        replacedTo = url;
+      }
+    }
+  });
+  assert.equal(stripped, true);
+  assert.equal(replacedTo, '/final-exam-hub/?foo=1#/subject/maogai');
+
+  // Guarded auto-reload: first chunk error reloads once with cache-bust; second within cooldown does NOT loop
+  const store = new Map();
+  const mockStorage = {
+    getItem: (k) => (store.has(k) ? store.get(k) : null),
+    setItem: (k, v) => store.set(k, String(v)),
+    removeItem: (k) => store.delete(k)
+  };
+  const reloads = [];
+  const opts = {
+    navigator: { onLine: true },
+    sessionStorage: mockStorage,
+    href: 'https://wengqidaifeng-code.github.io/final-exam-hub/#/subject/maogai',
+    reload: (url) => reloads.push(url),
+    now: 100_000
+  };
+  const chunkErr = new TypeError('Failed to fetch dynamically imported module: https://example.com/assets/subjectApp-BU83BbGH.js');
+  assert.equal(tryAutoReloadForChunkError(chunkErr, opts), true);
+  assert.equal(reloads.length, 1);
+  assert.equal(reloads[0], 'https://wengqidaifeng-code.github.io/final-exam-hub/?_v=100000#/subject/maogai');
+  assert.equal(store.get(CHUNK_RELOAD_STORAGE_KEY), '100000');
+
+  // Within cooldown (5s later): must NOT auto-reload again
+  assert.equal(tryAutoReloadForChunkError(chunkErr, { ...opts, now: 105_000 }), false);
+  assert.equal(reloads.length, 1);
+
+  // Offline: must NOT auto-reload
+  store.clear();
+  assert.equal(tryAutoReloadForChunkError(chunkErr, { ...opts, navigator: { onLine: false }, now: 200_000 }), false);
+  assert.equal(reloads.length, 1);
+
+  // Non-chunk error in loadLazyModule rethrows immediately without reloading
+  await assert.rejects(
+    () => loadLazyModule(() => Promise.reject(new Error('HTTP 500')), { ...opts, now: 200_000 }),
+    /HTTP 500/
+  );
+  assert.equal(reloads.length, 1);
+
+  // Vite preloadError listener invokes reload and prevents default
+  let prevented = false;
+  const listeners = new Map();
+  const off = installVitePreloadErrorHandler(
+    {
+      addEventListener: (ev, fn) => listeners.set(ev, fn),
+      removeEventListener: (ev) => listeners.delete(ev)
+    },
+    { ...opts, now: 250_000 }
+  );
+  listeners.get('vite:preloadError')({
+    payload: chunkErr,
+    preventDefault: () => {
+      prevented = true;
+    }
+  });
+  assert.equal(prevented, true);
+  assert.equal(reloads.length, 2);
+  off();
+  assert.equal(listeners.size, 0);
 });
 
 test('P0 Worker Hardening: wiki idempotency, pre-auth admin lockout, campus-friendly presence limits, and like throttling', async () => {

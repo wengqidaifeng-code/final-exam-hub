@@ -33,6 +33,17 @@ import { renderDashboardView } from './views/dashboard.js';
 import { renderLobby } from './views/lobby.js';
 import { getFocusManager, clearBodyClasses } from './views/focusMode.js';
 import { startPresenceHeartbeat } from './core/cloudApi.js';
+import {
+  isChunkLoadError,
+  stripCacheBustParam,
+  loadLazyModule,
+  forceFreshReload,
+  installVitePreloadErrorHandler
+} from './core/chunkRecovery.js';
+
+// Clean one-time cache-bust query param after chunk recovery reload & guard Vite preload errors
+stripCacheBustParam();
+installVitePreloadErrorHandler();
 
 // Run idempotent v1/v2 -> v3 storage migration before any view reads localStorage
 migrateAllStorageIfNeeded();
@@ -143,7 +154,7 @@ function refreshIdentityBtn() {
 
 async function triggerIdentityModal() {
   try {
-    const { openIdentityModal } = await import('./views/identityModal.js');
+    const { openIdentityModal } = await loadLazyModule(() => import('./views/identityModal.js'));
     openIdentityModal({
       onSaved: (profile) => {
         refreshIdentityBtn();
@@ -160,8 +171,8 @@ async function triggerIdentityModal() {
       },
       onNotify: notify
     });
-  } catch {
-    notify('身份设置模块加载失败，请检查网络后重试');
+  } catch (err) {
+    notify(isChunkLoadError(err) ? '站点已更新，请刷新页面后再打开身份设置' : '身份设置模块加载失败，请检查网络后重试');
   }
 }
 
@@ -530,8 +541,16 @@ function launchPlanTaskFlow(task) {
 let routeSeq = 0;
 
 function renderRouteLoadError(title, err, fallbackHash = '#/') {
-  const msg = esc(err?.message || '当前处于离线状态或网络波动，请联网重试（或在设置中下载完整离线包）');
-  root.innerHTML = `<section><h2>${esc(title)}</h2><p class="muted">${msg}</p><div class="row" style="gap:10px;margin-top:12px"><button type="button" class="primary" id="btnRetryLazyRoute">重试加载</button><button type="button" id="btnFallbackLazyRoute">返回首页</button></div></section>`;
+  const chunkErr = isChunkLoadError(err);
+  const msg = chunkErr
+    ? '站点刚刚发布了新版本，或当前处于离线/弱网状态导致页面脚本未能加载。请点击下方「刷新获取最新版」（不会丢失本地学习进度）。'
+    : esc(err?.message || '当前处于离线状态或网络波动，请联网重试（或在设置中下载完整离线包）');
+  root.innerHTML = `<section><h2>${esc(title)}</h2><p class="muted">${msg}</p><div class="row" style="gap:10px;margin-top:12px;flex-wrap:wrap">${
+    chunkErr
+      ? '<button type="button" class="primary" id="btnRefreshLatestRoute">刷新获取最新版</button><button type="button" id="btnRetryLazyRoute">重试加载</button>'
+      : '<button type="button" class="primary" id="btnRetryLazyRoute">重试加载</button><button type="button" id="btnRefreshLatestRoute">刷新页面</button>'
+  }<button type="button" id="btnFallbackLazyRoute">返回上级</button></div></section>`;
+  root.querySelector('#btnRefreshLatestRoute')?.addEventListener('click', () => forceFreshReload());
   root.querySelector('#btnRetryLazyRoute')?.addEventListener('click', () => renderRoute());
   root.querySelector('#btnFallbackLazyRoute')?.addEventListener('click', () => {
     location.hash = fallbackHash;
@@ -567,7 +586,7 @@ async function renderRoute() {
     if (brandLink) brandLink.setAttribute('href', '#/');
     root.innerHTML = '<section class="loadingCard">正在加载管理员后台…</section>';
     try {
-      const { renderAdminDashboard } = await import('./views/adminDashboard.js');
+      const { renderAdminDashboard } = await loadLazyModule(() => import('./views/adminDashboard.js'));
       if (seq !== routeSeq) return;
       renderAdminDashboard(root, {
         onNotify: notify,
@@ -662,7 +681,7 @@ async function renderRoute() {
     if (route.tab === 'settings') {
       root.innerHTML = '<section class="loadingCard">正在加载设置中心…</section>';
       try {
-        const { renderSettingsHubView } = await import('./views/settingsHub.js');
+        const { renderSettingsHubView } = await loadLazyModule(() => import('./views/settingsHub.js'));
         if (seq !== routeSeq) return;
         renderSettingsHubView(root, {
           college,
@@ -712,7 +731,7 @@ async function renderRoute() {
       });
     } else if (route.tab === 'review') {
       try {
-        const { renderReviewCenterView } = await import('./views/retentionReview.js');
+        const { renderReviewCenterView } = await loadLazyModule(() => import('./views/retentionReview.js'));
         if (seq !== routeSeq) return;
         renderReviewCenterView(root, {
           college,
@@ -747,7 +766,7 @@ async function renderRoute() {
       }
     } else if (route.tab === 'stats') {
       try {
-        const { renderLearningStatsView } = await import('./views/learningStats.js');
+        const { renderLearningStatsView } = await loadLazyModule(() => import('./views/learningStats.js'));
         if (seq !== routeSeq) return;
         renderLearningStatsView(root, {
           college,
@@ -761,7 +780,7 @@ async function renderRoute() {
       }
     } else if (route.tab === 'achievements') {
       try {
-        const { renderAchievementsView } = await import('./views/achievements.js');
+        const { renderAchievementsView } = await loadLazyModule(() => import('./views/achievements.js'));
         if (seq !== routeSeq) return;
         renderAchievementsView(root, { college, profile, subjectDataMap: dataMap });
       } catch (err) {
@@ -812,7 +831,7 @@ async function renderRoute() {
   try {
     const [data, { createSubjectController }] = await Promise.all([
       fetchSubjectData(meta),
-      import('./views/subjectApp.js')
+      loadLazyModule(() => import('./views/subjectApp.js'))
     ]);
     if (seq !== routeSeq || parseRoute().subjectId !== meta.id) return;
 
@@ -838,13 +857,18 @@ async function renderRoute() {
     });
     activeController.mount();
   } catch (err) {
-    root.innerHTML = `<section><h2>加载失败</h2><p class="muted">${esc(err.message)}</p><button type="button" class="primary" onclick="location.hash='#/'">返回学院入口</button></section>`;
+    if (seq !== routeSeq) return;
+    renderRouteLoadError(
+      `${meta.name} 加载失败`,
+      err,
+      subjectCollege ? `#/college/${subjectCollege.id}` : '#/'
+    );
   }
 }
 
 async function openSync(subjectId = activeSubjectId) {
   try {
-    const { openTransferModal } = await import('./views/transferModal.js');
+    const { openTransferModal } = await loadLazyModule(() => import('./views/transferModal.js'));
     openTransferModal({
       subjectId,
       onMerged: () => {
@@ -856,8 +880,8 @@ async function openSync(subjectId = activeSubjectId) {
         }
       }
     });
-  } catch {
-    notify('跨设备同步模块加载失败，请检查网络后重试');
+  } catch (err) {
+    notify(isChunkLoadError(err) ? '站点已更新，请刷新页面后再打开同步面板' : '跨设备同步模块加载失败，请检查网络后重试');
   }
 }
 
@@ -927,7 +951,7 @@ function initOfflineIndicator() {
   window.addEventListener('online', syncNetUi);
 
   if (location.protocol !== 'file:' && 'serviceWorker' in navigator) {
-    navigator.serviceWorker.register('./sw.js').catch(() => {});
+    navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).catch(() => {});
   }
 }
 
