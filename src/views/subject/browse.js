@@ -7,6 +7,7 @@ import {
   bindClozeInteractions
 } from '../../core/studyTools.js';
 import { hasVariantGenerator } from '../../core/variantEngine.js';
+import { formatStructuredExplanation } from '../../core/uiAssets.js';
 import { renderVideoBannerHtml } from './specialAnalog.js';
 import { renderStudyGuideView } from './studyGuide.js';
 
@@ -42,6 +43,7 @@ export function renderSummaryCard(ctx, x, seq) {
           <span class="pill">${seq} · ${esc(typeState.allTypes ? `${x.t} · ` : '')}${esc(x.chCode)}</span>
           ${x.pg ? `<small>P${esc(x.pg)}</small>` : ''}
           ${x.paperLabel ? `<span class="pill blue">${esc(x.paperLabel)}</span>` : ''}
+          ${Array.isArray(x.alsoFrom) && x.alsoFrom.length ? `<span class="pill">另见 ${esc(x.alsoFrom.join(' / '))}</span>` : ''}
           ${x.ky ? `<span class="pill blue">考研真题 · ${esc(x.kyTag)}</span>` : ''}
           ${x.ex ? `<span class="pill gold">★ ${esc(x.ex)}</span>` : ''}
           ${x.warn ? `<span class="pill warn">⚠ 勘误提示</span>` : ''}
@@ -83,7 +85,7 @@ export function renderSummaryCard(ctx, x, seq) {
               }</div>`
             : `<div><b>参考答案</b></div>`
         }
-        ${x.ans ? `<div class="ansText">${renderRich(x.ans, x.img)}</div>` : ''}
+        ${x.ans ? formatStructuredExplanation(x.ans, renderRich, x.img) : ''}
         ${renderVideoBannerHtml(x.video)}
         ${renderWalkthrough(x.walk, fold)}
         ${x.key ? `<div class="keyTag">速记：${renderRich(x.key)}</div>` : ''}

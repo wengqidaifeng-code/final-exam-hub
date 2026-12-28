@@ -54,11 +54,11 @@ import { renderProbStatSpecialView } from './subject/specialProbStat.js';
 import { renderHomeworkView, isHomeworkQuestion, isHomeworkAllowedForSubject } from './subject/homework.js';
 
 const SPECIAL_TABS = {
-  'analog-electronics': { label: '🎯 蓝圈母题', cta: '🎯 蓝圈作业与视频讲解', render: renderAnalogSpecialView },
-  'english-translation': { label: '🎓 Unit导师', cta: '🎓 逐 Unit 互动导师', render: renderEnglishSpecialView },
-  maogai: { label: '📝 大题模板', cta: '📝 大题模板 & 50min 冲刺', render: renderMaogaiSpecialView },
-  probability: { label: '🔥 真题母题', cta: '🔥 历年真题母题与盲测', render: renderProbabilitySpecialView },
-  'probability-statistics': { label: '📊 概统专项', cta: '📊 48学时统计盲测与变式', render: renderProbStatSpecialView }
+  'analog-electronics': { label: '蓝圈母题', cta: '蓝圈作业与视频讲解', render: renderAnalogSpecialView },
+  'english-translation': { label: 'Unit 导师', cta: '逐 Unit 互动导师', render: renderEnglishSpecialView },
+  maogai: { label: '大题模板', cta: '大题模板与冲刺', render: renderMaogaiSpecialView },
+  probability: { label: '真题母题', cta: '历年真题母题与盲测', render: renderProbabilitySpecialView },
+  'probability-statistics': { label: '概统专项', cta: '48学时统计盲测与变式', render: renderProbStatSpecialView }
 };
 
 function unique(a) {
@@ -120,11 +120,11 @@ export function createSubjectController({
   const TABS = [
     { id: 'overview', label: '课程主页' },
     { id: 'home', label: '刷题总览' },
-    { id: 'chapters', label: cfg.tabLabels?.chapters || '📚 知识精读' },
-    { id: 'sprint', label: '🚀 冲刺规划' },
+    { id: 'chapters', label: (cfg.tabLabels?.chapters || '章节精读').replace(/^[^\u4e00-\u9fa5A-Za-z0-9]+\s*/, '') },
+    { id: 'sprint', label: '冲刺规划' },
     ...(specialMeta ? [{ id: 'special', label: specialMeta.label }] : []),
-    ...(hasHomework ? [{ id: 'homework', label: cfg.tabLabels?.homework || '📝 课后作业' }] : []),
-    { id: 'types', label: cfg.tabLabels?.types || '分题型汇总' },
+    ...(hasHomework ? [{ id: 'homework', label: (cfg.tabLabels?.homework || '课后作业').replace(/^[^\u4e00-\u9fa5A-Za-z0-9]+\s*/, '') }] : []),
+    { id: 'types', label: cfg.tabLabels?.types || '题型汇总' },
     { id: 'examples', label: cfg.tabLabels?.examples || '重点例题' },
     { id: 'subjective', label: cfg.tabLabels?.subjective || '大题默写' },
     { id: 'cards', label: cfg.tabLabels?.cards || '速记闪卡' },
@@ -174,8 +174,8 @@ export function createSubjectController({
     allTypes: false
   };
   const subState = { t: 'all', ch: -1, q: '', conceal: false, onlyMark: '', studyMode: 'normal' };
-  const chState = { ch: 0 };
-  const errState = { filter: 'all' };
+  const chState = { ch: 0, lastScrollY: 0 };
+  const errState = { filter: 'all', lastScrollY: 0 };
   const specialState = {};
   const sprintState = {};
   const hwState = { ch: -2, filter: 'all', q: '', conceal: false };
@@ -446,6 +446,7 @@ export function createSubjectController({
   }
 
   function renderNav() {
+    navEl.hidden = Boolean(pState.inPractice);
     navEl.innerHTML = TABS.map(
       (t) =>
         `<button type="button" class="${!pState.inPractice && tab === t.id ? 'on' : ''}" data-tab="${t.id}">${esc(
@@ -457,13 +458,20 @@ export function createSubjectController({
     });
   }
 
+  function centerActiveSubNav() {
+    if (!navEl || navEl.hidden) return;
+    const on = navEl.querySelector('.on');
+    if (on) {
+      navEl.scrollLeft = Math.max(0, on.offsetLeft - (navEl.clientWidth - on.clientWidth) / 2);
+    }
+  }
+
   function view(html, top = true) {
     renderNav();
     root.innerHTML = html;
     if (top) {
       window.scrollTo(0, 0);
-      const on = navEl.querySelector('.on');
-      if (on) navEl.scrollLeft = on.offsetLeft - (navEl.clientWidth - on.clientWidth) / 2;
+      requestAnimationFrame(centerActiveSubNav);
     }
   }
 
@@ -483,8 +491,9 @@ export function createSubjectController({
     }
   }
 
-  function go(id) {
+  function go(id, { restoreScroll = false } = {}) {
     stopTimer();
+    const wasInPractice = pState.inPractice;
     tab = id;
     pState.inPractice = false;
     pState.cardMode = false;
@@ -510,6 +519,12 @@ export function createSubjectController({
       backup: () => renderBackupView(ctx)
     };
     (renderers[id] || renderers.overview)();
+    if (restoreScroll && typeof window !== 'undefined') {
+      const targetY = id === 'chapters' ? chState.lastScrollY : id === 'errors' ? errState.lastScrollY : 0;
+      if (targetY > 0) {
+        requestAnimationFrame(() => window.scrollTo(0, targetY));
+      }
+    }
   }
 
   function showSessionSummary(focusSnap = null) {
@@ -594,6 +609,10 @@ export function createSubjectController({
       i = 0;
     }
     const safeOpts = opts && typeof opts === 'object' ? opts : {};
+    if (typeof window !== 'undefined') {
+      if (tab === 'chapters') chState.lastScrollY = window.scrollY || 0;
+      if (tab === 'errors') errState.lastScrollY = window.scrollY || 0;
+    }
     stopTimer();
     const validIds = qIds.filter((id) => Boolean(byId(id)));
     if (!validIds.length) {
@@ -980,6 +999,7 @@ export function createSubjectController({
       document.addEventListener('keydown', onKeyDown);
       if (typeof window !== 'undefined') {
         window.addEventListener('feh:variant-stats-updated', onVariantStatsUpdated);
+        window.addEventListener('resize', centerActiveSubNav);
       }
       if (launchOptions?.resumeSession) {
         resumeSession(launchOptions.resumeSession);
@@ -998,6 +1018,7 @@ export function createSubjectController({
       document.removeEventListener('keydown', onKeyDown);
       if (typeof window !== 'undefined') {
         window.removeEventListener('feh:variant-stats-updated', onVariantStatsUpdated);
+        window.removeEventListener('resize', centerActiveSubNav);
       }
     }
   };
