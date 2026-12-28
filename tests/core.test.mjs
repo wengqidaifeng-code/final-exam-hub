@@ -239,7 +239,7 @@ test('P0 #6: Probability motifs accurately separate 6 official papers (5 years) 
   const analysis = analyzeProbabilityMotifs(probData.questions);
   assert.equal(analysis.officialPapers.length, 6);
   assert.equal(analysis.academicYears.length, 5);
-  assert.deepEqual(analysis.supplementaryPapers, ['EX5']);
+  assert.deepEqual(analysis.supplementaryPapers, ['EX5', 'SEL-2016-2017-A', 'SEL-2017-2018-A', 'SEL-2018-2019-A', 'SEL-2019-2020-A', 'SEL-2020-2021-A']);
   assert.deepEqual(analysis.homeworkPapers, ['HW1', 'HW2', 'HW3', 'HW4']);
 
   const bayes = analysis.motifs.find((m) => m.id === 'bayes');
@@ -281,7 +281,7 @@ test('Probability homework (HW1-HW4) is strictly scoped to AI & Low-Altitude Ele
     );
     const hwCount = (data.questions || []).filter(isHomeworkQuestion).length;
     if (s.id === 'probability') {
-      assert.equal(hwCount, 91, 'Electronic Info probability must contain all 91 Ch 1-4 homework questions');
+      assert.equal(hwCount, 92, 'Electronic Info probability must contain all 92 Ch 1-4 homework questions');
     } else {
       assert.equal(hwCount, 0, `Subject "${s.id}" must NOT contain Electronic Info HW1-HW4 questions`);
     }
@@ -854,4 +854,18 @@ test('Integrated Study Guides: external handbook URLs removed, 5 Math&Info guide
   assert.equal(merged.kpMarks['java-ch1-s1'], 'done');
   assert.equal(merged.chNotes[0], '更完整的老师划重点笔记');
   assert.equal(merged.chNotes[2], 'switch穿透');
+});
+
+test('Probability source counts include shared questions and disputed prompts stay self-graded', () => {
+  const { meta, questions } = probData;
+  for (const { id, label } of meta.sourceFilters.filter((f) => f.id.startsWith('paper:'))) {
+    const paper = id.slice(6);
+    const matches = questions.filter((q) => q.paper === paper || q.alsoFrom?.includes(paper));
+    assert.ok(label.includes('(' + matches.length + '题)'), label);
+  }
+  const shared = questions.find((q) => q.id === 'prob-hw1-8');
+  assert.ok(shared.alsoFrom.includes('SEL-2020-2021-A'));
+  const disputed = questions.filter((q) => q.q.includes('原题待核'));
+  assert.equal(disputed.length, 2);
+  assert.ok(disputed.every((q) => q.warn && q.t === '计算与解答题' && !q.a.length));
 });
