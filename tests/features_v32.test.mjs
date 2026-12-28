@@ -117,11 +117,11 @@ test('v3.2 Closed-Book Chapter Diagnostic: mixes methods, injects variants, dete
   for (const item of quiz.items) {
     if (item.kind === 'variant') {
       answers[item.slotId] = item.blanks.map(() => '999999'); // wrong variant calculation
-    } else if (item.isSubjective) {
-      subMarks[item.slotId] = true;
     } else if (!blankAssigned) {
       blankAssigned = true;
-      answers[item.slotId] = []; // skipped
+      answers[item.slotId] = []; // skipped (works whether objective or subjective)
+    } else if (item.isSubjective) {
+      subMarks[item.slotId] = true;
     } else {
       answers[item.slotId] = [...(item.question.a || [])]; // exact right answer
     }
