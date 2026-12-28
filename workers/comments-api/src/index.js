@@ -116,6 +116,11 @@ async function checkRateLimit(env, request, scope = 'post', maxCount = RATE_MAX_
     )
       .bind(ipHash, now)
       .run();
+    if (Math.random() < 0.05) {
+      await env.DB.prepare('DELETE FROM rate_limits WHERE window_start < ?')
+        .bind(now - RATE_WINDOW_MS * 2)
+        .run();
+    }
     return true;
   }
 
@@ -241,6 +246,10 @@ export default {
 
       // ==================== Presence (Online Heartbeat) ====================
       if (request.method === 'POST' && path === '/presence/ping') {
+        const allowed = await checkRateLimit(env, request, 'presence', 60);
+        if (!allowed) {
+          return jsonResponse(request, { error: '心跳请求过于频繁，请稍后再试' }, 429);
+        }
         const parsed = await readJsonLimited(request);
         if (parsed.error) return jsonResponse(request, { error: parsed.error }, parsed.status);
         const payload = parsed.data || {};
@@ -396,6 +405,10 @@ export default {
 
       const likeMatch = path.match(/^\/comments\/([a-zA-Z0-9-]+)\/like$/);
       if (request.method === 'POST' && likeMatch) {
+        const allowed = await checkRateLimit(env, request, 'like', 40);
+        if (!allowed) {
+          return jsonResponse(request, { error: '点赞操作过于频繁，请稍后再试' }, 429);
+        }
         const id = likeMatch[1];
         const parsed = await readJsonLimited(request);
         if (parsed.error) return jsonResponse(request, { error: parsed.error }, parsed.status);
@@ -542,7 +555,19 @@ export default {
       // ==================== Admin Console Routes (/admin/*) ====================
       if (path.startsWith('/admin')) {
         const auth = requireAdmin(request, env);
-        if (!auth.ok) return jsonResponse(request, { error: auth.error }, auth.status);
+        if (!auth.ok) {
+          if (auth.status === 401) {
+            try {
+              const allowed = await checkRateLimit(env, request, 'admin_fail', 15);
+              if (!allowed) {
+                return jsonResponse(request, { error: '口令尝试次数过多，请 10 分钟后再试' }, 429);
+              }
+            } catch {
+              // Keep 401 behavior intact if DB is unavailable or mocked in tests
+            }
+          }
+          return jsonResponse(request, { error: auth.error }, auth.status);
+        }
 
         // GET /admin/overview
         if (request.method === 'GET' && path === '/admin/overview') {
@@ -718,6 +743,13 @@ export default {
             .bind(id)
             .first();
           if (!sub) return jsonResponse(request, { error: '投稿不存在' }, 404);
+          if (sub.status !== 'pending') {
+            return jsonResponse(
+              request,
+              { error: `该投稿已审核（当前状态：${sub.status}），请勿重复操作` },
+              409
+            );
+          }
 
           const nowIso = new Date().toISOString();
           const reviewNote = String(payload.review_note || '').trim().slice(0, 300);
