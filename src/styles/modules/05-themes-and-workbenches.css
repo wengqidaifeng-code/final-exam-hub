@@ -1,0 +1,913 @@
+/* ================= P0/P1 STUDY UPGRADES ================= */
+.dailyPlanCard {
+  background: linear-gradient(95deg, var(--brand-soft), var(--paper));
+  border-left: 5px solid var(--brand);
+}
+
+.dailyPlanStats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  margin-top: 8px;
+  font-size: 14.5px;
+}
+
+.dailyPlanStats b {
+  color: var(--brand-dark);
+  font-size: 16px;
+}
+
+.lobbyDailyStrip {
+  background: var(--paper);
+  border: 1px solid var(--brand-border);
+  border-left: 5px solid var(--brand);
+  border-radius: 16px;
+  padding: 14px 18px;
+  margin: 14px 0 18px;
+}
+
+.lobbyDailyGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 10px;
+}
+
+.dailyChipBtn {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  text-align: left;
+  gap: 2px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: var(--brand-soft);
+  border: 1px solid var(--brand-border);
+  color: var(--brand-dark);
+}
+
+.dailyChipBtn:hover:enabled {
+  background: var(--brand);
+  color: #fff;
+}
+
+.dailyChipBtn:hover:enabled small {
+  color: rgba(255, 255, 255, 0.9);
+}
+
+.chapterCard.weakHighlight {
+  border-left: 4px solid var(--warn);
+}
+
+.starBtn.starred {
+  background: var(--gold-soft);
+  border-color: #d6a43b;
+  color: #845910;
+  font-weight: 700;
+}
+
+.qCard.isStarred {
+  box-shadow: inset 0 0 0 1px #e2bd6a;
+}
+
+.noteBar {
+  margin-top: 14px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: var(--brand-soft);
+  border: 1px dashed var(--brand-border);
+}
+
+.noteInlineLabel {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+}
+
+.noteInlineLabel span {
+  flex: none;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--brand-dark);
+}
+
+.noteInlineLabel input {
+  flex: 1;
+  min-height: 36px;
+  padding: 6px 10px;
+  font-size: 14px;
+}
+
+.personalNotePill {
+  margin: 8px 0;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: var(--gold-soft);
+  border: 1px solid #e6c678;
+  color: #6b4508;
+  font-size: 14px;
+}
+
+.shortcutHint {
+  margin-top: 12px;
+  font-size: 12.5px;
+  color: var(--muted);
+  text-align: center;
+}
+
+/* Interactive Circuit Lightbox Stage & Canvas */
+.lightboxBar {
+  gap: 8px;
+}
+
+.lightboxStage {
+  position: relative;
+  display: inline-block;
+  width: 100%;
+  transition: width 0.12s ease;
+}
+
+.lightboxStage img {
+  display: block;
+  width: 100%;
+  height: auto;
+  user-select: none;
+}
+
+.lbCanvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  touch-action: none;
+}
+
+.lbCanvas.active {
+  pointer-events: auto;
+  cursor: crosshair;
+}
+
+/* Cheatsheet Drawer / Modal */
+.cheatsheetDialog {
+  width: min(860px, 95vw);
+  max-height: 88vh;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: var(--paper);
+  color: var(--ink);
+  padding: clamp(16px, 3vw, 24px);
+  overflow: auto;
+}
+
+.cheatsheetDialog::backdrop {
+  background: rgba(12, 20, 18, 0.56);
+}
+
+.cheatBody h3 {
+  margin: 16px 0 8px;
+  color: var(--brand-dark);
+}
+
+.cheatTableWrap {
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+
+.cheatTable {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+
+.cheatTable th, .cheatTable td {
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+}
+
+.cheatTable thead th {
+  background: var(--brand-soft);
+  color: var(--brand-dark);
+  font-weight: 700;
+}
+
+.cheatList {
+  margin: 6px 0;
+  padding-left: 20px;
+  line-height: 1.9;
+}
+
+.hideMean .cheatMean:not(.peeked) {
+  color: transparent;
+  background: var(--brand-soft);
+  border-radius: 6px;
+  cursor: pointer;
+  user-select: none;
+}
+
+.hideMean .cheatMean:not(.peeked) * {
+  visibility: hidden;
+}
+
+/* Bilingual Sentence Flip */
+.bilingualBox {
+  margin: 10px 0;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--brand-soft);
+  border: 1px solid var(--brand-border);
+}
+
+.biRow {
+  padding: 10px 12px;
+  margin: 6px 0;
+  border-radius: 10px;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  cursor: pointer;
+  transition: border-color 0.14s;
+}
+
+.biRow:hover, .biRow.open {
+  border-color: var(--brand);
+}
+
+.biSrc {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  font-weight: 500;
+}
+
+.biIdx {
+  flex: none;
+  min-width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  background: var(--brand-soft);
+  color: var(--brand-dark);
+  font-size: 12px;
+  font-weight: 700;
+  display: grid;
+  place-items: center;
+  margin-top: 2px;
+}
+
+.biTgt {
+  margin-top: 8px;
+  padding-top: 8px;
+  padding-left: 30px;
+  border-top: 1px dashed var(--line);
+  color: var(--ok);
+  font-weight: 500;
+}
+
+/* Maogai Keyword Cloze Chips */
+.clozeChip {
+  display: inline;
+  padding: 1px 7px;
+  margin: 0 2px;
+  min-height: auto;
+  font: inherit;
+  border-radius: 6px;
+  background: var(--blue-soft);
+  border: 1px dashed var(--blue);
+  color: transparent;
+  cursor: pointer;
+  vertical-align: baseline;
+  transition: color 0.15s, background 0.15s;
+}
+
+.clozeChip:hover {
+  border-style: solid;
+}
+
+.clozeChip.revealed {
+  color: var(--ok);
+  background: var(--ok-soft);
+  border-color: var(--ok);
+  border-style: solid;
+  font-weight: 600;
+}
+
+/* Exam Score Trend Bars */
+.examTrendBox {
+  margin: 10px 0 16px;
+  padding: 12px 16px;
+  border-radius: 12px;
+  background: var(--brand-soft);
+  border: 1px solid var(--line);
+}
+
+.examTrendBars {
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+  height: 110px;
+  margin-top: 10px;
+}
+
+.trendCol {
+  flex: 1;
+  max-width: 56px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  height: 100%;
+}
+
+.trendVal {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--brand-dark);
+}
+
+.trendBarTrack {
+  flex: 1;
+  width: 24px;
+  background: rgba(0, 0, 0, 0.08);
+  border-radius: 6px;
+  display: flex;
+  align-items: flex-end;
+  overflow: hidden;
+}
+
+.trendBarFill {
+  width: 100%;
+  background: var(--brand);
+  border-radius: 6px 6px 0 0;
+}
+
+/* Cram Print Modal & A4 2-Column Print Sheet */
+.cramOpts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin: 12px 0;
+}
+
+.cramCheck {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  cursor: pointer;
+}
+
+.cramCheck input {
+  width: auto;
+  margin: 0;
+}
+
+.cramPrintSheet {
+  display: none;
+  color: #111;
+  font: 11px/1.45 "Microsoft YaHei UI", "PingFang SC", sans-serif;
+}
+
+.cramSheetHeader {
+  border-bottom: 2px solid #222;
+  padding-bottom: 4px;
+  margin-bottom: 8px;
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+}
+
+.cramSheetHeader h1 {
+  font-size: 15px;
+  margin: 0;
+}
+
+.cramSecTitle {
+  font-size: 13px;
+  margin: 10px 0 6px;
+  border-bottom: 1px solid #666;
+  padding-bottom: 2px;
+  color: #111;
+}
+
+.cramSheetCols {
+  column-count: 2;
+  column-gap: 14px;
+}
+
+.cramItem {
+  break-inside: avoid;
+  border: 1px solid #ccc;
+  border-radius: 6px;
+  padding: 5px 7px;
+  margin-bottom: 6px;
+}
+
+.cramItemHead { font-size: 10.5px; color: #444; }
+.cramStem { margin: 2px 0; font-weight: 600; }
+.cramAns { color: #0e5235; }
+.cramKey { color: #7d520c; font-size: 10.5px; }
+.cramNote { color: #9a3412; font-size: 10.5px; font-weight: 600; }
+
+/* ================= EYE-CARE WARM & NIGHT DARK MODES ================= */
+:root[data-color-mode="warm"] {
+  --bg: #f7f4ec;
+  --bg-glow: #f7f4ec;
+  --paper: #fffdf8;
+  --sheet: #fffdf8;
+  --card: #fffdf8;
+  --line: #ebe4d8;
+  --ink: #282339;
+  --muted: #625b70;
+  --sub: #625b70;
+  --tint: #f0edfb;
+  --brand-soft: #f0edfb;
+}
+
+:root[data-color-mode="dark"] {
+  color-scheme: dark;
+  --bg: #151829;
+  --bg-glow: #151829;
+  --paper: #1f233a;
+  --sheet: #1f233a;
+  --card: #1f233a;
+  --ink: #eff1ff;
+  --muted: #b9bfd7;
+  --sub: #b9bfd7;
+  --faint: #a9b1cf;
+  --line: #363d58;
+  --tint: #30335c;
+  --brand: #b9b6ff;
+  --btn: #615bec;
+  --brand-dark: #d0ceff;
+  --brand-soft: #2b2f56;
+  --brand-border: #555999;
+  --accent: #b9b6ff;
+  --accent-ink: #eff1ff;
+  --salmon: #ffac92;
+  --ring-bg: #1f233a;
+  --ok: #9bd5ff;
+  --ok-soft: #20354c;
+  --bad: #ffacaf;
+  --bad-soft: #402733;
+  --warn: #ffbe8a;
+  --warn-soft: #3a2920;
+  --gold: #ffd996;
+  --gold-soft: #332a1c;
+  --blue: #9bd5ff;
+  --blue-soft: #20354c;
+}
+
+:root[data-color-mode="dark"] body {
+  color: var(--ink);
+}
+
+:root[data-color-mode="dark"] section,
+:root[data-color-mode="dark"] nav,
+:root[data-color-mode="dark"] .courseCard,
+:root[data-color-mode="dark"] .qCard,
+:root[data-color-mode="dark"] .statCard,
+:root[data-color-mode="dark"] .flashCard,
+:root[data-color-mode="dark"] .lobbyMasthead,
+:root[data-color-mode="dark"] .lobbyFooter,
+:root[data-color-mode="dark"] .transferDialog,
+:root[data-color-mode="dark"] .cheatsheetDialog,
+:root[data-color-mode="dark"] .lightboxDialog,
+:root[data-color-mode="dark"] .bookTools,
+:root[data-color-mode="dark"] aside {
+  background: var(--paper);
+  border-color: var(--line);
+  color: var(--ink);
+}
+
+:where(:root[data-color-mode="dark"]) :is(button, input, select, textarea) {
+  background: #252a45;
+  color: var(--ink);
+  border-color: var(--line);
+}
+
+:root[data-color-mode="dark"] .courseCardHead,
+:root[data-color-mode="dark"] .courseCardFoot,
+:root[data-color-mode="dark"] .reviewNoticeStrip,
+:root[data-color-mode="dark"] .lobbySyncBtn,
+:root[data-color-mode="dark"] .segTabs {
+  background: var(--bg);
+  border-color: var(--line);
+  color: var(--ink);
+}
+
+:root[data-color-mode="dark"] .courseSecBtn {
+  background: var(--paper);
+  border-color: var(--line);
+  color: var(--ink);
+}
+
+:root[data-color-mode="dark"] .courseSecBtn:hover:enabled {
+  background: var(--tint);
+  border-color: var(--brand-border);
+  color: var(--brand);
+}
+
+:root[data-color-mode="dark"] .courseStatusText,
+:root[data-color-mode="dark"] .courseProgNum {
+  color: var(--muted);
+}
+
+:root[data-color-mode="dark"] button.primary,
+:root[data-color-mode="dark"] nav button.on,
+:root[data-color-mode="dark"] .typeTabs button.on,
+:root[data-color-mode="dark"] .coursePriBtn {
+  background: var(--btn);
+  color: #fff;
+  border-color: var(--btn);
+}
+
+:root[data-color-mode="dark"] .hubBackBtn,
+:root[data-color-mode="dark"] .syncChip {
+  background: #252a45;
+  color: var(--ink);
+}
+
+:root[data-color-mode="dark"] .optItem,
+:root[data-color-mode="dark"] .matBox,
+:root[data-color-mode="dark"] .wikiFieldCard,
+:root[data-color-mode="dark"] .wikiTipCard,
+:root[data-color-mode="dark"] .wikiEmptyBox,
+:root[data-color-mode="dark"] .portalModBtn,
+:root[data-color-mode="dark"] .cmtReplyBox,
+:root[data-color-mode="dark"] .cmtReplyItem,
+:root[data-color-mode="dark"] .cmtEmpty,
+:root[data-color-mode="dark"] .cmtActBtn {
+  background: #191d32;
+  border-color: var(--line);
+  color: var(--ink);
+}
+
+:root[data-color-mode="dark"] .ansPanel {
+  background: #1b223b;
+  border-color: var(--line);
+}
+
+:root[data-color-mode="dark"] .examBanner {
+  background: #2b2421;
+  border-color: #66503b;
+  color: var(--ink);
+}
+
+:root[data-color-mode="dark"] .cmtText,
+:root[data-color-mode="dark"] .courseTitleWrap h3,
+:root[data-color-mode="dark"] .metricItem strong {
+  color: var(--ink);
+}
+
+:root[data-color-mode="dark"] .keyTag,
+:root[data-color-mode="dark"] .personalNotePill,
+:root[data-color-mode="dark"] .pill.gold {
+  color: var(--gold);
+}
+
+:root[data-color-mode="dark"] .bar {
+  background: #2d3352;
+}
+
+:root[data-color-mode="dark"] .opt .k {
+  background: #2b304f;
+  color: var(--ink);
+}
+
+:root[data-color-mode="dark"] .qImg,
+:root[data-color-mode="dark"] .lightboxStage img {
+  background: #f7f8fc;
+  border-radius: 10px;
+  padding: 6px;
+}
+
+@media (max-width: 720px) {
+  .shortcutHint { display: none; }
+  .cramOpts { grid-template-columns: 1fr; }
+}
+
+/* ================= V2.0 SUBJECT SPECIALIZATION WORKBENCHES ================= */
+.videoRefBox {
+  margin: 12px 0 8px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: var(--blue-soft);
+  border: 1px solid #b5cef2;
+}
+
+.videoTipText {
+  margin-top: 6px;
+  font-size: 13.5px;
+  line-height: 1.6;
+  color: var(--ink);
+}
+
+.jiNoteFold {
+  margin-top: 10px;
+  border-radius: 10px;
+  border: 1px solid rgba(65, 125, 196, 0.24);
+  background: rgba(255, 255, 255, 0.78);
+  overflow: hidden;
+}
+
+.jiNoteFold.isCompact {
+  margin-top: 8px;
+  background: var(--blue-soft);
+}
+
+.jiNoteSummary {
+  cursor: pointer;
+  padding: 8px 12px;
+  font-size: 13px;
+  font-weight: 700;
+  color: #214d86;
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  user-select: none;
+}
+
+.jiNoteSummary::-webkit-details-marker {
+  display: none;
+}
+
+.jiNoteSummary::after {
+  content: '▾';
+  font-size: 12px;
+  opacity: 0.75;
+  transition: transform 0.16s ease;
+}
+
+.jiNoteFold[open] > .jiNoteSummary::after {
+  transform: rotate(180deg);
+}
+
+.jiNoteBody {
+  padding: 2px 12px 12px;
+  display: grid;
+  gap: 8px;
+  border-top: 1px dashed rgba(65, 125, 196, 0.2);
+}
+
+.jiNoteSec {
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: rgba(244, 248, 255, 0.85);
+}
+
+.jiNoteSec.jiNoteWarn {
+  background: rgba(255, 244, 229, 0.9);
+  border-left: 3px solid #d97706;
+}
+
+.jiNoteSec.jiNoteTakeaway {
+  background: rgba(236, 253, 245, 0.85);
+  border-left: 3px solid #059669;
+}
+
+.jiNoteLabel {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--ink);
+  margin-bottom: 4px;
+}
+
+.jiNoteText {
+  font-size: 13.5px;
+  line-height: 1.65;
+  color: var(--ink);
+}
+
+.jiNoteSteps,
+.jiNoteList {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 13.5px;
+  line-height: 1.65;
+  color: var(--ink);
+}
+
+.jiNoteSteps li + li,
+.jiNoteList li + li {
+  margin-top: 4px;
+}
+
+.hwList {
+  display: grid;
+  gap: 10px;
+}
+
+.hwRowCard {
+  padding: 12px 15px;
+  border-radius: 13px;
+  border: 1px solid var(--line);
+  background: var(--paper);
+}
+
+.hwSnippet {
+  margin-top: 6px;
+  font-size: 14.5px;
+  color: var(--ink);
+}
+
+.unitStrip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.unitPill {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: 7px 12px;
+  border-radius: 12px;
+  min-height: auto;
+  background: var(--paper);
+  border: 1px solid var(--line);
+}
+
+.unitPill.on {
+  background: var(--brand);
+  color: #fff;
+  border-color: var(--brand);
+}
+
+.unitPill.on small {
+  color: rgba(255, 255, 255, 0.88);
+}
+
+.unitTermChips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.termFlipChip {
+  padding: 6px 12px;
+  min-height: auto;
+  border-radius: 10px;
+  background: var(--brand-soft);
+  border: 1px solid var(--brand-border);
+  font-size: 14px;
+}
+
+.termFlipChip.open {
+  background: var(--ok-soft);
+  border-color: var(--ok);
+}
+
+.passageGuideMeta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 10px 0;
+}
+
+.sentenceLab {
+  display: grid;
+  gap: 12px;
+}
+
+.sentenceCard {
+  padding: 13px 15px;
+  border-radius: 13px;
+  border: 1px solid var(--line);
+  background: var(--paper);
+}
+
+.sentInput {
+  min-height: 68px;
+  margin: 8px 0;
+  font-size: 14.5px;
+}
+
+.sentRef {
+  margin-top: 8px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--ok-soft);
+  color: var(--ok);
+  font-size: 14.5px;
+}
+
+.tplEditorBox {
+  margin: 12px 0;
+  padding: 14px;
+  border-radius: 14px;
+  background: var(--brand-soft);
+  border: 1px dashed var(--brand-border);
+}
+
+.tplGrid {
+  display: grid;
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.tplCard {
+  padding: 14px 16px;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: var(--paper);
+}
+
+.tplCard.isCustom {
+  border-left: 4px solid var(--gold);
+}
+
+.tplPreview {
+  margin: 8px 0 0;
+  white-space: pre-wrap;
+  font: 13.5px/1.65 inherit;
+  color: var(--muted);
+  background: var(--bg);
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+}
+
+.motifFormula {
+  padding: 8px 10px;
+  margin: 6px 0;
+  border-radius: 10px;
+  background: var(--brand-soft);
+  overflow-x: auto;
+}
+
+.variantInputs {
+  display: grid;
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.variantRow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+}
+
+.variantLbl {
+  min-width: 120px;
+  font-weight: 600;
+}
+
+.variantRow input {
+  flex: 1;
+}
+
+.pacePill.urgent {
+  background: var(--bad-soft);
+  color: var(--bad);
+}
+
+:root[data-color-mode="dark"] .videoRefBox {
+  background: #16263a;
+  border-color: #2b4a70;
+}
+
+:root[data-color-mode="dark"] .jiNoteFold {
+  background: rgba(14, 24, 38, 0.72);
+  border-color: #2d4c73;
+}
+
+:root[data-color-mode="dark"] .jiNoteSummary {
+  color: #93c5fd;
+}
+
+:root[data-color-mode="dark"] .jiNoteSec {
+  background: rgba(24, 38, 56, 0.88);
+}
+
+:root[data-color-mode="dark"] .jiNoteSec.jiNoteWarn {
+  background: rgba(66, 42, 16, 0.65);
+  border-left-color: #f59e0b;
+}
+
+:root[data-color-mode="dark"] .jiNoteSec.jiNoteTakeaway {
+  background: rgba(12, 54, 42, 0.65);
+  border-left-color: #10b981;
+}
+
+:root[data-color-mode="dark"] .hwRowCard,
+:root[data-color-mode="dark"] .sentenceCard,
+:root[data-color-mode="dark"] .tplCard,
+:root[data-color-mode="dark"] .unitPill {
+  background: var(--paper);
+  border-color: var(--line);
+}
+
+:root[data-color-mode="dark"] .tplPreview {
+  background: #121820;
+  color: var(--ink);
+}
