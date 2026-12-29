@@ -1,0 +1,453 @@
+/* ---- Today's Learning Page ---- */
+.todayHeadline {
+  margin-bottom: 20px;
+  min-height: 44px;
+}
+.todayHeadline h1 {
+  margin: 0;
+  font-size: 28px;
+}
+.todayDate {
+  color: var(--muted);
+  font-size: 15px;
+  font-weight: 450;
+}
+
+.todayHeroBanner {
+  position: relative;
+  isolation: isolate;
+  background: linear-gradient(100deg, #eeedff, #e4e9ff 53%, #dce4ff);
+  border-radius: var(--radius-banner);
+  border: 0;
+  overflow: hidden;
+  min-height: 258px;
+  display: flex;
+  align-items: center;
+  color: #222345;
+  padding: 0;
+  margin: 0;
+  box-shadow: none;
+}
+.todayHeroBanner::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 1px rgba(110, 110, 181, 0.08);
+  pointer-events: none;
+}
+.todayHeroBanner .campus {
+  position: absolute;
+  right: 0;
+  bottom: -1px;
+  height: 101%;
+  width: auto;
+  z-index: -1;
+  pointer-events: none;
+}
+
+.heroLead {
+  padding: 30px 40px;
+  width: 62%;
+  min-width: 0;
+}
+.topicline {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #4d48ad;
+  font-weight: 600;
+  font-size: 15px;
+}
+.topicline i,
+.heroMetas i {
+  display: inline-block;
+  width: 1px;
+  height: 14px;
+  background: currentColor;
+  opacity: 0.32;
+  margin: 0 3px;
+}
+
+.heroLead h2 {
+  font-family: var(--font-serif);
+  font-size: 40px;
+  line-height: 1.32;
+  letter-spacing: 0.04em;
+  margin: 10px 0 12px;
+  font-weight: 700;
+  color: #1b2145;
+}
+
+.heroMetas {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  color: #555b7f;
+  font-size: 15px;
+}
+.heroMetas span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.heroMetas .ic { width: 16px; height: 16px; }
+
+.heroActions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 24px;
+}
+.heroMainBtn {
+  font-size: 16px;
+  min-height: 46px;
+  padding-inline: 24px;
+  border-radius: var(--radius-btn);
+}
+.heroSecBtn,
+.heroQuick5Btn {
+  font-size: 15px;
+  min-height: 46px;
+  padding-inline: 14px;
+  color: #34366b;
+  background: rgba(255, 255, 255, 0.56);
+  border-color: rgba(81, 78, 214, 0.12);
+}
+.heroSecBtn:hover:enabled,
+.heroQuick5Btn:hover:enabled {
+  background: rgba(255, 255, 255, 0.9);
+  color: var(--brand);
+}
+
+/* Dark-mode Evening Campus Starry Sky & Moon */
+:root[data-color-mode="dark"] .todayHeroBanner {
+  background: linear-gradient(100deg, #2c305b, #394266);
+  color: #e6e9ff;
+}
+:root[data-color-mode="dark"] .heroLead :is(h2, .heroMetas, .topicline) {
+  color: #f2f2ff;
+}
+:root[data-color-mode="dark"] .heroSecBtn,
+:root[data-color-mode="dark"] .heroQuick5Btn {
+  color: #eff1ff;
+  background: rgba(28, 33, 62, 0.72);
+  border-color: rgba(185, 182, 255, 0.22);
+}
+:root[data-color-mode="dark"] .heroSecBtn:hover:enabled,
+:root[data-color-mode="dark"] .heroQuick5Btn:hover:enabled {
+  background: rgba(42, 47, 86, 0.92);
+  color: #fff;
+}
+:root[data-color-mode="dark"] .campus { filter: brightness(0.92); }
+:root[data-color-mode="dark"] #air stop:first-child { stop-color: #313f83; }
+:root[data-color-mode="dark"] #air stop:last-child { stop-color: #847caf; }
+:root[data-color-mode="dark"] .campus .sunset { fill: #ffe1ae; }
+:root[data-color-mode="dark"] .campus .stars { opacity: 0.9; }
+:root[data-color-mode="dark"] .campus [fill="#fff6ee"] { opacity: 0.14; }
+:root[data-color-mode="dark"] .campus [fill="#d4bcde"] { fill: #8271ac; }
+:root[data-color-mode="dark"] .campus [fill="#b3afdd"] { fill: #716da7; }
+:root[data-color-mode="dark"] .campus [fill="#9d9dd2"] { fill: #515d90; }
+
+/* Single-Line Today Progress & Discipline Strip */
+.todayProgressLine {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 16px;
+  padding: 12px 18px;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+}
+.todayProgressStats {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  font-size: 14px;
+  color: var(--muted);
+}
+.todayProgressStats b { color: var(--ink); font-weight: 600; }
+.todayProgressStats i {
+  display: inline-block;
+  width: 1px;
+  height: 13px;
+  background: var(--line);
+}
+.todayProgressTools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.inlineNoticeStrip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 12px;
+  padding: 12px 18px;
+  border-radius: 14px;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--brand);
+}
+.inlineNoticeStrip.isResume {
+  border-left-color: var(--warm-accent);
+}
+
+/* Today 2-Column Plan & Exam Grid */
+.todayCols {
+  display: grid;
+  grid-template-columns: 1.9fr 1fr;
+  gap: 24px;
+  margin-top: 24px;
+  align-items: start;
+}
+.todayCols .sheet {
+  padding: 0 26px 8px;
+  margin: 0;
+}
+
+.sheetTitleBar {
+  min-height: 70px;
+  padding: 14px 0;
+}
+.sheetTitleBar h2 {
+  margin: 0;
+  font-size: 20px;
+}
+
+.taskList {
+  display: flex;
+  flex-direction: column;
+}
+
+.taskRow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  border-top: 1px solid var(--line);
+}
+.taskRow.isDone { opacity: 0.78; }
+.taskRow.isDeferred { opacity: 0.6; }
+
+.taskRowMain {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: 42px minmax(0, 1fr) 96px 76px 16px;
+  align-items: center;
+  gap: 16px;
+  text-align: left;
+  padding: 16px 0;
+  min-height: 82px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--ink);
+}
+.taskRowMain:hover:enabled {
+  background: transparent;
+  color: var(--ink);
+}
+.taskRowMain:hover:enabled > .ic { color: var(--brand); }
+.taskRowMain:hover:enabled .bookCover { transform: translateY(-2px); }
+.taskRowMain > .ic { color: var(--faint); width: 16px; height: 16px; }
+
+.taskRowText {
+  min-width: 0;
+}
+.taskRowText strong {
+  display: block;
+  font-size: 16.5px;
+  font-weight: 600;
+  line-height: 1.45;
+  color: var(--ink);
+}
+.taskRowText small {
+  display: block;
+  font-size: 13.5px;
+  color: var(--muted);
+  margin-top: 2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.taskRowProgress {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13.5px;
+  color: var(--muted);
+}
+
+.thinBar {
+  height: 5px;
+  background: var(--line);
+  border-radius: 6px;
+  display: block;
+  width: 100%;
+  overflow: hidden;
+}
+.thinBar::before {
+  content: "";
+  display: block;
+  height: 100%;
+  width: var(--pct, 0%);
+  background: var(--brand);
+  border-radius: 6px;
+}
+
+.taskRowTime {
+  font-size: 14px;
+  color: var(--muted);
+  text-align: right;
+  white-space: nowrap;
+}
+
+.taskOrderBtns {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: none;
+}
+.orderMiniBtn {
+  min-height: 24px;
+  min-width: 26px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--muted);
+}
+.orderMiniBtn .ic { width: 13px; height: 13px; }
+.orderMiniBtn:hover:enabled {
+  background: var(--tint);
+  color: var(--brand);
+  border-color: var(--brand-border);
+}
+
+.sheetFootNote {
+  padding: 12px 0 10px;
+  border-top: 1px solid var(--line);
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.examScheduleList {
+  display: flex;
+  flex-direction: column;
+}
+.examRow {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) auto;
+  gap: 14px;
+  align-items: center;
+  border: 0;
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+  min-height: 82px;
+  padding: 12px 0;
+  text-align: left;
+  background: transparent;
+  color: var(--ink);
+}
+.examRow:hover:enabled {
+  background: transparent;
+  color: var(--brand);
+}
+.examCalBadge {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1.2;
+}
+.examCalBadge b {
+  font-size: 21px;
+  color: var(--ink);
+  font-weight: 600;
+}
+.examCalBadge.isUnset b { color: var(--faint); font-size: 16px; }
+.examRowName {
+  font-size: 16px;
+  font-weight: 550;
+  color: var(--ink);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.examLeftDays {
+  font-size: 14px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.examLeftDays.soon {
+  color: var(--salmon);
+  font-weight: 600;
+}
+.examLeftDays.unset {
+  color: var(--brand);
+  font-size: 13.5px;
+}
+
+/* Subject Mastery Sheet below Today Columns */
+.subjectMasterySheet {
+  margin-top: 24px;
+  padding: 0 26px 8px;
+}
+.masteryList {
+  display: flex;
+  flex-direction: column;
+}
+.masteryRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 14px 0;
+  border-top: 1px solid var(--line);
+  flex-wrap: wrap;
+}
+.masteryRowInfo {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+  flex: 1;
+}
+.masteryRowMeta {
+  min-width: 0;
+}
+.masteryRowMeta strong {
+  font-size: 16px;
+  color: var(--ink);
+}
+.masterySubNums {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 3px;
+  font-size: 13.5px;
+  color: var(--muted);
+}
+.masteryRowActions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+}
+
