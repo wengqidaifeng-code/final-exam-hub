@@ -14,7 +14,9 @@ function subjectName(sid) {
 
 const PAGE_LABELS = {
   hub: '全站大厅',
+  portal: '学院大厅',
   college: '学院主页',
+  groups: '私密学习群',
   home: '课程概览',
   guide: '复习指南',
   practice: '在线刷题',

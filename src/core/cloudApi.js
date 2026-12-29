@@ -87,8 +87,17 @@ async function apiJson(path, { method = 'GET', body = null, admin = false } = {}
 }
 
 // ==================== Presence Heartbeat ====================
+function isLocalDevHost() {
+  try {
+    const h = String(window.location?.hostname || '').toLowerCase();
+    return h === 'localhost' || h === '127.0.0.1' || h === '::1';
+  } catch {
+    return false;
+  }
+}
+
 export async function sendPresencePing({ subjectId = '', page = '' } = {}) {
-  if (!hasCloudApi()) return { ok: false, showPublicOnline: false, onlineCount: null };
+  if (!hasCloudApi() || isLocalDevHost()) return { ok: false, showPublicOnline: false, onlineCount: null };
   const res = await apiJson('/presence/ping', {
     method: 'POST',
     body: {
@@ -107,7 +116,7 @@ export async function sendPresencePing({ subjectId = '', page = '' } = {}) {
 
 export function sendPresenceLeave() {
   const base = getApiBase();
-  if (!base) return;
+  if (!base || isLocalDevHost()) return;
   const payload = JSON.stringify({ client_id: getPresenceClientId() });
   const url = `${base}/presence/leave`;
   try {

@@ -178,6 +178,22 @@ test('Presence Analytics: excludes admin console, supports instant /presence/lea
   const adminPingBody = await adminPing.json();
   assert.equal(adminPingBody.onlineCount, 0);
 
+  // 1b. Localhost / Playwright E2E origin must NOT pollute production active_presence
+  const localPing = await worker.fetch(
+    new Request('https://api.example/presence/ping', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Origin: 'http://127.0.0.1:4173',
+        'CF-Connecting-IP': '10.0.0.9'
+      },
+      body: JSON.stringify({ client_id: 'e2e_local_001', subject_id: 'probability', page: 'portal' })
+    }),
+    env
+  );
+  assert.equal(localPing.status, 200);
+  assert.equal(db.activePresence.has('e2e_local_001'), false);
+
   // 2. Two real students come online on different subjects & pages
   await post('/presence/ping', { client_id: 'student_a_001', subject_id: 'probability', page: 'practice' });
   await post('/presence/ping', { client_id: 'student_b_002', subject_id: 'csapp', page: 'guide' });
