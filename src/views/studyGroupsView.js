@@ -1396,6 +1396,11 @@ export function renderStudyGroupsView(
     if (cleanPrefill) {
       const already = findJoinedGroupByInvite(cleanPrefill);
       if (already) {
+        try {
+          if (location.hash.includes('?join=')) history.replaceState(null, '', '#/groups');
+        } catch {
+          // ignore
+        }
         selectRoom(already.roomId);
         onNotify(`你已在群「${already.name}」中`);
         return;
