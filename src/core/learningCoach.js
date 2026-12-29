@@ -12,7 +12,7 @@
  *    Day 2 (closed-book independent retention verification with frozen cohort denominator).
  */
 import { SUBJECTS, getSubjectMeta } from '../subjects/registry.js';
-import { getLocalDateKey, daysUntil } from './dateUtils.js';
+import { getLocalDateKey, shiftLocalDateKey, daysUntil } from './dateUtils.js';
 import { safeGetItem, safeSetItem, safeParseJson } from './dataMigration.js';
 import { loadSubjectDB, getExamDate } from './storage.js';
 import { OUTCOMES, isWrongOutcome, isIndependentOutcome } from './mastery.js';
@@ -97,15 +97,65 @@ export function dismissCoachOffer(fingerprint, { dateKey = getLocalDateKey(), sc
   return saveCoachState(state);
 }
 
-export function markRemediationCompleted(fingerprint, { dateKey = getLocalDateKey(), scopeId = null, count = 0, itemIds = [] } = {}) {
+export function markRemediationCompleted(
+  fingerprint,
+  {
+    dateKey = getLocalDateKey(),
+    scopeId = null,
+    count = 0,
+    itemIds = [],
+    shownIds = null,
+    attemptedIds = null,
+    fixedIds = null,
+    assistedFixedIds = null,
+    stillStuckIds = null,
+    skippedIds = null,
+    status = null
+  } = {}
+) {
   if (!fingerprint) return loadCoachState();
   const state = loadCoachState();
+  const resolvedShown = Array.isArray(shownIds) ? [...shownIds] : [...itemIds];
+  const resolvedFixed = Array.isArray(fixedIds) ? [...fixedIds] : (status ? [] : [...itemIds]);
+  const resolvedAssisted = Array.isArray(assistedFixedIds) ? [...assistedFixedIds] : [];
+  const resolvedStuck = Array.isArray(stillStuckIds) ? [...stillStuckIds] : [];
+  const resolvedSkipped = Array.isArray(skippedIds) ? [...skippedIds] : [];
+  const resolvedAttempted = Array.isArray(attemptedIds)
+    ? [...attemptedIds]
+    : [...new Set([...resolvedFixed, ...resolvedAssisted, ...resolvedStuck])];
+  const derivedStatus =
+    status ||
+    (resolvedAttempted.length === 0 && resolvedSkipped.length > 0
+      ? 'skipped'
+      : resolvedFixed.length + resolvedAssisted.length > 0 && resolvedStuck.length === 0
+        ? 'fixed'
+        : resolvedFixed.length + resolvedAssisted.length > 0
+          ? 'partial'
+          : resolvedStuck.length > 0
+            ? 'stuck'
+            : count > 0
+              ? 'fixed'
+              : 'abandoned');
+
   state.remediatedOffers[fingerprint] = {
     completedAt: Date.now(),
     dateKey,
     scopeId: scopeId || 'global',
-    count,
-    itemIds: [...itemIds]
+    count: resolvedFixed.length,
+    attemptedCount: resolvedAttempted.length,
+    fixedCount: resolvedFixed.length,
+    assistedFixedCount: resolvedAssisted.length,
+    stillStuckCount: resolvedStuck.length,
+    skippedCount: resolvedSkipped.length,
+    itemIds: resolvedFixed,
+    shownIds: resolvedShown,
+    attemptedIds: resolvedAttempted,
+    fixedIds: resolvedFixed,
+    assistedFixedIds: resolvedAssisted,
+    stillStuckIds: resolvedStuck,
+    skippedIds: resolvedSkipped,
+    status: derivedStatus,
+    roundHandled: true
   };
   return saveCoachState(state);
 }
@@ -158,17 +208,28 @@ export function ensureRetentionCohortSnapshot({
   if (existing && Array.isArray(existing.expectedItems) && existing.expectedItems.length > 0) {
     return existing;
   }
-  const pool = retentionQueue?.allCandidates || [];
-  if (!pool.length) return existing || null;
+  const batchPool = Array.isArray(retentionQueue?.allCandidates) ? retentionQueue.allCandidates : [];
+  const fullPool =
+    Array.isArray(retentionQueue?.fullCandidatePool) && retentionQueue.fullCandidatePool.length >= batchPool.length
+      ? retentionQueue.fullCandidatePool
+      : batchPool;
+  if (!fullPool.length) return existing || null;
+  const mapItem = (c) => ({
+    subjectId: c.subjectId,
+    itemId: c.itemId,
+    itemType: c.itemType || (isCardId(c.itemId) ? 'card' : 'question'),
+    sourceDateKey: c.sourceDateKey || retentionQueue.sourceDateKey || null,
+    sourceKind: c.sourceKind || 'other_due',
+    reason: c.reason || ''
+  });
+  const fullExpectedItems = fullPool.map(mapItem);
+  const batchExpectedItems = batchPool.map(mapItem);
   const snap = {
     dateKey,
     sourceDateKey: retentionQueue.sourceDateKey || null,
-    expectedItems: pool.map((c) => ({
-      subjectId: c.subjectId,
-      itemId: c.itemId,
-      itemType: c.itemType || (isCardId(c.itemId) ? 'card' : 'question'),
-      reason: c.reason || ''
-    })),
+    expectedItems: fullExpectedItems,
+    fullExpectedItems,
+    batchExpectedItems,
     createdAt: now
   };
   state.retentionSnapshots[sk][dateKey] = snap;
@@ -381,11 +442,11 @@ export function detectShortRemediationNeed({
   // Include ~1.5 min for guided key-point review + 2 short retries
   const estMinutes = Math.max(2, Math.round(estRaw + 1.5));
 
-  // Build truthful, non-judgmental factual copy
-  const groupName = shortChapterName ? `${shortChapterName}这组题` : `${subMeta?.shortName || targetSid}这组题`;
+  // Build truthful, concise factual copy (one action line + one evidence sentence)
+  const groupName = shortChapterName || subMeta?.shortName || targetSid;
   const headline = lowAccTriggered
-    ? `刚才练了 ${totalInd} 题，独立答对 ${correctCount} 题。先看一个易错点，再试 ${pickedIds.length} 题。`
-    : `${groupName}连续 ${tailConsecutiveWrong.length} 题独立答错。先拆解一个关键点，再试 ${pickedIds.length} 题。`;
+    ? `刚才练了 ${totalInd} 题，独立答对 ${correctCount} 题，先订正 ${pickedIds.length} 题`
+    : `${groupName}连错 ${tailConsecutiveWrong.length} 题，先订正 ${pickedIds.length} 题`;
 
   const commonPointText = buildTruthfulCommonPoint({
     subjectId: targetSid,
@@ -417,9 +478,10 @@ export function detectShortRemediationNeed({
 }
 
 /**
- * Derive a truthful common-point explanation strictly from real subject data (chapter focus,
- * probability motifs, question keywords, or student-recorded mistake reason).
- * Never fabricates "粗心" or ungrounded tags.
+ * Derive a truthful common-point explanation strictly from real subject data across the
+ * actual wrong questions (shared meeting/year evidence, probability motifs, circuit state,
+ * or student-recorded mistake reason). When only chapter-level evidence exists, degrades
+ * cleanly to chapter-level without fabricating `difficult[0]` as the student's confirmed cause.
  */
 function buildTruthfulCommonPoint({ subjectId, chapterObj, questions = [], recordedReasonMeta = null }) {
   if (recordedReasonMeta) {
@@ -432,22 +494,74 @@ function buildTruthfulCommonPoint({ subjectId, chapterObj, questions = [], recor
       return `这几题都涉及「${hitMotif.topicTag}」：${hitMotif.confuseNote}`;
     }
   }
-  if (chapterObj?.difficult?.length) {
-    return `本章易错点（${chapterObj.code}）：${chapterObj.difficult[0]}`;
+  if (questions.length >= 2) {
+    const texts = questions.map((q) => `${q.q || ''} ${q.ans || ''} ${q.key || ''}`);
+    const hasYear = texts.some((t) => /(?:哪一年|何时|年份|\b19\d{2}\b|\b20\d{2}\b|一九[二三四五六七八九]|二〇)/.test(t));
+    const hasMeeting = texts.some((t) => /(?:会议|全会|一大|二大|三大|四大|五大|六大|七大|八大|九大|十大|十一大|十二大|十三大|十四大|十五大|十六大|十七大|十八大|十九大|二十大|遵义|瓦窑堡|洛川|六届六中)/.test(t));
+    if (subjectId === 'maogai' && hasYear && hasMeeting) {
+      return '这两道错题分别涉及相关事件的会议与年份，建议先回忆是哪次会议，再判断年份。';
+    }
+    if ((subjectId === 'analog-electronics' || subjectId === 'analog-electronics-opto') && texts.every((t) => /(?:三极管|放大|饱和|截止|运放|二极管|静态工作点|MOS|BJT)/.test(t))) {
+      return '这两道错题都涉及器件工作状态与通路判断，建议先判器件状态（放大/饱和/截止），再列式计算。';
+    }
+    if ((subjectId === 'probability' || subjectId === 'probability-statistics') && texts.every((t) => /(?:分布|期望|方差|密度|概率|独立|条件)/.test(t))) {
+      return '这两道错题都涉及分布与条件判断，建议先判题干条件与事件关系，再选对应公式。';
+    }
+    if ((subjectId === 'english-iv' || subjectId === 'english-translation') && texts.every((t) => Boolean(t.trim()))) {
+      return '这两道错题都在同一单元语篇中，建议先回到原文材料定位依据句，再比对选项或译文结构。';
+    }
+    const sameCh = questions.every((q) => q.ch != null && q.ch === questions[0].ch);
+    if (sameCh && chapterObj) {
+      return `这两道错题都来自「${chapterObj.code} ${chapterObj.title}」（具体错因尚未确认），先不看完整解析，回忆本章核心区分点后再试。`;
+    }
   }
-  if (chapterObj?.focus?.length) {
-    return `这几题都来自「${chapterObj.code} ${chapterObj.title}」，先核对核心要点：${chapterObj.focus[0]}`;
+  if (chapterObj) {
+    return `这组错题集中在「${chapterObj.code} ${chapterObj.title}」（具体错因尚未确认），先回忆核心条件与区分点再试。`;
   }
-  const sharedKeys = questions.map((q) => q.key).filter(Boolean);
-  if (sharedKeys.length) {
-    return `先回忆本题组的关键概念：${sharedKeys[0]}`;
+  return '先不看完整解析，尝试用自己的话回忆核心条件与区分点后再试。';
+}
+
+/**
+ * Check whether a candidate hint string would leak any option or answer token of `question`.
+ * Used strictly as a safety gate (never string-replace masking); if unsafe, hint is withheld.
+ */
+function wouldLeakAnswer(candidateText, question) {
+  if (!candidateText || !question) return false;
+  const hay = String(candidateText).toLowerCase().replace(/\s+/g, '');
+  if (!hay) return false;
+  const sensitive = [];
+  if (Array.isArray(question.a)) {
+    for (const ans of question.a) {
+      const s = String(ans || '').trim();
+      if (!s) continue;
+      const optIdx = 'ABCDEFGH'.indexOf(s.toUpperCase());
+      if (optIdx >= 0 && Array.isArray(question.o) && question.o[optIdx]) {
+        sensitive.push(String(question.o[optIdx]));
+      } else if (s.length >= 2) {
+        sensitive.push(s);
+      }
+    }
   }
-  return '这几题都集中在同一章节范围，先不看完整解析，尝试自己回忆核心条件与区分点。';
+  for (const tok of sensitive) {
+    const clean = tok.toLowerCase().replace(/[《》“”"'（）()[\]\s，。、；：]/g, '');
+    if (clean.length >= 2 && hay.includes(clean)) return true;
+    // Also check 4-digit years or Chinese years present in the correct option
+    const years = tok.match(/(?:19\d{2}|20\d{2}|一[八九][〇零一二三四五六七八九]{2}|二[〇零][〇零一二三四五六七八九]{2})/g) || [];
+    for (const yr of years) {
+      if (hay.includes(yr.toLowerCase())) return true;
+    }
+  }
+  return false;
 }
 
 /**
  * Build a concrete, subject-aware guided remediation payload for a specific mistake reason & question.
  * Works across all 13 registered subjects with clean generic fallback when specialized data isn't present.
+ *
+ * Anti-leak guarantee (R2-B):
+ * - First-layer `minimalHint` ONLY gives a thinking path / method cue.
+ * - `question.key`, mnemonics/口诀, and `matchCard.back` are strictly placed in `revealLayer`
+ *   (only displayed after answer reveal, never in pre-submit `minimalHint`).
  */
 export function buildGuidedRemediationStep({ subjectId, question, subjectData = null, reasonId = null, attemptRound = 1 } = {}) {
   const reasonMeta = reasonId ? getMistakeReasonMeta(reasonId) : null;
@@ -459,92 +573,134 @@ export function buildGuidedRemediationStep({ subjectId, question, subjectData = 
   const mode = question ? getMode(question) : 'single';
   const hasExplanation = Boolean(question?.ans && String(question.ans).trim().length > 12);
 
-  // Escalation guard: after 2nd failed attempt in remediation, stop endless retry & offer exit
+  const sibling = questions.find((q) => q.ch === question?.ch && q.id !== question?.id && getMode(q) === mode)
+    || questions.find((q) => q.ch === question?.ch && q.id !== question?.id)
+    || null;
+  const matchCard = cards.find((c) => c.ch === question?.ch) || cards[0] || null;
+
+  // Transfer drill (same knowledge point, different question or verified variant)
+  const transferDrill = hasVar
+    ? { kind: 'variant', label: '同知识点迁移测试（改数变式）', isTransfer: true }
+    : sibling
+      ? { kind: 'sibling', itemId: sibling.id, label: '同知识点迁移测试（换一道同类题）', isTransfer: true }
+      : null;
+
+  // Reveal-only layer (safe to show AFTER submit/reveal; NEVER shown in pre-submit minimalHint)
+  const revealLayer = {
+    keyCue: question?.key || null,
+    cardBack: matchCard?.back ? `${matchCard.ask} → ${matchCard.back}` : null
+  };
+
+  // Escalation guard: after 2nd failed attempt in remediation, stop endless retry & offer foundational step or exit
   if (attemptRound >= 3) {
+    const fallbackDrill = hasVar
+      ? { kind: 'variant', label: '换数变式基础重算' }
+      : sibling
+        ? { kind: 'sibling', itemId: sibling.id, label: '换一道本章基础同类题' }
+        : { kind: 'chapter_guide', ch: question?.ch ?? 0, label: '查看本章基础精读' };
     return {
       strategy: 'exit_or_help',
       badge: '避免死磕',
-      recallPrompt: '这道题已经连续卡住，继续硬刷容易消耗精力。建议标记「待求助」、先换一科或短暂休息，明天换个视角再看。',
-      minimalHint: question?.key || chObj?.focus?.[0] || '已自动保留到错题本与明日复测队列。',
+      recallPrompt: '这道题已经连续卡住，继续硬刷容易消耗精力。可以先看本章基础要点或换一道同类基础题，也可以标记「待求助」、先换一科或结束今天。',
+      minimalHint: null,
+      hasMinimalHint: false,
+      revealLayer,
       hasDetailedExplanation: hasExplanation,
+      secondaryDrill: fallbackDrill,
+      transferDrill,
       actionButtons: [
         { id: 'mark_help', label: '★ 标记待求助并跳过' },
         { id: 'switch_subject', label: '先换一科' },
-        { id: 'take_break', label: '今天先休息' }
+        { id: 'take_break', label: '今天到这里' }
       ]
     };
   }
 
-  // Subject-specific pedagogical cues grounded in real subject capabilities
+  // Discipline-specific thinking path cues (Section III.2):
+  // 数学先判条件，模电先判状态，英语先找材料，记忆题先主动回忆
   let subjectCue = '';
+  let safeThinkingHint = '';
   if (subjectId === 'maogai') {
     subjectCue = isSubjective(question)
-      ? '先自己列出 2–3 条答题提纲关键词，再对照参考答案自评（大题自评与客观首答分开记录）。'
-      : '先回忆教材对应时期、会议或原文提法，再排除明显张冠李戴的干扰项。';
-  } else if (subjectId === 'probability' || subjectId === 'probability-statistics') {
-    subjectCue = '先别急着算：先判断①题干条件属于哪种分布/事件关系，②该用哪条公式或积分限，再动笔计算。';
+      ? '先主动回忆 2–3 条核心提纲关键词，再对照参考答案自评（大题自评与客观首答分开记录）。'
+      : '记忆题先主动回忆对应历史时期、会议背景或教材核心提法，再排除张冠李戴的干扰项。';
+    safeThinkingHint = '思考路径：① 先确定题干问的是“哪一时期/哪次会议/哪一概念”；② 回忆该事件的前后因果关系；③ 再逐一排除时间或提法不符的选项。';
+  } else if (subjectId === 'probability' || subjectId === 'probability-statistics' || subjectId === 'signals-and-systems') {
+    subjectCue = '数学类题先判条件：先判断①题干给定了什么已知条件与分布/系统性质，②适用哪条定理或公式及积分限，再动笔计算。';
+    safeThinkingHint = '思考路径：① 列出题干已知条件与未知量；② 判断事件关系/分布类型或变换性质；③ 检查公式适用前提与边界条件后再代入。';
   } else if (subjectId === 'analog-electronics' || subjectId === 'analog-electronics-opto') {
-    subjectCue = '先看清电路图中的器件工作状态（放大/饱和/截止）与交直流通路，再核对单位（mA/μA/kΩ）后计算。';
+    subjectCue = '模电题先判状态：先判断器件工作状态（放大/饱和/截止）与直流通路/交流通路，再核对单位（mA/μA/kΩ）后计算。';
+    safeThinkingHint = '思考路径：① 先画直流通路判断器件处于放大、饱和还是截止区；② 再看交流等效电路与反馈类型；③ 最后核对符号与数量级单位。';
   } else if (subjectId === 'english-iv' || subjectId === 'english-translation') {
     subjectCue = mode === 'subjective'
-      ? '先不看参考译文独立写出你的表达，再逐句对照原文结构与固定搭配。'
-      : '先回到上方阅读材料定位原文依据句，再逐一比对选项限定词。';
-  } else if (['database-principles', 'linux-os', 'computer-networks', 'csapp', 'oop-java', 'signals-and-systems'].includes(subjectId)) {
-    subjectCue = '先理清概念边界或执行步骤（输入 → 中间状态 → 输出），再核对答案细节。';
+      ? '英语题先找材料结构：拆清原句主干与修饰关系，先独立写出译文，再对照参考表达与固定搭配。'
+      : '英语题先找材料依据：先回到上方阅读材料定位原文对应句，再逐一比对选项限定词与同义替换。';
+    safeThinkingHint = mode === 'subjective'
+      ? '思考路径：① 先划出原句主谓宾主干；② 标出定语/状语从句与固定搭配；③ 按中文或英文语序重组后再检查时态与词性。'
+      : '思考路径：① 提取题干关键词回原文定位依据句；② 比对原文与选项的否定词、程度词和主语；③ 排除无中生有与偷换概念项。';
+  } else {
+    subjectCue = '先理清题干条件与概念边界（输入 → 判别条件 → 输出），再逐步核对选项或步骤。';
+    safeThinkingHint = '思考路径：① 标出题干核心限定词与已知条件；② 回忆对应定义、定理或执行流程；③ 用反例或边界情况检验你的判断。';
   }
 
-  // Reason-specific concrete method (Section IV.2)
+  // Reason-specific concrete method (never leaking answer/card-back/question.key!)
   let strategy = 'recall_then_try';
   let badge = '先回忆一步';
-  let recallPrompt = subjectCue || '先不要展开完整解析，试着用自己的话复述本题的核心判断依据，再重新尝试。';
-  let minimalHint = question?.key || chObj?.focus?.[0] || null;
-  let secondaryDrill = null;
+  let recallPrompt = subjectCue;
+  let minimalHint = safeThinkingHint;
+  let secondaryDrill = hasVar
+    ? { kind: 'variant', label: '打开改数变式重算' }
+    : sibling
+      ? { kind: 'sibling', itemId: sibling.id, label: '练一道本章同类题' }
+      : { kind: 'chapter_guide', ch: question?.ch ?? 0, label: '查看本章基础精读' };
 
   if (reasonId === 'concept' || reasonId === 'confusion') {
     strategy = 'concept_contrast';
     badge = '概念辨析';
-    const diff = chObj?.difficult?.[0] || chObj?.focus?.[0] || '';
-    recallPrompt = diff
-      ? `先对比这一组易混概念：${diff}。想一想本题题干满足哪一边的定义、反例是什么？`
-      : '先区分本题最容易混淆的两个概念各自成立的必要条件，再重新判断选项。';
+    recallPrompt = '先对比本题最容易混淆的两个概念各自成立的必要条件与适用范围，想清反例后再重新判断。';
+    minimalHint = '辨析路径：① 写出两个易混概念的核心差异点；② 核对题干条件满足哪一边的必要前提；③ 排除把概念边界混为一谈的选项。';
   } else if (reasonId === 'forgot' || reasonId === 'formula') {
     strategy = 'formula_recall';
     badge = '主动回忆公式/要点';
-    const matchCard = cards.find((c) => c.ch === question?.ch) || cards[0] || null;
-    recallPrompt = matchCard
-      ? `先闭眼默写相关公式或定义，再核对速记卡「${String(matchCard.ask || '').slice(0, 40)}」及适用条件。`
-      : '先在草稿纸或心里回忆公式与适用条件，再展开核对。';
-    if (matchCard) {
-      minimalHint = `关联闪卡：${matchCard.ask} → ${String(matchCard.back || '').slice(0, 80)}`;
-    }
+    recallPrompt = matchCard && !wouldLeakAnswer(matchCard.ask, question)
+      ? `先闭眼主动回忆与「${String(matchCard.ask).slice(0, 40)}」相关的定义/公式与适用条件，再尝试作答（卡片背面将在提交后揭晓）。`
+      : '先在草稿纸或心里主动回忆公式、定义与适用条件，再尝试作答。';
+    minimalHint = matchCard && !wouldLeakAnswer(matchCard.ask, question)
+      ? `主动回忆提示：先试着回答「${String(matchCard.ask).slice(0, 48)}」，确认前提条件后再回到本题（答案要点在揭晓层查看）。`
+      : '回忆路径：① 先写出相关基本定义或通用公式形式；② 确认各符号含义与适用条件；③ 再代入本题判断。';
   } else if (reasonId === 'method') {
     strategy = 'method_choice';
     badge = '先判解法再动笔';
-    recallPrompt = '先回答两个问题：① 这道题该用哪种方法/模型？② 题干中哪句话是判断依据？想清后再看母题步骤。';
+    recallPrompt = '先回答两个问题：① 这道题该用哪种方法/模型？② 题干中哪句话是判断依据？想清后再动笔。';
+    minimalHint = '选法路径：① 识别题干给出的关键结构或特征词；② 列出 2 种候选解法并排除不满足前提的一种；③ 按选定方法走第一步。';
   } else if (reasonId === 'calculation') {
     strategy = hasVar ? 'variant_recalc' : 'similar_recalc';
     badge = hasVar ? '换数变式重算' : '同类题复算';
     recallPrompt = hasVar
-      ? '本题支持已验证的改数变式：换一组参数亲手算一遍（原题与变式成绩分开记录）。'
+      ? '本题支持已验证的改数变式：先核对上一步符号、单位与边界条件，再换一组参数亲手算一遍（原题与变式成绩分开记录）。'
       : '先检查上一步代入的符号、单位或边界条件，再做一道本章同类计算题验证。';
     if (hasVar) {
       secondaryDrill = { kind: 'variant', label: '打开改数变式重算' };
-    } else {
-      const sibling = questions.find((q) => q.ch === question?.ch && q.id !== question?.id);
-      if (sibling) secondaryDrill = { kind: 'sibling', itemId: sibling.id, label: '练一道本章同类题' };
+    } else if (sibling) {
+      secondaryDrill = { kind: 'sibling', itemId: sibling.id, label: '练一道本章同类题' };
     }
+    minimalHint = '验算路径：① 独立检查正负号与单位换算；② 用量纲或极端值估算结果范围；③ 逐行核对中间代入步骤。';
   } else if (reasonId === 'misread' || reasonId === 'careless') {
     strategy = 'condition_check';
     badge = '圈出题干限定词';
-    recallPrompt = '先重读题干，找出容易漏看的限定条件（如「不正确 / 除外 / 独立 / 互斥 / 有效值 / 峰值 / 单位」），再重选。';
+    recallPrompt = '先重读题干，圈出容易漏看的限定条件（如「不正确 / 除外 / 独立 / 互斥 / 有效值 / 峰值 / 单位」），再重选。';
+    minimalHint = '审题路径：① 确认题目问的是“正确”还是“错误/除外”；② 划出所有数值、时间或前提限定词；③ 逐项核对再提交。';
   } else if (reasonId === 'clueless' || attemptRound === 2) {
     strategy = 'foundational_step';
     badge = attemptRound === 2 ? '换一种更基础的练法' : '回退基础要点';
-    const baseTip = chObj?.focus?.[0] || chObj?.summary || '';
-    recallPrompt = baseTip
-      ? `先看本章最基础的一条要点：「${baseTip}」。理解后再独立尝试一次。`
-      : '先退回本章基础例题或知识点精读看一遍核心定义，再回头独立试做。';
+    recallPrompt = '先退回本章基础精读或换一道更基础的同类题理清核心定义，再回头独立试做。';
     secondaryDrill = { kind: 'chapter_guide', ch: question?.ch ?? 0, label: '查看本章基础精读' };
+    minimalHint = safeThinkingHint;
+  }
+
+  // Final safety gate: if candidate hint somehow leaks answer text, fall back to null (never string-replace)
+  if (wouldLeakAnswer(minimalHint, question)) {
+    minimalHint = null;
   }
 
   return {
@@ -552,10 +708,80 @@ export function buildGuidedRemediationStep({ subjectId, question, subjectData = 
     badge,
     reasonLabel: reasonMeta?.label || null,
     recallPrompt,
-    minimalHint: minimalHint || (hasExplanation ? '点击下方「看最小提示」或直接作答核对解析。' : '本题库当前仅提供标准答案，暂缺详细步骤讲解。'),
+    minimalHint,
+    hasMinimalHint: Boolean(minimalHint),
+    revealLayer,
     hasDetailedExplanation: hasExplanation,
     subjectCue,
-    secondaryDrill
+    secondaryDrill,
+    transferDrill
+  };
+}
+
+function extractChapterContext(subjectId, itemIds = [], subjectDataMap = {}) {
+  const sData = subjectId ? subjectDataMap[subjectId] : null;
+  if (!sData || !Array.isArray(itemIds) || !itemIds.length) {
+    return { chapterIndex: null, chapterIds: [], isMultiChapter: false };
+  }
+  const qMap = new Map((sData.questions || []).map((q) => [q.id, q]));
+  const counts = new Map();
+  const order = [];
+  for (const id of itemIds) {
+    const q = qMap.get(id);
+    if (!q || q.ch == null) continue;
+    if (!counts.has(q.ch)) order.push(q.ch);
+    counts.set(q.ch, (counts.get(q.ch) || 0) + 1);
+  }
+  const chapterIds = [...order].sort((a, b) => (counts.get(b) || 0) - (counts.get(a) || 0));
+  return {
+    chapterIndex: chapterIds.length === 1 ? chapterIds[0] : null,
+    chapterIds,
+    isMultiChapter: chapterIds.length > 1
+  };
+}
+
+function classifyRetentionSourceForItem({ subjectId, itemId, itemType = 'question', explicitSourceDateKey = null, explicitSourceKind = null, events = [], yesterdayKey }) {
+  const resolvedType = itemType || (isCardId(itemId) ? 'card' : 'question');
+  if (explicitSourceKind && explicitSourceKind !== 'other_due') {
+    return {
+      sourceDateKey: explicitSourceDateKey || null,
+      sourceKind: explicitSourceKind,
+      isYesterday: explicitSourceDateKey === yesterdayKey
+    };
+  }
+  // Inspect latest non-remediation, non-variant attempt before today for this exact (subjectId, itemType, itemId)
+  let latestEv = null;
+  for (let i = (events || []).length - 1; i >= 0; i--) {
+    const e = events[i];
+    if (!e || e.type !== 'attempt' || e.isRemediation || e.isVariant || e.outcome === OUTCOMES.SKIPPED) continue;
+    if (e.subjectId !== subjectId || e.itemId !== itemId) continue;
+    const evType = e.itemType || (isCardId(e.itemId) ? 'card' : 'question');
+    if (evType !== resolvedType) continue;
+    if (explicitSourceDateKey && e.dateKey !== explicitSourceDateKey) continue;
+    if (!latestEv || (e.ts || 0) > (latestEv.ts || 0)) latestEv = e;
+  }
+  if (!latestEv) {
+    return {
+      sourceDateKey: explicitSourceDateKey || null,
+      sourceKind: explicitSourceKind || 'other_due',
+      isYesterday: explicitSourceDateKey === yesterdayKey
+    };
+  }
+  let kind = 'other_due';
+  if (isWrongOutcome(latestEv.outcome)) kind = 'wrong';
+  else if (latestEv.outcome === OUTCOMES.GUESSED_CORRECT) kind = 'guessed';
+  else if (latestEv.outcome === OUTCOMES.REVEALED_ONLY || latestEv.outcome === OUTCOMES.HINT_CORRECT || latestEv.usedHint) kind = 'assisted';
+  else if (
+    latestEv.outcome === OUTCOMES.INDEPENDENT_CORRECT ||
+    latestEv.outcome === OUTCOMES.SUBJECTIVE_CORRECT ||
+    latestEv.outcome === OUTCOMES.PAPER_SELF_CORRECT
+  ) {
+    kind = 'correct_check';
+  }
+  return {
+    sourceDateKey: latestEv.dateKey || explicitSourceDateKey || null,
+    sourceKind: kind,
+    isYesterday: (latestEv.dateKey || explicitSourceDateKey) === yesterdayKey
   };
 }
 
@@ -581,16 +807,18 @@ export function decideNextCoachAction({
   thresholds = COACH_THRESHOLDS
 } = {}) {
   const todayKey = getLocalDateKey(now);
+  const yesterdayKey = shiftLocalDateKey(todayKey, -1);
   const cfg = loadPlannerConfig();
   const scopedSubjectIds = scopedSubjects.map((s) => s.id);
   const scopeKey = scopeId || college?.id || 'global';
 
   // Compute transparent budget summary
   const defaultDailyMinutes = plan?.defaultDailyMinutes || cfg.dailyMinutes || 45;
-  const usedEffectiveMin = Math.round((todaySummary?.effectiveSec || 0) / 60);
+  const usedEffectiveSec = Math.max(0, Number(todaySummary?.effectiveSec) || 0);
+  const usedEffectiveMin = Math.round(usedEffectiveSec / 60);
   const isMinimalDay = Boolean(plan?.minimalDay);
   const todayBudgetMode = plan?.todayBudgetMode || 'total';
-  const todayBudgetMinutes = plan?.budgetMinutes || defaultDailyMinutes;
+  const todayBudgetMinutes = plan?.budgetMinutes ?? defaultDailyMinutes;
 
   const pendingTasks = (plan?.tasks || []).filter((t) => t.status !== 'done' && t.status !== 'deferred');
   const deferredTasks = (plan?.tasks || []).filter((t) => t.status === 'deferred');
@@ -602,21 +830,34 @@ export function decideNextCoachAction({
     plan?.remainingEstMinutes != null
       ? plan.remainingEstMinutes
       : pendingTasks.reduce((s, t) => s + (t.estMinutes || 0), 0);
+
+  // R2-F: "从现在起还有 X 分钟" strictly decrements by effective seconds elapsed AFTER the override anchor!
+  const remainingAnchorSec = Math.max(0, Number(plan?.todayBudgetAnchorEffectiveSec) || 0);
+  const elapsedSinceBudgetSetSec =
+    todayBudgetMode === 'remaining' && plan?.todayBudgetRemainingInput != null
+      ? Math.max(0, usedEffectiveSec - remainingAnchorSec)
+      : 0;
+  const elapsedSinceBudgetSetMin = Math.round(elapsedSinceBudgetSetSec / 60);
+
   const remainingAvailableMin = isMinimalDay
     ? Math.max(0, (plan?.minimalDayMaxMinutes || thresholds.lowEnergyMaxMinutes) - Math.max(0, usedEffectiveMin - (plan?.completedEstMinutes || 0)))
     : todayBudgetMode === 'remaining' && plan?.todayBudgetRemainingInput != null
-      ? Math.max(0, plan.todayBudgetRemainingInput)
+      ? Math.max(0, Math.round(plan.todayBudgetRemainingInput) - elapsedSinceBudgetSetMin)
       : Math.max(0, todayBudgetMinutes - usedEffectiveMin);
 
   const budgetSummary = {
     defaultDailyMinutes,
     todayBudgetMinutes,
     todayBudgetMode,
+    todayBudgetRemainingInput: plan?.todayBudgetRemainingInput ?? null,
+    elapsedSinceBudgetSetMin,
+    usedEffectiveSec,
     usedEffectiveMin,
     remainingAvailableMin,
     remainingTodoMin,
     remainingTodoCount,
     isMinimalDay,
+    stashedCount: Array.isArray(plan?.budgetStash) ? plan.budgetStash.reduce((s, x) => s + (x.targetCount || 0), 0) : 0,
     tradeoffs: Array.isArray(plan?.budgetTradeoffs) ? plan.budgetTradeoffs : []
   };
 
@@ -719,11 +960,16 @@ export function decideNextCoachAction({
       ? `注意：${examTodayTask.subjectName}今日考试，你可先继续这份草稿，或切换去考前急救（原草稿会保留）。`
       : null;
 
+    const resumeCh = extractChapterContext(sess.subjectId, (sess.queue || []).slice(sess.idx || 0), subjectDataMap);
+
     return {
       kind: 'resume',
       fingerprint: `resume:${sess.id}:${sess.idx}`,
       subjectId: sess.subjectId,
       subjectName: subMeta?.shortName || sess.subjectId,
+      chapterIndex: resumeCh.chapterIndex,
+      chapterIds: resumeCh.chapterIds,
+      isMultiChapter: resumeCh.isMultiChapter,
       chapterLabel: sess.isRetention ? '闭卷复测暂存' : '中断续学',
       headline: `第 ${(sess.idx || 0) + 1} / ${sess.queue.length} 题已暂存${sess.draft?.length ? `（已选 ${sess.draft.join('')} 未提交）` : ''}，已答 ${answered} 题。`,
       actionTitle: sess.taskTitle || `${subMeta?.shortName || ''} 练习`,
@@ -792,11 +1038,16 @@ export function decideNextCoachAction({
       ? `接受后，这 ${remNeed.estMinutes} 分钟将从未开始的${donor.subjectName}${donor.stage === 'new_study' ? '新题' : '任务'}中调出，今天总时长不增加。`
       : '这是一次 2 题短订正，不强制重复整轮；订正记录与隔日闭卷验证分开统计。';
 
+    const remCh = extractChapterContext(remNeed.subjectId, remNeed.pickedIds, subjectDataMap);
+
     return {
       kind: 'short_remediation',
       fingerprint: remNeed.fingerprint,
       subjectId: remNeed.subjectId,
       subjectName: remNeed.subjectName,
+      chapterIndex: remCh.chapterIndex ?? remNeed.chapterIndex,
+      chapterIds: remCh.chapterIds.length ? remCh.chapterIds : remNeed.chapterIndex != null ? [remNeed.chapterIndex] : [],
+      isMultiChapter: remCh.isMultiChapter,
       chapterLabel: remNeed.shortChapterName,
       headline: remNeed.headline,
       actionTitle: `${remNeed.subjectName} · ${remNeed.shortChapterName}`,
@@ -830,26 +1081,110 @@ export function decideNextCoachAction({
     const sameSubItems = remItems.filter((x) => x.subjectId === firstSid);
     const otherSubIds = [...new Set(remItems.filter((x) => x.subjectId !== firstSid).map((x) => x.subjectId))];
 
-    // Check if the same subject ALSO has a due_review task today (e.g. 14 wrong -> 8 retention + 6 due_review!)
+    // Deduplicate combined same-subject items across retention + siblingDue by (subjectId, itemType, itemId)
     const siblingDue = pendingTasks.find((t) => t.stage === 'due_review' && t.subjectId === firstSid);
-    const totalYesterdayWrongForSub = (sameSubItems.length || 0) + (siblingDue ? Math.max(0, (siblingDue.targetCount || 0) - (siblingDue.doneCount || 0)) : 0);
+    const siblingDoneSet = new Set(siblingDue?.completedIds || []);
+    const siblingRemIds = siblingDue
+      ? (siblingDue.queueIds || []).filter((id) => !siblingDoneSet.has(`${firstSid}:${id}`))
+      : [];
 
-    let headline = '';
-    if (siblingDue && otherSubIds.length === 0) {
-      const dueRem = Math.max(0, (siblingDue.targetCount || 0) - (siblingDue.doneCount || 0));
-      headline = `昨天${firstSubMeta?.shortName || ''}有 ${totalYesterdayWrongForSub} 道待验证错题，先闭卷试 ${sameSubItems.length} 道，另 ${dueRem} 道安排在到期复习。`;
-    } else if (otherSubIds.length > 0) {
-      const nextOtherName = getSubjectMeta(otherSubIds[0])?.shortName || otherSubIds[0];
-      headline = `跨科闭卷复测共 ${remItems.length} 题：当前先测${firstSubMeta?.shortName || ''} ${sameSubItems.length} 题，完成后继续${nextOtherName}。`;
-    } else {
-      headline = `昨天${firstSubMeta?.shortName || ''}学过的内容，今天先闭卷独立试 ${sameSubItems.length} 题，不看答案检验真实保留率。`;
+    const dedupCombined = new Map();
+    const fallbackSrcDate = nextPendingTask.sourceDateKey || null;
+    for (const it of sameSubItems) {
+      const iType = it.itemType || (isCardId(it.itemId) ? 'card' : 'question');
+      const key = `${it.subjectId}::${iType}::${it.itemId}`;
+      if (!dedupCombined.has(key)) {
+        const info = classifyRetentionSourceForItem({
+          subjectId: it.subjectId,
+          itemId: it.itemId,
+          itemType: iType,
+          explicitSourceDateKey: it.sourceDateKey || fallbackSrcDate,
+          explicitSourceKind: it.sourceKind || null,
+          events,
+          yesterdayKey
+        });
+        dedupCombined.set(key, { ...it, itemType: iType, bucket: 'retention', ...info });
+      }
     }
+    for (const id of siblingRemIds) {
+      const iType = isCardId(id) ? 'card' : 'question';
+      const key = `${firstSid}::${iType}::${id}`;
+      if (!dedupCombined.has(key)) {
+        const info = classifyRetentionSourceForItem({
+          subjectId: firstSid,
+          itemId: id,
+          itemType: iType,
+          explicitSourceDateKey: null,
+          explicitSourceKind: null,
+          events,
+          yesterdayKey
+        });
+        dedupCombined.set(key, { subjectId: firstSid, itemId: id, itemType: iType, bucket: 'due_review', ...info });
+      }
+    }
+
+    const counts = { wrong: 0, correct_check: 0, guessed: 0, assisted: 0, repeated_wrong: 0, other_due: 0 };
+    const dateSet = new Set();
+    for (const entry of dedupCombined.values()) {
+      const k = entry.sourceKind in counts ? entry.sourceKind : 'other_due';
+      counts[k]++;
+      if (entry.sourceDateKey) dateSet.add(entry.sourceDateKey);
+    }
+
+    const uniqueDates = [...dateSet].sort();
+    const primarySourceDate =
+      uniqueDates.length === 1 ? uniqueDates[0] : fallbackSrcDate && dateSet.has(fallbackSrcDate) ? fallbackSrcDate : uniqueDates[uniqueDates.length - 1] || null;
+    const dateLabel =
+      uniqueDates.length > 1
+        ? `${primarySourceDate === yesterdayKey ? '昨天' : primarySourceDate}及更早`
+        : primarySourceDate === yesterdayKey
+          ? '昨天'
+          : primarySourceDate || '';
+
+    const breakdownParts = [];
+    if (counts.wrong > 0) breakdownParts.push(`${counts.wrong} 道答错题`);
+    if (counts.correct_check > 0) breakdownParts.push(`${counts.correct_check} 道答对抽测`);
+    if (counts.guessed > 0) breakdownParts.push(`${counts.guessed} 道蒙对题`);
+    if (counts.assisted > 0) breakdownParts.push(`${counts.assisted} 道看答案/提示题`);
+    if (counts.repeated_wrong > 0) breakdownParts.push(`${counts.repeated_wrong} 道历史反复错题`);
+    if (counts.other_due > 0) breakdownParts.push(`${counts.other_due} 道到期复习题`);
+
+    const subShort = firstSubMeta?.shortName || '';
+    const dueRem = siblingRemIds.length;
+    const totalCombined = dedupCombined.size;
+    let headline = '';
+
+    if (otherSubIds.length > 0) {
+      const nextOtherName = getSubjectMeta(otherSubIds[0])?.shortName || otherSubIds[0];
+      const datePrefix = dateLabel ? `${dateLabel}的` : '';
+      headline = `跨科闭卷复测共 ${remItems.length} 题（${datePrefix}待复习）：先测${subShort} ${sameSubItems.length} 题，完成后继续${nextOtherName}。`;
+    } else if (counts.wrong === totalCombined && totalCombined > 0) {
+      headline = dueRem > 0
+        ? `${dateLabel}${subShort}有 ${counts.wrong} 道答错题待验证，先闭卷试 ${sameSubItems.length} 道，另 ${dueRem} 道安排在到期复习。`
+        : `${dateLabel}${subShort}有 ${counts.wrong} 道答错题待验证，今天先闭卷独立试 ${sameSubItems.length} 道。`;
+    } else if (counts.correct_check === totalCombined && totalCombined > 0) {
+      headline = dueRem > 0
+        ? `${dateLabel}${subShort}答对的 ${counts.correct_check} 题今天进入记忆抽测，先闭卷试 ${sameSubItems.length} 道，另 ${dueRem} 道安排在到期复习。`
+        : `${dateLabel}${subShort}答对的 ${counts.correct_check} 题今天抽测保留率，先闭卷试 ${sameSubItems.length} 道。`;
+    } else if (breakdownParts.length > 0) {
+      const desc = breakdownParts.join('、');
+      headline = dueRem > 0
+        ? `${dateLabel ? `${dateLabel}` : ''}${subShort}有 ${desc}（共 ${totalCombined} 题），先闭卷试 ${sameSubItems.length} 道，另 ${dueRem} 道在到期复习。`
+        : `${dateLabel ? `${dateLabel}` : ''}${subShort}有 ${desc}，先闭卷独立试 ${sameSubItems.length} 道。`;
+    } else {
+      headline = `${subShort}有 ${sameSubItems.length} 道待复习题，先闭卷独立试一试检验真实保留率。`;
+    }
+
+    const retCh = extractChapterContext(firstSid, sameSubItems.map((x) => x.itemId), subjectDataMap);
 
     return {
       kind: 'retention',
       fingerprint: `ret:${nextPendingTask.id}:${firstSid}:${remItems.length}`,
       subjectId: firstSid,
       subjectName: firstSubMeta?.shortName || nextPendingTask.subjectName,
+      chapterIndex: retCh.chapterIndex,
+      chapterIds: retCh.chapterIds,
+      isMultiChapter: retCh.isMultiChapter,
       chapterLabel: '闭卷隔日复测',
       headline,
       actionTitle: `${firstSubMeta?.shortName || '跨科'} · 闭卷隔日复测（${sameSubItems.length} 题）`,
@@ -858,9 +1193,19 @@ export function decideNextCoachAction({
       secondaryTask: altPendingTask,
       itemCount: sameSubItems.length,
       estMinutes: nextPendingTask.estMinutes,
-      reason: nextPendingTask.reason || '闭卷复测隐藏答案、错因与章节提示，独立首答结果才计入隔日保留率。',
+      reason: breakdownParts.length
+        ? `来源核对（${dateLabel || '待复习'}）：${breakdownParts.join('、')}。闭卷复测隐藏答案与提示，仅独立首答计入隔日保留率。`
+        : nextPendingTask.reason || '闭卷复测隐藏答案、错因与章节提示，独立首答结果才计入隔日保留率。',
+      retentionBreakdown: {
+        sourceDateKey: primarySourceDate,
+        dateLabel: dateLabel || '待复习',
+        totalCombined,
+        batchCount: sameSubItems.length,
+        siblingDueCount: dueRem,
+        counts
+      },
       whyDetails: [
-        `任务来源：${nextPendingTask.reason}`,
+        `任务来源：${dateLabel || '待复习'} · ${breakdownParts.join('、') || '待复习'}`,
         otherSubIds.length > 0
           ? `跨科队列拆分执行：本轮只启动 ${firstSubMeta?.shortName}（${sameSubItems.length} 题），其余 ${remItems.length - sameSubItems.length} 题保留在复测任务中等待继续，不会被误标为完成。`
           : '完成独立首答后，将按「独立首答 / 仍错 / 借助提示 / 待验证」四组清晰展示。',
@@ -888,17 +1233,20 @@ export function decideNextCoachAction({
         ? Math.max(1, Math.round((nextPendingTask.estMinutes || 1) * (remN / nextPendingTask.targetCount)))
         : nextPendingTask.estMinutes || 5;
 
-    // Identify dominant chapter of remaining queue so the first line shows concrete chapter/group
+    // Identify real chapter(s) of remaining queue so "这章我已经会了" NEVER defaults to chapter 0
     const qMap = new Map((sData?.questions || []).map((q) => [q.id, q]));
     const doneSet = new Set(nextPendingTask.completedIds || []);
     const remIds = (nextPendingTask.queueIds || []).filter((id) => !doneSet.has(`${sid}:${id}`));
-    const firstQ = qMap.get(remIds[0]);
-    const chObj = firstQ ? (sData?.chapters || []).find((c) => c.ch === firstQ.ch) : null;
+    const taskCh = extractChapterContext(sid, remIds.length ? remIds : nextPendingTask.queueIds || [], subjectDataMap);
+    const primaryChNum = taskCh.chapterIds[0] ?? null;
+    const chObj = primaryChNum != null ? (sData?.chapters || []).find((c) => c.ch === primaryChNum) : null;
     const chTag = nextPendingTask.isCardTask
       ? '速记闪卡'
-      : chObj
-        ? `${chObj.code} ${chObj.title}`.trim()
-        : nextPendingTask.stageLabel;
+      : taskCh.isMultiChapter
+        ? `${chObj ? chObj.code : '多章'} 等 ${taskCh.chapterIds.length} 章`
+        : chObj
+          ? `${chObj.code} ${chObj.title}`.trim()
+          : nextPendingTask.stageLabel;
 
     const examDays = daysUntil(getExamDate(sid), now);
     const examNote =
@@ -919,6 +1267,9 @@ export function decideNextCoachAction({
       fingerprint: `task:${nextPendingTask.id}:${doneN}:${remN}`,
       subjectId: sid,
       subjectName: subMeta?.shortName || nextPendingTask.subjectName,
+      chapterIndex: taskCh.chapterIndex,
+      chapterIds: taskCh.chapterIds,
+      isMultiChapter: taskCh.isMultiChapter,
       chapterLabel: chTag,
       headline: minimalHighlight || (doneN > 0 ? `还剩 ${remN} 题，约 ${remMin} 分钟` : `${remN} 题 · 约 ${remMin} 分钟`),
       actionTitle: `${subMeta?.shortName || nextPendingTask.subjectName} · ${chTag}`,
@@ -1045,8 +1396,22 @@ export function buildThreeSentenceSettlement({
   // Sentence 1: What was done
   let s1 = '';
   if (summary?.isRemediation) {
-    const fixed = indOk + (ledger?.subjectiveCorrect || 0) + (ledger?.paperSelfCorrect || 0);
-    s1 = `今天已订正 ${answered} 题${fixed > 0 ? `（当场改对 ${fixed} 题）` : ''}，同场订正单独记账，不覆盖独立首答记录。`;
+    const rs = summary?.remediationStats || null;
+    const fixed = rs ? rs.fixedCount : indOk + (ledger?.subjectiveCorrect || 0) + (ledger?.paperSelfCorrect || 0);
+    const assistedFixed = rs ? rs.assistedFixedCount : hinted + guessed;
+    const stillStuck = rs ? rs.stillStuckCount : wrong + revealed;
+    const attempted = rs ? rs.attemptedCount : fixed + assistedFixed + wrong;
+    const remSkipped = rs ? rs.skippedCount : skipped;
+
+    if (attempted === 0 && revealed > 0) {
+      s1 = `本轮短订正尝试 0，改对 0，仅看答案 ${revealed} 题（仍卡住 ${stillStuck}），同场订正单独记账，不覆盖独立首答。`;
+    } else if (attempted === 0 && remSkipped > 0) {
+      s1 = `本轮短订正跳过了 ${remSkipped} 题，未产生有效订正（尝试 0，改对 0）。`;
+    } else if (stillStuck > 0) {
+      s1 = `短订正结果：尝试 ${attempted}，改对 ${fixed}${assistedFixed > 0 ? `（受助改对 ${assistedFixed}）` : ''}，仍卡住 ${stillStuck}；同场订正单独记账，不覆盖独立首答。`;
+    } else {
+      s1 = `短订正结果：尝试 ${attempted}，改对 ${fixed}${assistedFixed > 0 ? `（受助改对 ${assistedFixed}）` : ''}，仍卡住 0；同场订正单独记账，不覆盖独立首答。`;
+    }
   } else if (answered === 0 && skipped > 0) {
     s1 = `本轮跳过了 ${skipped} 题，未产生有效作答（跳过不计入完成量与正确率）。`;
   } else if (answered === 0 && revealed > 0) {
@@ -1061,7 +1426,11 @@ export function buildThreeSentenceSettlement({
   let s2 = '';
   const needVerify = wrong + guessed + hinted + revealed;
   if (summary?.isRemediation) {
-    s2 = '明天闭卷再试一次，脱离解析仍能独立答对才计入「隔日已验证」。';
+    const rs = summary?.remediationStats || null;
+    const stillStuck = rs ? rs.stillStuckCount : wrong + revealed;
+    s2 = stillStuck > 0
+      ? `仍有 ${stillStuck} 题未改对，已保留在错题本与明日闭卷复测中，今天不强迫同题死循环。`
+      : '明天闭卷再试一次，脱离解析与提示仍能独立答对才计入「隔日已验证」。';
   } else if (retentionCohort?.hasSnapshot && retentionCohort.pendingVerifyCount > 0) {
     s2 = `今日隔日复测批次还有 ${retentionCohort.pendingVerifyCount} 题待验证（当前覆盖 ${retentionCohort.independentFirstCount}/${retentionCohort.expectedCount}）。`;
   } else if (needVerify > 0) {
@@ -1075,7 +1444,11 @@ export function buildThreeSentenceSettlement({
   // Sentence 3: What is most worth doing next
   let s3 = '';
   if (summary?.isRemediation) {
-    s3 = '现在可以回到原计划继续下一项、先换一科，或今天就安心停在这里。';
+    const rs = summary?.remediationStats || null;
+    const stillStuck = rs ? rs.stillStuckCount : wrong + revealed;
+    s3 = stillStuck > 0
+      ? '建议先换一科、把卡住的题标记待求助或今天就安心停在这里，明天换个视角再测。'
+      : '现在可以回到原计划继续下一项、先换一科，或今天就安心停在这里。';
   } else if (wrong >= 5 && indOk / Math.max(1, indOk + wrong) < 0.4) {
     s3 = '下一步最值得先看 1 个核心易错点并短订正 2 题，把误解挡在今天，不必整轮重刷。';
   } else if (todayPlan?.allCompleted) {

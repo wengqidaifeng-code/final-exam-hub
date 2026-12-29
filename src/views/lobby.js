@@ -4,7 +4,8 @@ import {
   REPO_CONFIG,
   getGradeMeta,
   getMajorMeta,
-  getSubjectsByCollege
+  getSubjectsByCollege,
+  isSubjectApplicableToMajor
 } from '../subjects/registry.js';
 import { loadUserProfile, hasUserProfile, formatProfileShort } from '../core/userProfile.js';
 import {
@@ -16,7 +17,7 @@ import {
 import { reconcileExamDateAcrossSavedPlans } from '../core/studyPlanner.js';
 import { formatExamCountdown } from '../core/dateUtils.js';
 import { loadWikiDraft } from './wikiEditorModal.js';
-import { esc } from '../core/render.js';
+import { esc } from '../core/escape.js';
 import { renderBookCover } from '../core/uiAssets.js';
 
 let lastCollegeId = null;
@@ -171,9 +172,9 @@ export function renderLobby(
     lobbyMajor === 'all'
       ? gradeScoped
       : lobbyMajor === 'mine'
-        ? gradeScoped.filter((x) => x.meta.majorId === profile.majorId || x.meta.majorId === 'general')
+        ? gradeScoped.filter((x) => isSubjectApplicableToMajor(x.meta, profile.majorId))
         : selectedMajorMeta && !selectedMajorMeta.isGeneral
-          ? gradeScoped.filter((x) => x.meta.majorId === lobbyMajor || x.meta.majorId === 'general')
+          ? gradeScoped.filter((x) => isSubjectApplicableToMajor(x.meta, lobbyMajor))
           : gradeScoped.filter((x) => x.meta.majorId === lobbyMajor);
 
   const totalQ = scoped.reduce((n, x) => n + x.prog.total, 0);

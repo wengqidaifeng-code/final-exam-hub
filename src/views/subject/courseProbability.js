@@ -1,7 +1,11 @@
 import { esc } from '../../core/render.js';
 import { isAnswered, isSubjective } from '../../core/judge.js';
 import { isOfficialPastPaper } from '../../core/probabilityMotifs.js';
-import { isNextDayVerifiedStat, isCorrectOutcome, OUTCOMES } from '../../core/mastery.js';
+import {
+  isCorrectOutcome,
+  evaluateNextDayIndependentEvidence,
+  OUTCOMES
+} from '../../core/mastery.js';
 import { COACH_THRESHOLDS } from '../../core/learningCoach.js';
 import { loadStudyEvents } from '../../core/studyEvents.js';
 import { getLocalDateKey, diffDateKeys } from '../../core/dateUtils.js';
@@ -15,8 +19,10 @@ import { getLocalDateKey, diffDateKeys } from '../../core/dateUtils.js';
  * - Full-paper completion requires >= `fullPaperMinCoveragePct` (default 80%) actually answered,
  *   so submitting 1 question per paper NEVER falsely marks 3-paper training complete!
  */
-export function originalPaperCoverage(questions, history, db = null, events = null) {
+export function originalPaperCoverage(questions, history, db = null, events = null, opts = {}) {
   const byId = new Map((questions || []).map((q) => [q.id, q]));
+  const subjectId = opts.subjectId || 'probability';
+  const scopeId = opts.scopeId || null;
   const sizes = new Map();
   for (const { paper } of questions || []) {
     if (isOfficialPastPaper(paper)) sizes.set(paper, (sizes.get(paper) || 0) + 1);
@@ -102,9 +108,10 @@ export function originalPaperCoverage(questions, history, db = null, events = nu
     });
   }
 
-  // Track subsequent remediation & next-day independent verification for missed items separately
+  // Track subsequent remediation & next-day independent verification using shared evidence evaluator
   let remediatedMissedCount = 0;
   let verifiedNextDayCount = 0;
+  let selfGradedNextDayCount = 0;
   const stats = db?.stats || {};
   const evList = Array.isArray(events) ? events : db ? loadStudyEvents() : [];
 
@@ -113,35 +120,29 @@ export function originalPaperCoverage(questions, history, db = null, events = nu
     const examDateKey = examEnd ? getLocalDateKey(examEnd) : null;
     const st = stats[id];
 
-    const postEvents = evList.filter(
-      (e) =>
-        e &&
-        e.type === 'attempt' &&
-        e.itemId === id &&
-        e.mode !== 'exam' &&
-        (e.ts || 0) > examEnd &&
-        e.outcome !== OUTCOMES.SKIPPED &&
-        e.outcome !== OUTCOMES.REVEALED_ONLY
-    );
+    const evResult = evaluateNextDayIndependentEvidence({
+      events: evList,
+      subjectId,
+      itemId: id,
+      itemType: 'question',
+      scopeId,
+      afterDateKey: examDateKey,
+      afterTs: examEnd,
+      excludeModes: ['exam']
+    });
+
     const wasRemediated =
-      postEvents.some((e) => isCorrectOutcome(e.outcome)) ||
+      evResult.remediated ||
       (st && (st.lastOkAt || 0) > examEnd) ||
       (st && (st.lastRemediatedAt || 0) > examEnd);
     if (wasRemediated) remediatedMissedCount++;
 
-    const wasVerifiedNextDay =
-      (st && isNextDayVerifiedStat(st) && (!examDateKey || diffDateKeys(examDateKey, st.verifiedDateKey) >= 1)) ||
-      postEvents.some(
-        (e) =>
-          !e.isRemediation &&
-          !e.usedHint &&
-          (e.outcome === OUTCOMES.INDEPENDENT_CORRECT ||
-            e.outcome === OUTCOMES.SUBJECTIVE_CORRECT ||
-            e.outcome === OUTCOMES.PAPER_SELF_CORRECT) &&
-          examDateKey &&
-          diffDateKeys(examDateKey, e.dateKey) >= 1
-      );
-    if (wasVerifiedNextDay) verifiedNextDayCount++;
+    // Strictly require real independent first-attempt event evidence (never paper_self / subjective / wrong->right / reveal->right / variant-only)
+    if (evResult.independentPassed) {
+      verifiedNextDayCount++;
+    } else if (evResult.selfGradedPassed) {
+      selfGradedNextDayCount++;
+    }
   }
 
   const answeredCoveragePct = totalQuestions > 0 ? Math.round((answeredQuestions / totalQuestions) * 100) : 0;
@@ -159,6 +160,7 @@ export function originalPaperCoverage(questions, history, db = null, events = nu
     missed,
     remediatedMissedCount,
     verifiedNextDayCount,
+    selfGradedNextDayCount,
     perPaper
   };
 }

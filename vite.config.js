@@ -3,16 +3,17 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
 
-function collectDirDigest(dirPath, hash) {
+function collectDirDigest(dirPath, hash, rootDir = dirPath) {
   if (!fs.existsSync(dirPath)) return;
   const entries = fs.readdirSync(dirPath, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name));
   for (const entry of entries) {
     const full = path.join(dirPath, entry.name);
     if (entry.isDirectory()) {
-      collectDirDigest(full, hash);
+      collectDirDigest(full, hash, rootDir);
     } else if (entry.isFile()) {
-      const stat = fs.statSync(full);
-      hash.update(`${entry.name}:${stat.size}:${Math.floor(stat.mtimeMs)}\n`);
+      const rel = path.relative(rootDir, full).replace(/\\/g, '/');
+      const fileDigest = createHash('sha256').update(fs.readFileSync(full)).digest('hex').slice(0, 16);
+      hash.update(`${rel}:${fileDigest}\n`);
     }
   }
 }

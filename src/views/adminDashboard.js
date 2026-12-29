@@ -1,4 +1,4 @@
-import { esc } from '../core/render.js';
+import { esc } from '../core/escape.js';
 import { SUBJECTS, getSubjectMeta } from '../subjects/registry.js';
 import {
   adminApi,

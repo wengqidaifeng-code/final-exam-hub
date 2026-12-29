@@ -6,7 +6,13 @@
  * 4. Deduplicates items across retention & SRS queues so the same question never appears twice.
  */
 import { getLocalDateKey, shiftLocalDateKey, diffDateKeys } from './dateUtils.js';
-import { OUTCOMES, isMasteredStat, isWeakStat, isWrongOutcome } from './mastery.js';
+import {
+  OUTCOMES,
+  isMasteredStat,
+  isWeakStat,
+  isWrongOutcome,
+  evaluateDayFirstAttemptEvidence
+} from './mastery.js';
 import { loadStudyEvents } from './studyEvents.js';
 import { hasVariantGenerator } from './variantEngine.js';
 
@@ -159,9 +165,19 @@ export function buildRetentionQueue({
     }
   }
 
+  const sourceDateLabel = sourceDateKey === yesterdayKey ? '昨天' : sourceDateKey;
   const scored = new Map();
-  const addCandidate = (subjectId, itemId, itemType, priority, reason, variantKey = null) => {
+  const addCandidate = (
+    subjectId,
+    itemId,
+    itemType,
+    priority,
+    reason,
+    variantKey = null,
+    meta = {}
+  ) => {
     if (!subjectId || !itemId) return;
+    const resolvedType = itemType || (isCardId(itemId) ? 'card' : 'question');
     const key = `${subjectId}:${itemId}`;
     const prev = scored.get(key);
     if (!prev || priority > prev.priority) {
@@ -169,9 +185,11 @@ export function buildRetentionQueue({
         key,
         subjectId,
         itemId,
-        itemType: itemType || (isCardId(itemId) ? 'card' : 'question'),
+        itemType: resolvedType,
         priority,
         reason,
+        sourceDateKey: meta.sourceDateKey ?? null,
+        sourceKind: meta.sourceKind || 'other_due',
         variantKey,
         completedToday: testedToday.has(key)
       });
@@ -182,13 +200,29 @@ export function buildRetentionQueue({
     if (ev.isVariant) continue;
     const variantKey = hasVariantGenerator(ev.subjectId, ev.itemId) ? ev.itemId : null;
     if (isWrongOutcome(ev.outcome)) {
-      addCandidate(ev.subjectId, ev.itemId, ev.itemType, 100, '昨日答错复测', variantKey);
+      addCandidate(ev.subjectId, ev.itemId, ev.itemType, 100, `${sourceDateLabel}答错复测`, variantKey, {
+        sourceDateKey,
+        sourceKind: 'wrong'
+      });
     } else if (ev.outcome === OUTCOMES.GUESSED_CORRECT) {
-      addCandidate(ev.subjectId, ev.itemId, ev.itemType, 92, '昨日蒙对验证', variantKey);
-    } else if (ev.outcome === OUTCOMES.REVEALED_ONLY || ev.outcome === OUTCOMES.HINT_CORRECT) {
-      addCandidate(ev.subjectId, ev.itemId, ev.itemType, 86, '昨日看答案/提示复测', variantKey);
-    } else if (ev.outcome === OUTCOMES.INDEPENDENT_CORRECT || ev.outcome === OUTCOMES.SUBJECTIVE_CORRECT || ev.outcome === OUTCOMES.PAPER_SELF_CORRECT) {
-      addCandidate(ev.subjectId, ev.itemId, ev.itemType, 68, '昨日新学记忆验证', variantKey);
+      addCandidate(ev.subjectId, ev.itemId, ev.itemType, 92, `${sourceDateLabel}蒙对验证`, variantKey, {
+        sourceDateKey,
+        sourceKind: 'guessed'
+      });
+    } else if (ev.outcome === OUTCOMES.REVEALED_ONLY || ev.outcome === OUTCOMES.HINT_CORRECT || ev.usedHint) {
+      addCandidate(ev.subjectId, ev.itemId, ev.itemType, 86, `${sourceDateLabel}看答案/提示复测`, variantKey, {
+        sourceDateKey,
+        sourceKind: 'assisted'
+      });
+    } else if (
+      ev.outcome === OUTCOMES.INDEPENDENT_CORRECT ||
+      ev.outcome === OUTCOMES.SUBJECTIVE_CORRECT ||
+      ev.outcome === OUTCOMES.PAPER_SELF_CORRECT
+    ) {
+      addCandidate(ev.subjectId, ev.itemId, ev.itemType, 68, `${sourceDateLabel}答对抽测`, variantKey, {
+        sourceDateKey,
+        sourceKind: 'correct_check'
+      });
     }
   }
 
@@ -200,24 +234,39 @@ export function buildRetentionQueue({
       if (isCardId(id)) continue;
       if ((st.errors || 0) >= 2 && !isMasteredStat(st)) {
         const variantKey = hasVariantGenerator(sid, id) ? id : null;
-        addCandidate(sid, id, 'question', 76 + Math.min(10, st.errors), `反复出错（累计错 ${st.errors} 次）`, variantKey);
+        addCandidate(sid, id, 'question', 76 + Math.min(10, st.errors), `历史反复出错（累计错 ${st.errors} 次）`, variantKey, {
+          sourceDateKey: st.lastStudyDateKey || null,
+          sourceKind: 'repeated_wrong'
+        });
       }
     }
   }
 
-  const allCandidates = [...scored.values()].sort((a, b) => b.priority - a.priority).slice(0, maxItems);
   const fullCandidatePool = [...scored.values()].sort((a, b) => b.priority - a.priority);
+  const allCandidates = fullCandidatePool.slice(0, maxItems);
   const pending = allCandidates.filter((c) => !c.completedToday);
   const completedCount = allCandidates.length - pending.length;
 
+  const summarizeKinds = (list) => {
+    const out = { wrong: 0, guessed: 0, assisted: 0, correct_check: 0, repeated_wrong: 0, other_due: 0 };
+    for (const c of list) {
+      const k = c.sourceKind in out ? c.sourceKind : 'other_due';
+      out[k]++;
+    }
+    return out;
+  };
+
   return {
     sourceDateKey,
+    isYesterday: sourceDateKey === yesterdayKey,
     totalDue: allCandidates.length,
     fullPoolCount: fullCandidatePool.length,
     completedCount,
     pending,
     allCandidates,
     fullCandidatePool,
+    breakdown: summarizeKinds(allCandidates),
+    fullBreakdown: summarizeKinds(fullCandidatePool),
     reservedKeySet: new Set(allCandidates.map((c) => c.key))
   };
 }
@@ -284,23 +333,29 @@ export function computeRetentionCohortMetrics({
   const dedupExpected = [...expectedMap.values()];
   const expectedCount = dedupExpected.length;
 
-  // Collect chronologically sorted non-variant, non-remediation, non-skipped events on targetDateKey
-  const dayEventsByKey = new Map();
-  const sortedDayEvents = (events || [])
-    .filter(
-      (e) =>
-        e &&
-        e.type === 'attempt' &&
-        e.dateKey === targetDateKey &&
-        !e.isVariant &&
-        !e.isRemediation &&
-        e.outcome !== OUTCOMES.SKIPPED &&
-        e.subjectId &&
-        e.itemId &&
-        (!scopeId || !e.scopeId || e.scopeId === scopeId)
-    )
-    .sort((a, b) => (a.ts || 0) - (b.ts || 0));
+  // Deduplicate synced events by id and collect chronologically sorted non-variant, non-remediation, non-skipped events on targetDateKey
+  const dedupEventMap = new Map();
+  let anonIdx = 0;
+  for (const e of events || []) {
+    if (
+      !e ||
+      e.type !== 'attempt' ||
+      e.dateKey !== targetDateKey ||
+      e.isVariant ||
+      e.isRemediation ||
+      e.outcome === OUTCOMES.SKIPPED ||
+      !e.subjectId ||
+      !e.itemId
+    ) {
+      continue;
+    }
+    if (scopeId && e.scopeId && e.scopeId !== scopeId) continue;
+    const ek = e.id || `anon:${anonIdx++}`;
+    dedupEventMap.set(ek, e);
+  }
+  const sortedDayEvents = [...dedupEventMap.values()].sort((a, b) => (a.ts || 0) - (b.ts || 0));
 
+  const dayEventsByKey = new Map();
   for (const ev of sortedDayEvents) {
     const itemType = ev.itemType || (isCardId(ev.itemId) ? 'card' : 'question');
     const key = `${ev.subjectId}::${itemType}::${ev.itemId}`;
@@ -318,46 +373,23 @@ export function computeRetentionCohortMetrics({
 
   for (const exp of dedupExpected) {
     const list = dayEventsByKey.get(exp.key) || [];
-    if (!list.length) {
-      groups.pending.push({ ...exp, status: 'unattempted', firstOutcome: null });
-      continue;
-    }
-
-    const first = list[0];
-    const out = first.outcome;
-    const cleanInd =
-      !first.usedHint &&
-      !first.revealedBeforeAnswer &&
-      (out === OUTCOMES.INDEPENDENT_CORRECT || out === OUTCOMES.INDEPENDENT_WRONG);
-
-    if (cleanInd && out === OUTCOMES.INDEPENDENT_CORRECT) {
-      groups.independentCorrect.push({ ...exp, status: 'independent_correct', firstOutcome: out, eventId: first.id });
-    } else if (cleanInd && out === OUTCOMES.INDEPENDENT_WRONG) {
-      const laterCorrected = list.slice(1).some((e) => e.ok === true);
+    const ev = evaluateDayFirstAttemptEvidence(list);
+    if (ev.status === 'independent_correct') {
+      groups.independentCorrect.push({ ...exp, status: 'independent_correct', firstOutcome: ev.firstOutcome, eventId: ev.eventId });
+    } else if (ev.status === 'independent_wrong') {
       groups.independentWrong.push({
         ...exp,
         status: 'independent_wrong',
-        firstOutcome: out,
-        laterCorrected,
-        eventId: first.id
+        firstOutcome: ev.firstOutcome,
+        laterCorrected: ev.laterCorrected,
+        eventId: ev.eventId
       });
-    } else if (
-      out === OUTCOMES.HINT_CORRECT ||
-      out === OUTCOMES.REVEALED_ONLY ||
-      out === OUTCOMES.GUESSED_CORRECT ||
-      first.usedHint ||
-      first.revealedBeforeAnswer
-    ) {
-      groups.assisted.push({ ...exp, status: 'assisted', firstOutcome: out, eventId: first.id });
-    } else if (
-      out === OUTCOMES.SUBJECTIVE_CORRECT ||
-      out === OUTCOMES.SUBJECTIVE_WRONG ||
-      out === OUTCOMES.PAPER_SELF_CORRECT ||
-      out === OUTCOMES.PAPER_SELF_WRONG
-    ) {
-      groups.selfGraded.push({ ...exp, status: 'self_graded', firstOutcome: out, ok: first.ok, eventId: first.id });
+    } else if (ev.status === 'assisted') {
+      groups.assisted.push({ ...exp, status: 'assisted', firstOutcome: ev.firstOutcome, eventId: ev.eventId });
+    } else if (ev.status === 'self_graded') {
+      groups.selfGraded.push({ ...exp, status: 'self_graded', firstOutcome: ev.firstOutcome, ok: ev.ok, eventId: ev.eventId });
     } else {
-      groups.pending.push({ ...exp, status: 'unattempted', firstOutcome: out });
+      groups.pending.push({ ...exp, status: 'unattempted', firstOutcome: ev.firstOutcome });
     }
   }
 

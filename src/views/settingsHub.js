@@ -1,7 +1,7 @@
 /**
  * Unified Settings, Theme, Cross-Device Sync, Offline Cache & Storage Health View.
  */
-import { esc } from '../core/render.js';
+import { esc } from '../core/escape.js';
 import { COLLEGES, SUBJECTS } from '../subjects/registry.js';
 import {
   loadUserProfile,

@@ -1,6 +1,6 @@
 import { esc, renderRich, renderImageGallery } from '../core/render.js';
 import { evaluateFill } from '../core/judge.js';
-import { generateVariant } from '../core/variantEngine.js';
+import { generateVariant, resolveVariantKey } from '../core/variantEngine.js';
 import { loadSubjectDB, saveSubjectDB } from '../core/storage.js';
 import { applyVariantOutcome, OUTCOMES } from '../core/mastery.js';
 import { recordStudyEvent } from '../core/studyEvents.js';
@@ -59,13 +59,20 @@ export function openVariantModal({ subjectId, variantKey, img = [], db: external
     if (hasAnyInput) {
       const db = loadSubjectDB(subjectId);
       db.variantStats = db.variantStats || {};
+      const canonicalKey = resolveVariantKey(subjectId, variantKey) || variantKey;
       const nextStat = applyVariantOutcome(db.variantStats[variantKey], allCorrect);
       db.variantStats[variantKey] = nextStat;
+      if (canonicalKey !== variantKey) {
+        db.variantStats[canonicalKey] = applyVariantOutcome(db.variantStats[canonicalKey], allCorrect);
+      }
       saveSubjectDB(subjectId, db);
 
       if (externalDb && typeof externalDb === 'object') {
         externalDb.variantStats = externalDb.variantStats || {};
         externalDb.variantStats[variantKey] = { ...nextStat };
+        if (canonicalKey !== variantKey) {
+          externalDb.variantStats[canonicalKey] = { ...db.variantStats[canonicalKey] };
+        }
       }
 
       if (typeof window !== 'undefined' && typeof CustomEvent === 'function') {

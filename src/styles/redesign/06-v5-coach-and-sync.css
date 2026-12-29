@@ -127,8 +127,42 @@
 .coachStateStrip {
   display: flex;
   flex-wrap: wrap;
+  align-items: flex-start;
   gap: 8px;
   margin-top: 12px;
+}
+
+.coachAdjustDetails {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+}
+
+.coachAdjustDetails summary {
+  list-style: none;
+  cursor: pointer;
+}
+
+.coachAdjustDetails summary::-webkit-details-marker {
+  display: none;
+}
+
+.coachAdjustDetails summary::after {
+  content: ' ▾';
+  font-size: 11px;
+  opacity: 0.75;
+}
+
+.coachAdjustDetails[open] summary::after {
+  content: ' ▴';
+}
+
+.coachAdjustActions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 
 .coachGuideCard {

@@ -307,6 +307,14 @@ export function createSubjectController({
     } else {
       pState.session.idx = pState.idx;
       pState.session.draft = [...pState.draft];
+      pState.session.hintUsedSlots = pState.session.hintUsedSlots || {};
+      const curItemId = pState.queue[pState.idx];
+      if (pState.usedHint && curItemId) {
+        pState.session.hintUsedSlots[slotKeyFor(pState.idx, curItemId)] = true;
+      }
+      if (pState.remediationAttempts && Object.keys(pState.remediationAttempts).length) {
+        pState.session.remediationAttempts = { ...pState.remediationAttempts };
+      }
       saveActiveSession(pState.session);
     }
   }
@@ -422,7 +430,12 @@ export function createSubjectController({
     const days = daysUntil(getExamDate(meta.id));
     const attachSession = !opts.detachSession && pState.inPractice && Boolean(pState.session);
     const isRemediation = Boolean(opts.isRemediation || (attachSession && pState.isRemediation));
-    const { stat: nextStat, cooledDown, changed } = applyOutcomeToStat(prev, outcome, days, { isRemediation });
+    const usedHintFlag = Boolean(opts.usedHint || (attachSession && pState.usedHint) || outcome === OUTCOMES.HINT_CORRECT);
+    const { stat: nextStat, cooledDown, changed } = applyOutcomeToStat(prev, outcome, days, {
+      isRemediation,
+      usedHint: usedHintFlag,
+      revealedBeforeAnswer: outcome === OUTCOMES.REVEALED_ONLY
+    });
 
     if (changed) {
       db.stats[x.id] = nextStat;
@@ -756,24 +769,106 @@ export function createSubjectController({
     const activeScopeId = getPlanScopeId(meta.collegeId, loadUserProfile());
     const todayKey = getLocalDateKey();
 
-    if (sess?.isRemediation && sess.remediationMeta?.fingerprint) {
-      markRemediationCompleted(sess.remediationMeta.fingerprint, {
-        dateKey: todayKey,
-        scopeId: activeScopeId,
-        count: sess.ledger?.answered || 0,
-        itemIds: sess.queue || []
-      });
+    let remediationStats = null;
+    if (sess?.isRemediation) {
+      const queue = Array.isArray(sess.queue) ? sess.queue : [];
+      const slots = sess.resolvedSlots || {};
+      const fixedIds = [];
+      const assistedFixedIds = [];
+      const stillStuckIds = [];
+      const skippedIds = [];
+      const attemptedIds = [];
+      const revealedOnlyIds = [];
+
+      for (let i = 0; i < queue.length; i++) {
+        const qid = queue[i];
+        const slot = slots[slotKeyFor(i, qid)] || null;
+        const out = slot?.outcome ?? sess.ledger?.itemOutcomes?.[qid] ?? null;
+        if (
+          out === OUTCOMES.INDEPENDENT_CORRECT ||
+          out === OUTCOMES.SUBJECTIVE_CORRECT ||
+          out === OUTCOMES.PAPER_SELF_CORRECT
+        ) {
+          if (slot?.usedHint) {
+            assistedFixedIds.push(qid);
+          } else {
+            fixedIds.push(qid);
+          }
+          attemptedIds.push(qid);
+        } else if (out === OUTCOMES.HINT_CORRECT || out === OUTCOMES.GUESSED_CORRECT) {
+          assistedFixedIds.push(qid);
+          attemptedIds.push(qid);
+        } else if (
+          out === OUTCOMES.INDEPENDENT_WRONG ||
+          out === OUTCOMES.SUBJECTIVE_WRONG ||
+          out === OUTCOMES.PAPER_SELF_WRONG
+        ) {
+          stillStuckIds.push(qid);
+          attemptedIds.push(qid);
+        } else if (out === OUTCOMES.REVEALED_ONLY) {
+          revealedOnlyIds.push(qid);
+          stillStuckIds.push(qid);
+        } else {
+          skippedIds.push(qid);
+        }
+      }
+
+      remediationStats = {
+        shownCount: queue.length,
+        attemptedCount: attemptedIds.length,
+        fixedCount: fixedIds.length,
+        assistedFixedCount: assistedFixedIds.length,
+        stillStuckCount: stillStuckIds.length,
+        revealedOnlyCount: revealedOnlyIds.length,
+        skippedCount: skippedIds.length,
+        shownIds: [...queue],
+        attemptedIds,
+        fixedIds,
+        assistedFixedIds,
+        stillStuckIds,
+        revealedOnlyIds,
+        skippedIds
+      };
+
+      if (sess.remediationMeta?.fingerprint) {
+        markRemediationCompleted(sess.remediationMeta.fingerprint, {
+          dateKey: todayKey,
+          scopeId: activeScopeId,
+          count: fixedIds.length,
+          itemIds: fixedIds,
+          shownIds: queue,
+          attemptedIds,
+          fixedIds,
+          assistedFixedIds,
+          stillStuckIds,
+          skippedIds
+        });
+      }
     }
 
     let retentionCohort = null;
+    let retentionBatchCohort = null;
     if (sess?.isRetention) {
       const snap = getRetentionCohortSnapshot(activeScopeId || meta.collegeId || 'global', todayKey);
-      const expectedItems = snap?.expectedItems?.length
-        ? snap.expectedItems
+      const allEvs = loadStudyEvents();
+      const batchItems = snap?.batchExpectedItems?.length
+        ? snap.batchExpectedItems
         : (sess.queue || []).map((id) => ({ subjectId: meta.id, itemId: id, itemType: isCardId(id) ? 'card' : 'question' }));
+      const fullItems = snap?.fullExpectedItems?.length
+        ? snap.fullExpectedItems
+        : snap?.expectedItems?.length
+          ? snap.expectedItems
+          : batchItems;
+
       retentionCohort = computeRetentionCohortMetrics({
-        expectedItems,
-        events: loadStudyEvents(),
+        expectedItems: fullItems,
+        events: allEvs,
+        targetDateKey: todayKey,
+        scopeId: activeScopeId
+      });
+      retentionBatchCohort = computeRetentionCohortMetrics({
+        expectedItems: batchItems,
+        events: allEvs,
         targetDateKey: todayKey,
         scopeId: activeScopeId
       });
@@ -788,8 +883,10 @@ export function createSubjectController({
       isQuick5: Boolean(sess?.isQuick5),
       isRemediation: Boolean(sess?.isRemediation),
       remediationMeta: sess?.remediationMeta || null,
+      remediationStats,
       lastQuick5Ids: sess?.isQuick5 ? [...(sess.queue || [])] : [],
       retentionCohort,
+      retentionBatchCohort,
       ledger: sess?.ledger || null,
       focusEffectiveSec: focusSnap?.effectiveSec || 0,
       newlyUnlocked: achRes.newlyUnlocked,
@@ -932,6 +1029,8 @@ export function createSubjectController({
       dateKey: getLocalDateKey()
     });
     pState.session.resolvedSlots = {};
+    pState.session.hintUsedSlots = {};
+    pState.session.remediationAttempts = {};
     saveActiveSession(pState.session);
     syncSubjectHash(tab, 'practice', resolvedHistoryMode);
     emitPracticeState();
@@ -944,13 +1043,16 @@ export function createSubjectController({
     move(startIdx, { skipCurrentOnLeave: false });
   }
 
-  function applySlotState(slotState, fallbackDraft = []) {
+  function applySlotState(slotState, fallbackDraft = [], slotKey = '') {
+    const persistedHintUsed = Boolean(
+      slotState?.usedHint || (slotKey && pState.session?.hintUsedSlots?.[slotKey])
+    );
     if (slotState && slotState.shown) {
       pState.draft = Array.isArray(slotState.draft) ? [...slotState.draft] : [...fallbackDraft];
       pState.shown = true;
       pState.outcome = slotState.outcome ?? null;
       pState.result = slotState.result ?? null;
-      pState.usedHint = Boolean(slotState.usedHint);
+      pState.usedHint = persistedHintUsed;
       pState.lastStatSnap = slotState.lastStatSnap ?? null;
       pState.lastEventId = slotState.lastEventId ?? null;
       pState.cooledDownHint = Boolean(slotState.cooledDownHint);
@@ -962,7 +1064,7 @@ export function createSubjectController({
     pState.shown = false;
     pState.outcome = null;
     pState.result = null;
-    pState.usedHint = false;
+    pState.usedHint = persistedHintUsed;
     pState.lastStatSnap = null;
     pState.lastEventId = null;
     pState.mistakeReason = null;
@@ -1009,6 +1111,10 @@ export function createSubjectController({
     pState.isRemediation = Boolean(savedSession.isRemediation);
     pState.remediationMeta = savedSession.remediationMeta || null;
     pState.remediationHintOpen = false;
+    pState.remediationAttempts =
+      savedSession.remediationAttempts && typeof savedSession.remediationAttempts === 'object'
+        ? { ...savedSession.remediationAttempts }
+        : {};
     pState.clozeMode = false;
     pState.bilingualMode = false;
     pState.paceLeft = pState.paceSec;
@@ -1017,8 +1123,12 @@ export function createSubjectController({
       savedSession.resolvedSlots && typeof savedSession.resolvedSlots === 'object'
         ? { ...savedSession.resolvedSlots }
         : {};
-    const curSlot = resolvedSlots[slotKeyFor(pState.idx, pState.queue[pState.idx])] || null;
-    applySlotState(curSlot, Array.isArray(savedSession.draft) ? savedSession.draft : []);
+    const hintUsedSlots =
+      savedSession.hintUsedSlots && typeof savedSession.hintUsedSlots === 'object'
+        ? { ...savedSession.hintUsedSlots }
+        : {};
+    const curSlotKey = slotKeyFor(pState.idx, pState.queue[pState.idx]);
+    const curSlot = resolvedSlots[curSlotKey] || null;
 
     pState.session = {
       ...savedSession,
@@ -1026,8 +1136,11 @@ export function createSubjectController({
       idx: pState.idx,
       originTab: savedSession.originTab || tab,
       resolvedSlots,
+      hintUsedSlots,
+      remediationAttempts: { ...pState.remediationAttempts },
       itemStartedAt: Date.now()
     };
+    applySlotState(curSlot, Array.isArray(savedSession.draft) ? savedSession.draft : [], curSlotKey);
     saveActiveSession(pState.session);
     syncSubjectHash(tab, 'practice', resolvedHistoryMode);
     emitPracticeState();
@@ -1079,8 +1192,10 @@ export function createSubjectController({
     }
 
     const curItemId = pState.queue[pState.idx];
-    const savedSlot = pState.session?.resolvedSlots?.[slotKeyFor(pState.idx, curItemId)] || null;
-    applySlotState(savedSlot, []);
+    const curSlotKey = slotKeyFor(pState.idx, curItemId);
+    const savedSlot = pState.session?.resolvedSlots?.[curSlotKey] || null;
+    applySlotState(savedSlot, [], curSlotKey);
+    pState.remediationHintOpen = false;
     pState.clozeMode = false;
     pState.bilingualMode = false;
     pState.paceLeft = pState.paceSec;

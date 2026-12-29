@@ -22,6 +22,10 @@ function isImagePath(pathname) {
   return /\/images\/.+\.(png|webp|jpe?g|gif|svg)$/i.test(pathname);
 }
 
+function isSubjectDataPath(pathname) {
+  return /\/data\/subjects\/.+\.json$/i.test(pathname);
+}
+
 function isEssentialManifestAsset(asset) {
   return (
     typeof asset === 'string' &&
@@ -272,7 +276,33 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // 4. JSON data, manifest & other same-origin GETs: Network-First (`no-cache`) with cache fallback offline
+  // 3.5 Subject JSON banks (/data/subjects/*.json): Stale-While-Revalidate with `no-cache` revalidation
+  //     so repeat & weak-campus-network visits render in <15ms instead of blocking up to 5s on timeout
+  if (isSubjectDataPath(url.pathname)) {
+    event.respondWith(
+      caches.open(CACHE_NAME).then(async (cache) => {
+        const cached = (await cache.match(req)) || (await cache.match(url.href));
+        const networkPromise = fetchWithTimeout(req, cached ? NETWORK_TIMEOUT_MS : 0, { cache: 'no-cache' })
+          .then((res) => {
+            if (isCacheableResponse(url, res)) {
+              cache.put(url.href, res.clone()).catch(() => {});
+              return res;
+            }
+            return cached ? null : res;
+          })
+          .catch(() => null);
+        if (cached) {
+          event.waitUntil(networkPromise);
+          return cached;
+        }
+        const fresh = await networkPromise;
+        return fresh || new Response('Offline', { status: 503, statusText: 'Service Unavailable' });
+      })
+    );
+    return;
+  }
+
+  // 4. Manifest & other same-origin GETs: Network-First (`no-cache`) with cache fallback offline
   event.respondWith(
     caches.open(CACHE_NAME).then(async (cache) => {
       const cached = (await cache.match(req)) || (await cache.match(url.href));

@@ -106,6 +106,9 @@ export function applyOutcomeToStat(prevStat = {}, outcome, examDaysLeft = null, 
     lastRemediatedAt: Number(prevStat.lastRemediatedAt) || 0,
     firstStudyDateKey: prevStat.firstStudyDateKey || (prevStat.lastAt ? getLocalDateKey(prevStat.lastAt) : null),
     lastStudyDateKey: prevStat.lastStudyDateKey || (prevStat.lastAt ? getLocalDateKey(prevStat.lastAt) : null),
+    lastAttemptDateKey: prevStat.lastAttemptDateKey || null,
+    lastAttemptDayFirstOutcome: prevStat.lastAttemptDayFirstOutcome || null,
+    lastAttemptDayUsedHint: Boolean(prevStat.lastAttemptDayUsedHint),
     verifiedDateKey: prevStat.verifiedDateKey || null,
     crossDayVerifiedCount: Number(prevStat.crossDayVerifiedCount) || 0,
     masteryScore: Number(prevStat.masteryScore) || 0
@@ -113,6 +116,7 @@ export function applyOutcomeToStat(prevStat = {}, outcome, examDaysLeft = null, 
 
   const todayKey = opts.dateKey || getLocalDateKey(now);
   const prevStudyDay = s.lastStudyDateKey || s.firstStudyDateKey;
+  const isFirstNonRemEventToday = s.lastAttemptDateKey !== todayKey;
 
   // Same-day instant remediation: record correction separately without faking independent first-attempt
   // or erasing next-day closed-book verification eligibility!
@@ -138,6 +142,11 @@ export function applyOutcomeToStat(prevStat = {}, outcome, examDaysLeft = null, 
   s.lastOutcome = outcome;
   if (!s.firstStudyDateKey) s.firstStudyDateKey = todayKey;
   s.lastStudyDateKey = todayKey;
+  if (isFirstNonRemEventToday) {
+    s.lastAttemptDateKey = todayKey;
+    s.lastAttemptDayFirstOutcome = outcome;
+    s.lastAttemptDayUsedHint = Boolean(opts.usedHint || outcome === OUTCOMES.HINT_CORRECT);
+  }
 
   if (outcome === OUTCOMES.REVEALED_ONLY) {
     // Viewing answer before attempting does NOT count as independent attempt or correct
@@ -152,7 +161,7 @@ export function applyOutcomeToStat(prevStat = {}, outcome, examDaysLeft = null, 
 
   if (isWrongOutcome(outcome)) {
     s.errors++;
-    if (outcome === OUTCOMES.INDEPENDENT_WRONG) {
+    if (outcome === OUTCOMES.INDEPENDENT_WRONG && !opts.usedHint) {
       s.indTries++;
     }
     s.streak = 0;
@@ -192,9 +201,17 @@ export function applyOutcomeToStat(prevStat = {}, outcome, examDaysLeft = null, 
     s.subCorrect++;
   }
 
-  // Authentic cross-day verification: strictly requires a genuine independent correct answer on a
-  // later local calendar day than a prior study day (separate from 4h streak cooldown!).
-  if (prevStudyDay && diffDateKeys(prevStudyDay, todayKey) >= 1) {
+  // Authentic cross-day independent verification:
+  // Strictly requires clean INDEPENDENT_CORRECT (never paper_self / subjective / hinted / revealed / variant),
+  // on a later local calendar day than a prior study day, AND as the FIRST non-remediation attempt of today!
+  const isCleanIndependentTodayFirst =
+    outcome === OUTCOMES.INDEPENDENT_CORRECT &&
+    !opts.usedHint &&
+    !opts.revealedBeforeAnswer &&
+    !opts.isVariant &&
+    isFirstNonRemEventToday;
+
+  if (isCleanIndependentTodayFirst && prevStudyDay && diffDateKeys(prevStudyDay, todayKey) >= 1) {
     s.verifiedDateKey = todayKey;
     s.crossDayVerifiedCount = (Number(s.crossDayVerifiedCount) || 0) + 1;
   }
@@ -291,11 +308,237 @@ export function isNextDayVerifiedStat(st = {}) {
     st.lastOutcome === OUTCOMES.REVEALED_ONLY ||
     st.lastOutcome === OUTCOMES.GUESSED_CORRECT ||
     st.lastOutcome === OUTCOMES.HINT_CORRECT ||
+    st.lastOutcome === OUTCOMES.PAPER_SELF_CORRECT ||
+    st.lastOutcome === OUTCOMES.SUBJECTIVE_CORRECT ||
     isWrongOutcome(st.lastOutcome)
   ) {
     return false;
   }
   return (Number(st.crossDayVerifiedCount) || 0) >= 1;
+}
+
+/**
+ * Shared, authoritative first-attempt evidence evaluator for a single item on a given calendar day.
+ *
+ * Strictly separates:
+ * - 'independent_correct': first non-remediation, non-variant, non-skipped event is clean INDEPENDENT_CORRECT
+ * - 'independent_wrong': first event is clean INDEPENDENT_WRONG (same-day redo does NOT upgrade it!)
+ * - 'assisted': first event used hint, revealed answer first, or guessed_correct
+ * - 'self_graded': first event was paper_self_* or subjective_* (never mixed with independent objective pass)
+ * - 'pending': no qualifying original-item event on that day
+ */
+export function evaluateDayFirstAttemptEvidence(dayEvents = []) {
+  const valid = (dayEvents || [])
+    .filter(
+      (e) =>
+        e &&
+        e.type === 'attempt' &&
+        !e.isVariant &&
+        !e.isRemediation &&
+        e.outcome !== OUTCOMES.SKIPPED
+    )
+    .sort((a, b) => (a.ts || 0) - (b.ts || 0));
+
+  if (!valid.length) {
+    return {
+      status: 'pending',
+      independentPassed: false,
+      isIndependentAttempt: false,
+      firstOutcome: null,
+      laterCorrected: false,
+      eventId: null,
+      dateKey: null
+    };
+  }
+
+  const first = valid[0];
+  const out = first.outcome;
+  const usedAssist = Boolean(first.usedHint || first.revealedBeforeAnswer);
+  const cleanInd = !usedAssist && (out === OUTCOMES.INDEPENDENT_CORRECT || out === OUTCOMES.INDEPENDENT_WRONG);
+
+  if (cleanInd && out === OUTCOMES.INDEPENDENT_CORRECT) {
+    return {
+      status: 'independent_correct',
+      independentPassed: true,
+      isIndependentAttempt: true,
+      firstOutcome: out,
+      laterCorrected: false,
+      eventId: first.id || null,
+      dateKey: first.dateKey || null
+    };
+  }
+  if (cleanInd && out === OUTCOMES.INDEPENDENT_WRONG) {
+    return {
+      status: 'independent_wrong',
+      independentPassed: false,
+      isIndependentAttempt: true,
+      firstOutcome: out,
+      laterCorrected: valid.slice(1).some((e) => e.ok === true),
+      eventId: first.id || null,
+      dateKey: first.dateKey || null
+    };
+  }
+  if (
+    out === OUTCOMES.HINT_CORRECT ||
+    out === OUTCOMES.REVEALED_ONLY ||
+    out === OUTCOMES.GUESSED_CORRECT ||
+    usedAssist
+  ) {
+    return {
+      status: 'assisted',
+      independentPassed: false,
+      isIndependentAttempt: false,
+      firstOutcome: out,
+      laterCorrected: valid.slice(1).some((e) => e.ok === true),
+      eventId: first.id || null,
+      dateKey: first.dateKey || null
+    };
+  }
+  if (
+    out === OUTCOMES.SUBJECTIVE_CORRECT ||
+    out === OUTCOMES.SUBJECTIVE_WRONG ||
+    out === OUTCOMES.PAPER_SELF_CORRECT ||
+    out === OUTCOMES.PAPER_SELF_WRONG
+  ) {
+    return {
+      status: 'self_graded',
+      independentPassed: false,
+      isIndependentAttempt: false,
+      firstOutcome: out,
+      ok: first.ok === true,
+      laterCorrected: false,
+      eventId: first.id || null,
+      dateKey: first.dateKey || null
+    };
+  }
+  return {
+    status: 'pending',
+    independentPassed: false,
+    isIndependentAttempt: false,
+    firstOutcome: out,
+    laterCorrected: false,
+    eventId: first.id || null,
+    dateKey: first.dateKey || null
+  };
+}
+
+/**
+ * Shared, unified evaluator for "隔日独立通过" (Next-Day Independent Pass) across mastery,
+ * retention cohorts, original-paper coverage, stats, and settlement.
+ *
+ * Checks scopeId, subjectId, itemType, original itemId, afterTs/afterDateKey, deduplicates
+ * synced events by id, and evaluates strictly by the first qualifying event of each verification day.
+ * Explicitly separates:
+ * - independentPassed (true ONLY when a later calendar day's first qualifying event is clean INDEPENDENT_CORRECT)
+ * - selfGradedPassed (paper_self_correct / subjective_correct on a later day)
+ * - remediated (any post-baseline correction, including same-day remediation)
+ * - transferPassed (variant-only correct practice)
+ */
+export function evaluateNextDayIndependentEvidence({
+  events = [],
+  subjectId,
+  itemId,
+  itemType = 'question',
+  scopeId = null,
+  afterDateKey = null,
+  afterTs = 0,
+  excludeModes = ['exam']
+} = {}) {
+  if (!subjectId || !itemId) {
+    return {
+      status: 'pending_verify',
+      independentPassed: false,
+      selfGradedPassed: false,
+      remediated: false,
+      transferPassed: false,
+      verifiedDateKey: null,
+      firstVerificationDay: null
+    };
+  }
+
+  const excludedModeSet = new Set(excludeModes || []);
+  // Deduplicate by event ID (keeping latest corrected entry if duplicated during sync)
+  const dedupMap = new Map();
+  let anonIdx = 0;
+  for (const ev of events || []) {
+    if (!ev || ev.type !== 'attempt') continue;
+    if (ev.subjectId !== subjectId || ev.itemId !== itemId) continue;
+    if (scopeId && ev.scopeId && ev.scopeId !== scopeId) continue;
+    if (excludedModeSet.has(ev.mode)) continue;
+    if (afterTs && (ev.ts || 0) <= afterTs) continue;
+    const key = ev.id || `anon:${anonIdx++}`;
+    dedupMap.set(key, ev);
+  }
+  const matched = [...dedupMap.values()].sort((a, b) => (a.ts || 0) - (b.ts || 0));
+
+  let remediated = false;
+  let transferPassed = false;
+  const byDay = new Map();
+
+  for (const ev of matched) {
+    if (ev.outcome === OUTCOMES.SKIPPED) continue;
+    const evItemType = ev.itemType || (/^(fc|c)\d+$/.test(String(ev.itemId || '')) ? 'card' : 'question');
+    if (ev.isVariant || evItemType === 'variant') {
+      if (isCorrectOutcome(ev.outcome)) transferPassed = true;
+      continue;
+    }
+    if (evItemType !== itemType) continue;
+
+    if (isCorrectOutcome(ev.outcome)) {
+      remediated = true;
+    }
+    if (ev.isRemediation) continue;
+
+    const dk = ev.dateKey || (ev.ts ? getLocalDateKey(ev.ts) : null);
+    if (!dk) continue;
+    if (afterDateKey) {
+      const gap = diffDateKeys(afterDateKey, dk);
+      if (gap == null || gap < 1) continue;
+    }
+    if (!byDay.has(dk)) byDay.set(dk, []);
+    byDay.get(dk).push(ev);
+  }
+
+  const sortedDays = [...byDay.keys()].sort();
+  let independentPassed = false;
+  let selfGradedPassed = false;
+  let verifiedDateKey = null;
+  let firstVerificationDay = null;
+
+  for (const dk of sortedDays) {
+    const dayRes = evaluateDayFirstAttemptEvidence(byDay.get(dk));
+    if (!firstVerificationDay && dayRes.status !== 'pending') {
+      firstVerificationDay = { dateKey: dk, ...dayRes };
+    }
+    if (dayRes.independentPassed) {
+      independentPassed = true;
+      verifiedDateKey = dk;
+      break;
+    }
+    if (dayRes.status === 'self_graded' && dayRes.ok) {
+      selfGradedPassed = true;
+    }
+  }
+
+  const status = independentPassed
+    ? 'independent_passed'
+    : selfGradedPassed
+      ? 'self_graded_only'
+      : firstVerificationDay?.status === 'independent_wrong'
+        ? 'independent_failed'
+        : firstVerificationDay?.status === 'assisted'
+          ? 'assisted_only'
+          : 'pending_verify';
+
+  return {
+    status,
+    independentPassed,
+    selfGradedPassed,
+    remediated,
+    transferPassed,
+    verifiedDateKey,
+    firstVerificationDay
+  };
 }
 
 export function isWeakStat(st = {}) {

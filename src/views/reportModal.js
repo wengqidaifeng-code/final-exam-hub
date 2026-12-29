@@ -1,4 +1,4 @@
-import { esc } from '../core/render.js';
+import { esc } from '../core/escape.js';
 import { submitQuestionReport, hasCloudApi } from '../core/cloudApi.js';
 
 const REPORT_CATS = ['答案有误', '解析笔误', '题干/图片有误', '公式渲染异常', '其他建议'];
