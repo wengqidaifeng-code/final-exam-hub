@@ -150,18 +150,24 @@ export function buildGroupInviteCopyText(room) {
   return `邀请你加入私密刷题群「${name}」${passTip}\n8位邀请码：${code}\n点击直达：${url}`;
 }
 
-async function groupFetch(path, { method = 'GET', body = null, token = '' } = {}) {
+async function groupFetch(path, { method = 'GET', body = null, token = '', timeoutMs = 10_000 } = {}) {
   const base = getApiBase();
   if (!base) {
     return { ok: false, status: 0, error: '当前未配置云端 API 服务地址，无法使用在线群聊' };
   }
   const headers = { 'Content-Type': 'application/json' };
   if (token) headers['X-Group-Token'] = token;
+
+  const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const timer = controller && timeoutMs > 0 ? setTimeout(() => controller.abort(), timeoutMs) : null;
+  const isWorkersDev = /\.workers\.dev(\/|$)/i.test(base);
+
   try {
     const res = await fetch(`${base}${path}`, {
       method,
       headers,
-      body: body != null ? JSON.stringify(body) : undefined
+      body: body != null ? JSON.stringify(body) : undefined,
+      signal: controller ? controller.signal : undefined
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
@@ -173,8 +179,26 @@ async function groupFetch(path, { method = 'GET', body = null, token = '' } = {}
       };
     }
     return { ok: true, status: res.status, data };
-  } catch {
-    return { ok: false, status: 0, error: '网络连接失败，请检查网络后重试' };
+  } catch (err) {
+    if (err?.name === 'AbortError') {
+      return {
+        ok: false,
+        status: 0,
+        timeout: true,
+        error: isWorkersDev
+          ? '连接云端超时：当前后端使用 *.workers.dev 域名，国内直连（尤其微信内置浏览器/校园网）常被阻断。请先用系统浏览器并开启代理重试，或联系站长绑定自定义域名。'
+          : '连接云端超时，请检查网络后重试'
+      };
+    }
+    return {
+      ok: false,
+      status: 0,
+      error: isWorkersDev
+        ? '无法连接云端服务（*.workers.dev 在国内直连可能受阻，请开启代理或联系站长绑定自定义域名）'
+        : '网络连接失败，请检查网络后重试'
+    };
+  } finally {
+    if (timer) clearTimeout(timer);
   }
 }
 

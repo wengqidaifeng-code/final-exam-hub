@@ -853,26 +853,31 @@ export function renderStudyGroupsView(
       btn.textContent = '创建中…';
       errEl.textContent = '';
 
-      const res = await createStudyGroup({
-        name: dlg.querySelector('#sgNewName').value,
-        subjectId: dlg.querySelector('#sgNewSubject').value,
-        description: dlg.querySelector('#sgNewDesc').value,
-        passcode: dlg.querySelector('#sgNewPass').value,
-        nickname: dlg.querySelector('#sgNewNick').value
-      });
+      try {
+        const res = await createStudyGroup({
+          name: dlg.querySelector('#sgNewName').value,
+          subjectId: dlg.querySelector('#sgNewSubject').value,
+          description: dlg.querySelector('#sgNewDesc').value,
+          passcode: dlg.querySelector('#sgNewPass').value,
+          nickname: dlg.querySelector('#sgNewNick').value
+        });
 
-      if (!res.ok) {
+        if (!res.ok) {
+          errEl.textContent = res.error || '创建失败';
+          return;
+        }
+
+        dlg.close();
+        state.groups = loadJoinedGroups();
+        selectRoom(res.room.id);
+        onNotify(`私密群「${res.room.name}」已创建，邀请码：${res.room.invite_code}`);
+        openInviteModal();
+      } catch {
+        errEl.textContent = '创建群聊时发生异常，请重试';
+      } finally {
         btn.disabled = false;
         btn.textContent = '立即创建';
-        errEl.textContent = res.error || '创建失败';
-        return;
       }
-
-      dlg.close();
-      state.groups = loadJoinedGroups();
-      selectRoom(res.room.id);
-      onNotify(`私密群「${res.room.name}」已创建，邀请码：${res.room.invite_code}`);
-      openInviteModal();
     });
 
     dlg.addEventListener('click', (e) => {
@@ -934,26 +939,31 @@ export function renderStudyGroupsView(
       btn.textContent = '加入中…';
       errEl.textContent = '';
 
-      const res = await joinStudyGroup({
-        inviteCode: dlg.querySelector('#sgJoinCode').value,
-        passcode: dlg.querySelector('#sgJoinPass').value,
-        nickname: dlg.querySelector('#sgJoinNick').value
-      });
+      try {
+        const res = await joinStudyGroup({
+          inviteCode: dlg.querySelector('#sgJoinCode').value,
+          passcode: dlg.querySelector('#sgJoinPass').value,
+          nickname: dlg.querySelector('#sgJoinNick').value
+        });
 
-      if (!res.ok) {
+        if (!res.ok) {
+          errEl.textContent = res.error || '加入失败';
+          if (res.data?.need_passcode) {
+            dlg.querySelector('#sgJoinPass')?.focus();
+          }
+          return;
+        }
+
+        dlg.close();
+        state.groups = loadJoinedGroups();
+        selectRoom(res.room.id);
+        onNotify(res.rejoined ? `欢迎回到「${res.room.name}」` : `已加入私密学习群「${res.room.name}」`);
+      } catch {
+        errEl.textContent = '加入群聊时发生异常，请重试';
+      } finally {
         btn.disabled = false;
         btn.textContent = '加入学习群';
-        errEl.textContent = res.error || '加入失败';
-        if (res.data?.need_passcode) {
-          dlg.querySelector('#sgJoinPass')?.focus();
-        }
-        return;
       }
-
-      dlg.close();
-      state.groups = loadJoinedGroups();
-      selectRoom(res.room.id);
-      onNotify(res.rejoined ? `欢迎回到「${res.room.name}」` : `已加入私密学习群「${res.room.name}」`);
     });
 
     dlg.addEventListener('click', (e) => {
