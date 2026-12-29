@@ -87,6 +87,17 @@ export function generateDailyPlan({
     const estMin = Math.max(2, Math.min(retBudget, Math.round(retItems.length * 1.1)));
     const initCompletedIds = retItems.filter((r) => r.completedToday).map((r) => r.key);
     const initDoneCount = initCompletedIds.length;
+    const dateLabel = retention.isYesterday ? '昨天' : retention.sourceDateKey;
+    const bd = retention.breakdown || {};
+    const parts = [];
+    if (bd.wrong > 0) parts.push(`${bd.wrong} 道答错题`);
+    if (bd.guessed > 0) parts.push(`${bd.guessed} 道蒙对题`);
+    if (bd.assisted > 0) parts.push(`${bd.assisted} 道看答案/提示题`);
+    if (bd.correct_check > 0) parts.push(`${bd.correct_check} 道答对抽测题`);
+    if (bd.repeated_wrong > 0) parts.push(`${bd.repeated_wrong} 道历史反复错题`);
+    const retReason = parts.length
+      ? `来自 ${dateLabel}（${parts.join('、')}），闭卷检验真实记忆保留率`
+      : `基于 ${dateLabel} 的待复习题目，闭卷检验真实记忆保留率`;
     tasks.push({
       id: `task-${todayKey}-retention`,
       stage: 'retention',
@@ -94,14 +105,22 @@ export function generateDailyPlan({
       subjectId: retItems.length === 1 ? retItems[0].subjectId : 'multi',
       subjectName: retItems.length === 1 ? getSubjectMeta(retItems[0].subjectId)?.shortName || '复测' : '跨科复测',
       title: `闭卷隔日复测（${retItems.length} 题）`,
-      reason: `基于 ${retention.sourceDateKey} 的错题、蒙对题与新学知识点，闭卷检验真实记忆保留率`,
+      reason: retReason,
+      sourceDateKey: retention.sourceDateKey,
       priority: 120,
       estMinutes: estMin,
       targetCount: retItems.length,
       doneCount: initDoneCount,
       completedIds: initCompletedIds,
       extraCount: 0,
-      queueItems: retItems.map((r) => ({ subjectId: r.subjectId, itemId: r.itemId, itemType: r.itemType, reason: r.reason })),
+      queueItems: retItems.map((r) => ({
+        subjectId: r.subjectId,
+        itemId: r.itemId,
+        itemType: r.itemType,
+        reason: r.reason,
+        sourceDateKey: r.sourceDateKey || retention.sourceDateKey,
+        sourceKind: r.sourceKind || 'other_due'
+      })),
       queueIds: retItems.map((r) => r.itemId),
       status: initDoneCount >= retItems.length ? 'done' : initDoneCount > 0 ? 'in_progress' : 'pending'
     });

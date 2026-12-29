@@ -8,7 +8,7 @@
  * - For Next-Day Retention, displays the 4 real groups (独立首答对 / 仍错 / 借助提示或看答案 / 待验证)
  *   with expandable per-question drilldown & next destination.
  */
-import { esc } from '../core/render.js';
+import { esc } from '../core/escape.js';
 import { SUBJECTS, getSubjectMeta } from '../subjects/registry.js';
 import { loadUserProfile, getPlanScopeId } from '../core/userProfile.js';
 import { loadSubjectDB } from '../core/storage.js';
@@ -83,9 +83,23 @@ export function renderStudySummaryView(
   const tmrPlan = Object.keys(subjectDataMap).length ? previewTomorrowPlan({ subjectDataMap, scopeId: resolvedScope }) : null;
   const tmrTop = tmrPlan?.tasks?.[0] || null;
   const cohort = summary?.retentionCohort || null;
+  const batchCohort = summary?.retentionBatchCohort || null;
+  const hasSeparateFullCohort = Boolean(
+    cohort?.hasSnapshot && batchCohort?.hasSnapshot && cohort.expectedCount > batchCohort.expectedCount
+  );
+
+  const remStats = summary?.isRemediation
+    ? summary.remediationStats || {
+        attemptedCount: (ledger.independentCorrect || 0) + (ledger.subjectiveCorrect || 0) + (ledger.paperSelfCorrect || 0) + (ledger.hinted || 0) + (ledger.guessed || 0) + (ledger.wrong || 0),
+        fixedCount: (ledger.independentCorrect || 0) + (ledger.subjectiveCorrect || 0) + (ledger.paperSelfCorrect || 0),
+        assistedFixedCount: (ledger.hinted || 0) + (ledger.guessed || 0),
+        stillStuckCount: (ledger.wrong || 0) + (ledger.revealed || 0),
+        skippedCount: ledger.skipped || 0
+      }
+    : null;
 
   const threeSentences = buildThreeSentenceSettlement({
-    summary,
+    summary: remStats ? { ...summary, remediationStats: remStats } : summary,
     ledger,
     retentionCohort: cohort,
     tmrTop,
@@ -94,8 +108,19 @@ export function renderStudySummaryView(
 
   // Truthful headline strictly aligned with real session mode & outcomes
   let headline = '本轮学习结算';
-  if (summary?.isRemediation) {
-    headline = `今天已订正 ${ledger.answered} 题，明天闭卷再试`;
+  if (summary?.isRemediation && remStats) {
+    if (remStats.attemptedCount === 0 && remStats.skippedCount > 0 && remStats.stillStuckCount === 0) {
+      headline = `短订正已跳过 ${remStats.skippedCount} 题，未产生有效订正`;
+    } else if (remStats.stillStuckCount > 0) {
+      headline = `短订正：尝试 ${remStats.attemptedCount}，改对 ${remStats.fixedCount}${
+        remStats.assistedFixedCount > 0 ? `（受助 ${remStats.assistedFixedCount}）` : ''
+      }，仍卡住 ${remStats.stillStuckCount}`;
+    } else if (remStats.assistedFixedCount > 0) {
+      const totalFixed = remStats.fixedCount + remStats.assistedFixedCount;
+      headline = `今天已订正 ${totalFixed} 题，明天闭卷再试（独立改对 ${remStats.fixedCount}，受助改对 ${remStats.assistedFixedCount}）`;
+    } else {
+      headline = `今天已订正 ${remStats.fixedCount} 题，明天闭卷再试`;
+    }
   } else if (ledger.answered === 0 && ledger.skipped > 0) {
     headline = '本轮未产生有效作答';
   } else if (ledger.answered === 0 && ledger.revealed > 0) {
@@ -186,23 +211,35 @@ export function renderStudySummaryView(
           <span>独立答对 ${ledger.independentCorrect}${ledger.subjectiveCorrect + ledger.paperSelfCorrect > 0 ? ` · 自评对 ${ledger.subjectiveCorrect + ledger.paperSelfCorrect}` : ''}</span>
         </div>
         <div class="summaryKpi">
-          <small>${summary?.isRemediation ? '本轮当场订正' : '独立首答正确率'}</small>
-          <strong>${summary?.isRemediation ? `${ledger.answered} 题` : indAcc !== null ? `${indAcc}%` : '尚未验证'}</strong>
-          <span>答错 ${ledger.wrong} · 蒙对 ${ledger.guessed}</span>
+          <small>${summary?.isRemediation ? '短订正改对 / 尝试' : '独立首答正确率'}</small>
+          <strong>${
+            summary?.isRemediation && remStats
+              ? `${remStats.fixedCount}/${remStats.attemptedCount}`
+              : indAcc !== null
+                ? `${indAcc}%`
+                : '尚未验证'
+          }</strong>
+          <span>${
+            summary?.isRemediation && remStats
+              ? `仍卡住 ${remStats.stillStuckCount} · 受助改对 ${remStats.assistedFixedCount}`
+              : `答错 ${ledger.wrong} · 蒙对 ${ledger.guessed}`
+          }</span>
         </div>
         <div class="summaryKpi">
-          <small>${cohort?.hasSnapshot ? '今日隔日复测覆盖' : '昨日知识保留率'}</small>
+          <small>${cohort?.hasSnapshot ? '今日隔日复测覆盖' : '隔日复测覆盖'}</small>
           <strong>${
-            cohort?.hasSnapshot
-              ? `${cohort.independentFirstCount}/${cohort.expectedCount}`
-              : retStats.day1Rate !== null
-                ? `${retStats.day1Rate}%`
+            hasSeparateFullCohort
+              ? `本批 ${batchCohort.independentFirstCount}/${batchCohort.expectedCount}`
+              : cohort?.hasSnapshot
+                ? `${cohort.independentFirstCount}/${cohort.expectedCount}`
                 : '暂无样本'
           }</strong>
           <span>${
-            cohort?.hasSnapshot
-              ? `独立首答 ${cohort.accuracyDisplay}`
-              : `连续学习 ${streaks.currentStreak} 天`
+            hasSeparateFullCohort
+              ? `全天应验证 ${cohort.independentFirstCount}/${cohort.expectedCount} · 独立首答 ${cohort.accuracyDisplay}`
+              : cohort?.hasSnapshot
+                ? `独立首答 ${cohort.accuracyDisplay}`
+                : `缺分母快照 · 连续学习 ${streaks.currentStreak} 天`
           }</span>
         </div>
       </div>
@@ -223,7 +260,13 @@ export function renderStudySummaryView(
             <div class="between" style="margin-bottom:10px;flex-wrap:wrap;gap:8px">
               <div>
                 <h2 style="margin:0">隔日闭卷验证分组明细（点击任一组查看题目与去向）</h2>
-                <small class="muted">覆盖率 ${esc(cohort.coverageDisplay)} · 独立首答正确率 ${esc(cohort.accuracyDisplay)}（同日即时重做不覆盖首答口径）</small>
+                <small class="muted">${
+                  hasSeparateFullCohort
+                    ? `本批 ${batchCohort.independentFirstCount}/${batchCohort.expectedCount} · 全天应验证 ${cohort.independentFirstCount}/${cohort.expectedCount}（覆盖率 ${esc(
+                        cohort.coverageDisplay
+                      )}） · 独立首答正确率 ${esc(cohort.accuracyDisplay)}`
+                    : `覆盖率 ${esc(cohort.coverageDisplay)} · 独立首答正确率 ${esc(cohort.accuracyDisplay)}`
+                }（同日即时重做不覆盖首答口径）</small>
               </div>
             </div>
             <div class="retentionGroupGrid">

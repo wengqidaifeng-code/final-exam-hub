@@ -1,4 +1,11 @@
-import { SUBJECTS } from '../subjects/registry.js';
+import { SUBJECTS, getSubjectsByCollege } from '../subjects/registry.js';
+import { safeGetItem } from './dataMigration.js';
+import {
+  loadUserProfile,
+  hasUserProfile,
+  getScopedSubjectsForCollege,
+  LAST_COLLEGE_KEY
+} from './userProfile.js';
 
 export const OFFLINE_CACHE_NAME = 'final-exam-hub-v4';
 export const OFFLINE_MANIFEST_URL = './offline-manifest.json';
@@ -82,13 +89,56 @@ async function pruneObsoleteAssets(cache, manifestAssets) {
   }
 }
 
-async function runOfflineSync({ force = false, includeLegacyFonts = false, onProgress = () => {} } = {}) {
+/**
+ * Determine which subject banks & images should be prefetched:
+ * - `fullSite: true` (manual precache button): all 13 subjects + all question images.
+ * - `fullSite: false` (automatic background sync):
+ *   1) Bound student profile -> ONLY their exact college + major (+ applicable general) subjects & images.
+ *   2) Visited college without bound major -> ONLY that college's subject JSONs (images cached on demand via SW).
+ *   3) Brand-new portal visitor -> ONLY App Shell & lazy JS/CSS/font chunks (0 wasted cross-college downloads).
+ */
+export function resolveOfflineScope({ fullSite = false, collegeId = null, profile = null } = {}) {
+  if (fullSite) {
+    return { scopeKey: 'all', subjects: SUBJECTS, includeImages: true };
+  }
+  const effProfile = profile || loadUserProfile();
+  if (hasUserProfile(effProfile)) {
+    const subs = getScopedSubjectsForCollege(effProfile.collegeId, effProfile);
+    return {
+      scopeKey: `profile:${effProfile.collegeId}:${effProfile.gradeId}:${effProfile.majorId || 'all'}`,
+      subjects: subs,
+      includeImages: true
+    };
+  }
+  const activeCol = collegeId || safeGetItem(LAST_COLLEGE_KEY) || '';
+  if (activeCol) {
+    const subs = getSubjectsByCollege(activeCol);
+    if (subs.length) {
+      return {
+        scopeKey: `college:${activeCol}`,
+        subjects: subs,
+        includeImages: false
+      };
+    }
+  }
+  return { scopeKey: 'shell', subjects: [], includeImages: false };
+}
+
+async function runOfflineSync({
+  force = false,
+  includeLegacyFonts = false,
+  fullSite = false,
+  collegeId = null,
+  profile = null,
+  onProgress = () => {}
+} = {}) {
   const cacheStorage = typeof globalThis !== 'undefined' ? globalThis.caches : undefined;
   if (!cacheStorage) {
     throw new Error('当前浏览器不支持 Cache Storage 离线缓存');
   }
   const cache = await cacheStorage.open(OFFLINE_CACHE_NAME);
   const prevMeta = readSyncMeta();
+  const { scopeKey, subjects, includeImages } = resolveOfflineScope({ fullSite, collegeId, profile });
 
   let manifestVersion = '';
   let manifestAssets = [];
@@ -114,12 +164,14 @@ async function runOfflineSync({ force = false, includeLegacyFonts = false, onPro
     : manifestAssets.filter((a) => isEssentialManifestAsset(a));
 
   const versionChanged = Boolean(manifestVersion && prevMeta?.version && prevMeta.version !== manifestVersion);
+  const scopeSatisfied = prevMeta?.scope === 'all' || prevMeta?.scope === scopeKey;
 
-  // Fast skip for automatic background sync when same version was synced recently AND all core assets exist
+  // Fast skip for automatic background sync when same version + scope was synced recently AND all core assets exist
   if (
     !force &&
     manifestVersion &&
     prevMeta?.version === manifestVersion &&
+    scopeSatisfied &&
     Date.now() - (prevMeta.syncedAt || 0) < AUTO_SYNC_TTL_MS
   ) {
     let allCorePresent = true;
@@ -133,6 +185,7 @@ async function runOfflineSync({ force = false, includeLegacyFonts = false, onPro
       return {
         skipped: true,
         version: manifestVersion,
+        scope: prevMeta.scope || scopeKey,
         syncedAt: prevMeta.syncedAt,
         total: 0,
         cached: 0,
@@ -146,8 +199,8 @@ async function runOfflineSync({ force = false, includeLegacyFonts = false, onPro
     urls.add(asset);
   }
 
-  // 1. Fetch & cache all subject JSONs and harvest image URLs
-  const subjectUrls = SUBJECTS.map((s) => s.dataUrl);
+  // 1. Fetch & cache scoped subject JSONs and (when applicable) harvest image URLs
+  const subjectUrls = subjects.map((s) => s.dataUrl);
   for (const dataUrl of subjectUrls) {
     urls.add(dataUrl);
   }
@@ -162,12 +215,14 @@ async function runOfflineSync({ force = false, includeLegacyFonts = false, onPro
       if (res.ok) {
         const clone = res.clone();
         await cache.put(dataUrl, clone);
-        const json = await res.json();
-        for (const q of json.questions || []) {
-          for (const img of q.img || []) {
-            if (typeof img === 'string' && img.startsWith('./')) {
-              urls.add(img);
-              imageUrls.add(img);
+        if (includeImages) {
+          const json = await res.json();
+          for (const q of json.questions || []) {
+            for (const img of q.img || []) {
+              if (typeof img === 'string' && img.startsWith('./')) {
+                urls.add(img);
+                imageUrls.add(img);
+              }
             }
           }
         }
@@ -243,9 +298,12 @@ async function runOfflineSync({ force = false, includeLegacyFonts = false, onPro
   }
 
   const syncedAt = Date.now();
+  const effectiveScope =
+    fullSite || (!versionChanged && prevMeta?.scope === 'all') ? 'all' : scopeKey;
   if (criticalFailures === 0) {
     writeSyncMeta({
       version: manifestVersion || prevMeta?.version || '',
+      scope: effectiveScope,
       syncedAt,
       cachedCount: list.length - failed
     });
@@ -254,6 +312,7 @@ async function runOfflineSync({ force = false, includeLegacyFonts = false, onPro
   return {
     skipped: false,
     version: manifestVersion,
+    scope: effectiveScope,
     syncedAt,
     total: list.length,
     cached: list.length - failed,
@@ -262,24 +321,36 @@ async function runOfflineSync({ force = false, includeLegacyFonts = false, onPro
 }
 
 /**
- * Manual full precache (includes all legacy font formats & forces refresh of every resource).
+ * Manual full precache (includes all 13 subjects, all images, and legacy font formats).
  */
 export async function precacheAllResources(onProgress = () => {}) {
-  return runOfflineSync({ force: true, includeLegacyFonts: true, onProgress });
+  return runOfflineSync({ force: true, includeLegacyFonts: true, fullSite: true, onProgress });
 }
 
 /**
- * Silent automatic background sync called when online so the latest online version
- * (shell, all lazy JS/CSS chunks, subject JSON banks, and images) is always ready offline.
+ * Smart scoped background sync called when online: always keeps App Shell & lazy route
+ * chunks ready offline, and caches only the student's matched major/college banks.
  */
-export async function autoSyncOfflineResources({ force = false, onProgress = () => {} } = {}) {
+export async function autoSyncOfflineResources({
+  force = false,
+  collegeId = null,
+  profile = null,
+  onProgress = () => {}
+} = {}) {
   if (typeof globalThis === 'undefined') return null;
   if (globalThis.navigator && globalThis.navigator.onLine === false) return null;
   if (globalThis.location?.protocol === 'file:') return null;
   if (!globalThis.caches) return null;
 
   if (inflightAutoSync) return inflightAutoSync;
-  inflightAutoSync = runOfflineSync({ force, includeLegacyFonts: false, onProgress })
+  inflightAutoSync = runOfflineSync({
+    force,
+    includeLegacyFonts: false,
+    fullSite: false,
+    collegeId,
+    profile,
+    onProgress
+  })
     .catch(() => null)
     .finally(() => {
       inflightAutoSync = null;
@@ -289,7 +360,7 @@ export async function autoSyncOfflineResources({ force = false, onProgress = () 
 
 export async function getOfflineCacheStatus() {
   const cacheStorage = typeof globalThis !== 'undefined' ? globalThis.caches : undefined;
-  if (!cacheStorage) return { supported: false, count: 0, syncedAt: null, version: '' };
+  if (!cacheStorage) return { supported: false, count: 0, syncedAt: null, version: '', scope: '' };
   try {
     const cache = await cacheStorage.open(OFFLINE_CACHE_NAME);
     const keys = await cache.keys();
@@ -298,9 +369,10 @@ export async function getOfflineCacheStatus() {
       supported: true,
       count: keys.length,
       syncedAt: meta?.syncedAt || null,
-      version: meta?.version || ''
+      version: meta?.version || '',
+      scope: meta?.scope || ''
     };
   } catch {
-    return { supported: false, count: 0, syncedAt: null, version: '' };
+    return { supported: false, count: 0, syncedAt: null, version: '', scope: '' };
   }
 }

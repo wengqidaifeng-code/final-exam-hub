@@ -1,7 +1,8 @@
 /**
  * Student Identity Profile (Grade / College / Major)
- * Persisted locally in localStorage; scopes a student's daily plan, course list,
- * review center, and stats to their exact grade + college + major (+ general courses).
+ * Persisted locally in localStorage with `updatedAt` metadata for conflict-free cross-device sync;
+ * scopes a student's daily plan, course list, review center, and stats to their exact
+ * grade + college + major (+ applicable general courses).
  */
 import {
   GRADES,
@@ -10,11 +11,13 @@ import {
   getGradeMeta,
   getCollegeMeta,
   getMajorMeta,
-  getSubjectsByCollege
+  getSubjectsByCollege,
+  isSubjectApplicableToMajor
 } from '../subjects/registry.js';
 import { safeGetItem, safeSetItem, safeParseJson } from './dataMigration.js';
 
 export const USER_PROFILE_KEY = 'feh-user-profile-v1';
+export const LAST_COLLEGE_KEY = 'feh-last-college-v1';
 
 export function getSelectableMajors(collegeId) {
   const col = getCollegeMeta(collegeId);
@@ -32,20 +35,47 @@ export function normalizeUserProfile(raw) {
   return { gradeId, collegeId, majorId };
 }
 
-export function loadUserProfile() {
-  return normalizeUserProfile(safeParseJson(safeGetItem(USER_PROFILE_KEY), null));
+export function normalizeUserProfileRecord(raw) {
+  const base = normalizeUserProfile(raw);
+  const hasAny = Boolean(base.gradeId || base.collegeId || base.majorId);
+  const rawTs = raw && typeof raw === 'object' ? Number(raw.updatedAt) || 0 : 0;
+  const updatedAt = rawTs > 0 ? rawTs : hasAny ? 1 : 0;
+  return { ...base, updatedAt };
 }
 
-export function saveUserProfile(profile) {
+export function loadUserProfileRecord() {
+  return normalizeUserProfileRecord(safeParseJson(safeGetItem(USER_PROFILE_KEY), null));
+}
+
+export function loadUserProfile() {
+  const { gradeId, collegeId, majorId } = loadUserProfileRecord();
+  return { gradeId, collegeId, majorId };
+}
+
+export function saveUserProfile(profile, { updatedAt = Date.now() } = {}) {
   const norm = normalizeUserProfile(profile);
-  safeSetItem(USER_PROFILE_KEY, norm);
+  const ts = Math.max(1, Number(updatedAt) || Date.now());
+  safeSetItem(USER_PROFILE_KEY, { ...norm, updatedAt: ts });
+  if (norm.collegeId) {
+    safeSetItem(LAST_COLLEGE_KEY, norm.collegeId);
+  }
   return norm;
 }
 
-export function clearUserProfile() {
+export function clearUserProfile({ updatedAt = Date.now() } = {}) {
   const empty = { gradeId: '', collegeId: '', majorId: '' };
-  safeSetItem(USER_PROFILE_KEY, empty);
+  const ts = Math.max(1, Number(updatedAt) || Date.now());
+  safeSetItem(USER_PROFILE_KEY, { ...empty, updatedAt: ts });
   return empty;
+}
+
+export function mergeUserProfileRecord(localRaw, remoteRaw) {
+  const local = normalizeUserProfileRecord(localRaw);
+  if (!remoteRaw || typeof remoteRaw !== 'object') return local;
+  const remote = normalizeUserProfileRecord(remoteRaw);
+  if (remote.updatedAt <= 0) return local;
+  if (remote.updatedAt > local.updatedAt) return remote;
+  return local;
 }
 
 export function hasUserProfile(profile = loadUserProfile()) {
@@ -55,7 +85,7 @@ export function hasUserProfile(profile = loadUserProfile()) {
 /**
  * Resolve the list of subjects applicable to a student in `collegeId`.
  * - If the student's profile matches `collegeId` and specifies a concrete `majorId`,
- *   returns subjects matching that `gradeId` (when set) AND (`majorId === profile.majorId` OR `majorId === 'general'`).
+ *   returns subjects matching that `gradeId` (when set) AND `isSubjectApplicableToMajor(s, profile.majorId)`.
  * - Otherwise returns all subjects in `collegeId` (optionally filtered by `gradeId` if matching).
  */
 export function getScopedSubjectsForCollege(collegeId, profile = loadUserProfile()) {
@@ -68,7 +98,7 @@ export function getScopedSubjectsForCollege(collegeId, profile = loadUserProfile
     if (byGrade.length) list = byGrade;
   }
   if (profile.majorId) {
-    const byMajor = list.filter((s) => s.majorId === profile.majorId || s.majorId === 'general');
+    const byMajor = list.filter((s) => isSubjectApplicableToMajor(s, profile.majorId));
     if (byMajor.length) list = byMajor;
   }
   return list;

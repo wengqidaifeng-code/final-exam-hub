@@ -14,7 +14,9 @@ raw-materials/
 *.rar
 *.mp4
 
-# OS & editor files
+# OS, Python cache & editor files
+__pycache__/
+*.py[cod]
 .DS_Store
 Thumbs.db
 .vscode/

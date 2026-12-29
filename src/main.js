@@ -12,6 +12,7 @@ import {
 } from './subjects/registry.js';
 import { getColorMode, setColorMode, getExamDate } from './core/storage.js';
 import {
+  LAST_COLLEGE_KEY,
   loadUserProfile,
   hasUserProfile,
   formatProfileShort,
@@ -20,13 +21,9 @@ import {
   getPlanScopeId
 } from './core/userProfile.js';
 import { migrateAllStorageIfNeeded } from './core/dataMigration.js';
-import {
-  buildQuickStartTask,
-  reallocateBudgetForRemediation,
-  loadSavedDailyPlan
-} from './core/studyPlanner.js';
 import { findResumableSessionForTask, loadActiveSession } from './core/studySession.js';
-import { initImageLightbox, esc } from './core/render.js';
+import { esc } from './core/escape.js';
+import { initImageLightbox } from './core/lightbox.js';
 import {
   BRAND_LOGO_SVG,
   svgIcon,
@@ -34,9 +31,6 @@ import {
   applyReadFontSize,
   openReadingSettingsModal
 } from './core/uiAssets.js';
-import { renderCollegeHome } from './views/collegeHome.js';
-import { renderDashboardView } from './views/dashboard.js';
-import { renderLobby } from './views/lobby.js';
 import { getFocusManager, clearBodyClasses } from './views/focusMode.js';
 import { startPresenceHeartbeat } from './core/cloudApi.js';
 import {
@@ -55,7 +49,7 @@ installVitePreloadErrorHandler();
 // Run idempotent v1/v2 -> v3 storage migration before any view reads localStorage
 migrateAllStorageIfNeeded();
 
-const LAST_COLLEGE_KEY = 'feh-last-college-v1';
+let triggerAutoOfflineSync = () => {};
 
 function loadLastCollegeId() {
   try {
@@ -165,6 +159,7 @@ async function triggerIdentityModal() {
     openIdentityModal({
       onSaved: (profile) => {
         refreshIdentityBtn();
+        triggerAutoOfflineSync(600, false);
         if (profile.collegeId) {
           saveLastCollegeId(profile.collegeId);
           openCollege(profile.collegeId, 'today');
@@ -383,18 +378,32 @@ function cleanupController() {
 }
 
 const failedLoadIds = new Set();
+const inflightSubjectFetches = new Map();
 
 async function fetchSubjectData(meta, { forceRetry = false } = {}) {
   if (!forceRetry && dataCache.has(meta.id)) return dataCache.get(meta.id);
-  const res = await fetch(meta.dataUrl, { cache: 'no-cache' });
-  if (!res.ok) {
-    failedLoadIds.add(meta.id);
-    throw new Error(`加载科目数据失败（HTTP ${res.status}）`);
+  if (!forceRetry && inflightSubjectFetches.has(meta.id)) {
+    return inflightSubjectFetches.get(meta.id);
   }
-  const json = await res.json();
-  failedLoadIds.delete(meta.id);
-  dataCache.set(meta.id, json);
-  return json;
+  const task = (async () => {
+    const res = await fetch(meta.dataUrl, forceRetry ? { cache: 'no-cache' } : undefined);
+    if (!res.ok) {
+      failedLoadIds.add(meta.id);
+      throw new Error(`加载科目数据失败（HTTP ${res.status}）`);
+    }
+    const json = await res.json();
+    failedLoadIds.delete(meta.id);
+    dataCache.set(meta.id, json);
+    return json;
+  })();
+  inflightSubjectFetches.set(meta.id, task);
+  try {
+    return await task;
+  } finally {
+    if (inflightSubjectFetches.get(meta.id) === task) {
+      inflightSubjectFetches.delete(meta.id);
+    }
+  }
 }
 
 async function ensureCollegeSubjectsLoaded(collegeId, profile = loadUserProfile(), { forceRetry = false } = {}) {
@@ -512,7 +521,10 @@ function openSubjectWithLaunch(subjectId, tab = 'home', options = null) {
 async function launchQuick5Flow(collegeId = activeCollegeId, opts = {}) {
   const profile = loadUserProfile();
   const scopedList = collegeId ? getScopedSubjectsForCollege(collegeId, profile) : SUBJECTS;
-  const map = await ensureCollegeSubjectsLoaded(collegeId, profile);
+  const [map, { buildQuickStartTask }] = await Promise.all([
+    ensureCollegeSubjectsLoaded(collegeId, profile),
+    loadLazyModule(() => import('./core/studyPlanner.js'))
+  ]);
   const q5 = buildQuickStartTask({
     subjectDataMap: map,
     excludeIds: opts.excludeIds || [],
@@ -535,10 +547,11 @@ async function launchQuick5Flow(collegeId = activeCollegeId, opts = {}) {
   return q5;
 }
 
-function launchPlanTaskFlow(task, { collegeId = activeCollegeId, profile = loadUserProfile() } = {}) {
+async function launchPlanTaskFlow(task, { collegeId = activeCollegeId, profile = loadUserProfile() } = {}) {
   if (!task) return;
   const scopeId = getPlanScopeId(collegeId, profile);
   const dataMap = getLoadedDataMap(collegeId, profile);
+  const { loadSavedDailyPlan } = await loadLazyModule(() => import('./core/studyPlanner.js'));
   const plan = loadSavedDailyPlan(scopeId);
 
   // Unified resume check (T01): top hero button, task row, resume card, and subject home
@@ -602,10 +615,11 @@ function launchPlanTaskFlow(task, { collegeId = activeCollegeId, profile = loadU
   });
 }
 
-function launchRemediationFlow(remediation, { collegeId = activeCollegeId, profile = loadUserProfile() } = {}) {
+async function launchRemediationFlow(remediation, { collegeId = activeCollegeId, profile = loadUserProfile() } = {}) {
   if (!remediation || !remediation.subjectId || !remediation.pickedIds?.length) return;
   const scopeId = getPlanScopeId(collegeId, profile);
   const dataMap = getLoadedDataMap(collegeId, profile);
+  const { reallocateBudgetForRemediation } = await loadLazyModule(() => import('./core/studyPlanner.js'));
   const reallocation = reallocateBudgetForRemediation({
     scopeId,
     minutesNeeded: remediation.estMinutes || 3,
@@ -727,13 +741,20 @@ async function renderRoute() {
     const fm = getFocusManager(notify);
     if (!fm.getSnapshot().active) clearBodyClasses();
 
-    renderCollegeHome(root, {
-      profile: loadUserProfile(),
-      onOpenCollege: (cid, tab = 'today') => openCollege(cid, tab),
-      onOpenSubject: (id, tab = 'overview') => openSubjectWithLaunch(id, tab),
-      onOpenIdentity: triggerIdentityModal,
-      onOpenSync: () => openSync(null)
-    });
+    try {
+      const { renderCollegeHome } = await loadLazyModule(() => import('./views/collegeHome.js'));
+      if (seq !== routeSeq) return;
+      renderCollegeHome(root, {
+        profile: loadUserProfile(),
+        onOpenCollege: (cid, tab = 'today') => openCollege(cid, tab),
+        onOpenSubject: (id, tab = 'overview') => openSubjectWithLaunch(id, tab),
+        onOpenIdentity: triggerIdentityModal,
+        onOpenSync: () => openSync(null)
+      });
+    } catch (err) {
+      if (seq !== routeSeq) return;
+      renderRouteLoadError('学院入口大厅加载失败', err, '#/');
+    }
     window.scrollTo(0, 0);
     return;
   }
@@ -764,18 +785,25 @@ async function renderRoute() {
     const profile = loadUserProfile();
 
     if (route.tab === 'courses') {
-      renderLobby(root, {
-        college,
-        profile,
-        onOpenSubject: (id, tab = 'overview') => openSubjectWithLaunch(id, tab),
-        onSwitchCollege: (cid) => openCollege(cid, 'courses'),
-        onBackColleges: () => {
-          location.hash = '#/';
-        },
-        onOpenIdentity: triggerIdentityModal,
-        onOpenSync: () => openSync(null),
-        onNotify: notify
-      });
+      try {
+        const { renderLobby } = await loadLazyModule(() => import('./views/lobby.js'));
+        if (seq !== routeSeq) return;
+        renderLobby(root, {
+          college,
+          profile,
+          onOpenSubject: (id, tab = 'overview') => openSubjectWithLaunch(id, tab),
+          onSwitchCollege: (cid) => openCollege(cid, 'courses'),
+          onBackColleges: () => {
+            location.hash = '#/';
+          },
+          onOpenIdentity: triggerIdentityModal,
+          onOpenSync: () => openSync(null),
+          onNotify: notify
+        });
+      } catch (err) {
+        if (seq !== routeSeq) return;
+        renderRouteLoadError('课程目录加载失败', err, `#/college/${college.id}/today`);
+      }
       window.scrollTo(0, 0);
       return;
     }
@@ -812,31 +840,51 @@ async function renderRoute() {
     }
 
     if (route.tab === 'today') {
-      const planParam = route.params.get('plan');
-      renderDashboardView(root, {
-        college,
-        profile,
-        subjectDataMap: dataMap,
-        failedSubjectIds: getFailedSubjectIdsForCollege(college.id, profile),
-        initialSubMode: planParam === 'tomorrow' ? 'tomorrow' : planParam === 'config' ? 'config' : 'today',
-        onLaunchTask: (task) => launchPlanTaskFlow(task, { collegeId: college.id, profile }),
-        onLaunchRemediation: (rem) => launchRemediationFlow(rem, { collegeId: college.id, profile }),
-        onResumeSession: (sess) => openSubjectWithLaunch(sess.subjectId, sess.originTab || 'home', { resumeSession: sess }),
-        onLaunchQuick5: (opts) => launchQuick5Flow(college.id, opts),
-        onReloadSubjects: async () => {
-          await ensureCollegeSubjectsLoaded(college.id, profile, { forceRetry: true });
-          renderRoute();
-        },
-        onOpenSubject: (id, tab = 'home') => openSubjectWithLaunch(id, tab),
-        onOpenCourses: () => openCollege(college.id, 'courses'),
-        onOpenReview: () => openCollege(college.id, 'review'),
-        onSwitchCollege: (cid) => openCollege(cid, 'today'),
-        onBackColleges: () => {
-          location.hash = '#/';
-        },
-        onOpenIdentity: triggerIdentityModal,
-        onNotify: notify
-      });
+      try {
+        const { renderDashboardView } = await loadLazyModule(() => import('./views/dashboard.js'));
+        if (seq !== routeSeq) return;
+        const planParam = route.params.get('plan');
+        renderDashboardView(root, {
+          college,
+          profile,
+          subjectDataMap: dataMap,
+          failedSubjectIds: getFailedSubjectIdsForCollege(college.id, profile),
+          initialSubMode: planParam === 'tomorrow' ? 'tomorrow' : planParam === 'config' ? 'config' : 'today',
+          onLaunchTask: (task) => launchPlanTaskFlow(task, { collegeId: college.id, profile }),
+          onLaunchRemediation: (rem) => launchRemediationFlow(rem, { collegeId: college.id, profile }),
+          onLaunchDrill: (subjectId, qIds, title) => {
+            const dedupIds = [...new Set((qIds || []).filter(Boolean))];
+            if (!subjectId || !dedupIds.length) return;
+            const prevActive = loadActiveSession();
+            if (prevActive && !prevActive.isQuick5) {
+              notify('原任务的暂存草稿已自动保留，正在进入诊断补弱练习');
+            }
+            openSubjectWithLaunch(subjectId, 'home', {
+              queueIds: dedupIds,
+              mode: 'diagnostic_remediation',
+              taskTitle: title || '闭卷诊断补弱'
+            });
+          },
+          onResumeSession: (sess) => openSubjectWithLaunch(sess.subjectId, sess.originTab || 'home', { resumeSession: sess }),
+          onLaunchQuick5: (opts) => launchQuick5Flow(college.id, opts),
+          onReloadSubjects: async () => {
+            await ensureCollegeSubjectsLoaded(college.id, profile, { forceRetry: true });
+            renderRoute();
+          },
+          onOpenSubject: (id, tab = 'home', opts = null) => openSubjectWithLaunch(id, tab, opts),
+          onOpenCourses: () => openCollege(college.id, 'courses'),
+          onOpenReview: () => openCollege(college.id, 'review'),
+          onSwitchCollege: (cid) => openCollege(cid, 'today'),
+          onBackColleges: () => {
+            location.hash = '#/';
+          },
+          onOpenIdentity: triggerIdentityModal,
+          onNotify: notify
+        });
+      } catch (err) {
+        if (seq !== routeSeq) return;
+        renderRouteLoadError('今日学习加载失败', err, '#/');
+      }
     } else if (route.tab === 'review') {
       try {
         const { renderReviewCenterView } = await loadLazyModule(() => import('./views/retentionReview.js'));
@@ -981,6 +1029,13 @@ async function openSync(subjectId = activeSubjectId, extraOptions = {}) {
       subjectId,
       ...extraOptions,
       onMerged: () => {
+        const syncedProfile = loadUserProfile();
+        if (syncedProfile.collegeId) {
+          activeCollegeId = syncedProfile.collegeId;
+          saveLastCollegeId(syncedProfile.collegeId);
+        }
+        refreshIdentityBtn();
+        triggerAutoOfflineSync(600, false);
         notify('学习进度已合并更新');
         if (activeController) {
           activeController.reloadFromStorage();
@@ -1033,6 +1088,13 @@ const presenceHandle = startPresenceHeartbeat({
 
 startAutoCloudSync({
   onRemoteMerged: () => {
+    const syncedProfile = loadUserProfile();
+    if (syncedProfile.collegeId) {
+      activeCollegeId = syncedProfile.collegeId;
+      saveLastCollegeId(syncedProfile.collegeId);
+    }
+    refreshIdentityBtn();
+    triggerAutoOfflineSync(800, false);
     notify('已自动同步另一台设备的最新进度');
     if (activeController) {
       activeController.reloadFromStorage();
@@ -1082,7 +1144,9 @@ function initOfflineIndicator() {
     if (!navigator.onLine || location.protocol === 'file:') return;
     const run = () => {
       loadLazyModule(() => import('./core/offlineCache.js'))
-        .then(({ autoSyncOfflineResources }) => autoSyncOfflineResources({ force }))
+        .then(({ autoSyncOfflineResources }) =>
+          autoSyncOfflineResources({ force, collegeId: activeCollegeId })
+        )
         .catch(() => {});
     };
     if (typeof window.requestIdleCallback === 'function') {
@@ -1091,6 +1155,7 @@ function initOfflineIndicator() {
       setTimeout(run, delayMs);
     }
   };
+  triggerAutoOfflineSync = scheduleAutoOfflineSync;
 
   window.addEventListener('online', () => {
     syncNetUi();

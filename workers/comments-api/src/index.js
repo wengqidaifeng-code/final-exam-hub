@@ -26,8 +26,46 @@ const SYNC_RELAY_CREATE_RATE_MAX = 20;
 const SYNC_RELAY_CLAIM_RATE_MAX = 15;
 const RATE_WINDOW_MS = 10 * 60 * 1000;
 const RATE_MAX_POSTS = 25;
-const ONLINE_WINDOW_MS = 3 * 60 * 1000; // Active within last 3 minutes = online
+const ONLINE_WINDOW_MS = 4 * 60 * 1000; // Active within last 4 minutes = online
+const PRESENCE_DB_WRITE_INTERVAL_MS = 90 * 1000; // Coalesce D1 presence writes per client within 90s
+const SETTINGS_CACHE_TTL_MS = 15 * 1000;
+const ONLINE_COUNT_CACHE_TTL_MS = 15 * 1000;
 const PRESENCE_RETENTION_MS = 48 * 60 * 60 * 1000;
+
+const isolateStates = new WeakMap();
+const fallbackIsolateKey = {};
+
+function getIsolateState(env) {
+  const key = (env && typeof env.DB === 'object' && env.DB) || fallbackIsolateKey;
+  let st = isolateStates.get(key);
+  if (!st) {
+    st = {
+      rateLimits: new Map(),
+      presenceClients: new Map(),
+      settingsCache: null,
+      onlineCountCache: null
+    };
+    isolateStates.set(key, st);
+  }
+  return st;
+}
+
+function checkMemoryRateLimit(state, scope, subject, maxCount, now = Date.now()) {
+  const rlKey = `${scope}:${subject}`;
+  const row = state.rateLimits.get(rlKey);
+  if (!row || now - row.windowStart > RATE_WINDOW_MS) {
+    if (state.rateLimits.size > 4000) {
+      for (const [k, v] of state.rateLimits.entries()) {
+        if (now - v.windowStart > RATE_WINDOW_MS) state.rateLimits.delete(k);
+      }
+    }
+    state.rateLimits.set(rlKey, { windowStart: now, count: 1 });
+    return true;
+  }
+  if (row.count >= maxCount) return false;
+  row.count += 1;
+  return true;
+}
 
 function isAllowedOrigin(origin) {
   if (!origin) return false;
@@ -82,7 +120,7 @@ function isValidSyncPayload(str) {
   if (typeof str !== 'string') return false;
   const s = str.trim();
   if (!s || s.length > MAX_SYNC_PAYLOAD_CHARS) return false;
-  return /^(ENC1\.|FEZ\.|FE1\.)/.test(s);
+  return /^(ENC[12]\.|FEZ\.|FE1\.)/.test(s);
 }
 
 async function sha256Hex(input) {
@@ -175,7 +213,12 @@ async function checkRateLimit(env, request, scope = 'post', maxCount = RATE_MAX_
   return true;
 }
 
-async function getSiteSettings(env) {
+async function getSiteSettings(env, { bypassCache = false } = {}) {
+  const state = getIsolateState(env);
+  const now = Date.now();
+  if (!bypassCache && state.settingsCache && now - state.settingsCache.at < SETTINGS_CACHE_TTL_MS) {
+    return { ...state.settingsCache.val };
+  }
   const defaults = {
     comment_moderation_mode: 'post_review', // 'post_review' | 'pre_review'
     show_public_online: true
@@ -190,6 +233,7 @@ async function getSiteSettings(env) {
         defaults.show_public_online = row.value === 'true';
       }
     }
+    state.settingsCache = { val: { ...defaults }, at: now };
   } catch {
     // Graceful fallback if table not yet migrated
   }
@@ -203,6 +247,21 @@ async function setSiteSetting(env, key, value) {
   )
     .bind(key, String(value), nowIso)
     .run();
+  const state = getIsolateState(env);
+  state.settingsCache = null;
+}
+
+async function getCachedPublicOnlineCount(env, now = Date.now()) {
+  const state = getIsolateState(env);
+  if (state.onlineCountCache && now - state.onlineCountCache.at < ONLINE_COUNT_CACHE_TTL_MS) {
+    return state.onlineCountCache.count;
+  }
+  const row = await env.DB.prepare('SELECT COUNT(*) AS cnt FROM active_presence WHERE last_seen >= ?')
+    .bind(now - ONLINE_WINDOW_MS)
+    .first();
+  const count = Number(row?.cnt || 0);
+  state.onlineCountCache = { count, at: now };
+  return count;
 }
 
 async function getOnlineSummary(env, now = Date.now()) {
@@ -490,7 +549,10 @@ export default {
 
       // ==================== Presence (Online Heartbeat) ====================
       if (request.method === 'POST' && path === '/presence/ping') {
-        const ipAllowed = await checkRateLimit(env, request, 'presence_ip', PRESENCE_IP_RATE_MAX);
+        const now = Date.now();
+        const isoState = getIsolateState(env);
+        const clientIp = request.headers.get('CF-Connecting-IP') || 'unknown';
+        const ipAllowed = checkMemoryRateLimit(isoState, 'presence_ip', clientIp, PRESENCE_IP_RATE_MAX, now);
         if (!ipAllowed) {
           return jsonResponse(request, { error: '心跳请求过于频繁，请稍后再试' }, 429);
         }
@@ -501,12 +563,12 @@ export default {
         if (!CLIENT_ID_RE.test(clientId)) {
           return jsonResponse(request, { error: 'Invalid client_id' }, 400);
         }
-        const clientAllowed = await checkRateLimit(
-          env,
-          request,
+        const clientAllowed = checkMemoryRateLimit(
+          isoState,
           'presence_client',
+          clientId,
           PRESENCE_CLIENT_RATE_MAX,
-          clientId
+          now
         );
         if (!clientAllowed) {
           return jsonResponse(request, { error: '心跳请求过于频繁，请稍后再试' }, 429);
@@ -514,35 +576,50 @@ export default {
         const rawSub = String(payload.subject_id || '').trim();
         const subjectId = rawSub && SUBJECT_ID_RE.test(rawSub) ? rawSub : '';
         const page = String(payload.page || '').trim().slice(0, 64);
-        const now = Date.now();
         const dayKey = getChinaDayKey(now);
 
-        await env.DB.prepare(
-          `INSERT INTO active_presence (client_id, subject_id, page, first_seen, last_seen, day_key)
-           VALUES (?, ?, ?, ?, ?, ?)
-           ON CONFLICT(client_id) DO UPDATE SET
-             subject_id = excluded.subject_id,
-             page = excluded.page,
-             last_seen = excluded.last_seen,
-             day_key = excluded.day_key`
-        )
-          .bind(clientId, subjectId, page, now, now, dayKey)
-          .run();
+        const prevClient = isoState.presenceClients.get(clientId);
+        const shouldWritePresence =
+          !prevClient ||
+          now - prevClient.lastDbWriteAt >= PRESENCE_DB_WRITE_INTERVAL_MS ||
+          prevClient.subjectId !== subjectId ||
+          prevClient.dayKey !== dayKey;
 
-        // Opportunistic cleanup of stale presence rows (>48h old)
-        if (Math.random() < 0.05) {
-          await env.DB.prepare('DELETE FROM active_presence WHERE last_seen < ?')
-            .bind(now - PRESENCE_RETENTION_MS)
+        if (shouldWritePresence) {
+          await env.DB.prepare(
+            `INSERT INTO active_presence (client_id, subject_id, page, first_seen, last_seen, day_key)
+             VALUES (?, ?, ?, ?, ?, ?)
+             ON CONFLICT(client_id) DO UPDATE SET
+               subject_id = excluded.subject_id,
+               page = excluded.page,
+               last_seen = excluded.last_seen,
+               day_key = excluded.day_key`
+          )
+            .bind(clientId, subjectId, page, now, now, dayKey)
             .run();
+
+          if (isoState.presenceClients.size > 5000) {
+            for (const [cid, info] of isoState.presenceClients.entries()) {
+              if (now - info.lastDbWriteAt > ONLINE_WINDOW_MS) isoState.presenceClients.delete(cid);
+            }
+          }
+          isoState.presenceClients.set(clientId, { lastDbWriteAt: now, subjectId, dayKey });
+          if (!prevClient) {
+            isoState.onlineCountCache = null;
+          }
+
+          // Opportunistic cleanup of stale presence rows (>48h old)
+          if (Math.random() < 0.02) {
+            await env.DB.prepare('DELETE FROM active_presence WHERE last_seen < ?')
+              .bind(now - PRESENCE_RETENTION_MS)
+              .run();
+          }
         }
 
         const settings = await getSiteSettings(env);
         let onlineCount = null;
         if (settings.show_public_online) {
-          const row = await env.DB.prepare('SELECT COUNT(*) AS cnt FROM active_presence WHERE last_seen >= ?')
-            .bind(now - ONLINE_WINDOW_MS)
-            .first();
-          onlineCount = Number(row?.cnt || 0);
+          onlineCount = await getCachedPublicOnlineCount(env, now);
         }
         return jsonResponse(request, {
           ok: true,
@@ -556,12 +633,10 @@ export default {
         if (!settings.show_public_online) {
           return jsonResponse(request, { showPublicOnline: false, onlineCount: null });
         }
-        const row = await env.DB.prepare('SELECT COUNT(*) AS cnt FROM active_presence WHERE last_seen >= ?')
-          .bind(Date.now() - ONLINE_WINDOW_MS)
-          .first();
+        const onlineCount = await getCachedPublicOnlineCount(env);
         return jsonResponse(request, {
           showPublicOnline: true,
-          onlineCount: Number(row?.cnt || 0)
+          onlineCount
         });
       }
 

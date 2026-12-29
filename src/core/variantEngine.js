@@ -746,15 +746,117 @@ const SIGNALS_VARIANTS = {
   }
 };
 
-export function hasVariantGenerator(subjectId, key) {
-  if (subjectId === 'analog-electronics') return Boolean(ANALOG_VARIANTS[key]);
-  if (subjectId === 'analog-electronics-opto') {
-    return Boolean(ANALOG_OPTO_VARIANTS[key] || ANALOG_VARIANTS[mapOptoToAnalogKey(key)]);
+const PROB_VARIANT_ALIASES = {
+  'piecewise-pdf': 'density-const',
+  'joint-uniform': '2d-uniform',
+  'exp-var': 'binomial',
+  'poisson-param': 'poisson'
+};
+
+const PROB_QUESTION_VARIANT_MAP = Object.freeze({
+  // 母题 1: 全概率与贝叶斯公式
+  'prob-p2526a-15': 'bayes', 'prob-p2425a-11': 'bayes', 'prob-p2324a-13': 'bayes',
+  'prob-p2324b-13': 'bayes', 'prob-p2223a-22': 'bayes', 'prob-p2122a-14': 'bayes',
+  'prob-hw1-18': 'bayes', 'prob-hw1-19': 'bayes', 'prob-hw1-20': 'bayes',
+  'prob-hw1-21': 'bayes', 'prob-hw1-22': 'bayes', 'prob-hw1-26': 'bayes',
+  'prob-hw1-28': 'bayes', 'prob-hw1-29': 'bayes', 'prob-hw1-30': 'bayes',
+  // 母题 2: 连续型密度定常数与期望
+  'prob-p2526a-12': 'density-const', 'prob-p2526a-13': 'density-const',
+  'prob-p2425a-12': 'density-const', 'prob-p2324b-15': 'density-const',
+  // 母题 3: 随机变量函数分布
+  'prob-p2425a-13': 'func-dist', 'prob-p2324a-16': 'func-dist',
+  'prob-p2223a-16': 'func-dist', 'prob-p2122a-16': 'func-dist',
+  'prob-hw1-8': 'func-dist', 'prob-hw2-24': 'func-dist', 'prob-hw4-9': 'func-dist',
+  'prob-s-2017-2018-a-9': 'func-dist', 'prob-s-2017-2018-a-13': 'func-dist',
+  'prob-s-2020-2021-a-3': 'func-dist', 'prob-s-2020-2021-a-16': 'func-dist',
+  // 母题 4: 二维联合分布与区域均匀分布
+  'prob-p2526a-14': '2d-uniform', 'prob-p2425a-14': '2d-uniform',
+  'prob-p2324a-17': '2d-uniform', 'prob-p2223a-19': '2d-uniform',
+  'prob-p2223a-20': '2d-uniform', 'prob-p2122a-17': '2d-uniform',
+  'prob-p2122a-18': '2d-uniform', 'prob-hw3-7': '2d-uniform',
+  'prob-hw3-8': '2d-uniform', 'prob-hw3-10': '2d-uniform',
+  'prob-hw3-11': '2d-uniform', 'prob-hw3-19': '2d-uniform',
+  'prob-s-2016-2017-a-14': '2d-uniform', 'prob-s-2017-2018-a-15': '2d-uniform',
+  'prob-s-2018-2019-a-6': '2d-uniform', 'prob-s-2018-2019-a-16': '2d-uniform',
+  'prob-s-2020-2021-a-17': '2d-uniform',
+  // 母题 5: 二项分布期望、方差与二阶矩
+  'prob-p2425a-17': 'binomial', 'prob-hw4-5': 'binomial', 'prob-hw4-7': 'binomial',
+  'prob-hw4-19': 'binomial', 'prob-hw4-22': 'binomial',
+  'prob-s-2016-2017-a-9': 'binomial', 'prob-s-2017-2018-a-4': 'binomial',
+  // 母题 6: 泊松分布参数反求与 E(X^2)
+  'prob-p2526a-8': 'poisson', 'prob-p2425a-10': 'poisson', 'prob-p2324a-9': 'poisson',
+  'prob-p2324b-12': 'poisson', 'prob-p2223a-7': 'poisson',
+  'prob-hw2-8': 'poisson', 'prob-hw4-6': 'poisson', 'prob-course26-16': 'poisson',
+  // 母题 7: 中心极限定理正态近似
+  'prob-p2526a-17': 'clt', 'prob-p2425a-16': 'clt', 'prob-p2324a-18': 'clt',
+  'prob-p2324b-18': 'clt', 'prob-p2223a-21': 'clt', 'prob-p2122a-19': 'clt',
+  'prob-ex5-1': 'clt', 'prob-ex5-2': 'clt', 'prob-ex5-3': 'clt',
+  'prob-s-2016-2017-a-17': 'clt', 'prob-s-2017-2018-a-16': 'clt',
+  'prob-s-2018-2019-a-17': 'clt', 'prob-s-2019-2020-a-16': 'clt',
+  'prob-s-2020-2021-a-18': 'clt', 'prob-s-ex5-1': 'clt',
+  'prob-course26-17': 'clt', 'prob-course26-18': 'clt',
+  'prob-course26-19': 'clt', 'prob-course26-20': 'clt'
+});
+
+const PROB_STAT_QUESTION_VARIANT_MAP = Object.freeze({
+  // 数理统计 3 大核心母题（矩估计/MLE、t 置信区间、假设检验）
+  'ps-2223-14': 'mle-param', 'ps-1819-11': 'mle-param', 'ps-1819-18': 'mle-param',
+  'ps-ex7-2': 'mle-param', 'ps-ex7-3': 'mle-param', 'ps-ex7-4': 'mle-param',
+  'ps-ex7-5': 'mle-param', 'ps-ex7-6': 'mle-param',
+  'ps-1819-12': 'ci-mean-t', 'ps-ex7-8': 'ci-mean-t', 'ps-ex7-9': 'ci-mean-t',
+  'ps-2223-17': 'hyp-test-t', 'ps-1819-19': 'hyp-test-t',
+  'ps-ex8-1': 'hyp-test-t', 'ps-ex8-2': 'hyp-test-t', 'ps-ex8-3': 'hyp-test-t',
+  'ps-ex8-4': 'hyp-test-t', 'ps-ex8-5': 'hyp-test-t', 'ps-ex8-6': 'hyp-test-t',
+  'ps-ex8-7': 'hyp-test-t', 'ps-ex8-8': 'hyp-test-t',
+  // 第 1–4 章概率母题（严格排除 48 学时不考的 clt）
+  'ps-2223-11': 'bayes', 'ps-1819-13': 'bayes', 'ps-p2526a-15': 'bayes',
+  'ps-p2425a-11': 'bayes', 'ps-p2324a-13': 'bayes', 'ps-p2324b-13': 'bayes',
+  'ps-p2223a-22': 'bayes', 'ps-p2122a-14': 'bayes',
+  'ps-p2526a-12': 'density-const', 'ps-p2526a-13': 'density-const',
+  'ps-p2425a-12': 'density-const', 'ps-p2324b-15': 'density-const',
+  'ps-2223-12': 'func-dist', 'ps-1819-16': 'func-dist',
+  'ps-p2425a-13': 'func-dist', 'ps-p2324a-16': 'func-dist',
+  'ps-p2223a-16': 'func-dist', 'ps-p2122a-16': 'func-dist',
+  'ps-1819-17': '2d-uniform', 'ps-p2526a-14': '2d-uniform',
+  'ps-p2425a-14': '2d-uniform', 'ps-p2324a-17': '2d-uniform',
+  'ps-p2223a-19': '2d-uniform', 'ps-p2223a-20': '2d-uniform',
+  'ps-p2122a-17': '2d-uniform', 'ps-p2122a-18': '2d-uniform',
+  'ps-p2425a-17': 'binomial',
+  'ps-2223-9': 'poisson', 'ps-1819-8': 'poisson', 'ps-p2526a-8': 'poisson',
+  'ps-p2425a-10': 'poisson', 'ps-p2324a-9': 'poisson', 'ps-p2324b-12': 'poisson',
+  'ps-p2223a-7': 'poisson'
+});
+
+/**
+ * Resolve a question ID, alias key, or direct motif key to its canonical variant generator key.
+ */
+export function resolveVariantKey(subjectId, key) {
+  if (!subjectId || !key) return '';
+  if (subjectId === 'analog-electronics') {
+    return ANALOG_VARIANTS[key] ? key : '';
   }
-  if (subjectId === 'signals-and-systems') return Boolean(SIGNALS_VARIANTS[key]);
-  if (subjectId === 'probability') return Boolean(PROB_VARIANTS[key]);
-  if (subjectId === 'probability-statistics') return Boolean(STAT_VARIANTS[key] || (key !== 'clt' && PROB_VARIANTS[key]));
-  return false;
+  if (subjectId === 'analog-electronics-opto') {
+    if (ANALOG_OPTO_VARIANTS[key]) return key;
+    return ANALOG_VARIANTS[mapOptoToAnalogKey(key)] ? key : '';
+  }
+  if (subjectId === 'signals-and-systems') {
+    return SIGNALS_VARIANTS[key] ? key : '';
+  }
+  if (subjectId === 'probability') {
+    const k = PROB_QUESTION_VARIANT_MAP[key] || PROB_VARIANT_ALIASES[key] || key;
+    return PROB_VARIANTS[k] ? k : '';
+  }
+  if (subjectId === 'probability-statistics') {
+    const k = PROB_STAT_QUESTION_VARIANT_MAP[key] || PROB_VARIANT_ALIASES[key] || key;
+    if (STAT_VARIANTS[k]) return k;
+    if (k !== 'clt' && PROB_VARIANTS[k]) return k;
+    return '';
+  }
+  return '';
+}
+
+export function hasVariantGenerator(subjectId, key) {
+  return Boolean(resolveVariantKey(subjectId, key));
 }
 
 export function listVariantKeys(subjectId) {
@@ -771,17 +873,19 @@ export function listVariantKeys(subjectId) {
 }
 
 export function generateVariant(subjectId, key) {
-  if (subjectId === 'analog-electronics' && ANALOG_VARIANTS[key]) return ANALOG_VARIANTS[key]();
+  const canonical = resolveVariantKey(subjectId, key);
+  if (!canonical) return null;
+  if (subjectId === 'analog-electronics') return ANALOG_VARIANTS[canonical]?.() || null;
   if (subjectId === 'analog-electronics-opto') {
-    if (ANALOG_OPTO_VARIANTS[key]) return ANALOG_OPTO_VARIANTS[key]();
-    const mapped = mapOptoToAnalogKey(key);
-    if (mapped && ANALOG_VARIANTS[mapped]) return ANALOG_VARIANTS[mapped]();
+    if (ANALOG_OPTO_VARIANTS[canonical]) return ANALOG_OPTO_VARIANTS[canonical]();
+    const mapped = mapOptoToAnalogKey(canonical);
+    return mapped && ANALOG_VARIANTS[mapped] ? ANALOG_VARIANTS[mapped]() : null;
   }
-  if (subjectId === 'signals-and-systems' && SIGNALS_VARIANTS[key]) return SIGNALS_VARIANTS[key]();
-  if (subjectId === 'probability' && PROB_VARIANTS[key]) return PROB_VARIANTS[key]();
+  if (subjectId === 'signals-and-systems') return SIGNALS_VARIANTS[canonical]?.() || null;
+  if (subjectId === 'probability') return PROB_VARIANTS[canonical]?.() || null;
   if (subjectId === 'probability-statistics') {
-    if (STAT_VARIANTS[key]) return STAT_VARIANTS[key]();
-    if (key !== 'clt' && PROB_VARIANTS[key]) return PROB_VARIANTS[key]();
+    if (STAT_VARIANTS[canonical]) return STAT_VARIANTS[canonical]();
+    if (canonical !== 'clt' && PROB_VARIANTS[canonical]) return PROB_VARIANTS[canonical]();
   }
   return null;
 }

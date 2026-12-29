@@ -1,4 +1,4 @@
-import { esc } from '../core/render.js';
+import { esc } from '../core/escape.js';
 import {
   buildTransferBundle,
   encodeProgressCode,
@@ -149,7 +149,7 @@ export function openTransferModal({
 
       <h3>③ 离线刷题资源包</h3>
       <div class="row">
-        <button type="button" id="btnModalPrecache">📥 一键缓存全科题库与 58 张电路图</button>
+        <button type="button" id="btnModalPrecache">📥 一键缓存全站 13 科题库与高清题图</button>
         <small id="modalOfflineStatus">检测中…</small>
       </div>
     </div>

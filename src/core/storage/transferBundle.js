@@ -1,8 +1,14 @@
 /**
  * Cross-device transfer bundle export, preview/merge, atomic commit, and FEZ/FE1 codec.
  */
-import { SUBJECTS, getSubjectMeta } from '../../subjects/registry.js';
+import { SUBJECTS, getSubjectMeta, getCollegeMeta } from '../../subjects/registry.js';
 import { HUB_META_KEY, safeGetItem, safeSetItem, safeParseJson } from '../dataMigration.js';
+import {
+  USER_PROFILE_KEY,
+  LAST_COLLEGE_KEY,
+  loadUserProfileRecord,
+  mergeUserProfileRecord
+} from '../userProfile.js';
 import {
   loadStudyEvents,
   saveStudyEvents,
@@ -116,7 +122,9 @@ export function buildTransferBundle(scopeSubjectId = null) {
       dailyPlans: scopedDailyPlans,
       achievements: scopeSubjectId ? null : safeParseJson(safeGetItem('feh-achievements-v3'), null),
       discipline: scopeSubjectId ? null : safeParseJson(safeGetItem(DISCIPLINE_KEY), null),
-      coachState: scopeSubjectId ? null : safeParseJson(safeGetItem(COACH_STATE_STORAGE_KEY), null)
+      coachState: scopeSubjectId ? null : safeParseJson(safeGetItem(COACH_STATE_STORAGE_KEY), null),
+      userProfile: scopeSubjectId ? null : loadUserProfileRecord(),
+      lastCollegeId: scopeSubjectId ? null : safeGetItem(LAST_COLLEGE_KEY) || null
     }
   };
 }
@@ -230,12 +238,32 @@ export function previewAndMergeBundle(bundle) {
     const mergedCoach = bundle.v3.coachState ? mergeCoachStatePayload(localCoach, bundle.v3.coachState) : null;
     const coachChanged = Boolean(mergedCoach) && JSON.stringify(localCoach) !== JSON.stringify(mergedCoach);
 
+    const localProfileRec = loadUserProfileRecord();
+    const mergedUserProfile =
+      !onlySubjectId && bundle.v3.userProfile
+        ? mergeUserProfileRecord(localProfileRec, bundle.v3.userProfile)
+        : null;
+    const profileChanged =
+      Boolean(mergedUserProfile) && JSON.stringify(localProfileRec) !== JSON.stringify(mergedUserProfile);
+
+    const localLastCollege = safeGetItem(LAST_COLLEGE_KEY) || '';
+    const remoteLastCollege =
+      !onlySubjectId && typeof bundle.v3.lastCollegeId === 'string' && getCollegeMeta(bundle.v3.lastCollegeId)
+        ? bundle.v3.lastCollegeId
+        : '';
+    const mergedLastCollegeId = !onlySubjectId
+      ? mergedUserProfile?.collegeId || localLastCollege || remoteLastCollege || null
+      : null;
+    const lastCollegeChanged = Boolean(mergedLastCollegeId) && mergedLastCollegeId !== localLastCollege;
+
     eventsChanged =
       mergedES.events.length !== localEvents.length ||
       JSON.stringify(mergedES.summaries) !== JSON.stringify(localSummaries) ||
       plansChanged ||
       disciplineChanged ||
-      coachChanged;
+      coachChanged ||
+      profileChanged ||
+      lastCollegeChanged;
 
     mergedV3 = {
       events: mergedES.events,
@@ -245,7 +273,9 @@ export function previewAndMergeBundle(bundle) {
       dailyPlans: mergedPlans,
       achievements: bundle.v3.achievements || null,
       discipline: mergedDiscipline,
-      coachState: mergedCoach
+      coachState: mergedCoach,
+      userProfile: mergedUserProfile,
+      lastCollegeId: mergedLastCollegeId
     };
   }
 
@@ -362,6 +392,20 @@ export function commitMergedBundle(bundle, mergedMap, mergedV3 = null) {
       if (!r6.ok) {
         failedKeys.push('coachState');
         lastError = r6.error;
+      }
+    }
+    if (mergedV3.userProfile && mergedV3.userProfile.updatedAt > 0) {
+      const r7 = safeSetItem(USER_PROFILE_KEY, mergedV3.userProfile);
+      if (!r7.ok) {
+        failedKeys.push('userProfile');
+        lastError = r7.error;
+      }
+    }
+    if (mergedV3.lastCollegeId && getCollegeMeta(mergedV3.lastCollegeId)) {
+      const r8 = safeSetItem(LAST_COLLEGE_KEY, mergedV3.lastCollegeId);
+      if (!r8.ok) {
+        failedKeys.push('lastCollegeId');
+        lastError = r8.error;
       }
     }
   }
