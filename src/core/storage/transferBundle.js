@@ -1,0 +1,377 @@
+/**
+ * Cross-device transfer bundle export, preview/merge, atomic commit, and FEZ/FE1 codec.
+ */
+import { SUBJECTS, getSubjectMeta } from '../../subjects/registry.js';
+import { HUB_META_KEY, safeGetItem, safeSetItem, safeParseJson } from '../dataMigration.js';
+import {
+  loadStudyEvents,
+  saveStudyEvents,
+  loadDailySummaries,
+  saveDailySummaries,
+  mergeEventsAndSummaries
+} from '../studyEvents.js';
+import { DISCIPLINE_KEY, mergeDisciplineState } from '../disciplineChallenge.js';
+import {
+  loadSubjectDB,
+  saveSubjectDBDetailed,
+  loadHubMeta
+} from './subjectStore.js';
+import {
+  DAILY_PLAN_PREFIX,
+  DEFAULT_PLAN_SCOPE_TOKEN,
+  storageKeyForPlanScope,
+  collectAllStoredDailyPlans,
+  mergeSubjectDB,
+  mergeDailyPlanRecord
+} from './syncMerge.js';
+
+export function buildTransferBundle(scopeSubjectId = null) {
+  const subjects = {};
+  const list = scopeSubjectId ? SUBJECTS.filter((s) => s.id === scopeSubjectId) : SUBJECTS;
+  for (const s of list) {
+    const db = loadSubjectDB(s.id);
+    subjects[s.id] = { ...db, exam: null };
+  }
+  const allEvents = loadStudyEvents();
+  const scopedEvents = scopeSubjectId ? allEvents.filter((e) => e.subjectId === scopeSubjectId) : allEvents;
+  const allPlans = collectAllStoredDailyPlans();
+
+  let scopedDailyPlans = allPlans;
+  let scopedSummaries = loadDailySummaries();
+  let scopedPlannerConfig = safeParseJson(safeGetItem('feh-planner-config-v3'), null);
+  let scopedHub = loadHubMeta();
+
+  if (scopeSubjectId) {
+    // Keep single-subject exports strictly scoped so importing one subject never overwrites other subjects' config/dates
+    const singleExamDate = scopedHub.examDates?.[scopeSubjectId];
+    const singleExamMeta = scopedHub.examDateMeta?.[scopeSubjectId];
+    scopedHub = {
+      ...scopedHub,
+      examDates: singleExamDate !== undefined ? { [scopeSubjectId]: singleExamDate } : {},
+      examDateMeta: singleExamMeta ? { [scopeSubjectId]: singleExamMeta } : {}
+    };
+    scopedSummaries = {};
+    scopedPlannerConfig = scopedPlannerConfig?.subjects?.[scopeSubjectId]
+      ? {
+          partialSubjectId: scopeSubjectId,
+          updatedAt: scopedPlannerConfig.updatedAt || 0,
+          subjects: { [scopeSubjectId]: scopedPlannerConfig.subjects[scopeSubjectId] }
+        }
+      : null;
+    scopedDailyPlans = {};
+    for (const [scopeToken, plan] of Object.entries(allPlans)) {
+      const subTasks = (plan.tasks || []).filter((t) => t.subjectId === scopeSubjectId);
+      if (subTasks.length) {
+        scopedDailyPlans[scopeToken] = { ...plan, tasks: subTasks, partialSubjectId: scopeSubjectId };
+      }
+    }
+  }
+
+  return {
+    format: 'final-exam-hub-bundle',
+    version: 3,
+    exportedAt: Date.now(),
+    scope: scopeSubjectId || 'all',
+    hub: scopedHub,
+    subjects,
+    v3: {
+      events: scopedEvents.slice(-1500),
+      dailySummaries: scopedSummaries,
+      plannerConfig: scopedPlannerConfig,
+      dailyPlan: scopeSubjectId ? null : allPlans[DEFAULT_PLAN_SCOPE_TOKEN] || null,
+      dailyPlans: scopedDailyPlans,
+      achievements: scopeSubjectId ? null : safeParseJson(safeGetItem('feh-achievements-v3'), null),
+      discipline: scopeSubjectId ? null : safeParseJson(safeGetItem(DISCIPLINE_KEY), null)
+    }
+  };
+}
+
+export function normalizeIncomingPayload(parsed, fallbackSubjectId = 'maogai') {
+  if (!parsed || typeof parsed !== 'object') throw new Error('数据格式无效');
+  if (parsed.format === 'final-exam-hub-bundle' && parsed.subjects && typeof parsed.subjects === 'object') {
+    return parsed;
+  }
+  if (parsed.version === 1 && parsed.stats && typeof parsed.stats === 'object') {
+    return {
+      format: 'final-exam-hub-bundle',
+      version: 1,
+      exportedAt: Date.now(),
+      scope: fallbackSubjectId,
+      hub: null,
+      subjects: { [fallbackSubjectId]: parsed }
+    };
+  }
+  throw new Error('无法识别的进度文件或进度码');
+}
+
+export function previewAndMergeBundle(bundle) {
+  const changes = [];
+  const mergedMap = {};
+  for (const [sid, rdb] of Object.entries(bundle.subjects || {})) {
+    const meta = getSubjectMeta(sid);
+    if (!meta) continue;
+    const local = loadSubjectDB(sid);
+    const next = mergeSubjectDB(local, rdb);
+    const countTries = (d) => Object.values(d.stats || {}).reduce((n, x) => n + (x.tries || 0), 0);
+    const beforeT = countTries(local);
+    const afterT = countTries(next);
+    const beforeH = (local.history || []).length;
+    const afterH = (next.history || []).length;
+    mergedMap[sid] = next;
+    changes.push({
+      sid,
+      name: meta.name,
+      beforeT,
+      afterT,
+      beforeH,
+      afterH,
+      changed: JSON.stringify({ ...local, exam: null }) !== JSON.stringify({ ...next, exam: null })
+    });
+  }
+
+  let eventsChanged = false;
+  let mergedV3 = null;
+  if (bundle.v3 && typeof bundle.v3 === 'object') {
+    const localEvents = loadStudyEvents();
+    const localSummaries = loadDailySummaries();
+    const mergedES = mergeEventsAndSummaries(
+      localEvents,
+      bundle.v3.events || [],
+      localSummaries,
+      bundle.v3.dailySummaries || {}
+    );
+
+    const onlySubjectId = bundle.scope && bundle.scope !== 'all' ? bundle.scope : null;
+    const localPlans = collectAllStoredDailyPlans();
+    const incomingPlans = {};
+    if (bundle.v3.dailyPlans && typeof bundle.v3.dailyPlans === 'object') {
+      for (const [scopeToken, rPlan] of Object.entries(bundle.v3.dailyPlans)) {
+        if (rPlan && typeof rPlan === 'object' && Array.isArray(rPlan.tasks)) {
+          incomingPlans[scopeToken] = rPlan;
+        }
+      }
+    }
+    // Backward compatibility with legacy single unscoped `dailyPlan`
+    if (bundle.v3.dailyPlan && typeof bundle.v3.dailyPlan === 'object' && Array.isArray(bundle.v3.dailyPlan.tasks)) {
+      const legacyScope = bundle.v3.dailyPlan.scopeId || DEFAULT_PLAN_SCOPE_TOKEN;
+      if (!incomingPlans[legacyScope]) incomingPlans[legacyScope] = bundle.v3.dailyPlan;
+      if (!incomingPlans[DEFAULT_PLAN_SCOPE_TOKEN]) incomingPlans[DEFAULT_PLAN_SCOPE_TOKEN] = bundle.v3.dailyPlan;
+    }
+
+    const mergedPlans = {};
+    let plansChanged = false;
+    const allScopes = new Set([...Object.keys(localPlans), ...Object.keys(incomingPlans)]);
+    for (const scopeToken of allScopes) {
+      const localP = localPlans[scopeToken] || null;
+      const remoteP = incomingPlans[scopeToken] || null;
+      if (remoteP) {
+        const nextP = mergeDailyPlanRecord(localP, remoteP, {
+          onlySubjectId: remoteP.partialSubjectId || onlySubjectId,
+          mergedEvents: mergedES.events
+        });
+        if (nextP) {
+          mergedPlans[scopeToken] = nextP;
+          if (JSON.stringify(localP) !== JSON.stringify(nextP)) plansChanged = true;
+        }
+      } else if (localP && mergedES.events.length > localEvents.length) {
+        // Even if remote didn't carry this scope's plan, reflect newly merged events into local plan
+        const nextP = mergeDailyPlanRecord(localP, localP, {
+          onlySubjectId,
+          mergedEvents: mergedES.events
+        });
+        if (nextP && JSON.stringify(localP) !== JSON.stringify(nextP)) {
+          mergedPlans[scopeToken] = nextP;
+          plansChanged = true;
+        }
+      }
+    }
+
+    const localDiscipline = safeParseJson(safeGetItem(DISCIPLINE_KEY), null);
+    const mergedDiscipline = bundle.v3.discipline ? mergeDisciplineState(localDiscipline, bundle.v3.discipline) : null;
+    const disciplineChanged =
+      Boolean(mergedDiscipline) && JSON.stringify(localDiscipline) !== JSON.stringify(mergedDiscipline);
+
+    eventsChanged =
+      mergedES.events.length !== localEvents.length ||
+      JSON.stringify(mergedES.summaries) !== JSON.stringify(localSummaries) ||
+      plansChanged ||
+      disciplineChanged;
+
+    mergedV3 = {
+      events: mergedES.events,
+      dailySummaries: mergedES.summaries,
+      plannerConfig: bundle.v3.plannerConfig || null,
+      dailyPlan: mergedPlans[DEFAULT_PLAN_SCOPE_TOKEN] || bundle.v3.dailyPlan || null,
+      dailyPlans: mergedPlans,
+      achievements: bundle.v3.achievements || null,
+      discipline: mergedDiscipline
+    };
+  }
+
+  return { changes, mergedMap, mergedV3, eventsChanged };
+}
+
+/**
+ * Commit merged bundle atomically-as-possible and strictly report any write failure.
+ * Returns { ok: boolean, failedKeys: string[], error: string | null }.
+ */
+export function commitMergedBundle(bundle, mergedMap, mergedV3 = null) {
+  const failedKeys = [];
+  let lastError = null;
+
+  for (const [sid, next] of Object.entries(mergedMap || {})) {
+    const res = saveSubjectDBDetailed(sid, next);
+    if (!res.ok) {
+      failedKeys.push(sid);
+      lastError = res.error;
+    }
+  }
+
+  if (bundle.hub) {
+    const hub = loadHubMeta();
+    hub.examDateMeta = hub.examDateMeta || {};
+    const remoteDates = bundle.hub.examDates || {};
+    const remoteMeta = bundle.hub.examDateMeta || {};
+
+    for (const [sid, val] of Object.entries(remoteDates)) {
+      const rm = remoteMeta[sid] || { val, updatedAt: 1 };
+      const lm = hub.examDateMeta[sid];
+      if (!lm || (rm.updatedAt || 0) > (lm.updatedAt || 0)) {
+        if (rm.val) hub.examDates[sid] = rm.val;
+        else delete hub.examDates[sid];
+        hub.examDateMeta[sid] = rm;
+      }
+    }
+    const r = safeSetItem(HUB_META_KEY, hub);
+    if (!r.ok) {
+      failedKeys.push('hub');
+      lastError = r.error;
+    }
+  }
+
+  if (mergedV3) {
+    const r1 = saveStudyEvents(mergedV3.events);
+    const r2 = saveDailySummaries(mergedV3.dailySummaries);
+    if (!r1.ok || !r2.ok) {
+      failedKeys.push('events');
+      lastError = r1.error || r2.error;
+    }
+    if (mergedV3.plannerConfig) {
+      const localCfg = safeParseJson(safeGetItem('feh-planner-config-v3'), null);
+      if (mergedV3.plannerConfig.partialSubjectId) {
+        const sid = mergedV3.plannerConfig.partialSubjectId;
+        if (localCfg && mergedV3.plannerConfig.subjects?.[sid]) {
+          const nextCfg = {
+            ...localCfg,
+            subjects: { ...(localCfg.subjects || {}), [sid]: mergedV3.plannerConfig.subjects[sid] }
+          };
+          const r3 = safeSetItem('feh-planner-config-v3', nextCfg);
+          if (!r3.ok) {
+            failedKeys.push('plannerConfig');
+            lastError = r3.error;
+          }
+        }
+      } else if (!localCfg || (mergedV3.plannerConfig.updatedAt || 0) > (localCfg.updatedAt || 0)) {
+        const r3 = safeSetItem('feh-planner-config-v3', mergedV3.plannerConfig);
+        if (!r3.ok) {
+          failedKeys.push('plannerConfig');
+          lastError = r3.error;
+        }
+      }
+    }
+    if (mergedV3.dailyPlans && Object.keys(mergedV3.dailyPlans).length > 0) {
+      for (const [scopeToken, nextPlan] of Object.entries(mergedV3.dailyPlans)) {
+        if (!nextPlan) continue;
+        const r4 = safeSetItem(storageKeyForPlanScope(scopeToken), nextPlan);
+        if (!r4.ok) {
+          failedKeys.push(`dailyPlan:${scopeToken}`);
+          lastError = r4.error;
+        }
+      }
+    } else if (mergedV3.dailyPlan) {
+      const localPlan = safeParseJson(safeGetItem(DAILY_PLAN_PREFIX), null);
+      const nextPlan = mergeDailyPlanRecord(localPlan, mergedV3.dailyPlan, { mergedEvents: mergedV3.events });
+      if (nextPlan) {
+        const r4 = safeSetItem(DAILY_PLAN_PREFIX, nextPlan);
+        if (!r4.ok) {
+          failedKeys.push('dailyPlan');
+          lastError = r4.error;
+        }
+      }
+    }
+    if (mergedV3.achievements) {
+      const localAch = safeParseJson(safeGetItem('feh-achievements-v3'), { unlocked: {} });
+      const nextAch = { unlocked: { ...(localAch?.unlocked || {}) } };
+      for (const [aid, info] of Object.entries(mergedV3.achievements.unlocked || {})) {
+        if (!nextAch.unlocked[aid] || (info.unlockedAt || 0) < (nextAch.unlocked[aid].unlockedAt || Infinity)) {
+          nextAch.unlocked[aid] = info;
+        }
+      }
+      safeSetItem('feh-achievements-v3', nextAch);
+    }
+    if (mergedV3.discipline) {
+      const r5 = safeSetItem(DISCIPLINE_KEY, mergedV3.discipline);
+      if (!r5.ok) {
+        failedKeys.push('discipline');
+        lastError = r5.error;
+      }
+    }
+  }
+
+  return {
+    ok: failedKeys.length === 0,
+    failedKeys,
+    error: failedKeys.length ? lastError || `写入失败（${failedKeys.join(', ')}）` : null
+  };
+}
+
+/* ---- Gzip + Base64 compact progress code (FEZ.xxx / FE1.xxx) ---- */
+const utf = new TextEncoder();
+
+function toBase64(bytes) {
+  let s = '';
+  for (let i = 0; i < bytes.length; i += 8192) {
+    s += String.fromCharCode(...bytes.subarray(i, i + 8192));
+  }
+  return btoa(s);
+}
+
+export async function encodeProgressCode(bundle) {
+  const bytes = utf.encode(JSON.stringify(bundle));
+  if (typeof globalThis.CompressionStream === 'function' && typeof globalThis.DecompressionStream === 'function') {
+    try {
+      const stream = new Blob([bytes]).stream().pipeThrough(new CompressionStream('gzip'));
+      const buf = new Uint8Array(await new Response(stream).arrayBuffer());
+      return 'FEZ.' + toBase64(buf);
+    } catch {
+      // fall through to plain base64
+    }
+  }
+  return 'FE1.' + toBase64(bytes);
+}
+
+export async function decodeProgressCode(code) {
+  const s = String(code || '').replace(/\s/g, '');
+  if (!/^FE[1Z]\./.test(s) || s.length > 12000000) {
+    throw new Error('进度码格式不正确（应以 FEZ. 或 FE1. 开头）');
+  }
+  const bytes = Uint8Array.from(atob(s.slice(4)), (c) => c.charCodeAt(0));
+  if (s.startsWith('FE1.')) {
+    return JSON.parse(new TextDecoder().decode(bytes));
+  }
+  const reader = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip')).getReader();
+  let size = 0;
+  const chunks = [];
+  while (true) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    size += value.length;
+    if (size > 8000000) {
+      await reader.cancel();
+      throw new Error('进度码体积超出限制');
+    }
+    chunks.push(value);
+  }
+  const text = await new Blob(chunks).text();
+  return JSON.parse(text);
+}
