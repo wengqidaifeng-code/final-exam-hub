@@ -202,4 +202,4 @@ npm run preview
 ### 6.3 线上部署
 
 - PR 通过校验并合并至 `main` 分支后，GitHub Actions（`.github/workflows/deploy.yml`）会自动执行 `npm ci && npm run build` 并部署到 GitHub Pages：
-  - 线上地址：https://wengqidaifeng-code.github.io/final-exam-hub/
+  - 线上地址：https://20268686.xyz/
