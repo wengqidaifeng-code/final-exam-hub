@@ -973,3 +973,152 @@ test('Cloud Sync Transfer Bundle preserves and merges joined private study group
   assert.ok(merged.some((g) => g.roomId === 'room-1' && g.role === 'owner' && g.memberToken === 'tok-room-1-secret-123456'));
   assert.ok(merged.some((g) => g.roomId === 'room-2'));
 });
+
+test('Phase 1 Sync & Speed: group mutations fire sync events, leave tombstones prevent resurrection, SWR cache caps size & Worker uses D1 batch', async () => {
+  const prevLS = globalThis.localStorage;
+  const prevWindow = globalThis.window;
+  const prevCustomEvent = globalThis.CustomEvent;
+  globalThis.localStorage = createLocalStorageMock();
+
+  const mutatedKeys = [];
+  globalThis.CustomEvent = class MockCustomEvent {
+    constructor(type, init = {}) {
+      this.type = type;
+      this.detail = init.detail;
+    }
+  };
+  globalThis.window = {
+    dispatchEvent(ev) {
+      if (ev?.type === 'feh-storage-mutated') mutatedKeys.push(ev.detail?.key);
+    }
+  };
+
+  try {
+    const {
+      GROUPS_STORAGE_KEY,
+      GROUPS_LEFT_STORAGE_KEY,
+      upsertJoinedGroup,
+      removeJoinedGroup,
+      markGroupRead,
+      loadJoinedGroups,
+      saveGroupRoomCache,
+      loadGroupRoomCache,
+      clearGroupRoomCache
+    } = await import('../src/core/studyGroups.js');
+    const { buildTransferBundle, previewAndMergeBundle, commitMergedBundle } = await import(
+      '../src/core/storage/transferBundle.js'
+    );
+
+    // 1. Adding a group fires feh-storage-mutated; markGroupRead does NOT spam cloud sync
+    upsertJoinedGroup({
+      roomId: 'room-sync-1',
+      inviteCode: 'SYNC1111',
+      name: '概率冲刺群',
+      memberId: 'm-a',
+      memberToken: 'tok-sync-1-secret-123456',
+      role: 'owner',
+      nickname: '小王',
+      joinedAt: 1000
+    });
+    assert.ok(mutatedKeys.includes(GROUPS_STORAGE_KEY), 'Joining/creating a group must trigger cloud sync mutation event');
+
+    mutatedKeys.length = 0;
+    markGroupRead('room-sync-1', 42);
+    assert.equal(mutatedKeys.length, 0, 'markGroupRead must not trigger full cloud sync');
+
+    // Capture Device B snapshot (still in room-sync-1)
+    const bundleWithGroup = buildTransferBundle(null);
+
+    // 2. Device A leaves room-sync-1 -> records tombstone & fires sync mutation
+    removeJoinedGroup('room-sync-1');
+    assert.equal(loadJoinedGroups().length, 0);
+    assert.ok(mutatedKeys.includes(GROUPS_STORAGE_KEY));
+    assert.ok(mutatedKeys.includes(GROUPS_LEFT_STORAGE_KEY));
+
+    // Merging older Device B snapshot must NOT resurrect the left group
+    const previewAfterLeave = previewAndMergeBundle(bundleWithGroup);
+    commitMergedBundle(bundleWithGroup, previewAfterLeave.mergedMap, previewAfterLeave.mergedV3);
+    assert.equal(loadJoinedGroups().length, 0, 'Leave tombstone must prevent group resurrection during cross-device merge');
+
+    // 3. SWR room cache preserves latest 60 messages and evicts beyond 6 rooms
+    for (let i = 1; i <= 7; i++) {
+      const msgs = Array.from({ length: 75 }, (_, idx) => ({ id: idx + 1, body: `m${idx + 1}` }));
+      saveGroupRoomCache(`room-cache-${i}`, {
+        room: { id: `room-cache-${i}`, name: `群${i}` },
+        me: { id: 'm1', nickname: '小王', role: 'owner' },
+        members: [],
+        onlineCount: 1,
+        messages: msgs,
+        pinnedMessages: [],
+        activeFocus: [],
+        activePks: [],
+        latestId: 75
+      });
+    }
+    assert.equal(loadGroupRoomCache('room-cache-1'), null, 'Oldest room cache should be evicted beyond cap of 6');
+    const latestCache = loadGroupRoomCache('room-cache-7');
+    assert.ok(latestCache);
+    assert.equal(latestCache.messages.length, 60, 'Room SWR cache should retain at most 60 messages');
+    assert.equal(latestCache.messages[0].id, 16);
+    clearGroupRoomCache('room-cache-7');
+    assert.equal(loadGroupRoomCache('room-cache-7'), null);
+
+    // 4. Worker /groups/:roomId/sync batches D1 queries when env.DB.batch is available
+    const worker = (await import('../workers/comments-api/src/index.js')).default;
+    const baseDb = createGroupsD1Mock();
+    let batchCalls = 0;
+    const batchedDb = {
+      ...baseDb,
+      prepare: baseDb.prepare.bind(baseDb),
+      async batch(stmts) {
+        batchCalls += 1;
+        const out = [];
+        for (const st of stmts) {
+          // Determine whether statement is a write or read
+          const res = await st.all();
+          if (res && Array.isArray(res.results) && res.results.length > 0) {
+            out.push(res);
+          } else {
+            const single = await st.first();
+            if (single) out.push({ results: [single] });
+            else {
+              await st.run();
+              out.push({ results: [] });
+            }
+          }
+        }
+        return out;
+      }
+    };
+    const env = { DB: batchedDb };
+
+    const createRes = await worker.fetch(
+      new Request('https://api.20268686.xyz/groups', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': '203.0.113.99' },
+        body: JSON.stringify({ name: '批处理验证群', nickname: '小王' })
+      }),
+      env
+    );
+    assert.equal(createRes.status, 201);
+    const created = await createRes.json();
+
+    batchCalls = 0;
+    const syncRes = await worker.fetch(
+      new Request(`https://api.20268686.xyz/groups/${created.room.id}/sync?after_id=0`, {
+        headers: { 'X-Group-Token': created.member_token }
+      }),
+      env
+    );
+    assert.equal(syncRes.status, 200);
+    const synced = await syncRes.json();
+    assert.equal(synced.ok, true);
+    assert.equal(synced.room.id, created.room.id);
+    assert.equal(synced.members.length, 1);
+    assert.equal(batchCalls, 2, 'Sync should collapse auth + all room queries into exactly 2 D1 batch round-trips');
+  } finally {
+    globalThis.localStorage = prevLS;
+    globalThis.window = prevWindow;
+    globalThis.CustomEvent = prevCustomEvent;
+  }
+});

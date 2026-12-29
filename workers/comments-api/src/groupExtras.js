@@ -133,71 +133,84 @@ export async function handlePublicGroupImage(request, env, path) {
   }
 }
 
-export async function fetchRoomSocialSummary(env, roomId, now = Date.now()) {
-  let activeFocus = [];
-  let activePks = [];
-  try {
-    const { results: focusRows } = await env.DB.prepare(
-      `SELECT member_id, nickname, subject_id, subject_name, duration_min, started_at, ends_at
+export function prepareRoomSocialSummaryStmts(env, roomId, now = Date.now()) {
+  const focusStmt = env.DB.prepare(
+    `SELECT member_id, nickname, subject_id, subject_name, duration_min, started_at, ends_at
        FROM room_focus_sessions
        WHERE room_id = ? AND ends_at > ?
        ORDER BY started_at ASC
        LIMIT 30`
-    )
-      .bind(roomId, now)
-      .all();
-    activeFocus = (focusRows || []).map((f) => ({
-      member_id: f.member_id,
-      nickname: f.nickname,
-      subject_id: f.subject_id || '',
-      subject_name: f.subject_name || '自主复习',
-      duration_min: Number(f.duration_min || 25),
-      started_at: Number(f.started_at),
-      ends_at: Number(f.ends_at),
-      remaining_sec: Math.max(0, Math.ceil((Number(f.ends_at) - now) / 1000))
-    }));
-  } catch {
-    activeFocus = [];
-  }
+  ).bind(roomId, now);
 
-  try {
-    const { results: pkRows } = await env.DB.prepare(
-      `SELECT p.*, (SELECT COUNT(*) FROM room_pk_submissions s WHERE s.pk_id = p.id) AS participant_count
+  const pkStmt = env.DB.prepare(
+    `SELECT p.*, (SELECT COUNT(*) FROM room_pk_submissions s WHERE s.pk_id = p.id) AS participant_count
        FROM room_pk_sessions p
        WHERE p.room_id = ?
        ORDER BY p.started_at DESC
        LIMIT 5`
-    )
-      .bind(roomId)
-      .all();
-    activePks = (pkRows || []).map((p) => {
-      let qCount = 0;
-      try {
-        qCount = JSON.parse(p.question_ids_json || '[]').length;
-      } catch {
-        qCount = 0;
-      }
-      const ended = p.status === 'ended' || now >= Number(p.ends_at || 0);
-      return {
-        id: p.id,
-        title: p.title,
-        subject_id: p.subject_id,
-        subject_name: p.subject_name,
-        creator_name: p.creator_name,
-        question_count: qCount,
-        duration_sec: Number(p.duration_sec || 300),
-        status: ended ? 'ended' : 'active',
-        started_at: Number(p.started_at),
-        ends_at: Number(p.ends_at),
-        remaining_sec: Math.max(0, Math.ceil((Number(p.ends_at) - now) / 1000)),
-        participant_count: Number(p.participant_count || 0)
-      };
-    });
-  } catch {
-    activePks = [];
-  }
+  ).bind(roomId);
+
+  return { focusStmt, pkStmt };
+}
+
+export function formatRoomSocialSummary(focusRows, pkRows, now = Date.now()) {
+  const activeFocus = (focusRows || []).map((f) => ({
+    member_id: f.member_id,
+    nickname: f.nickname,
+    subject_id: f.subject_id || '',
+    subject_name: f.subject_name || '自主复习',
+    duration_min: Number(f.duration_min || 25),
+    started_at: Number(f.started_at),
+    ends_at: Number(f.ends_at),
+    remaining_sec: Math.max(0, Math.ceil((Number(f.ends_at) - now) / 1000))
+  }));
+
+  const activePks = (pkRows || []).map((p) => {
+    let qCount = 0;
+    try {
+      qCount = JSON.parse(p.question_ids_json || '[]').length;
+    } catch {
+      qCount = 0;
+    }
+    const ended = p.status === 'ended' || now >= Number(p.ends_at || 0);
+    return {
+      id: p.id,
+      title: p.title,
+      subject_id: p.subject_id,
+      subject_name: p.subject_name,
+      creator_name: p.creator_name,
+      question_count: qCount,
+      duration_sec: Number(p.duration_sec || 300),
+      status: ended ? 'ended' : 'active',
+      started_at: Number(p.started_at),
+      ends_at: Number(p.ends_at),
+      remaining_sec: Math.max(0, Math.ceil((Number(p.ends_at) - now) / 1000)),
+      participant_count: Number(p.participant_count || 0)
+    };
+  });
 
   return { activeFocus, activePks };
+}
+
+export async function fetchRoomSocialSummary(env, roomId, now = Date.now()) {
+  const { focusStmt, pkStmt } = prepareRoomSocialSummaryStmts(env, roomId, now);
+  let focusRows = [];
+  let pkRows = [];
+  if (typeof env.DB?.batch === 'function') {
+    try {
+      const [focusRes, pkRes] = await env.DB.batch([focusStmt, pkStmt]);
+      focusRows = focusRes?.results || [];
+      pkRows = pkRes?.results || [];
+      return formatRoomSocialSummary(focusRows, pkRows, now);
+    } catch {
+      // Fallback below for partial/unmigrated schemas
+    }
+  }
+  const [fRes, pRes] = await Promise.all([
+    focusStmt.all().catch(() => ({ results: [] })),
+    pkStmt.all().catch(() => ({ results: [] }))
+  ]);
+  return formatRoomSocialSummary(fRes?.results || [], pRes?.results || [], now);
 }
 
 export async function cleanupRoomSocialData(env, roomId) {

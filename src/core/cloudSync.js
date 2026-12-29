@@ -11,6 +11,7 @@
  */
 import { getApiBase, hasCloudApi } from './cloudApi.js';
 import { safeGetItem, safeSetItem, safeRemoveItem, safeParseJson } from './dataMigration.js';
+import { SUBJECTS } from '../subjects/registry.js';
 import {
   buildTransferBundle,
   encodeProgressCode,
@@ -164,7 +165,7 @@ export async function decryptBundlePayload(payload, passphrase) {
 export function loadSyncConfig() {
   const raw = safeParseJson(safeGetItem(CLOUD_SYNC_CONFIG_KEY), null);
   if (!raw || typeof raw !== 'object' || !raw.passphrase) {
-    return { enabled: false, passphrase: '', revision: 0, lastSyncAt: 0, lastError: null, lastDigest: '' };
+    return { enabled: false, passphrase: '', revision: 0, lastSyncAt: 0, lastError: null, lastDigest: '', dirty: false };
   }
   return {
     enabled: Boolean(raw.enabled),
@@ -172,7 +173,8 @@ export function loadSyncConfig() {
     revision: Number(raw.revision || 0),
     lastSyncAt: Number(raw.lastSyncAt || 0),
     lastError: raw.lastError ? String(raw.lastError) : null,
-    lastDigest: raw.lastDigest ? String(raw.lastDigest) : ''
+    lastDigest: raw.lastDigest ? String(raw.lastDigest) : '',
+    dirty: Boolean(raw.dirty)
   };
 }
 
@@ -183,7 +185,8 @@ export function saveSyncConfig(cfg) {
     revision: Number(cfg.revision || 0),
     lastSyncAt: Number(cfg.lastSyncAt || 0),
     lastError: cfg.lastError ? String(cfg.lastError) : null,
-    lastDigest: cfg.lastDigest ? String(cfg.lastDigest) : ''
+    lastDigest: cfg.lastDigest ? String(cfg.lastDigest) : '',
+    dirty: Boolean(cfg.dirty)
   });
 }
 
@@ -196,6 +199,57 @@ export function isCloudSyncEnabled() {
   return Boolean(cfg.enabled && cfg.passphrase && hasCloudApi());
 }
 
+export function markCloudSyncDirty() {
+  const cfg = loadSyncConfig();
+  if (!cfg.enabled || !cfg.passphrase) return false;
+  if (!cfg.dirty) {
+    saveSyncConfig({ ...cfg, dirty: true });
+  }
+  return true;
+}
+
+export function getLocalBackupProgressSummary() {
+  let answeredQuestions = 0;
+  let joinedGroups = 0;
+  try {
+    for (const s of SUBJECTS) {
+      const db = safeParseJson(safeGetItem(s.storageKey), null);
+      if (db && db.stats && typeof db.stats === 'object') {
+        for (const st of Object.values(db.stats)) {
+          if (st && Number(st.tries || 0) > 0) answeredQuestions += 1;
+        }
+      }
+    }
+    const groups = safeParseJson(safeGetItem('feh-study-groups-v1'), null);
+    if (Array.isArray(groups)) {
+      joinedGroups = groups.filter((g) => g && g.roomId && g.memberToken).length;
+    }
+  } catch {
+    // ignore
+  }
+  return {
+    answeredQuestions,
+    joinedGroups,
+    hasMeaningfulProgress: answeredQuestions >= 3 || joinedGroups >= 1
+  };
+}
+
+let storagePersistAttempted = false;
+export async function requestPersistentStorage() {
+  if (storagePersistAttempted) return false;
+  storagePersistAttempted = true;
+  try {
+    if (typeof navigator !== 'undefined' && navigator.storage && typeof navigator.storage.persist === 'function') {
+      const persisted = await navigator.storage.persisted?.().catch(() => false);
+      if (persisted) return true;
+      return Boolean(await navigator.storage.persist());
+    }
+  } catch {
+    // ignore unsupported environments
+  }
+  return false;
+}
+
 export function buildSyncShareUrl({ key = '', relay = '' } = {}) {
   const base =
     typeof location !== 'undefined' && location.origin && location.origin !== 'null'
@@ -206,24 +260,33 @@ export function buildSyncShareUrl({ key = '', relay = '' } = {}) {
   return `${base}#/sync`;
 }
 
-async function syncApiPost(path, body) {
+async function syncApiPost(path, body, { keepalive = false, timeoutMs = 12_000 } = {}) {
   const base = getApiBase();
   if (!base) {
     return { ok: false, status: 0, error: '当前未配置云端同步服务地址' };
   }
+  const controller = !keepalive && timeoutMs > 0 && typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
   try {
     const res = await fetch(`${base}${path}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body)
+      body: JSON.stringify(body),
+      keepalive: Boolean(keepalive),
+      signal: controller ? controller.signal : undefined
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
       return { ok: false, status: res.status, error: data.error || `同步请求失败（HTTP ${res.status}）`, data };
     }
     return { ok: true, status: res.status, data };
-  } catch {
+  } catch (err) {
+    if (err?.name === 'AbortError') {
+      return { ok: false, status: 0, timeout: true, error: '云端同步连接超时，稍后将自动重试' };
+    }
     return { ok: false, status: 0, error: '无法连接云端同步服务（可能处于离线状态）' };
+  } finally {
+    if (timer) clearTimeout(timer);
   }
 }
 
@@ -245,6 +308,19 @@ function mergeRemoteBundleIntoLocal(rawBundle) {
 let inFlightSync = null;
 const syncListeners = new Set();
 
+export function getSyncStatusSnapshot() {
+  const cfg = loadSyncConfig();
+  return {
+    hasCloudApi: hasCloudApi(),
+    enabled: Boolean(cfg.enabled && cfg.passphrase),
+    syncing: Boolean(inFlightSync),
+    dirty: Boolean(cfg.dirty),
+    revision: cfg.revision,
+    lastSyncAt: cfg.lastSyncAt,
+    lastError: cfg.lastError
+  };
+}
+
 export function onSyncStateChange(fn) {
   if (typeof fn !== 'function') return () => {};
   syncListeners.add(fn);
@@ -263,9 +339,10 @@ function emitSyncState(state) {
 
 /**
  * Bidirectional encrypted cloud sync:
- * Pull remote -> decrypt & merge -> encrypt local -> push (with 409 conflict auto-retry).
+ * Conditional pull (using known_revision to skip unchanged ciphertext downloads) ->
+ * decrypt & merge -> encrypt local -> push (with 409 conflict auto-retry).
  */
-export async function syncVaultNow({ passphrase = null, silent = false } = {}) {
+export async function syncVaultNow({ passphrase = null, silent = false, forcePull = false, keepalive = false } = {}) {
   if (inFlightSync) return inFlightSync;
   const run = (async () => {
     const cfg = loadSyncConfig();
@@ -280,7 +357,14 @@ export async function syncVaultNow({ passphrase = null, silent = false } = {}) {
 
     try {
       const { vaultId } = await deriveVaultSecrets(activeKey);
-      const pullRes = await syncApiPost('/sync/vault/pull', { vault_id: vaultId });
+      const canSkipUnchanged = Boolean(
+        !forcePull && cfg.enabled && cfg.passphrase === activeKey && cfg.revision > 0
+      );
+      const pullBody = canSkipUnchanged
+        ? { vault_id: vaultId, known_revision: cfg.revision }
+        : { vault_id: vaultId };
+
+      const pullRes = await syncApiPost('/sync/vault/pull', pullBody, { keepalive });
       if (!pullRes.ok) {
         if (cfg.enabled && cfg.passphrase === activeKey) {
           saveSyncConfig({ ...cfg, lastError: pullRes.error });
@@ -290,10 +374,11 @@ export async function syncVaultNow({ passphrase = null, silent = false } = {}) {
       }
 
       let remoteRev = Number(pullRes.data?.revision || 0);
+      const unchangedPull = Boolean(pullRes.data?.unchanged);
       let mergedFromRemote = false;
       let changedSubjects = [];
 
-      if (pullRes.data?.exists && pullRes.data?.payload) {
+      if (pullRes.data?.exists && !unchangedPull && pullRes.data?.payload) {
         const remoteBundle = await decryptBundlePayload(pullRes.data.payload, activeKey);
         const mergeRes = mergeRemoteBundleIntoLocal(remoteBundle);
         if (!mergeRes.ok) {
@@ -324,7 +409,8 @@ export async function syncVaultNow({ passphrase = null, silent = false } = {}) {
           revision: remoteRev,
           lastSyncAt: now,
           lastError: null,
-          lastDigest: initialDigest
+          lastDigest: initialDigest,
+          dirty: false
         });
         const result = {
           ok: true,
@@ -333,9 +419,10 @@ export async function syncVaultNow({ passphrase = null, silent = false } = {}) {
           updatedAt: now,
           mergedFromRemote: false,
           changedSubjects: [],
-          skippedPush: true
+          skippedPush: true,
+          unchangedPull
         };
-        emitSyncState({ syncing: false, ...result, silent });
+        emitSyncState({ syncing: false, ...result, dirty: false, silent });
         return result;
       }
 
@@ -346,11 +433,15 @@ export async function syncVaultNow({ passphrase = null, silent = false } = {}) {
         const localBundle = attempt === 0 ? initialLocalBundle : buildTransferBundle(null);
         finalDigest = attempt === 0 ? initialDigest : await computeBundleDigest(localBundle);
         const encrypted = await encryptBundlePayload(localBundle, activeKey);
-        pushRes = await syncApiPost('/sync/vault/push', {
-          vault_id: vaultId,
-          payload: encrypted,
-          base_revision: remoteRev
-        });
+        pushRes = await syncApiPost(
+          '/sync/vault/push',
+          {
+            vault_id: vaultId,
+            payload: encrypted,
+            base_revision: remoteRev
+          },
+          { keepalive }
+        );
         if (pushRes.ok) break;
         if (pushRes.status === 409 && pushRes.data?.conflict && pushRes.data?.payload) {
           remoteRev = Number(pushRes.data.revision || remoteRev);
@@ -369,9 +460,9 @@ export async function syncVaultNow({ passphrase = null, silent = false } = {}) {
       if (!pushRes?.ok) {
         const err = pushRes?.error || '云端上传失败';
         if (cfg.enabled && cfg.passphrase === activeKey) {
-          saveSyncConfig({ ...cfg, lastError: err });
+          saveSyncConfig({ ...cfg, lastError: err, dirty: true });
         }
-        emitSyncState({ syncing: false, ok: false, error: err, silent });
+        emitSyncState({ syncing: false, ok: false, error: err, dirty: true, silent });
         return { ok: false, error: err };
       }
 
@@ -383,7 +474,8 @@ export async function syncVaultNow({ passphrase = null, silent = false } = {}) {
         revision: nextRev,
         lastSyncAt: now,
         lastError: null,
-        lastDigest: finalDigest
+        lastDigest: finalDigest,
+        dirty: false
       });
       const result = {
         ok: true,
@@ -391,9 +483,10 @@ export async function syncVaultNow({ passphrase = null, silent = false } = {}) {
         revision: nextRev,
         updatedAt: now,
         mergedFromRemote,
-        changedSubjects
+        changedSubjects,
+        unchangedPull
       };
-      emitSyncState({ syncing: false, ...result, silent });
+      emitSyncState({ syncing: false, ...result, dirty: false, silent });
       return result;
     } catch (err) {
       const msg = err?.message || '云同步异常';
@@ -484,16 +577,73 @@ export async function claimQuickRelay(rawCode) {
 }
 
 // ==================== Background Auto-Sync Controller ====================
-export function startAutoCloudSync({ onRemoteMerged, debounceMs = 8000, minResumeGapMs = 45000 } = {}) {
-  if (typeof window === 'undefined') return { triggerSoon: () => {}, stop: () => {} };
-  let debounceTimer = null;
-  let lastAutoRun = 0;
+const IGNORED_SYNC_MUTATION_PREFIXES = [
+  'feh-presence-',
+  'feh-group-cache-',
+  'feh-comments-cache-',
+  'feh-comments-counts-',
+  'feh-comments-v1:',
+  'feh-wiki-draft-',
+  'feh-read-font-size-',
+  'feh-sync-nudge-',
+  'feh-offline-sync-meta-'
+];
 
-  const runSilentSync = async () => {
+function isSyncRelevantStorageKey(key) {
+  if (!key || key === CLOUD_SYNC_CONFIG_KEY) return false;
+  for (const prefix of IGNORED_SYNC_MUTATION_PREFIXES) {
+    if (key.startsWith(prefix)) return false;
+  }
+  return true;
+}
+
+export function startAutoCloudSync({ onRemoteMerged, debounceMs = 2500, minResumeGapMs = 8000 } = {}) {
+  if (typeof window === 'undefined') return { triggerSoon: () => {}, syncNow: () => Promise.resolve(), stop: () => {} };
+  let debounceTimer = null;
+  let prebuildTimer = null;
+  let lastAutoRun = 0;
+  let pendingMutation = false;
+  // Pre-encrypted keepalive payload prepared asynchronously so synchronous pagehide can fire immediately
+  let preparedExitPush = null; // { bodyStr, baseRevision, digest, preparedAt }
+
+  const prebuildExitSnapshot = async () => {
+    if (!isCloudSyncEnabled() || inFlightSync) return;
+    const cfg = loadSyncConfig();
+    if (!cfg.enabled || !cfg.passphrase) return;
+    try {
+      const { vaultId } = await deriveVaultSecrets(cfg.passphrase);
+      const bundle = buildTransferBundle(null);
+      const digest = await computeBundleDigest(bundle);
+      if (digest === cfg.lastDigest && !cfg.dirty) {
+        preparedExitPush = null;
+        return;
+      }
+      const encrypted = await encryptBundlePayload(bundle, cfg.passphrase);
+      const bodyStr = JSON.stringify({
+        vault_id: vaultId,
+        payload: encrypted,
+        base_revision: cfg.revision
+      });
+      // Browser fetch keepalive has a ~64 KB body cap; only cache for sync-on-exit when within budget
+      if (bodyStr.length <= 60 * 1024) {
+        preparedExitPush = { bodyStr, baseRevision: cfg.revision, digest, preparedAt: Date.now() };
+      } else {
+        preparedExitPush = null;
+      }
+    } catch {
+      preparedExitPush = null;
+    }
+  };
+
+  const runSilentSync = async ({ keepalive = false } = {}) => {
     if (!isCloudSyncEnabled()) return;
     if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+    clearTimeout(debounceTimer);
+    debounceTimer = null;
+    pendingMutation = false;
+    preparedExitPush = null;
     lastAutoRun = Date.now();
-    const res = await syncVaultNow({ silent: true });
+    const res = await syncVaultNow({ silent: true, keepalive });
     if (res.ok && res.mergedFromRemote && typeof onRemoteMerged === 'function') {
       onRemoteMerged(res);
     }
@@ -501,40 +651,93 @@ export function startAutoCloudSync({ onRemoteMerged, debounceMs = 8000, minResum
 
   const triggerSoon = () => {
     if (!isCloudSyncEnabled()) return;
+    pendingMutation = true;
+    markCloudSyncDirty();
+    emitSyncState({ syncing: false, dirty: true, silent: true });
+
+    clearTimeout(prebuildTimer);
+    prebuildTimer = setTimeout(() => {
+      prebuildExitSnapshot();
+    }, 350);
+
     clearTimeout(debounceTimer);
     debounceTimer = setTimeout(() => {
       runSilentSync();
     }, debounceMs);
   };
 
+  const flushOnExit = () => {
+    if (!isCloudSyncEnabled()) return;
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+    const cfg = loadSyncConfig();
+    if (!pendingMutation && !cfg.dirty && !debounceTimer) return;
+
+    clearTimeout(debounceTimer);
+    debounceTimer = null;
+    clearTimeout(prebuildTimer);
+    prebuildTimer = null;
+
+    const base = getApiBase();
+    if (preparedExitPush && base && Date.now() - preparedExitPush.preparedAt < 60_000) {
+      const snap = preparedExitPush;
+      preparedExitPush = null;
+      pendingMutation = false;
+      try {
+        fetch(`${base}/sync/vault/push`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: snap.bodyStr,
+          keepalive: true
+        }).catch(() => {});
+        return;
+      } catch {
+        // Fall through to normal async keepalive sync
+      }
+    }
+
+    runSilentSync({ keepalive: true });
+  };
+
   const onStorageMutated = (ev) => {
     if (inFlightSync) return;
     const key = ev?.detail?.key || '';
-    if (!key || key === CLOUD_SYNC_CONFIG_KEY || key.startsWith('feh-presence-')) return;
+    if (!isSyncRelevantStorageKey(key)) return;
     triggerSoon();
   };
 
   const onVisibilityChange = () => {
-    if (document.visibilityState === 'visible' && Date.now() - lastAutoRun > minResumeGapMs) {
-      runSilentSync();
+    if (document.visibilityState === 'hidden') {
+      flushOnExit();
+      return;
     }
+    if (document.visibilityState === 'visible') {
+      const cfg = loadSyncConfig();
+      if (cfg.dirty || pendingMutation || Date.now() - lastAutoRun > minResumeGapMs) {
+        runSilentSync();
+      }
+    }
+  };
+
+  const onPageHide = () => {
+    flushOnExit();
   };
 
   const onOnline = () => {
     if (isCloudSyncEnabled()) {
       clearTimeout(debounceTimer);
-      debounceTimer = setTimeout(runSilentSync, 1500);
+      debounceTimer = setTimeout(() => runSilentSync(), 800);
     }
   };
 
   window.addEventListener('feh-storage-mutated', onStorageMutated);
   document.addEventListener('visibilitychange', onVisibilityChange);
+  window.addEventListener('pagehide', onPageHide);
   window.addEventListener('online', onOnline);
 
-  // Initial pull on startup
+  // Initial pull on startup (also drains any dirty mutations left from an abrupt close)
   const bootTimer = setTimeout(() => {
     if (isCloudSyncEnabled()) runSilentSync();
-  }, 1500);
+  }, 1000);
 
   return {
     triggerSoon,
@@ -542,8 +745,10 @@ export function startAutoCloudSync({ onRemoteMerged, debounceMs = 8000, minResum
     stop() {
       clearTimeout(bootTimer);
       clearTimeout(debounceTimer);
+      clearTimeout(prebuildTimer);
       window.removeEventListener('feh-storage-mutated', onStorageMutated);
       document.removeEventListener('visibilitychange', onVisibilityChange);
+      window.removeEventListener('pagehide', onPageHide);
       window.removeEventListener('online', onOnline);
     }
   };

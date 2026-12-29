@@ -225,6 +225,11 @@ dialog.cleanDialog::backdrop {
   .headerTools { gap: 2px; flex: none; }
   .headerTools .iconBtn,
   .headerTools .identityChipBtn { min-width: 38px; min-height: 38px; padding: 3px; }
+  .syncStatusBtn { min-height: 34px; padding: 0 8px; gap: 4px; font-size: 12px; }
+  .syncStatusBtn .syncStatusLabel { display: none; }
+  .backupNudgeHost { width: calc(100% - 24px); margin-top: 10px; }
+  .backupNudgeBar { flex-direction: column; align-items: stretch; gap: 8px; padding: 10px 12px; font-size: 13px; }
+  .backupNudgeActions { justify-content: flex-end; }
 
   main#root { padding: 14px 0 32px; }
 

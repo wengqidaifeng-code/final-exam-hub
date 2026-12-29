@@ -24,6 +24,8 @@ import {
   findJoinedGroupByInvite,
   removeJoinedGroup,
   markGroupRead,
+  loadGroupRoomCache,
+  saveGroupRoomCache,
   normalizeInviteCodeInput,
   getPreferredGroupNickname,
   buildGroupInviteUrl,
@@ -193,6 +195,38 @@ export function renderStudyGroupsView(
     }
   }
 
+  function persistActiveRoomCache() {
+    if (!state.activeRoomId || !state.room) return;
+    saveGroupRoomCache(state.activeRoomId, {
+      room: state.room,
+      me: state.me,
+      members: state.members,
+      onlineCount: Math.max(state.onlineCount, state.wsOnlineCount),
+      messages: state.messages,
+      pinnedMessages: state.pinnedMessages,
+      activeFocus: state.activeFocus,
+      activePks: state.activePks,
+      latestId: state.latestId
+    });
+  }
+
+  function hydrateRoomFromCache(roomId) {
+    const cached = loadGroupRoomCache(roomId);
+    if (!cached || !cached.room) return false;
+    state.room = cached.room;
+    state.me = cached.me || null;
+    state.members = Array.isArray(cached.members) ? cached.members : [];
+    state.onlineCount = Number(cached.onlineCount || 0);
+    state.messages = Array.isArray(cached.messages) ? cached.messages : [];
+    state.pinnedMessages = Array.isArray(cached.pinnedMessages) ? cached.pinnedMessages : [];
+    state.activeFocus = Array.isArray(cached.activeFocus) ? cached.activeFocus : [];
+    state.activePks = Array.isArray(cached.activePks) ? cached.activePks : [];
+    state.latestId = Number(cached.latestId || 0);
+    state.loading = false;
+    state.error = '';
+    return true;
+  }
+
   function resetActiveRoomData() {
     closeRoomWs();
     state.room = null;
@@ -278,6 +312,7 @@ export function renderStudyGroupsView(
             if (changed) {
               state.latestId = Math.max(state.latestId, Number(evt.message.id || 0));
               markGroupRead(roomId, state.latestId);
+              persistActiveRoomCache();
               render();
               if (wasNearBottom) {
                 requestAnimationFrame(() => {
@@ -296,6 +331,7 @@ export function renderStudyGroupsView(
               : evt.message;
             mergeMessages([merged]);
             state.pinnedMessages = state.messages.filter((m) => m.pinned && !m.deleted);
+            persistActiveRoomCache();
             render();
             return;
           }
@@ -310,6 +346,7 @@ export function renderStudyGroupsView(
               target.reactions = {};
             }
             state.pinnedMessages = state.pinnedMessages.filter((m) => m.id !== Number(evt.id));
+            persistActiveRoomCache();
             render();
             return;
           }
@@ -416,6 +453,7 @@ export function renderStudyGroupsView(
         markGroupRead(targetRoomId, nextLatest);
       }
       state.groups = loadJoinedGroups();
+      persistActiveRoomCache();
 
       const listEl = root.querySelector('#sgMsgList');
       const wasNearBottom =
@@ -475,9 +513,16 @@ export function renderStudyGroupsView(
     state.filter = 'all';
     state.search = '';
     resetActiveRoomData();
+    const hydrated = hydrateRoomFromCache(roomId);
     render();
+    if (hydrated) {
+      requestAnimationFrame(() => {
+        const nextList = root.querySelector('#sgMsgList');
+        if (nextList) nextList.scrollTop = nextList.scrollHeight;
+      });
+    }
     connectRoomWs(roomId);
-    syncActiveRoom({ full: true, scrollToBottom: true });
+    syncActiveRoom({ full: !hydrated, scrollToBottom: true });
   }
 
   function getFilteredMessages() {
@@ -1972,12 +2017,19 @@ export function renderStudyGroupsView(
     renderPicker(true);
   }
 
-  // Initial mount
+  // Initial mount: hydrate active room immediately from local SWR cache if present
+  const initiallyHydrated = state.activeRoomId ? hydrateRoomFromCache(state.activeRoomId) : false;
   render();
+  if (initiallyHydrated) {
+    requestAnimationFrame(() => {
+      const nextList = root.querySelector('#sgMsgList');
+      if (nextList) nextList.scrollTop = nextList.scrollHeight;
+    });
+  }
   startPolling();
   if (state.activeRoomId) {
     connectRoomWs(state.activeRoomId);
-    syncActiveRoom({ full: true, scrollToBottom: true });
+    syncActiveRoom({ full: !initiallyHydrated, scrollToBottom: true });
   }
   if (initialJoinCode) {
     openJoinGroupModal(initialJoinCode);

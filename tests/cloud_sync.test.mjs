@@ -227,14 +227,31 @@ test('Cloud Sync Worker + Client E2E: vault push/pull/conflict-retry/skip-push &
     assert.equal(loadSyncConfig().enabled, true);
     assert.equal(db.vaults.size, 1);
 
-    // 2. Immediate second sync with no local/remote change skips redundant D1 write
+    // 2. Immediate second sync with no local/remote change uses known_revision to skip ciphertext download & D1 write
     const noopRes = await syncVaultNow({ silent: true });
     assert.equal(noopRes.ok, true);
     assert.equal(noopRes.skippedPush, true);
+    assert.equal(noopRes.unchangedPull, true);
     assert.equal(noopRes.revision, 1);
 
-    // 3. Simulate Device B pushing v2 directly to the same vault
+    // 2b. Verify Worker directly returns unchanged:true and null payload when known_revision matches
     const { vaultId } = await deriveVaultSecrets(passphrase);
+    const condPull = await worker.fetch(
+      new Request('https://example.workers.dev/sync/vault/pull', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': '203.0.113.42' },
+        body: JSON.stringify({ vault_id: vaultId, known_revision: 1 })
+      }),
+      env
+    );
+    assert.equal(condPull.status, 200);
+    const condJson = await condPull.json();
+    assert.equal(condJson.exists, true);
+    assert.equal(condJson.unchanged, true);
+    assert.equal(condJson.payload, null);
+    assert.equal(condJson.revision, 1);
+
+    // 3. Simulate Device B pushing v2 directly to the same vault
     const deviceBBundle = {
       format: 'final-exam-hub-bundle',
       version: 3,

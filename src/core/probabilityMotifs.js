@@ -127,7 +127,7 @@ export function analyzeProbabilityMotifs(questions = []) {
   const homeworkPapers = [...new Set(questions.map((q) => q.paper).filter(isHomeworkPaper))].sort();
 
   const motifs = PROBABILITY_MOTIFS.map((m) => {
-    const matched = nonHwQuestions.filter(m.match);
+    const matched = nonHwQuestions.filter((q) => (Array.isArray(q.motifIds) ? q.motifIds.includes(m.id) : m.match(q)));
     const officialItems = matched.filter((q) => isOfficialPastPaper(q.paper));
     const supplementaryItems = matched.filter((q) => !isOfficialPastPaper(q.paper));
 

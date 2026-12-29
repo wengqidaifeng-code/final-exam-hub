@@ -1,5 +1,6 @@
 import { esc } from '../core/escape.js';
 import { submitQuestionReport, hasCloudApi } from '../core/cloudApi.js';
+import { safeGetItem, safeSetItem } from '../core/dataMigration.js';
 
 const REPORT_CATS = ['答案有误', '解析笔误', '题干/图片有误', '公式渲染异常', '其他建议'];
 const NICK_KEY = 'feh-comment-nickname';
@@ -94,11 +95,7 @@ export function openReportModal({ subjectMeta, question, questionLabel = '', onN
       return;
     }
     if (reporter) {
-      try {
-        localStorage.setItem(NICK_KEY, reporter);
-      } catch {
-        // ignore
-      }
+      safeSetItem(NICK_KEY, reporter);
     }
     if (!hasCloudApi()) {
       hint.textContent = '当前未配置云端接口，请点击「复制反馈文本」发给管理员。';

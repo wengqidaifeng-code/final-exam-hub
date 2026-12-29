@@ -27,6 +27,7 @@
       <div class="headerTools">
         <span id="netStatus" class="netPill" hidden></span>
         <span id="onlineBadge" class="onlineBadge" hidden title="当前实时在线自习人数"></span>
+        <button type="button" id="syncStatusBtn" class="syncStatusBtn" hidden aria-label="云同步状态" title="跨设备云同步与防丢失备份"></button>
         <button type="button" id="groupsNavBtn" class="miniBtn" aria-label="私密学习群" title="私密学习群与错题分享">学习群</button>
         <button type="button" id="readSettingsBtn" class="iconBtn" aria-label="字体与阅读设置" title="字体与阅读设置"></button>
         <button type="button" id="themeToggleBtn" class="iconBtn" aria-label="切换明暗主题" title="切换明暗主题"></button>
@@ -36,6 +37,7 @@
     </div>
   </header>
   <nav id="nav" class="subNav" hidden aria-label="科目学习导航"></nav>
+  <div id="backupNudgeHost" class="backupNudgeHost" hidden></div>
   <main id="root">
     <section class="loadingCard">正在加载期末自习室…</section>
   </main>

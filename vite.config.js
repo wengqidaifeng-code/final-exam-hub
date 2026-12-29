@@ -2,6 +2,7 @@ import { defineConfig } from 'vite';
 import fs from 'node:fs';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
+import { writeSubjectsMetaFile } from './scripts/generate_subjects_meta.mjs';
 
 function collectDirDigest(dirPath, hash, rootDir = dirPath) {
   if (!fs.existsSync(dirPath)) return;
@@ -21,6 +22,13 @@ function collectDirDigest(dirPath, hash, rootDir = dirPath) {
 export function offlineManifestPlugin() {
   return {
     name: 'offline-manifest',
+    buildStart() {
+      try {
+        writeSubjectsMetaFile(process.cwd());
+      } catch {
+        // Ignore if running in an isolated unit test without public/data/subjects
+      }
+    },
     generateBundle(_, bundle) {
       const assets = Object.keys(bundle)
         .filter((fileName) => !fileName.endsWith('.map') && fileName !== 'offline-manifest.json')

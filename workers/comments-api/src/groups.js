@@ -12,6 +12,8 @@
 import {
   handlePublicGroupImage,
   fetchRoomSocialSummary,
+  prepareRoomSocialSummaryStmts,
+  formatRoomSocialSummary,
   cleanupRoomSocialData,
   handleGroupExtraRoutes
 } from './groupExtras.js';
@@ -250,14 +252,21 @@ async function authenticateMember(request, env, roomId, sha256Hex) {
   const token = String(request.headers.get('X-Group-Token') || '').trim();
   if (!token || token.length < 16 || token.length > 128) return null;
   const tokenHash = await sha256Hex(token);
-  const member = await env.DB.prepare(
+  const memberStmt = env.DB.prepare(
     'SELECT id, room_id, nickname, role, profile_tag, joined_at, last_seen_at FROM room_members WHERE room_id = ? AND member_token_hash = ?'
-  )
-    .bind(roomId, tokenHash)
-    .first();
-  if (!member) return null;
-  const room = await env.DB.prepare('SELECT * FROM study_rooms WHERE id = ?').bind(roomId).first();
-  if (!room) return null;
+  ).bind(roomId, tokenHash);
+  const roomStmt = env.DB.prepare('SELECT * FROM study_rooms WHERE id = ?').bind(roomId);
+
+  let member = null;
+  let room = null;
+  if (typeof env.DB?.batch === 'function') {
+    const [memberRes, roomRes] = await env.DB.batch([memberStmt, roomStmt]);
+    member = memberRes?.results?.[0] || null;
+    room = roomRes?.results?.[0] || null;
+  } else {
+    [member, room] = await Promise.all([memberStmt.first(), roomStmt.first()]);
+  }
+  if (!member || !room) return null;
   return { room, member };
 }
 
@@ -496,54 +505,102 @@ export async function handleGroupRoutes(request, env, url, path, helpers) {
     const limit = Math.min(MAX_ROOM_MESSAGES_PER_SYNC, Math.max(20, Number(url.searchParams.get('limit') || 80) || 80));
     const now = Date.now();
 
-    // Coalesce last_seen_at writes to keep D1 write count minimal during polling
-    if (now - Number(member.last_seen_at || 0) >= MEMBER_SEEN_WRITE_GAP_MS) {
-      await env.DB.prepare('UPDATE room_members SET last_seen_at = ? WHERE id = ?').bind(now, member.id).run();
-      member.last_seen_at = now;
-    }
+    const shouldTouchSeen = now - Number(member.last_seen_at || 0) >= MEMBER_SEEN_WRITE_GAP_MS;
+    const touchSeenStmt = shouldTouchSeen
+      ? env.DB.prepare('UPDATE room_members SET last_seen_at = ? WHERE id = ?').bind(now, member.id)
+      : null;
 
-    let msgRows = [];
-    if (afterId > 0) {
-      const { results } = await env.DB.prepare(
-        `SELECT * FROM room_messages
+    const msgStmt =
+      afterId > 0
+        ? env.DB.prepare(
+            `SELECT * FROM room_messages
          WHERE room_id = ? AND id > ?
          ORDER BY id ASC
          LIMIT ?`
-      )
-        .bind(roomId, afterId, limit)
-        .all();
-      msgRows = results || [];
-    } else {
-      const { results } = await env.DB.prepare(
-        `SELECT * FROM (
+          ).bind(roomId, afterId, limit)
+        : env.DB.prepare(
+            `SELECT * FROM (
            SELECT * FROM room_messages
            WHERE room_id = ?
            ORDER BY id DESC
            LIMIT ?
          ) ORDER BY id ASC`
-      )
-        .bind(roomId, limit)
-        .all();
-      msgRows = results || [];
-    }
+          ).bind(roomId, limit);
 
-    const { results: pinnedRows } = await env.DB.prepare(
+    const pinnedStmt = env.DB.prepare(
       `SELECT * FROM room_messages
        WHERE room_id = ? AND pinned = 1 AND deleted = 0
        ORDER BY id DESC
        LIMIT ?`
-    )
-      .bind(roomId, MAX_PINNED_MESSAGES)
-      .all();
+    ).bind(roomId, MAX_PINNED_MESSAGES);
 
-    const { results: memberRows } = await env.DB.prepare(
+    const membersStmt = env.DB.prepare(
       `SELECT id, nickname, role, profile_tag, joined_at, last_seen_at
        FROM room_members
        WHERE room_id = ?
        ORDER BY CASE WHEN role = 'owner' THEN 0 ELSE 1 END, last_seen_at DESC`
-    )
-      .bind(roomId)
-      .all();
+    ).bind(roomId);
+
+    const { focusStmt, pkStmt } = prepareRoomSocialSummaryStmts(env, roomId, now);
+
+    let msgRows = [];
+    let pinnedRows = [];
+    let memberRows = [];
+    let activeFocus = [];
+    let activePks = [];
+
+    if (typeof env.DB?.batch === 'function') {
+      // Single D1 round-trip for last_seen update + messages + pinned + members + social summary
+      try {
+        const batchStmts = touchSeenStmt
+          ? [touchSeenStmt, msgStmt, pinnedStmt, membersStmt, focusStmt, pkStmt]
+          : [msgStmt, pinnedStmt, membersStmt, focusStmt, pkStmt];
+        const batchRes = await env.DB.batch(batchStmts);
+        const offset = touchSeenStmt ? 1 : 0;
+        if (shouldTouchSeen) member.last_seen_at = now;
+        msgRows = batchRes[offset]?.results || [];
+        pinnedRows = batchRes[offset + 1]?.results || [];
+        memberRows = batchRes[offset + 2]?.results || [];
+        const social = formatRoomSocialSummary(
+          batchRes[offset + 3]?.results || [],
+          batchRes[offset + 4]?.results || [],
+          now
+        );
+        activeFocus = social.activeFocus;
+        activePks = social.activePks;
+      } catch {
+        // Fallback when optional migration 0007 tables are not yet created
+        const coreStmts = touchSeenStmt
+          ? [touchSeenStmt, msgStmt, pinnedStmt, membersStmt]
+          : [msgStmt, pinnedStmt, membersStmt];
+        const coreRes = await env.DB.batch(coreStmts);
+        const offset = touchSeenStmt ? 1 : 0;
+        if (shouldTouchSeen) member.last_seen_at = now;
+        msgRows = coreRes[offset]?.results || [];
+        pinnedRows = coreRes[offset + 1]?.results || [];
+        memberRows = coreRes[offset + 2]?.results || [];
+        const social = await fetchRoomSocialSummary(env, roomId, now);
+        activeFocus = social.activeFocus;
+        activePks = social.activePks;
+      }
+    } else {
+      // Non-batch runtime (e.g. unit test mock): still run reads in parallel after last_seen update
+      if (touchSeenStmt) {
+        await touchSeenStmt.run();
+        member.last_seen_at = now;
+      }
+      const [msgRes, pinnedRes, memberRes, social] = await Promise.all([
+        msgStmt.all(),
+        pinnedStmt.all(),
+        membersStmt.all(),
+        fetchRoomSocialSummary(env, roomId, now)
+      ]);
+      msgRows = msgRes?.results || [];
+      pinnedRows = pinnedRes?.results || [];
+      memberRows = memberRes?.results || [];
+      activeFocus = social.activeFocus;
+      activePks = social.activePks;
+    }
 
     const onlineCutoff = now - GROUP_ONLINE_WINDOW_MS;
     const members = (memberRows || []).map((m) => ({
@@ -558,7 +615,6 @@ export async function handleGroupRoutes(request, env, url, path, helpers) {
     const messages = msgRows.map((r) => formatMessageRow(r, member.id));
     const pinnedMessages = (pinnedRows || []).map((r) => formatMessageRow(r, member.id));
     const latestId = messages.length ? messages[messages.length - 1].id : afterId;
-    const { activeFocus, activePks } = await fetchRoomSocialSummary(env, roomId, now);
 
     return jsonResponse(request, {
       ok: true,

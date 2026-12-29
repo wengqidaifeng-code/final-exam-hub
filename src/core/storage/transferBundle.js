@@ -33,12 +33,29 @@ import {
 
 const COACH_STATE_STORAGE_KEY = 'feh-coach-state-v5';
 const STUDY_GROUPS_STORAGE_KEY = 'feh-study-groups-v1';
+const STUDY_GROUPS_LEFT_STORAGE_KEY = 'feh-study-groups-left-v1';
 const COMMENT_NICK_STORAGE_KEY = 'feh-comment-nickname';
 
-function mergeStudyGroupsList(localRaw, remoteRaw) {
+function mergeLeftGroupsMap(localRaw, remoteRaw) {
+  const out = {};
+  for (const src of [localRaw, remoteRaw]) {
+    if (!src || typeof src !== 'object' || Array.isArray(src)) continue;
+    for (const [roomId, ts] of Object.entries(src)) {
+      const n = Number(ts) || 0;
+      if (roomId && n > (out[roomId] || 0)) out[roomId] = n;
+    }
+  }
+  const entries = Object.entries(out)
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 200);
+  return Object.fromEntries(entries);
+}
+
+function mergeStudyGroupsList(localRaw, remoteRaw, leftMap = {}) {
   const local = Array.isArray(localRaw) ? localRaw.filter((g) => g && g.roomId && g.memberToken) : [];
   const remote = Array.isArray(remoteRaw) ? remoteRaw.filter((g) => g && g.roomId && g.memberToken) : [];
-  if (!remote.length) return local.length ? local : null;
+  const hasTombstones = leftMap && Object.keys(leftMap).length > 0;
+  if (!remote.length && !hasTombstones) return local.length ? local : null;
   const byId = new Map();
   for (const g of local) byId.set(String(g.roomId), g);
   for (const rg of remote) {
@@ -51,12 +68,19 @@ function mergeStudyGroupsList(localRaw, remoteRaw) {
       byId.set(id, {
         ...prev,
         ...pick,
+        joinedAt: Math.max(Number(prev.joinedAt || 0), Number(rg.joinedAt || 0)),
         lastReadMsgId: Math.max(Number(prev.lastReadMsgId || 0), Number(rg.lastReadMsgId || 0)),
         lastKnownMsgId: Math.max(Number(prev.lastKnownMsgId || 0), Number(rg.lastKnownMsgId || 0))
       });
     }
   }
-  return [...byId.values()].sort((a, b) => (Number(b.updatedAt) || 0) - (Number(a.updatedAt) || 0));
+  const filtered = [...byId.values()].filter((g) => {
+    const leftAt = Number(leftMap?.[String(g.roomId)] || 0);
+    if (!leftAt) return true;
+    const latestActive = Math.max(Number(g.joinedAt || 0), Number(g.updatedAt || 0));
+    return latestActive > leftAt;
+  });
+  return filtered.sort((a, b) => (Number(b.updatedAt) || 0) - (Number(a.updatedAt) || 0));
 }
 
 function mergeCoachStatePayload(localRaw, remoteRaw) {
@@ -152,6 +176,7 @@ export function buildTransferBundle(scopeSubjectId = null) {
       userProfile: scopeSubjectId ? null : loadUserProfileRecord(),
       lastCollegeId: scopeSubjectId ? null : safeGetItem(LAST_COLLEGE_KEY) || null,
       studyGroups: scopeSubjectId ? null : safeParseJson(safeGetItem(STUDY_GROUPS_STORAGE_KEY), null),
+      studyGroupsLeft: scopeSubjectId ? null : safeParseJson(safeGetItem(STUDY_GROUPS_LEFT_STORAGE_KEY), null),
       commentNickname: scopeSubjectId ? null : safeGetItem(COMMENT_NICK_STORAGE_KEY) || null
     }
   };
@@ -285,11 +310,21 @@ export function previewAndMergeBundle(bundle) {
     const lastCollegeChanged = Boolean(mergedLastCollegeId) && mergedLastCollegeId !== localLastCollege;
 
     const localGroups = safeParseJson(safeGetItem(STUDY_GROUPS_STORAGE_KEY), null);
-    const mergedStudyGroups = !onlySubjectId && Array.isArray(bundle.v3.studyGroups)
-      ? mergeStudyGroupsList(localGroups, bundle.v3.studyGroups)
+    const localGroupsLeft = safeParseJson(safeGetItem(STUDY_GROUPS_LEFT_STORAGE_KEY), null);
+    const hasRemoteGroupsInfo =
+      !onlySubjectId &&
+      (Array.isArray(bundle.v3.studyGroups) ||
+        (bundle.v3.studyGroupsLeft && typeof bundle.v3.studyGroupsLeft === 'object'));
+    const mergedStudyGroupsLeft = hasRemoteGroupsInfo
+      ? mergeLeftGroupsMap(localGroupsLeft, bundle.v3.studyGroupsLeft)
+      : null;
+    const mergedStudyGroups = hasRemoteGroupsInfo
+      ? mergeStudyGroupsList(localGroups, bundle.v3.studyGroups, mergedStudyGroupsLeft || {})
       : null;
     const groupsChanged =
-      Boolean(mergedStudyGroups) && JSON.stringify(localGroups || []) !== JSON.stringify(mergedStudyGroups);
+      (Array.isArray(mergedStudyGroups) && JSON.stringify(localGroups || []) !== JSON.stringify(mergedStudyGroups)) ||
+      (Boolean(mergedStudyGroupsLeft) &&
+        JSON.stringify(localGroupsLeft || {}) !== JSON.stringify(mergedStudyGroupsLeft));
 
     const localNick = safeGetItem(COMMENT_NICK_STORAGE_KEY) || '';
     const mergedCommentNickname =
@@ -320,6 +355,7 @@ export function previewAndMergeBundle(bundle) {
       userProfile: mergedUserProfile,
       lastCollegeId: mergedLastCollegeId,
       studyGroups: mergedStudyGroups,
+      studyGroupsLeft: mergedStudyGroupsLeft,
       commentNickname: mergedCommentNickname
     };
   }
@@ -453,11 +489,18 @@ export function commitMergedBundle(bundle, mergedMap, mergedV3 = null) {
         lastError = r8.error;
       }
     }
-    if (Array.isArray(mergedV3.studyGroups) && mergedV3.studyGroups.length > 0) {
+    if (Array.isArray(mergedV3.studyGroups)) {
       const r9 = safeSetItem(STUDY_GROUPS_STORAGE_KEY, mergedV3.studyGroups);
       if (!r9.ok) {
         failedKeys.push('studyGroups');
         lastError = r9.error;
+      }
+    }
+    if (mergedV3.studyGroupsLeft && typeof mergedV3.studyGroupsLeft === 'object' && Object.keys(mergedV3.studyGroupsLeft).length > 0) {
+      const r10 = safeSetItem(STUDY_GROUPS_LEFT_STORAGE_KEY, mergedV3.studyGroupsLeft);
+      if (!r10.ok) {
+        failedKeys.push('studyGroupsLeft');
+        lastError = r10.error;
       }
     }
     if (mergedV3.commentNickname) {

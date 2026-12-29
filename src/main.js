@@ -21,7 +21,8 @@ import {
   getScopedSubjectsForCollege,
   getPlanScopeId
 } from './core/userProfile.js';
-import { migrateAllStorageIfNeeded } from './core/dataMigration.js';
+import { migrateAllStorageIfNeeded, safeGetItem, safeSetItem } from './core/dataMigration.js';
+import { startAutoIdbMirror } from './core/idbBackup.js';
 import { findResumableSessionForTask, loadActiveSession } from './core/studySession.js';
 import { esc } from './core/escape.js';
 import { initImageLightbox } from './core/lightbox.js';
@@ -41,7 +42,15 @@ import {
   forceFreshReload,
   installVitePreloadErrorHandler
 } from './core/chunkRecovery.js';
-import { startAutoCloudSync } from './core/cloudSync.js';
+import {
+  startAutoCloudSync,
+  getSyncStatusSnapshot,
+  onSyncStateChange,
+  requestPersistentStorage,
+  getLocalBackupProgressSummary,
+  generateSyncPassphrase,
+  bindSyncPassphrase
+} from './core/cloudSync.js';
 
 // Clean one-time cache-bust query param after chunk recovery reload & guard Vite preload errors
 stripCacheBustParam();
@@ -54,7 +63,7 @@ let triggerAutoOfflineSync = () => {};
 
 function loadLastCollegeId() {
   try {
-    const v = localStorage.getItem(LAST_COLLEGE_KEY);
+    const v = safeGetItem(LAST_COLLEGE_KEY);
     if (v && getCollegeMeta(v)) return v;
   } catch {
     // ignore
@@ -63,11 +72,9 @@ function loadLastCollegeId() {
 }
 
 function saveLastCollegeId(id) {
-  try {
-    if (id) localStorage.setItem(LAST_COLLEGE_KEY, id);
-  } catch {
-    // ignore
-  }
+  if (!id) return;
+  if (safeGetItem(LAST_COLLEGE_KEY) === id) return;
+  safeSetItem(LAST_COLLEGE_KEY, id);
 }
 
 const root = document.getElementById('root');
@@ -79,12 +86,17 @@ const brandLink = document.getElementById('brandLink');
 const brandIcon = document.getElementById('brandIcon');
 const brandTitle = document.getElementById('brandTitle');
 const readSettingsBtn = document.getElementById('readSettingsBtn');
+const syncStatusBtn = document.getElementById('syncStatusBtn');
 const groupsNavBtn = document.getElementById('groupsNavBtn');
 const themeToggleBtn = document.getElementById('themeToggleBtn');
 const identityBtn = document.getElementById('identityBtn');
 const onlineBadge = document.getElementById('onlineBadge');
 const netStatus = document.getElementById('netStatus');
+const backupNudgeHost = document.getElementById('backupNudgeHost');
 const noticeEl = document.getElementById('notice');
+
+const BACKUP_NUDGE_DISMISS_KEY = 'feh-sync-nudge-dismissed-v1';
+const BACKUP_NUDGE_COOLDOWN_MS = 7 * 24 * 60 * 60 * 1000;
 
 const COLOR_MODES = [
   { id: 'light', label: '明亮纸面' },
@@ -127,6 +139,133 @@ groupsNavBtn?.addEventListener('click', () => {
   location.hash = '#/groups';
 });
 
+function refreshSyncStatusBtn() {
+  if (!syncStatusBtn) return;
+  const st = getSyncStatusSnapshot();
+  if (!st.hasCloudApi) {
+    syncStatusBtn.hidden = true;
+    return;
+  }
+  syncStatusBtn.hidden = false;
+  syncStatusBtn.classList.remove('isSynced', 'isSyncing', 'isDirty', 'isUnbound', 'isError');
+
+  let cls = 'isUnbound';
+  let label = '未云备份';
+  let title = '当前仅存本机，切换域名或清缓存可能丢失数据；点击开启免费加密云同步';
+
+  if (st.syncing) {
+    cls = 'isSyncing';
+    label = '同步中…';
+    title = '正在加密同步学习进度与学习群';
+  } else if (!st.enabled) {
+    cls = 'isUnbound';
+    label = '未云备份';
+  } else if (st.lastError) {
+    cls = 'isError';
+    label = '同步重试';
+    title = `上次云同步失败：${st.lastError}（点击查看或手动重试）`;
+  } else if (st.dirty) {
+    cls = 'isDirty';
+    label = '待同步';
+    title = '本地有最新改动，将在几秒内自动加密上传云端（离开页面也会自动保存）';
+  } else {
+    cls = 'isSynced';
+    label = '已同步';
+    const timeTip = st.lastSyncAt ? `上次同步：${new Date(st.lastSyncAt).toLocaleTimeString()}` : '已开启自动云同步';
+    title = `${timeTip}（点击管理跨设备同步与备份）`;
+  }
+
+  syncStatusBtn.classList.add(cls);
+  syncStatusBtn.setAttribute('title', title);
+  syncStatusBtn.setAttribute('aria-label', `云同步状态：${label}`);
+  syncStatusBtn.innerHTML = `<span class="syncStatusDot" aria-hidden="true"></span><span class="syncStatusLabel">${esc(label)}</span>`;
+}
+
+syncStatusBtn?.addEventListener('click', () => {
+  openSync(activeSubjectId);
+});
+
+let oneClickBackupBusy = false;
+function refreshBackupNudgeBanner() {
+  if (!backupNudgeHost) return;
+  const route = parseRoute();
+  if (route.view === 'admin' || route.view === 'sync') {
+    backupNudgeHost.hidden = true;
+    return;
+  }
+  const st = getSyncStatusSnapshot();
+  if (!st.hasCloudApi || st.enabled) {
+    backupNudgeHost.hidden = true;
+    backupNudgeHost.innerHTML = '';
+    return;
+  }
+  const dismissedAt = Number(safeGetItem(BACKUP_NUDGE_DISMISS_KEY) || 0);
+  if (dismissedAt && Date.now() - dismissedAt < BACKUP_NUDGE_COOLDOWN_MS) {
+    backupNudgeHost.hidden = true;
+    return;
+  }
+  const prog = getLocalBackupProgressSummary();
+  if (!prog.hasMeaningfulProgress) {
+    backupNudgeHost.hidden = true;
+    return;
+  }
+
+  const parts = [];
+  if (prog.answeredQuestions > 0) parts.push(`已累计作答 ${prog.answeredQuestions} 题`);
+  if (prog.joinedGroups > 0) parts.push(`加入 ${prog.joinedGroups} 个私密学习群`);
+
+  backupNudgeHost.hidden = false;
+  backupNudgeHost.innerHTML = `
+    <div class="backupNudgeBar" role="region" aria-label="云同步防丢失提醒">
+      <div class="backupNudgeText">
+        <span>☁️</span>
+        <span>你${esc(parts.join('、'))}，当前仅存在本机浏览器。开启免费端到端加密云同步，换设备或清缓存永不丢失。</span>
+      </div>
+      <div class="backupNudgeActions">
+        <button type="button" class="miniBtn primary" id="btnOneClickCloudBackup" ${oneClickBackupBusy ? 'disabled' : ''}>${
+          oneClickBackupBusy ? '正在生成口令并备份…' : '一键开启云备份'
+        }</button>
+        <button type="button" class="miniBtn" id="btnDismissBackupNudge">7天内不再提醒</button>
+      </div>
+    </div>
+  `;
+
+  backupNudgeHost.querySelector('#btnOneClickCloudBackup')?.addEventListener('click', async () => {
+    if (oneClickBackupBusy) return;
+    oneClickBackupBusy = true;
+    refreshBackupNudgeBanner();
+    try {
+      const key = generateSyncPassphrase();
+      const res = await bindSyncPassphrase(key);
+      if (res.ok) {
+        notify('已一键开启加密云同步并完成首次备份，请保存你的同步口令！');
+        refreshSyncStatusBtn();
+        refreshBackupNudgeBanner();
+        openSync(activeSubjectId);
+      } else {
+        notify(res.error || '云同步开启失败，请稍后重试');
+      }
+    } finally {
+      oneClickBackupBusy = false;
+      refreshBackupNudgeBanner();
+    }
+  });
+
+  backupNudgeHost.querySelector('#btnDismissBackupNudge')?.addEventListener('click', () => {
+    safeSetItem(BACKUP_NUDGE_DISMISS_KEY, String(Date.now()));
+    backupNudgeHost.hidden = true;
+  });
+}
+
+refreshSyncStatusBtn();
+onSyncStateChange(() => {
+  refreshSyncStatusBtn();
+  refreshBackupNudgeBanner();
+});
+window.addEventListener('feh-storage-mutated', () => {
+  refreshBackupNudgeBanner();
+});
+
 readSettingsBtn?.addEventListener('click', () => {
   openReadingSettingsModal({
     onColorModeChange: (next) => {
@@ -165,7 +304,8 @@ async function triggerIdentityModal() {
     openIdentityModal({
       onSaved: (profile) => {
         refreshIdentityBtn();
-        triggerAutoOfflineSync(600, false);
+        refreshSyncStatusBtn();
+        triggerAutoOfflineSync(2000, false);
         if (profile.collegeId) {
           saveLastCollegeId(profile.collegeId);
           openCollege(profile.collegeId, 'today');
@@ -363,6 +503,9 @@ function openMobileMoreSheet(collegeId, activeTabId) {
 }
 
 const dataCache = new Map();
+const metaDataCache = new Map();
+let inflightMetaFetch = null;
+const SUBJECTS_META_URL = './data/subjects-meta.json';
 let activeController = null;
 let activeGroupHandle = null;
 let activeSubjectId = null;
@@ -425,20 +568,75 @@ async function fetchSubjectData(meta, { forceRetry = false } = {}) {
   }
 }
 
+async function fetchSubjectsMeta({ forceRetry = false } = {}) {
+  if (!forceRetry && metaDataCache.size >= SUBJECTS.length) {
+    return metaDataCache;
+  }
+  if (!forceRetry && inflightMetaFetch) {
+    return inflightMetaFetch;
+  }
+  const task = (async () => {
+    const res = await fetch(SUBJECTS_META_URL, forceRetry ? { cache: 'no-cache' } : undefined);
+    if (!res.ok) throw new Error(`加载科目轻量索引失败（HTTP ${res.status}）`);
+    const json = await res.json();
+    const map = json?.subjects && typeof json.subjects === 'object' ? json.subjects : {};
+    for (const [sid, entry] of Object.entries(map)) {
+      if (entry && Array.isArray(entry.questions)) {
+        metaDataCache.set(sid, { ...entry, _isMetaOnly: true });
+        failedLoadIds.delete(sid);
+      }
+    }
+    return metaDataCache;
+  })();
+  inflightMetaFetch = task;
+  try {
+    return await task;
+  } finally {
+    if (inflightMetaFetch === task) inflightMetaFetch = null;
+  }
+}
+
 async function ensureCollegeSubjectsLoaded(collegeId, profile = loadUserProfile(), { forceRetry = false } = {}) {
   const list = collegeId ? getScopedSubjectsForCollege(collegeId, profile) : SUBJECTS;
   await Promise.allSettled(list.map((s) => fetchSubjectData(s, { forceRetry })));
   return Object.fromEntries(list.filter((s) => dataCache.has(s.id)).map((s) => [s.id, dataCache.get(s.id)]));
 }
 
+/**
+ * Fast hub loader: fetches a single lightweight subjects-meta.json (~20 KB gzipped) instead of
+ * blocking on megabytes of full subject question banks. Falls back to full JSON fetch if unavailable.
+ */
+async function ensureCollegeSubjectsMetaLoaded(collegeId, profile = loadUserProfile(), { forceRetry = false } = {}) {
+  const list = collegeId ? getScopedSubjectsForCollege(collegeId, profile) : SUBJECTS;
+  const current = getLoadedDataMap(collegeId, profile);
+  if (!forceRetry && Object.keys(current).length >= list.length) {
+    return current;
+  }
+  try {
+    await fetchSubjectsMeta({ forceRetry });
+  } catch {
+    // Graceful fallback to legacy per-subject fetch if subjects-meta.json is absent
+    return ensureCollegeSubjectsLoaded(collegeId, profile, { forceRetry });
+  }
+  const missing = list.filter((s) => !dataCache.has(s.id) && !metaDataCache.has(s.id));
+  if (missing.length) {
+    await Promise.allSettled(missing.map((s) => fetchSubjectData(s, { forceRetry })));
+  }
+  return getLoadedDataMap(collegeId, profile);
+}
+
 function getFailedSubjectIdsForCollege(collegeId, profile = loadUserProfile()) {
   const list = collegeId ? getScopedSubjectsForCollege(collegeId, profile) : SUBJECTS;
-  return list.filter((s) => failedLoadIds.has(s.id) && !dataCache.has(s.id)).map((s) => s.id);
+  return list.filter((s) => failedLoadIds.has(s.id) && !dataCache.has(s.id) && !metaDataCache.has(s.id)).map((s) => s.id);
 }
 
 function getLoadedDataMap(collegeId = null, profile = loadUserProfile()) {
   const list = collegeId ? getScopedSubjectsForCollege(collegeId, profile) : SUBJECTS;
-  return Object.fromEntries(list.filter((s) => dataCache.has(s.id)).map((s) => [s.id, dataCache.get(s.id)]));
+  return Object.fromEntries(
+    list
+      .filter((s) => dataCache.has(s.id) || metaDataCache.has(s.id))
+      .map((s) => [s.id, dataCache.get(s.id) || metaDataCache.get(s.id)])
+  );
 }
 
 function buildCollegeTheme(college) {
@@ -542,7 +740,7 @@ async function launchQuick5Flow(collegeId = activeCollegeId, opts = {}) {
   const profile = loadUserProfile();
   const scopedList = collegeId ? getScopedSubjectsForCollege(collegeId, profile) : SUBJECTS;
   const [map, { buildQuickStartTask }] = await Promise.all([
-    ensureCollegeSubjectsLoaded(collegeId, profile),
+    ensureCollegeSubjectsMetaLoaded(collegeId, profile),
     loadLazyModule(() => import('./core/studyPlanner.js'))
   ]);
   const q5 = buildQuickStartTask({
@@ -684,6 +882,7 @@ async function renderRoute() {
   const route = parseRoute();
   document.body.classList.toggle('isGroupsView', route.view === 'groups');
   if (groupsNavBtn) groupsNavBtn.hidden = route.view === 'groups';
+  refreshBackupNudgeBanner();
 
   // Reuse active subject controller on in-subject tab/practice/back navigation so
   // filter state, scroll position, and practice progress stay intact without flashing.
@@ -887,12 +1086,12 @@ async function renderRoute() {
       return;
     }
 
-    // Load ONLY this college's (and user's matched major's) subject JSONs
+    // Load lightweight subjects-meta.json (1 small request instead of blocking on MBs of full banks)
     const scopedSubjects = getScopedSubjectsForCollege(college.id, profile);
     let dataMap = getLoadedDataMap(college.id, profile);
     if (Object.keys(dataMap).length < scopedSubjects.length) {
-      root.innerHTML = `<section class="loadingCard">正在加载 ${esc(college.name)} 题库与智能复习数据…</section>`;
-      dataMap = await ensureCollegeSubjectsLoaded(college.id, profile);
+      root.innerHTML = `<section class="loadingCard">正在加载 ${esc(college.name)} 智能复习索引…</section>`;
+      dataMap = await ensureCollegeSubjectsMetaLoaded(college.id, profile);
       const nowRoute = parseRoute();
       if (seq !== routeSeq || nowRoute.view !== 'college' || nowRoute.collegeId !== college.id || nowRoute.tab !== route.tab) return;
     }
@@ -908,6 +1107,11 @@ async function renderRoute() {
           subjectDataMap: dataMap,
           failedSubjectIds: getFailedSubjectIdsForCollege(college.id, profile),
           initialSubMode: planParam === 'tomorrow' ? 'tomorrow' : planParam === 'config' ? 'config' : 'today',
+          ensureFullSubjectData: async (sid) => {
+            const subMeta = getSubjectMeta(sid);
+            if (!subMeta) return null;
+            return fetchSubjectData(subMeta);
+          },
           onLaunchTask: (task) => launchPlanTaskFlow(task, { collegeId: college.id, profile }),
           onLaunchRemediation: (rem) => launchRemediationFlow(rem, { collegeId: college.id, profile }),
           onLaunchDrill: (subjectId, qIds, title) => {
@@ -926,7 +1130,7 @@ async function renderRoute() {
           onResumeSession: (sess) => openSubjectWithLaunch(sess.subjectId, sess.originTab || 'home', { resumeSession: sess }),
           onLaunchQuick5: (opts) => launchQuick5Flow(college.id, opts),
           onReloadSubjects: async () => {
-            await ensureCollegeSubjectsLoaded(college.id, profile, { forceRetry: true });
+            await ensureCollegeSubjectsMetaLoaded(college.id, profile, { forceRetry: true });
             renderRoute();
           },
           onOpenSubject: (id, tab = 'home', opts = null) => openSubjectWithLaunch(id, tab, opts),
@@ -1093,7 +1297,8 @@ async function openSync(subjectId = activeSubjectId, extraOptions = {}) {
           saveLastCollegeId(syncedProfile.collegeId);
         }
         refreshIdentityBtn();
-        triggerAutoOfflineSync(600, false);
+        refreshSyncStatusBtn();
+        triggerAutoOfflineSync(2000, false);
         notify('学习进度已合并更新');
         if (activeController) {
           activeController.reloadFromStorage();
@@ -1152,7 +1357,8 @@ startAutoCloudSync({
       saveLastCollegeId(syncedProfile.collegeId);
     }
     refreshIdentityBtn();
-    triggerAutoOfflineSync(800, false);
+    refreshSyncStatusBtn();
+    triggerAutoOfflineSync(2500, false);
     notify('已自动同步另一台设备的最新进度');
     if (activeController) {
       activeController.reloadFromStorage();
@@ -1198,7 +1404,7 @@ function initOfflineIndicator() {
     swReg.update().catch(() => {});
   };
 
-  const scheduleAutoOfflineSync = (delayMs = 1500, force = false) => {
+  const scheduleAutoOfflineSync = (delayMs = 6000, force = false) => {
     if (!navigator.onLine || location.protocol === 'file:') return;
     const run = () => {
       loadLazyModule(() => import('./core/offlineCache.js'))
@@ -1208,7 +1414,7 @@ function initOfflineIndicator() {
         .catch(() => {});
     };
     if (typeof window.requestIdleCallback === 'function') {
-      setTimeout(() => window.requestIdleCallback(run, { timeout: 4000 }), delayMs);
+      setTimeout(() => window.requestIdleCallback(run, { timeout: 6000 }), delayMs);
     } else {
       setTimeout(run, delayMs);
     }
@@ -1218,13 +1424,13 @@ function initOfflineIndicator() {
   window.addEventListener('online', () => {
     syncNetUi();
     checkSwUpdate();
-    scheduleAutoOfflineSync(400, false);
+    scheduleAutoOfflineSync(2500, false);
   });
 
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible' && navigator.onLine) {
       checkSwUpdate();
-      scheduleAutoOfflineSync(1200, false);
+      scheduleAutoOfflineSync(4000, false);
     }
   });
 
@@ -1234,16 +1440,31 @@ function initOfflineIndicator() {
       .then((reg) => {
         swReg = reg;
         checkSwUpdate();
-        scheduleAutoOfflineSync(1500, false);
+        scheduleAutoOfflineSync(6000, false);
       })
       .catch(() => {
-        scheduleAutoOfflineSync(1500, false);
+        scheduleAutoOfflineSync(6000, false);
       });
   } else {
-    scheduleAutoOfflineSync(1500, false);
+    scheduleAutoOfflineSync(6000, false);
   }
 }
 
+requestPersistentStorage();
+startAutoIdbMirror({
+  onRestored: (res) => {
+    migrateAllStorageIfNeeded();
+    refreshIdentityBtn();
+    refreshSyncStatusBtn();
+    refreshBackupNudgeBanner();
+    notify(`已从本机安全镜像自动恢复 ${res.count} 项学习记录`);
+    if (activeController) {
+      activeController.reloadFromStorage();
+    } else {
+      renderRoute();
+    }
+  }
+});
 initImageLightbox();
 initOfflineIndicator();
 renderRoute();

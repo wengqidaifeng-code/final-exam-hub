@@ -118,13 +118,14 @@ function corsHeaders(request) {
   };
 }
 
-function jsonResponse(request, data, status = 200) {
+function jsonResponse(request, data, status = 200, extraHeaders = null) {
   return new Response(JSON.stringify(data), {
     status,
     headers: {
       'Content-Type': 'application/json; charset=utf-8',
       'Cache-Control': 'no-store',
-      ...corsHeaders(request)
+      ...corsHeaders(request),
+      ...(extraHeaders || {})
     }
   });
 }
@@ -654,6 +655,7 @@ export default {
         if (!VAULT_ID_RE.test(vaultId)) {
           return jsonResponse(request, { error: '无效的同步空间标识' }, 400);
         }
+        const knownRevision = Number(parsed.data?.known_revision || 0);
         const row = await env.DB.prepare(
           'SELECT payload, revision, updated_at, byte_size FROM sync_vaults WHERE vault_hash = ?'
         )
@@ -662,9 +664,21 @@ export default {
         if (!row) {
           return jsonResponse(request, { exists: false, revision: 0, payload: null, updated_at: 0 });
         }
+        const currentRev = Number(row.revision || 1);
+        if (knownRevision > 0 && currentRev === knownRevision) {
+          return jsonResponse(request, {
+            exists: true,
+            unchanged: true,
+            revision: currentRev,
+            payload: null,
+            updated_at: Number(row.updated_at || 0),
+            byte_size: Number(row.byte_size || 0)
+          });
+        }
         return jsonResponse(request, {
           exists: true,
-          revision: Number(row.revision || 1),
+          unchanged: false,
+          revision: currentRev,
           payload: row.payload,
           updated_at: Number(row.updated_at || 0),
           byte_size: Number(row.byte_size || 0)
@@ -1050,14 +1064,20 @@ export default {
 
       if (request.method === 'GET' && path === '/presence/public') {
         const settings = await getSiteSettings(env);
+        const cacheHdr = { 'Cache-Control': 'public, max-age=10, stale-while-revalidate=30' };
         if (!settings.show_public_online) {
-          return jsonResponse(request, { showPublicOnline: false, onlineCount: null });
+          return jsonResponse(request, { showPublicOnline: false, onlineCount: null }, 200, cacheHdr);
         }
         const onlineCount = await getCachedPublicOnlineCount(env);
-        return jsonResponse(request, {
-          showPublicOnline: true,
-          onlineCount
-        });
+        return jsonResponse(
+          request,
+          {
+            showPublicOnline: true,
+            onlineCount
+          },
+          200,
+          cacheHdr
+        );
       }
 
       // ==================== Public Comments ====================
@@ -1089,13 +1109,18 @@ export default {
             courseCount += cnt;
           }
         }
-        return jsonResponse(request, {
-          subject_id: subjectId,
-          total,
-          courseCount,
-          questionTotal,
-          byQuestion
-        });
+        return jsonResponse(
+          request,
+          {
+            subject_id: subjectId,
+            total,
+            courseCount,
+            questionTotal,
+            byQuestion
+          },
+          200,
+          { 'Cache-Control': 'public, max-age=15, stale-while-revalidate=60' }
+        );
       }
 
       if (request.method === 'GET' && path === '/comments') {
@@ -1127,7 +1152,9 @@ export default {
 
         sql += ' ORDER BY pinned DESC, created_at DESC LIMIT 200';
         const { results } = await env.DB.prepare(sql).bind(...binds).all();
-        return jsonResponse(request, results || []);
+        return jsonResponse(request, results || [], 200, {
+          'Cache-Control': 'public, max-age=5, stale-while-revalidate=30'
+        });
       }
 
       if (request.method === 'POST' && path === '/comments') {
@@ -1300,7 +1327,12 @@ export default {
           .bind(subjectId)
           .first();
         if (!row) {
-          return jsonResponse(request, { subject_id: subjectId, wiki: null, updated_at: null });
+          return jsonResponse(
+            request,
+            { subject_id: subjectId, wiki: null, updated_at: null },
+            200,
+            { 'Cache-Control': 'public, max-age=60, stale-while-revalidate=300' }
+          );
         }
         let wiki = null;
         try {
@@ -1308,7 +1340,12 @@ export default {
         } catch {
           wiki = null;
         }
-        return jsonResponse(request, { subject_id: subjectId, wiki, updated_at: row.updated_at });
+        return jsonResponse(
+          request,
+          { subject_id: subjectId, wiki, updated_at: row.updated_at },
+          200,
+          { 'Cache-Control': 'public, max-age=60, stale-while-revalidate=300' }
+        );
       }
 
       if (request.method === 'POST' && path === '/wiki/submissions') {

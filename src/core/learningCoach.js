@@ -495,19 +495,39 @@ function buildTruthfulCommonPoint({ subjectId, chapterObj, questions = [], recor
     }
   }
   if (questions.length >= 2) {
-    const texts = questions.map((q) => `${q.q || ''} ${q.ans || ''} ${q.key || ''}`);
-    const hasYear = texts.some((t) => /(?:哪一年|何时|年份|\b19\d{2}\b|\b20\d{2}\b|一九[二三四五六七八九]|二〇)/.test(t));
-    const hasMeeting = texts.some((t) => /(?:会议|全会|一大|二大|三大|四大|五大|六大|七大|八大|九大|十大|十一大|十二大|十三大|十四大|十五大|十六大|十七大|十八大|十九大|二十大|遵义|瓦窑堡|洛川|六届六中)/.test(t));
+    const hasTagOrMatch = (q, tag, re) =>
+      Array.isArray(q.coachTags) ? q.coachTags.includes(tag) : re.test(`${q.q || ''} ${q.ans || ''} ${q.key || ''}`);
+    const hasYear = questions.some((q) =>
+      hasTagOrMatch(q, 'year', /(?:哪一年|何时|年份|\b19\d{2}\b|\b20\d{2}\b|一九[二三四五六七八九]|二〇)/)
+    );
+    const hasMeeting = questions.some((q) =>
+      hasTagOrMatch(
+        q,
+        'meeting',
+        /(?:会议|全会|一大|二大|三大|四大|五大|六大|七大|八大|九大|十大|十一大|十二大|十三大|十四大|十五大|十六大|十七大|十八大|十九大|二十大|遵义|瓦窑堡|洛川|六届六中)/
+      )
+    );
     if (subjectId === 'maogai' && hasYear && hasMeeting) {
       return '这两道错题分别涉及相关事件的会议与年份，建议先回忆是哪次会议，再判断年份。';
     }
-    if ((subjectId === 'analog-electronics' || subjectId === 'analog-electronics-opto') && texts.every((t) => /(?:三极管|放大|饱和|截止|运放|二极管|静态工作点|MOS|BJT)/.test(t))) {
+    if (
+      (subjectId === 'analog-electronics' || subjectId === 'analog-electronics-opto') &&
+      questions.every((q) => hasTagOrMatch(q, 'device', /(?:三极管|放大|饱和|截止|运放|二极管|静态工作点|MOS|BJT)/))
+    ) {
       return '这两道错题都涉及器件工作状态与通路判断，建议先判器件状态（放大/饱和/截止），再列式计算。';
     }
-    if ((subjectId === 'probability' || subjectId === 'probability-statistics') && texts.every((t) => /(?:分布|期望|方差|密度|概率|独立|条件)/.test(t))) {
+    if (
+      (subjectId === 'probability' || subjectId === 'probability-statistics') &&
+      questions.every((q) => hasTagOrMatch(q, 'probDist', /(?:分布|期望|方差|密度|概率|独立|条件)/))
+    ) {
       return '这两道错题都涉及分布与条件判断，建议先判题干条件与事件关系，再选对应公式。';
     }
-    if ((subjectId === 'english-iv' || subjectId === 'english-translation') && texts.every((t) => Boolean(t.trim()))) {
+    if (
+      (subjectId === 'english-iv' || subjectId === 'english-translation') &&
+      questions.every((q) =>
+        Array.isArray(q.coachTags) ? q.coachTags.includes('hasText') : Boolean(`${q.q || ''} ${q.ans || ''} ${q.key || ''}`.trim())
+      )
+    ) {
       return '这两道错题都在同一单元语篇中，建议先回到原文材料定位依据句，再比对选项或译文结构。';
     }
     const sameCh = questions.every((q) => q.ch != null && q.ch === questions[0].ch);
