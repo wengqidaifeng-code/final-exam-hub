@@ -39,7 +39,9 @@ import {
 } from '../focusMode.js';
 import { renderWalkthrough } from './browse.js';
 import { openReportModal } from '../reportModal.js';
+import { openShareToGroupModal } from '../shareToGroupModal.js';
 import { renderVideoBannerHtml } from './specialAnalog.js';
+import { mountQuestionDiscussion, prefetchSubjectQuestionCounts } from '../../core/comments.js';
 
 export function createPracticeHandlers(ctx) {
   const {
@@ -690,6 +692,7 @@ export function createPracticeHandlers(ctx) {
           ${renderWalkthrough(x.walk, fold)}
           ${x.key ? `<div class="keyTag">记忆关键词：${renderRich(x.key)}</div>` : ''}
         </div>
+        <div id="questionDiscussionMount" class="qDiscussHost noPrint"></div>
       `;
     }
 
@@ -761,6 +764,7 @@ export function createPracticeHandlers(ctx) {
           <button type="button" class="miniBtn mobileSheetTrigger" id="btnOpenMobileSheet">${svgIcon('grid')}答题卡 ${answeredCount}/${pState.queue.length}</button>
           ${!focusSnap.active ? `<button type="button" class="miniBtn" id="btnStartFocusPractice" title="开启专注计时与番茄钟">${svgIcon('clock')}专注计时</button>` : ''}
           ${!pState.cardMode && hasVariantGenerator(meta.id, x.id) ? `<button type="button" class="miniBtn" id="btnPracticeVariant">改数重算</button>` : ''}
+          ${!pState.cardMode ? '<button type="button" class="miniBtn" id="btnShareQToGroup" title="将这道题作为错题卡片分享到私密学习群">分享到群</button>' : ''}
           <button type="button" class="miniBtn" id="btnPracticeCheat" title="快捷键 Shift+C">速查表</button>
           ${
             pState.session && (pState.session.ledger.answered > 0 || pState.session.ledger.revealed > 0)
@@ -818,6 +822,21 @@ export function createPracticeHandlers(ctx) {
 
     bindBilingualFlip(root);
     bindClozeInteractions(root);
+
+    if (!pState.cardMode) {
+      prefetchSubjectQuestionCounts(meta.id);
+      if (pState.shown) {
+        const qDiscussEl = root.querySelector('#questionDiscussionMount');
+        if (qDiscussEl) {
+          mountQuestionDiscussion(qDiscussEl, {
+            subjectId: meta.id,
+            questionId: x.id,
+            questionLabel: [qLabel(x), x.t].filter(Boolean).join(' · '),
+            onNotify
+          });
+        }
+      }
+    }
 
     if (focusSnap.active) {
       const unsub = bindFocusBarControls(root, {
@@ -919,6 +938,28 @@ export function createPracticeHandlers(ctx) {
       });
     });
     root.querySelector('#btnPracticeVariant')?.addEventListener('click', () => ctx.openVariant(x));
+    root.querySelector('#btnShareQToGroup')?.addEventListener('click', () => {
+      const reasonLabel = pState.mistakeReason
+        ? MISTAKE_REASONS.find((r) => r.id === pState.mistakeReason)?.label || ''
+        : getQuestionMistake(meta.id, x.id)?.reasonLabel || '';
+      openShareToGroupModal({
+        mode: 'question',
+        subjectId: meta.id,
+        subjectName: meta.shortName || meta.name,
+        question: {
+          questionId: x.id,
+          questionLabel: qLabel(x),
+          questionType: x.t || '',
+          questionPreview: String(x.q || '').replace(/\s+/g, ' ').trim(),
+          reason: reasonLabel,
+          note: getNote(x.id) || ''
+        },
+        onNotify,
+        onOpenGroups: () => {
+          location.hash = '#/groups';
+        }
+      });
+    });
     root.querySelector('#btnPracticeCheat')?.addEventListener('click', () => ctx.openCheatsheet());
     root.querySelector('#btnJumpChapterGuide')?.addEventListener('click', () => {
       const chIdx = ctx.CHAPTERS.findIndex((c) => c.ch === (x.ch ?? 0));

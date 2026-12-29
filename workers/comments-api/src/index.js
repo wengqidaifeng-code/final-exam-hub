@@ -9,11 +9,23 @@
  * - Secret-protected Admin Review Console (/admin/*) with live site settings
  */
 
-const ALLOWED_TAGS = new Set(['经验分享', '老师评价', '复习答疑', '题库勘误', '回复']);
+import { handleGroupRoutes } from './groups.js';
+
+const ALLOWED_TAGS = new Set([
+  '经验分享',
+  '老师评价',
+  '复习答疑',
+  '题库勘误',
+  '巧记口诀',
+  '解题思路',
+  '避坑提醒',
+  '回复'
+]);
 const ALLOWED_REPORT_CATS = new Set(['答案有误', '解析笔误', '题干/图片有误', '公式渲染异常', '其他建议']);
 const ALLOWED_COMMENT_STATUS = new Set(['approved', 'pending', 'hidden']);
 const ALLOWED_REPORT_STATUS = new Set(['open', 'resolved', 'ignored']);
 const SUBJECT_ID_RE = /^[a-z0-9-]{1,48}$/;
+const QUESTION_ID_RE = /^[a-zA-Z0-9._:-]{1,64}$/;
 const CLIENT_ID_RE = /^[a-zA-Z0-9_-]{8,64}$/;
 const VAULT_ID_RE = /^[a-f0-9]{64}$/;
 const RELAY_CODE_RE = /^\d{6}$/;
@@ -26,11 +38,14 @@ const SYNC_RELAY_CREATE_RATE_MAX = 20;
 const SYNC_RELAY_CLAIM_RATE_MAX = 15;
 const RATE_WINDOW_MS = 10 * 60 * 1000;
 const RATE_MAX_POSTS = 25;
-const ONLINE_WINDOW_MS = 4 * 60 * 1000; // Active within last 4 minutes = online
+const ONLINE_WINDOW_MS = 3 * 60 * 1000; // Active within last 3 minutes = online
+const RECENT_ACTIVE_WINDOW_MS = 15 * 60 * 1000; // Active within last 15 minutes
+const SESSION_GAP_MS = 10 * 60 * 1000; // Gap > 10 minutes starts a new study session
+const MAX_PING_DELTA_MS = 3 * 60 * 1000; // Cap per-ping duration accumulation to 3 minutes
 const PRESENCE_DB_WRITE_INTERVAL_MS = 90 * 1000; // Coalesce D1 presence writes per client within 90s
 const SETTINGS_CACHE_TTL_MS = 15 * 1000;
 const ONLINE_COUNT_CACHE_TTL_MS = 15 * 1000;
-const PRESENCE_RETENTION_MS = 48 * 60 * 60 * 1000;
+const PRESENCE_RETENTION_MS = 8 * 24 * 60 * 60 * 1000; // Keep 8 days for WAU & 7-day trend
 
 const isolateStates = new WeakMap();
 const fallbackIsolateKey = {};
@@ -43,7 +58,8 @@ function getIsolateState(env) {
       rateLimits: new Map(),
       presenceClients: new Map(),
       settingsCache: null,
-      onlineCountCache: null
+      onlineCountCache: null,
+      dailyPeakCache: { dayKey: '', peak: 0 }
     };
     isolateStates.set(key, st);
   }
@@ -67,20 +83,32 @@ function checkMemoryRateLimit(state, scope, subject, maxCount, now = Date.now())
   return true;
 }
 
-function isAllowedOrigin(origin) {
+const requestEnvMap = new WeakMap();
+
+function isAllowedOrigin(origin, env = null) {
   if (!origin) return false;
   if (origin === 'https://wengqidaifeng-code.github.io') return true;
+  if (/^https:\/\/[a-z0-9-]+\.(github\.io|pages\.dev)$/i.test(origin)) return true;
   if (/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(origin)) return true;
+  if (/^http:\/\/(192\.168\.\d{1,3}\.\d{1,3}|10\.\d{1,3}\.\d{1,3}\.\d{1,3}|172\.(1[6-9]|2\d|3[01])\.\d{1,3}\.\d{1,3})(:\d+)?$/i.test(origin)) {
+    return true;
+  }
+  const extraRaw = String(env?.ALLOWED_ORIGINS || '').trim();
+  if (extraRaw) {
+    const extras = extraRaw.split(',').map((s) => s.trim().replace(/\/+$/, '')).filter(Boolean);
+    if (extras.includes(origin.replace(/\/+$/, ''))) return true;
+  }
   return false;
 }
 
 function corsHeaders(request) {
   const origin = request.headers.get('Origin') || '';
-  const allowOrigin = isAllowedOrigin(origin) ? origin : 'https://wengqidaifeng-code.github.io';
+  const env = requestEnvMap.get(request) || null;
+  const allowOrigin = isAllowedOrigin(origin, env) ? origin : 'https://wengqidaifeng-code.github.io';
   return {
     'Access-Control-Allow-Origin': allowOrigin,
     'Access-Control-Allow-Methods': 'GET, POST, PATCH, DELETE, OPTIONS',
-    'Access-Control-Allow-Headers': 'Content-Type, X-Delete-Token, Authorization',
+    'Access-Control-Allow-Headers': 'Content-Type, X-Delete-Token, X-Group-Token, Authorization',
     'Access-Control-Max-Age': '86400',
     Vary: 'Origin'
   };
@@ -159,6 +187,11 @@ function getChinaDayKey(ms = Date.now()) {
   const m = String(d.getUTCMonth() + 1).padStart(2, '0');
   const day = String(d.getUTCDate()).padStart(2, '0');
   return `${y}-${m}-${day}`;
+}
+
+function getChinaDayStartMs(ms = Date.now()) {
+  const shifted = ms + 8 * 3600 * 1000;
+  return shifted - (shifted % 86400000) - 8 * 3600 * 1000;
 }
 
 const PRESENCE_CLIENT_RATE_MAX = 40;
@@ -251,42 +284,302 @@ async function setSiteSetting(env, key, value) {
   state.settingsCache = null;
 }
 
+async function recordDailyPeakIfHigher(env, dayKey, onlineCount, now = Date.now()) {
+  if (onlineCount <= 0) return;
+  const state = getIsolateState(env);
+  if (state.dailyPeakCache.dayKey === dayKey && onlineCount <= state.dailyPeakCache.peak) {
+    return;
+  }
+  state.dailyPeakCache = { dayKey, peak: onlineCount };
+  try {
+    await env.DB.prepare(
+      `INSERT INTO presence_daily_stats (day_key, peak_online, peak_at, updated_at)
+       VALUES (?, ?, ?, ?)
+       ON CONFLICT(day_key) DO UPDATE SET
+         peak_online = CASE WHEN excluded.peak_online > presence_daily_stats.peak_online THEN excluded.peak_online ELSE presence_daily_stats.peak_online END,
+         peak_at = CASE WHEN excluded.peak_online > presence_daily_stats.peak_online THEN excluded.peak_at ELSE presence_daily_stats.peak_at END,
+         updated_at = excluded.updated_at`
+    )
+      .bind(dayKey, onlineCount, now, now)
+      .run();
+  } catch {
+    // Graceful fallback if presence_daily_stats not yet migrated
+  }
+}
+
 async function getCachedPublicOnlineCount(env, now = Date.now()) {
   const state = getIsolateState(env);
   if (state.onlineCountCache && now - state.onlineCountCache.at < ONLINE_COUNT_CACHE_TTL_MS) {
     return state.onlineCountCache.count;
   }
-  const row = await env.DB.prepare('SELECT COUNT(*) AS cnt FROM active_presence WHERE last_seen >= ?')
-    .bind(now - ONLINE_WINDOW_MS)
-    .first();
+  let row;
+  try {
+    row = await env.DB.prepare(
+      `SELECT COUNT(*) AS cnt FROM active_presence
+       WHERE last_seen >= ? AND is_online = 1 AND page != 'admin'`
+    )
+      .bind(now - ONLINE_WINDOW_MS)
+      .first();
+  } catch {
+    row = await env.DB.prepare(
+      `SELECT COUNT(*) AS cnt FROM active_presence WHERE last_seen >= ? AND page != 'admin'`
+    )
+      .bind(now - ONLINE_WINDOW_MS)
+      .first();
+  }
   const count = Number(row?.cnt || 0);
   state.onlineCountCache = { count, at: now };
+  if (count > 0) {
+    await recordDailyPeakIfHigher(env, getChinaDayKey(now), count, now);
+  }
   return count;
 }
 
 async function getOnlineSummary(env, now = Date.now()) {
   const cutoff = now - ONLINE_WINDOW_MS;
+  const recent15mCutoff = now - RECENT_ACTIVE_WINDOW_MS;
+  const wauCutoff = now - 7 * 24 * 60 * 60 * 1000;
   const todayKey = getChinaDayKey(now);
-  const totalRow = await env.DB.prepare('SELECT COUNT(*) AS cnt FROM active_presence WHERE last_seen >= ?')
-    .bind(cutoff)
-    .first();
-  const dauRow = await env.DB.prepare('SELECT COUNT(*) AS cnt FROM active_presence WHERE day_key = ?')
-    .bind(todayKey)
-    .first();
-  const { results: bySub } = await env.DB.prepare(
-    `SELECT COALESCE(NULLIF(subject_id, ''), '_hub') AS subject_id, COUNT(*) AS cnt
-     FROM active_presence
-     WHERE last_seen >= ?
-     GROUP BY COALESCE(NULLIF(subject_id, ''), '_hub')
-     ORDER BY cnt DESC`
-  )
-    .bind(cutoff)
-    .all();
+  const todayStartMs = getChinaDayStartMs(now);
+
+  let schemaUpgraded = true;
+  let todayRows = [];
+  try {
+    const res = await env.DB.prepare(
+      `SELECT subject_id, page, first_seen, last_seen, session_started_at, today_active_ms, today_sessions, is_online
+       FROM active_presence
+       WHERE day_key = ? AND page != 'admin'`
+    )
+      .bind(todayKey)
+      .all();
+    todayRows = res.results || [];
+  } catch {
+    schemaUpgraded = false;
+    const res = await env.DB.prepare(
+      `SELECT subject_id, page, first_seen, last_seen
+       FROM active_presence
+       WHERE day_key = ? AND page != 'admin'`
+    )
+      .bind(todayKey)
+      .all();
+    todayRows = (res.results || []).map((r) => ({
+      ...r,
+      session_started_at: r.first_seen,
+      today_active_ms: Math.max(0, Math.min(Number(r.last_seen || 0) - Number(r.first_seen || 0), 4 * 3600 * 1000)),
+      today_sessions: 1,
+      is_online: 1
+    }));
+  }
+
+  let onlineTotal = 0;
+  let active15m = 0;
+  let newUsersToday = 0;
+  let totalSessionsToday = 0;
+  let totalActiveMsToday = 0;
+  let onlineElapsedTotalMs = 0;
+
+  const onlineSubMap = new Map();
+  const todaySubMap = new Map();
+  const todayPageMap = new Map();
+  const durationsSec = [];
+  const buckets = [
+    { key: 'lt1m', label: '< 1 分钟', count: 0 },
+    { key: '1_5m', label: '1–5 分钟', count: 0 },
+    { key: '5_15m', label: '5–15 分钟', count: 0 },
+    { key: '15_30m', label: '15–30 分钟', count: 0 },
+    { key: 'gt30m', label: '30+ 分钟', count: 0 }
+  ];
+
+  for (const r of todayRows) {
+    const firstSeen = Number(r.first_seen || 0);
+    const lastSeen = Number(r.last_seen || 0);
+    const isOnlineFlag = Number(r.is_online ?? 1) === 1;
+    const isLive = isOnlineFlag && lastSeen >= cutoff;
+    const isRecent15m = lastSeen >= recent15mCutoff;
+    const subKey = r.subject_id ? String(r.subject_id) : '_hub';
+    const pageKey = r.page ? String(r.page) : 'hub';
+
+    if (isLive) {
+      onlineTotal += 1;
+      onlineSubMap.set(subKey, (onlineSubMap.get(subKey) || 0) + 1);
+      const sessStart = Number(r.session_started_at || 0) || lastSeen;
+      onlineElapsedTotalMs += Math.max(0, Math.min(now - sessStart, 6 * 3600 * 1000));
+    }
+    if (isRecent15m) active15m += 1;
+    if (firstSeen >= todayStartMs) newUsersToday += 1;
+
+    const sessions = Math.max(1, Number(r.today_sessions || 1));
+    totalSessionsToday += sessions;
+
+    let activeMs = Math.max(0, Number(r.today_active_ms || 0));
+    if (isLive && schemaUpgraded) {
+      activeMs += Math.min(Math.max(0, now - lastSeen), MAX_PING_DELTA_MS);
+    }
+    totalActiveMsToday += activeMs;
+
+    const durSec = Math.round(activeMs / 1000);
+    durationsSec.push(durSec);
+    if (durSec < 60) buckets[0].count += 1;
+    else if (durSec < 300) buckets[1].count += 1;
+    else if (durSec < 900) buckets[2].count += 1;
+    else if (durSec < 1800) buckets[3].count += 1;
+    else buckets[4].count += 1;
+
+    const subEntry = todaySubMap.get(subKey) || { dau: 0, totalMs: 0 };
+    subEntry.dau += 1;
+    subEntry.totalMs += activeMs;
+    todaySubMap.set(subKey, subEntry);
+
+    todayPageMap.set(pageKey, (todayPageMap.get(pageKey) || 0) + 1);
+  }
+
+  // Also include cross-midnight online users whose day_key might still be yesterday
+  try {
+    const crossMidnight = await env.DB.prepare(
+      `SELECT subject_id, COUNT(*) AS cnt FROM active_presence
+       WHERE last_seen >= ? AND day_key != ? AND is_online = 1 AND page != 'admin'
+       GROUP BY subject_id`
+    )
+      .bind(cutoff, todayKey)
+      .all();
+    for (const r of crossMidnight.results || []) {
+      const c = Number(r.cnt || 0);
+      if (c > 0) {
+        onlineTotal += c;
+        const sk = r.subject_id ? String(r.subject_id) : '_hub';
+        onlineSubMap.set(sk, (onlineSubMap.get(sk) || 0) + c);
+      }
+    }
+  } catch {
+    // ignore on legacy schema
+  }
+
+  const dauToday = todayRows.length;
+  const returningUsersToday = Math.max(0, dauToday - newUsersToday);
+  const avgDurationSec = dauToday > 0 ? Math.round(totalActiveMsToday / dauToday / 1000) : 0;
+  const avgSessionDurationSec =
+    totalSessionsToday > 0 ? Math.round(totalActiveMsToday / totalSessionsToday / 1000) : 0;
+  const currentOnlineAvgSec = onlineTotal > 0 ? Math.round(onlineElapsedTotalMs / onlineTotal / 1000) : 0;
+  const totalStudyMinutesToday = Math.round(totalActiveMsToday / 60000);
+  const avgSessionsPerUser = dauToday > 0 ? Number((totalSessionsToday / dauToday).toFixed(1)) : 0;
+
+  durationsSec.sort((a, b) => a - b);
+  let medianDurationSec = 0;
+  if (durationsSec.length > 0) {
+    const mid = Math.floor(durationsSec.length / 2);
+    medianDurationSec =
+      durationsSec.length % 2 === 1
+        ? durationsSec[mid]
+        : Math.round((durationsSec[mid - 1] + durationsSec[mid]) / 2);
+  }
+
+  // WAU (7 days)
+  let wau7d = dauToday;
+  try {
+    const wauRow = await env.DB.prepare(
+      `SELECT COUNT(*) AS cnt FROM active_presence WHERE last_seen >= ? AND page != 'admin'`
+    )
+      .bind(wauCutoff)
+      .first();
+    wau7d = Math.max(dauToday, Number(wauRow?.cnt || 0));
+  } catch {
+    // ignore
+  }
+
+  // Snapshot today's stats & fetch 7-day trend from presence_daily_stats
+  let peakOnlineToday = onlineTotal;
+  let peakOnlineAt = onlineTotal > 0 ? now : 0;
+  let dailyTrend = [];
+  try {
+    await env.DB.prepare(
+      `INSERT INTO presence_daily_stats (day_key, peak_online, peak_at, dau, total_active_ms, total_sessions, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT(day_key) DO UPDATE SET
+         peak_online = CASE WHEN excluded.peak_online > presence_daily_stats.peak_online THEN excluded.peak_online ELSE presence_daily_stats.peak_online END,
+         peak_at = CASE WHEN excluded.peak_online > presence_daily_stats.peak_online THEN excluded.peak_at ELSE presence_daily_stats.peak_at END,
+         dau = excluded.dau,
+         total_active_ms = excluded.total_active_ms,
+         total_sessions = excluded.total_sessions,
+         updated_at = excluded.updated_at`
+    )
+      .bind(todayKey, onlineTotal, now, dauToday, Math.round(totalActiveMsToday), totalSessionsToday, now)
+      .run();
+
+    const { results: trendRows } = await env.DB.prepare(
+      `SELECT day_key, peak_online, peak_at, dau, total_active_ms, total_sessions
+       FROM presence_daily_stats
+       ORDER BY day_key DESC
+       LIMIT 7`
+    ).all();
+
+    dailyTrend = (trendRows || [])
+      .map((r) => {
+        const d = Number(r.dau || 0);
+        const ms = Number(r.total_active_ms || 0);
+        if (r.day_key === todayKey) {
+          peakOnlineToday = Math.max(onlineTotal, Number(r.peak_online || 0));
+          peakOnlineAt = Number(r.peak_at || 0);
+        }
+        return {
+          day_key: r.day_key,
+          dau: d,
+          peak_online: Number(r.peak_online || 0),
+          avgDurationSec: d > 0 ? Math.round(ms / d / 1000) : 0,
+          totalStudyMinutes: Math.round(ms / 60000)
+        };
+      })
+      .reverse();
+  } catch {
+    // Graceful fallback if presence_daily_stats not yet migrated
+    dailyTrend = [
+      {
+        day_key: todayKey,
+        dau: dauToday,
+        peak_online: peakOnlineToday,
+        avgDurationSec,
+        totalStudyMinutes: totalStudyMinutesToday
+      }
+    ];
+  }
+
+  const onlineBySubject = [...onlineSubMap.entries()]
+    .map(([subject_id, count]) => ({ subject_id, count }))
+    .sort((a, b) => b.count - a.count);
+
+  const todayBySubject = [...todaySubMap.entries()]
+    .map(([subject_id, info]) => ({
+      subject_id,
+      dau: info.dau,
+      avgDurationSec: info.dau > 0 ? Math.round(info.totalMs / info.dau / 1000) : 0
+    }))
+    .sort((a, b) => b.dau - a.dau);
+
+  const todayByPage = [...todayPageMap.entries()]
+    .map(([page, count]) => ({ page, count }))
+    .sort((a, b) => b.count - a.count);
 
   return {
-    onlineTotal: Number(totalRow?.cnt || 0),
-    dauToday: Number(dauRow?.cnt || 0),
-    onlineBySubject: (bySub || []).map((r) => ({ subject_id: r.subject_id, count: Number(r.cnt || 0) }))
+    onlineTotal,
+    active15m,
+    dauToday,
+    wau7d,
+    newUsersToday,
+    returningUsersToday,
+    avgDurationSec,
+    medianDurationSec,
+    avgSessionDurationSec,
+    currentOnlineAvgSec,
+    totalStudyMinutesToday,
+    avgSessionsPerUser,
+    peakOnlineToday,
+    peakOnlineAt,
+    onlineWindowMinutes: Math.round(ONLINE_WINDOW_MS / 60000),
+    durationBuckets: buckets,
+    onlineBySubject,
+    todayBySubject,
+    todayByPage,
+    dailyTrend,
+    schemaUpgraded
   };
 }
 
@@ -332,6 +625,7 @@ function mergeWikiOverride(existing, patch, author) {
 
 export default {
   async fetch(request, env) {
+    if (env) requestEnvMap.set(request, env);
     if (request.method === 'OPTIONS') {
       return new Response(null, { status: 204, headers: corsHeaders(request) });
     }
@@ -578,37 +872,108 @@ export default {
         const page = String(payload.page || '').trim().slice(0, 64);
         const dayKey = getChinaDayKey(now);
 
+        // Exclude admin console visits from student presence / DAU metrics
+        if (page === 'admin') {
+          if (isoState.presenceClients.has(clientId)) {
+            isoState.presenceClients.delete(clientId);
+            isoState.onlineCountCache = null;
+            try {
+              await env.DB.prepare('UPDATE active_presence SET is_online = 0 WHERE client_id = ?')
+                .bind(clientId)
+                .run();
+            } catch {
+              // ignore on legacy schema
+            }
+          }
+          const settings = await getSiteSettings(env);
+          const onlineCount = settings.show_public_online ? await getCachedPublicOnlineCount(env, now) : null;
+          return jsonResponse(request, {
+            ok: true,
+            showPublicOnline: settings.show_public_online,
+            onlineCount
+          });
+        }
+
         const prevClient = isoState.presenceClients.get(clientId);
         const shouldWritePresence =
           !prevClient ||
           now - prevClient.lastDbWriteAt >= PRESENCE_DB_WRITE_INTERVAL_MS ||
           prevClient.subjectId !== subjectId ||
+          prevClient.page !== page ||
           prevClient.dayKey !== dayKey;
 
         if (shouldWritePresence) {
-          await env.DB.prepare(
-            `INSERT INTO active_presence (client_id, subject_id, page, first_seen, last_seen, day_key)
-             VALUES (?, ?, ?, ?, ?, ?)
-             ON CONFLICT(client_id) DO UPDATE SET
-               subject_id = excluded.subject_id,
-               page = excluded.page,
-               last_seen = excluded.last_seen,
-               day_key = excluded.day_key`
-          )
-            .bind(clientId, subjectId, page, now, now, dayKey)
-            .run();
+          try {
+            await env.DB.prepare(
+              `INSERT INTO active_presence (
+                 client_id, subject_id, page, first_seen, last_seen, day_key,
+                 session_started_at, today_active_ms, today_sessions, is_online
+               )
+               VALUES (?, ?, ?, ?, ?, ?, ?, 0, 1, 1)
+               ON CONFLICT(client_id) DO UPDATE SET
+                 subject_id = excluded.subject_id,
+                 page = excluded.page,
+                 today_active_ms = CASE
+                   WHEN active_presence.day_key != excluded.day_key THEN 0
+                   WHEN active_presence.is_online = 0 OR (excluded.last_seen - active_presence.last_seen) > ? THEN active_presence.today_active_ms
+                   ELSE active_presence.today_active_ms + MIN(MAX(0, excluded.last_seen - active_presence.last_seen), ?)
+                 END,
+                 today_sessions = CASE
+                   WHEN active_presence.day_key != excluded.day_key THEN 1
+                   WHEN active_presence.is_online = 0 OR (excluded.last_seen - active_presence.last_seen) > ? THEN active_presence.today_sessions + 1
+                   ELSE active_presence.today_sessions
+                 END,
+                 session_started_at = CASE
+                   WHEN active_presence.day_key != excluded.day_key
+                     OR active_presence.session_started_at = 0
+                     OR active_presence.is_online = 0
+                     OR (excluded.last_seen - active_presence.last_seen) > ?
+                   THEN excluded.last_seen
+                   ELSE active_presence.session_started_at
+                 END,
+                 last_seen = excluded.last_seen,
+                 day_key = excluded.day_key,
+                 is_online = 1`
+            )
+              .bind(
+                clientId,
+                subjectId,
+                page,
+                now,
+                now,
+                dayKey,
+                now,
+                SESSION_GAP_MS,
+                MAX_PING_DELTA_MS,
+                SESSION_GAP_MS,
+                SESSION_GAP_MS
+              )
+              .run();
+          } catch {
+            await env.DB.prepare(
+              `INSERT INTO active_presence (client_id, subject_id, page, first_seen, last_seen, day_key)
+               VALUES (?, ?, ?, ?, ?, ?)
+               ON CONFLICT(client_id) DO UPDATE SET
+                 subject_id = excluded.subject_id,
+                 page = excluded.page,
+                 last_seen = excluded.last_seen,
+                 day_key = excluded.day_key`
+            )
+              .bind(clientId, subjectId, page, now, now, dayKey)
+              .run();
+          }
 
           if (isoState.presenceClients.size > 5000) {
             for (const [cid, info] of isoState.presenceClients.entries()) {
               if (now - info.lastDbWriteAt > ONLINE_WINDOW_MS) isoState.presenceClients.delete(cid);
             }
           }
-          isoState.presenceClients.set(clientId, { lastDbWriteAt: now, subjectId, dayKey });
+          isoState.presenceClients.set(clientId, { lastDbWriteAt: now, subjectId, page, dayKey });
           if (!prevClient) {
             isoState.onlineCountCache = null;
           }
 
-          // Opportunistic cleanup of stale presence rows (>48h old)
+          // Opportunistic cleanup of stale presence rows (>8 days old)
           if (Math.random() < 0.02) {
             await env.DB.prepare('DELETE FROM active_presence WHERE last_seen < ?')
               .bind(now - PRESENCE_RETENTION_MS)
@@ -628,6 +993,44 @@ export default {
         });
       }
 
+      if (request.method === 'POST' && path === '/presence/leave') {
+        const now = Date.now();
+        const isoState = getIsolateState(env);
+        const clientIp = request.headers.get('CF-Connecting-IP') || 'unknown';
+        const ipAllowed = checkMemoryRateLimit(isoState, 'presence_ip', clientIp, PRESENCE_IP_RATE_MAX, now);
+        if (!ipAllowed) {
+          return jsonResponse(request, { ok: false }, 429);
+        }
+        const parsed = await readJsonLimited(request);
+        if (parsed.error) return jsonResponse(request, { error: parsed.error }, parsed.status);
+        const clientId = String(parsed.data?.client_id || '').trim();
+        if (!CLIENT_ID_RE.test(clientId)) {
+          return jsonResponse(request, { error: 'Invalid client_id' }, 400);
+        }
+        const dayKey = getChinaDayKey(now);
+        isoState.presenceClients.delete(clientId);
+        isoState.onlineCountCache = null;
+        try {
+          await env.DB.prepare(
+            `UPDATE active_presence
+             SET
+               today_active_ms = CASE
+                 WHEN day_key = ? AND is_online = 1
+                 THEN today_active_ms + MIN(MAX(0, ? - last_seen), ?)
+                 ELSE today_active_ms
+               END,
+               last_seen = ?,
+               is_online = 0
+             WHERE client_id = ?`
+          )
+            .bind(dayKey, now, MAX_PING_DELTA_MS, now, clientId)
+            .run();
+        } catch {
+          // Graceful fallback on legacy schema
+        }
+        return jsonResponse(request, { ok: true });
+      }
+
       if (request.method === 'GET' && path === '/presence/public') {
         const settings = await getSiteSettings(env);
         if (!settings.show_public_online) {
@@ -641,20 +1044,72 @@ export default {
       }
 
       // ==================== Public Comments ====================
-      if (request.method === 'GET' && path === '/comments') {
+      if (request.method === 'GET' && path === '/comments/counts') {
         const subjectId = (url.searchParams.get('subject_id') || '').trim();
         if (!SUBJECT_ID_RE.test(subjectId)) {
           return jsonResponse(request, { error: 'Invalid subject_id' }, 400);
         }
         const { results } = await env.DB.prepare(
-          `SELECT id, subject_id, parent_id, reply_to, author, tag, body, likes, pinned, created_at
+          `SELECT COALESCE(question_id, '') AS question_id, COUNT(*) AS cnt
            FROM course_comments
            WHERE subject_id = ? AND status = 'approved'
-           ORDER BY pinned DESC, created_at DESC
-           LIMIT 200`
+           GROUP BY COALESCE(question_id, '')`
         )
           .bind(subjectId)
           .all();
+        const byQuestion = {};
+        let total = 0;
+        let courseCount = 0;
+        let questionTotal = 0;
+        for (const r of results || []) {
+          const cnt = Number(r.cnt || 0);
+          total += cnt;
+          const qid = String(r.question_id || '').trim();
+          if (qid) {
+            byQuestion[qid] = cnt;
+            questionTotal += cnt;
+          } else {
+            courseCount += cnt;
+          }
+        }
+        return jsonResponse(request, {
+          subject_id: subjectId,
+          total,
+          courseCount,
+          questionTotal,
+          byQuestion
+        });
+      }
+
+      if (request.method === 'GET' && path === '/comments') {
+        const subjectId = (url.searchParams.get('subject_id') || '').trim();
+        if (!SUBJECT_ID_RE.test(subjectId)) {
+          return jsonResponse(request, { error: 'Invalid subject_id' }, 400);
+        }
+        const rawQuestionId = (url.searchParams.get('question_id') || '').trim();
+        const scope = (url.searchParams.get('scope') || 'all').trim();
+
+        if (rawQuestionId && !QUESTION_ID_RE.test(rawQuestionId)) {
+          return jsonResponse(request, { error: 'Invalid question_id' }, 400);
+        }
+
+        let sql = `SELECT id, subject_id, COALESCE(question_id, '') AS question_id, COALESCE(question_label, '') AS question_label,
+                          parent_id, reply_to, author, tag, body, likes, pinned, created_at
+                   FROM course_comments
+                   WHERE subject_id = ? AND status = 'approved'`;
+        const binds = [subjectId];
+
+        if (rawQuestionId) {
+          sql += ' AND question_id = ?';
+          binds.push(rawQuestionId);
+        } else if (scope === 'course') {
+          sql += " AND COALESCE(question_id, '') = ''";
+        } else if (scope === 'questions') {
+          sql += " AND COALESCE(question_id, '') != ''";
+        }
+
+        sql += ' ORDER BY pinned DESC, created_at DESC LIMIT 200';
+        const { results } = await env.DB.prepare(sql).bind(...binds).all();
         return jsonResponse(request, results || []);
       }
 
@@ -668,14 +1123,20 @@ export default {
           return jsonResponse(request, { error: 'Invalid subject_id' }, 400);
         }
 
+        let questionId = String(payload.question_id || '').trim();
+        if (questionId && !QUESTION_ID_RE.test(questionId)) {
+          return jsonResponse(request, { error: 'Invalid question_id' }, 400);
+        }
+        let questionLabel = String(payload.question_label || '').trim().slice(0, 80);
+
         const body = String(payload.body || '').trim();
         if (!body || body.length > 1500) {
           return jsonResponse(request, { error: '评论内容需为 1–1500 字' }, 400);
         }
 
         const author = String(payload.author || '').trim().slice(0, 24) || '匿名同学';
-        const rawTag = String(payload.tag || '经验分享').trim();
-        const tag = ALLOWED_TAGS.has(rawTag) ? rawTag : '经验分享';
+        const rawTag = String(payload.tag || (questionId ? '巧记口诀' : '经验分享')).trim();
+        const tag = ALLOWED_TAGS.has(rawTag) ? rawTag : questionId ? '巧记口诀' : '经验分享';
         const parentId = payload.parent_id ? String(payload.parent_id).trim().slice(0, 64) : null;
         const replyTo = String(payload.reply_to || '').trim().slice(0, 24);
 
@@ -686,12 +1147,18 @@ export default {
 
         if (parentId) {
           const parentRow = await env.DB.prepare(
-            "SELECT id FROM course_comments WHERE id = ? AND subject_id = ? AND status = 'approved'"
+            "SELECT id, COALESCE(question_id, '') AS question_id, COALESCE(question_label, '') AS question_label FROM course_comments WHERE id = ? AND subject_id = ? AND status = 'approved'"
           )
             .bind(parentId, subjectId)
             .first();
           if (!parentRow) {
             return jsonResponse(request, { error: '回复的主评论不存在' }, 404);
+          }
+          if (!questionId && parentRow.question_id) {
+            questionId = String(parentRow.question_id);
+          }
+          if (!questionLabel && parentRow.question_label) {
+            questionLabel = String(parentRow.question_label);
           }
         }
 
@@ -703,19 +1170,29 @@ export default {
 
         await env.DB.prepare(
           `INSERT INTO course_comments
-            (id, subject_id, parent_id, reply_to, author, tag, body, likes, delete_token, status, pinned, created_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?, ?, 0, ?)`
+            (id, subject_id, question_id, question_label, parent_id, reply_to, author, tag, body, likes, delete_token, status, pinned, created_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, 0, ?)`
         )
-          .bind(id, subjectId, parentId, replyTo, author, tag, body, deleteToken, status, createdAt)
+          .bind(id, subjectId, questionId, questionLabel, parentId, replyTo, author, tag, body, deleteToken, status, createdAt)
           .run();
 
-        console.log(JSON.stringify({ event: 'comment_created', subjectId, status, hasParent: Boolean(parentId) }));
+        console.log(
+          JSON.stringify({
+            event: 'comment_created',
+            subjectId,
+            questionId: questionId || null,
+            status,
+            hasParent: Boolean(parentId)
+          })
+        );
 
         return jsonResponse(
           request,
           {
             id,
             subject_id: subjectId,
+            question_id: questionId,
+            question_label: questionLabel,
             parent_id: parentId,
             reply_to: replyTo,
             author,
@@ -991,7 +1468,8 @@ export default {
           }
           const whereSql = wheres.length ? `WHERE ${wheres.join(' AND ')}` : '';
           const { results } = await env.DB.prepare(
-            `SELECT id, subject_id, parent_id, reply_to, author, tag, body, likes, status, pinned, created_at
+            `SELECT id, subject_id, COALESCE(question_id, '') AS question_id, COALESCE(question_label, '') AS question_label,
+                    parent_id, reply_to, author, tag, body, likes, status, pinned, created_at
              FROM course_comments
              ${whereSql}
              ORDER BY CASE WHEN status = 'pending' THEN 0 ELSE 1 END, pinned DESC, created_at DESC
@@ -1195,6 +1673,18 @@ export default {
         }
 
         return jsonResponse(request, { error: 'Admin endpoint not found' }, 404);
+      }
+
+      // ==================== Private Study Groups & Mistake Sharing ====================
+      if (path.startsWith('/groups')) {
+        const groupRes = await handleGroupRoutes(request, env, url, path, {
+          jsonResponse,
+          readJsonLimited,
+          checkRateLimit,
+          sha256Hex,
+          timingSafeEqual
+        });
+        if (groupRes) return groupRes;
       }
 
       return jsonResponse(request, { error: 'Not found' }, 404);

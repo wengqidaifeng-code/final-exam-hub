@@ -16,10 +16,21 @@ export const REPO_CONFIG = {
 /**
  * Zero-GitHub In-Page Comments Configuration
  * Backed by Cloudflare Workers + D1 (free tier, APAC region, zero GitHub login).
+ *
+ * Domestic China direct-access tip:
+ * `*.workers.dev` is frequently blocked/DNS-polluted without a proxy.
+ * Bind a Custom Domain (e.g. `https://api.your-domain.com`) to the Worker in Cloudflare
+ * and either update `DEFAULT_COMMENTS_ENDPOINT` below or set `VITE_COMMENTS_ENDPOINT` at build time.
  */
+const DEFAULT_COMMENTS_ENDPOINT = 'https://final-exam-hub-comments.1563811800-d71.workers.dev';
+const ENV_COMMENTS_ENDPOINT =
+  typeof import.meta !== 'undefined' && import.meta.env && import.meta.env.VITE_COMMENTS_ENDPOINT
+    ? String(import.meta.env.VITE_COMMENTS_ENDPOINT).trim()
+    : '';
+
 export const COMMENTS_CONFIG = {
   provider: 'rest',
-  endpoint: 'https://final-exam-hub-comments.1563811800-d71.workers.dev',
+  endpoint: ENV_COMMENTS_ENDPOINT || DEFAULT_COMMENTS_ENDPOINT,
   anonKey: ''
 };
 

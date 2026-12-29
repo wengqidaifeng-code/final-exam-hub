@@ -1,6 +1,7 @@
 import 'katex/dist/katex.min.css';
 import './styles/main.css';
 import './styles/redesign.css';
+import './styles/studyGroups.css';
 import {
   COLLEGES,
   SUBJECTS,
@@ -78,6 +79,7 @@ const brandLink = document.getElementById('brandLink');
 const brandIcon = document.getElementById('brandIcon');
 const brandTitle = document.getElementById('brandTitle');
 const readSettingsBtn = document.getElementById('readSettingsBtn');
+const groupsNavBtn = document.getElementById('groupsNavBtn');
 const themeToggleBtn = document.getElementById('themeToggleBtn');
 const identityBtn = document.getElementById('identityBtn');
 const onlineBadge = document.getElementById('onlineBadge');
@@ -120,6 +122,10 @@ if (brandIcon) brandIcon.innerHTML = BRAND_LOGO_SVG;
 if (readSettingsBtn) readSettingsBtn.innerHTML = svgIcon('type');
 applyReadFontSize(getReadFontSize());
 applyColorMode(getColorMode());
+
+groupsNavBtn?.addEventListener('click', () => {
+  location.hash = '#/groups';
+});
 
 readSettingsBtn?.addEventListener('click', () => {
   openReadingSettingsModal({
@@ -235,6 +241,10 @@ function openWorkspaceMenuModal() {
     <div class="wmSection">
       <div class="wmSectionLabel">同步与工具</div>
       <div class="wmList">
+        <button type="button" class="wmRowBtn" id="wmGroupsBtn">
+          <span class="row" style="gap:10px">${svgIcon('mark')}<span><strong>私密学习群</strong><small class="muted">邀请码建群 · 互甩错题卡片与错题单</small></span></span>
+          ${svgIcon('next')}
+        </button>
         <button type="button" class="wmRowBtn" id="wmSyncBtn">
           <span class="row" style="gap:10px">${svgIcon('sync')}<span><strong>跨设备进度同步</strong><small class="muted">云端自动同步 · 6 位短码 · 离线备份</small></span></span>
           ${svgIcon('next')}
@@ -266,6 +276,10 @@ function openWorkspaceMenuModal() {
   dlg.querySelector('#wmPortalBtn')?.addEventListener('click', () => {
     dlg.close();
     location.hash = '#/';
+  });
+  dlg.querySelector('#wmGroupsBtn')?.addEventListener('click', () => {
+    dlg.close();
+    location.hash = '#/groups';
   });
   dlg.querySelector('#wmSyncBtn')?.addEventListener('click', () => {
     dlg.close();
@@ -350,6 +364,7 @@ function openMobileMoreSheet(collegeId, activeTabId) {
 
 const dataCache = new Map();
 let activeController = null;
+let activeGroupHandle = null;
 let activeSubjectId = null;
 let activeCollegeId = loadLastCollegeId();
 let pendingLaunch = null;
@@ -374,6 +389,10 @@ function cleanupController() {
   if (activeController) {
     activeController.destroy();
     activeController = null;
+  }
+  if (activeGroupHandle) {
+    activeGroupHandle.destroy();
+    activeGroupHandle = null;
   }
 }
 
@@ -482,6 +501,7 @@ function parseRoute() {
   const params = new URLSearchParams(queryPart);
 
   if (/^#\/admin(\/|$)/i.test(pathPart)) return { view: 'admin', params };
+  if (/^#\/groups(\/|$)/i.test(pathPart)) return { view: 'groups', params };
   if (/^#\/sync(\/|$)/i.test(pathPart)) return { view: 'sync', params };
 
   const subMatch = pathPart.match(/^#\/subject\/([a-z0-9-]+)(?:\/([a-z0-9-]+))?/i);
@@ -695,6 +715,42 @@ async function renderRoute() {
     } catch (err) {
       if (seq !== routeSeq) return;
       renderRouteLoadError('管理员后台加载失败', err, '#/');
+    }
+    window.scrollTo(0, 0);
+    return;
+  }
+
+  if (route.view === 'groups') {
+    activeSubjectId = null;
+    applyTheme(HUB_THEME);
+    hideGlobalCollegeNavs();
+    document.title = '私密学习群 · 期末自习室';
+    backHubBtn.hidden = false;
+    backHubBtn.innerHTML = `${svgIcon('back')}<span>返回</span>`;
+    navEl.hidden = true;
+    brandTitle.textContent = '私密学习群';
+    if (brandLink) brandLink.setAttribute('href', activeCollegeId ? `#/college/${activeCollegeId}` : '#/');
+    refreshIdentityBtn();
+    root.innerHTML = '<section class="loadingCard">正在加载私密学习群…</section>';
+    try {
+      const { renderStudyGroupsView } = await loadLazyModule(() => import('./views/studyGroupsView.js'));
+      if (seq !== routeSeq) return;
+      activeGroupHandle = renderStudyGroupsView(root, {
+        initialJoinCode: route.params.get('join') || '',
+        initialRoomId: route.params.get('room') || '',
+        fetchSubjectData,
+        onLaunchPractice: (subjectId, queueIds, taskTitle) => {
+          openSubjectWithLaunch(subjectId, 'errors', {
+            queueIds,
+            mode: 'group_share',
+            taskTitle
+          });
+        },
+        onNotify: notify
+      });
+    } catch (err) {
+      if (seq !== routeSeq) return;
+      renderRouteLoadError('私密学习群加载失败', err, '#/');
     }
     window.scrollTo(0, 0);
     return;

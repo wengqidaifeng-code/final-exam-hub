@@ -12,6 +12,51 @@ function subjectName(sid) {
   return getSubjectMeta(sid)?.name || sid;
 }
 
+const PAGE_LABELS = {
+  hub: '全站大厅',
+  college: '学院主页',
+  home: '课程概览',
+  guide: '复习指南',
+  practice: '在线刷题',
+  wrong: '错题本',
+  wiki: '课程百科',
+  comments: '课程讨论',
+  sprint: '冲刺计划',
+  notes: '笔记与资料',
+  mock: '模拟考试'
+};
+
+function pageLabel(page) {
+  if (!page) return '全站大厅';
+  return PAGE_LABELS[page] || page;
+}
+
+function fmtDuration(sec) {
+  const s = Math.max(0, Math.round(Number(sec) || 0));
+  if (s < 60) return `${s}秒`;
+  const m = Math.floor(s / 60);
+  const remS = s % 60;
+  if (m < 60) return remS > 0 ? `${m}分${remS}秒` : `${m}分钟`;
+  const h = Math.floor(m / 60);
+  const remM = m % 60;
+  return remM > 0 ? `${h}小时${remM}分` : `${h}小时`;
+}
+
+function fmtTotalMinutes(mins) {
+  const m = Math.max(0, Math.round(Number(mins) || 0));
+  if (m < 60) return `${m} 分钟`;
+  const h = (m / 60).toFixed(1);
+  return `${h} 小时`;
+}
+
+function fmtTimeOnly(msOrIso) {
+  if (!msOrIso) return '';
+  const d = new Date(msOrIso);
+  if (Number.isNaN(d.getTime())) return '';
+  const p = (n) => String(n).padStart(2, '0');
+  return `${p(d.getHours())}:${p(d.getMinutes())}`;
+}
+
 function fmtDate(iso) {
   if (!iso) return '';
   const d = new Date(iso);
@@ -152,6 +197,11 @@ export function renderAdminDashboard(root, { onNotify, onPresenceSettingChanged 
                         ${stLabel}
                         ${c.pinned ? '<span class="pill gold">📌 置顶</span>' : ''}
                         <span class="pill blue">${esc(subjectName(c.subject_id))}</span>
+                        ${
+                          c.question_id
+                            ? `<span class="pill" title="${esc(c.question_id)}">📌 ${esc(c.question_label || c.question_id)}</span>`
+                            : ''
+                        }
                         <b>${esc(c.author)}</b>
                         <span class="pill">${esc(c.tag)}</span>
                         ${c.reply_to ? `<small class="muted">回复 @${esc(c.reply_to)}</small>` : ''}
@@ -354,13 +404,38 @@ export function renderAdminDashboard(root, { onNotify, onPresenceSettingChanged 
 
     const ov = state.overview || {
       onlineTotal: 0,
+      active15m: 0,
       dauToday: 0,
+      wau7d: 0,
+      newUsersToday: 0,
+      returningUsersToday: 0,
+      avgDurationSec: 0,
+      medianDurationSec: 0,
+      avgSessionDurationSec: 0,
+      currentOnlineAvgSec: 0,
+      totalStudyMinutesToday: 0,
+      avgSessionsPerUser: 0,
+      peakOnlineToday: 0,
+      peakOnlineAt: 0,
+      onlineWindowMinutes: 3,
+      durationBuckets: [],
       onlineBySubject: [],
+      todayBySubject: [],
+      todayByPage: [],
+      dailyTrend: [],
+      schemaUpgraded: true,
       settings: { comment_moderation_mode: 'post_review', show_public_online: true },
       counts: { commentsTotal: 0, commentsPending: 0, commentsHidden: 0, wikiPending: 0, reportsOpen: 0 }
     };
     const isPreReview = ov.settings?.comment_moderation_mode === 'pre_review';
     const showPublicOnline = Boolean(ov.settings?.show_public_online);
+    const windowMin = ov.onlineWindowMinutes || 3;
+    const returnRate = ov.dauToday > 0 ? Math.round(((ov.returningUsersToday || 0) / ov.dauToday) * 100) : 0;
+    const peakTimeText = ov.peakOnlineAt ? ` (${fmtTimeOnly(ov.peakOnlineAt)})` : '';
+    const maxBucket = Math.max(1, ...(ov.durationBuckets || []).map((b) => b.count || 0));
+    const maxSubDau = Math.max(1, ...(ov.todayBySubject || []).map((s) => s.dau || 0));
+    const maxPageCnt = Math.max(1, ...(ov.todayByPage || []).map((p) => p.count || 0));
+    const maxTrendDau = Math.max(1, ...(ov.dailyTrend || []).map((d) => d.dau || 0));
 
     root.innerHTML = `
       <section class="adminHero">
@@ -368,7 +443,9 @@ export function renderAdminDashboard(root, { onNotify, onPresenceSettingChanged 
           <div>
             <span class="pill blue">🛡️ 管理员控制台 · 实时连线 D1</span>
             <h1 style="margin:6px 0 4px">审核审查 & 在线监控后台</h1>
-            <small class="muted">管理全站评论、免登录课程百科投稿、刷题勘误队列与前台实时开关</small>
+            <small class="muted">管理全站评论、免登录课程百科投稿、刷题勘误队列与前台实时开关${
+              ov.serverTime ? ` · 更新于 ${esc(fmtTimeOnly(ov.serverTime))}` : ''
+            }</small>
           </div>
           <div class="row">
             <button type="button" class="primary miniBtn" id="btnAdminRefresh" ${state.loading ? 'disabled' : ''}>${
@@ -378,15 +455,38 @@ export function renderAdminDashboard(root, { onNotify, onPresenceSettingChanged 
           </div>
         </div>
 
+        ${
+          ov.schemaUpgraded === false
+            ? `<div class="warn" style="margin-top:12px;font-size:13px">
+                ⚠️ 检测到云端 D1 尚未执行 <code>0004_presence_analytics.sql</code> 迁移，当前使用兼容估算模式。请在 <code>workers/comments-api</code> 目录执行 <code>npx wrangler d1 migrations apply final-exam-hub-comments-db --remote</code> 以启用精确会话时长、离线即时感知与 7 日峰值趋势。
+              </div>`
+            : ''
+        }
+
         <div class="adminKpiGrid">
           <div class="adminKpiCard live">
-            <small>🟢 当前实时在线（近 3 分钟）</small>
+            <small>🟢 当前实时在线（近 ${windowMin} 分钟）</small>
             <strong>${ov.onlineTotal}</strong>
+            <span class="adminKpiSub">近 15 分钟活跃 ${ov.active15m ?? ov.onlineTotal} · 今日峰值 ${ov.peakOnlineToday ?? ov.onlineTotal}${esc(peakTimeText)}</span>
           </div>
           <div class="adminKpiCard">
             <small>👥 今日活跃人数（DAU）</small>
             <strong>${ov.dauToday}</strong>
+            <span class="adminKpiSub">近 7 日活跃 ${ov.wau7d ?? ov.dauToday} · 新访客 ${ov.newUsersToday ?? 0} / 回访 ${ov.returningUsersToday ?? 0} (${returnRate}%)</span>
           </div>
+          <div class="adminKpiCard">
+            <small>⏱️ 今日人均在线时长</small>
+            <strong>${esc(fmtDuration(ov.avgDurationSec))}</strong>
+            <span class="adminKpiSub">中位 ${esc(fmtDuration(ov.medianDurationSec))} · 次均 ${esc(fmtDuration(ov.avgSessionDurationSec))} · 人均 ${ov.avgSessionsPerUser ?? 0} 次</span>
+          </div>
+          <div class="adminKpiCard">
+            <small>🔥 今日全站累计自习</small>
+            <strong>${esc(fmtTotalMinutes(ov.totalStudyMinutesToday))}</strong>
+            <span class="adminKpiSub">当前在线平均已学 ${esc(fmtDuration(ov.currentOnlineAvgSec))}</span>
+          </div>
+        </div>
+
+        <div class="adminKpiGrid adminKpiGridCompact">
           <div class="adminKpiCard ${ov.counts.commentsPending ? 'alert' : ''}">
             <small>💬 待审评论 / 总评论</small>
             <strong>${ov.counts.commentsPending} <small>/ ${ov.counts.commentsTotal}</small></strong>
@@ -401,21 +501,122 @@ export function renderAdminDashboard(root, { onNotify, onPresenceSettingChanged 
           </div>
         </div>
 
-        ${
-          ov.onlineBySubject?.length
-            ? `<div class="adminPresenceStrip">
-                <small class="muted">当前各科在线分布：</small>
-                <div class="row" style="margin-top:6px">
-                  ${ov.onlineBySubject
+        <div class="adminPresenceStrip">
+          <small class="muted">当前各科在线分布（已自动排除管理员后台）：</small>
+          <div class="row" style="margin-top:6px">
+            ${
+              ov.onlineBySubject?.length
+                ? ov.onlineBySubject
                     .map(
                       (x) =>
                         `<span class="pill ok">🟢 ${esc(subjectName(x.subject_id))} · <b>${x.count}</b> 人</span>`
                     )
-                    .join('')}
-                </div>
-              </div>`
-            : ''
-        }
+                    .join('')
+                : '<span class="muted" style="font-size:13px">当前暂无学生在线</span>'
+            }
+          </div>
+        </div>
+      </section>
+
+      <section class="adminAnalyticsCard">
+        <div class="between" style="flex-wrap:wrap;gap:8px;margin-bottom:12px">
+          <h2 style="margin:0">📊 在线时长与学习深度分析</h2>
+          <small class="muted">仅统计真实学生访问 · 页面关闭自动上报离线</small>
+        </div>
+
+        <div class="adminAnalyticsGrid">
+          <div class="adminAnalyticsBox">
+            <h3>⏳ 今日停留时长分布</h3>
+            ${
+              ov.durationBuckets?.length && ov.dauToday > 0
+                ? `<div class="adminBarList">
+                    ${ov.durationBuckets
+                      .map((b) => {
+                        const pct = Math.round((b.count / ov.dauToday) * 100);
+                        const width = Math.max(b.count > 0 ? 6 : 0, Math.round((b.count / maxBucket) * 100));
+                        return `<div class="adminBarRow">
+                          <span class="adminBarLabel">${esc(b.label)}</span>
+                          <div class="adminBarTrack"><div class="adminBarFill" style="width:${width}%"></div></div>
+                          <span class="adminBarVal"><b>${b.count}</b> 人 (${pct}%)</span>
+                        </div>`;
+                      })
+                      .join('')}
+                  </div>`
+                : '<p class="muted" style="margin:8px 0 0;font-size:13px">今日暂无时长分布数据</p>'
+            }
+          </div>
+
+          <div class="adminAnalyticsBox">
+            <h3>📚 今日各科活跃 & 人均时长</h3>
+            ${
+              ov.todayBySubject?.length
+                ? `<div class="adminBarList">
+                    ${ov.todayBySubject
+                      .slice(0, 8)
+                      .map((s) => {
+                        const width = Math.max(8, Math.round((s.dau / maxSubDau) * 100));
+                        return `<div class="adminBarRow">
+                          <span class="adminBarLabel" title="${esc(subjectName(s.subject_id))}">${esc(subjectName(s.subject_id))}</span>
+                          <div class="adminBarTrack"><div class="adminBarFill sub" style="width:${width}%"></div></div>
+                          <span class="adminBarVal"><b>${s.dau}</b> 人 · ${esc(fmtDuration(s.avgDurationSec))}</span>
+                        </div>`;
+                      })
+                      .join('')}
+                  </div>`
+                : '<p class="muted" style="margin:8px 0 0;font-size:13px">今日暂无各科活跃记录</p>'
+            }
+          </div>
+
+          <div class="adminAnalyticsBox">
+            <h3>🧭 今日功能模块分布</h3>
+            ${
+              ov.todayByPage?.length
+                ? `<div class="adminBarList">
+                    ${ov.todayByPage
+                      .slice(0, 6)
+                      .map((p) => {
+                        const width = Math.max(8, Math.round((p.count / maxPageCnt) * 100));
+                        return `<div class="adminBarRow">
+                          <span class="adminBarLabel">${esc(pageLabel(p.page))}</span>
+                          <div class="adminBarTrack"><div class="adminBarFill page" style="width:${width}%"></div></div>
+                          <span class="adminBarVal"><b>${p.count}</b> 人</span>
+                        </div>`;
+                      })
+                      .join('')}
+                  </div>`
+                : '<p class="muted" style="margin:8px 0 0;font-size:13px">今日暂无页面分布数据</p>'
+            }
+          </div>
+
+          <div class="adminAnalyticsBox">
+            <h3>📈 近 7 日活跃与自习趋势</h3>
+            ${
+              ov.dailyTrend?.length
+                ? `<div class="adminTrendTable">
+                    <div class="adminTrendHead">
+                      <span>日期</span>
+                      <span>DAU</span>
+                      <span>峰值在线</span>
+                      <span>人均时长</span>
+                      <span>总自习</span>
+                    </div>
+                    ${ov.dailyTrend
+                      .map((d) => {
+                        const barW = Math.max(d.dau > 0 ? 6 : 0, Math.round((d.dau / maxTrendDau) * 100));
+                        return `<div class="adminTrendRow">
+                          <span>${esc(d.day_key.slice(5))}</span>
+                          <span class="adminTrendDau"><i style="width:${barW}%"></i><b>${d.dau}</b></span>
+                          <span>${d.peak_online}</span>
+                          <span>${esc(fmtDuration(d.avgDurationSec))}</span>
+                          <span>${esc(fmtTotalMinutes(d.totalStudyMinutes))}</span>
+                        </div>`;
+                      })
+                      .join('')}
+                  </div>`
+                : '<p class="muted" style="margin:8px 0 0;font-size:13px">暂无近 7 日趋势数据</p>'
+            }
+          </div>
+        </div>
       </section>
 
       <section class="adminSettingsCard">

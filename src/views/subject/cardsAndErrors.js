@@ -1,5 +1,6 @@
 import { esc, renderRich } from '../../core/render.js';
 import { svgIcon, renderBookCover } from '../../core/uiAssets.js';
+import { openShareToGroupModal } from '../shareToGroupModal.js';
 
 export function renderCardsView(ctx) {
   const { root, cfg, CARDS, unique, ids, shuffle, bar, fold, due, wrong, countDone, countMastered, view, start } = ctx;
@@ -126,6 +127,7 @@ export function renderErrorsView(ctx) {
         <p class="muted">答错 ${allWrong.length} 题 · 已收藏 ${allStarred.length} 题 · 待复习 ${allDue.length} 题 · 历史已攻克 ${masteredOld.length} 题</p>
       </div>
       <div class="row">
+        <button type="button" class="secondaryBtn noPrint" id="btnShareErrToGroup" ${!shownList.length ? 'disabled' : ''}>分享到学习群</button>
         <button type="button" class="secondaryBtn noPrint" id="btnErrCramPrint">考前打印</button>
         <button type="button" class="primary" id="btnRetryErr" ${!shownList.length ? 'disabled' : ''}>${svgIcon('play', true)}重练当前列表 (${shownList.length})</button>
       </div>
@@ -241,6 +243,25 @@ export function renderErrorsView(ctx) {
     </section>
   `);
 
+  root.querySelector('#btnShareErrToGroup')?.addEventListener('click', () => {
+    if (!shownList.length) return;
+    openShareToGroupModal({
+      mode: 'pack',
+      subjectId: meta.id,
+      subjectName: meta.shortName || meta.name,
+      packTitle: `${meta.shortName || meta.name} 错题单（${shownList.length} 题）`,
+      packItems: shownList.map((x) => ({
+        id: x.id,
+        label: qLabel(x),
+        preview: String(x.q || '').replace(/\s+/g, ' ').trim(),
+        note: getNote(x.id) || ''
+      })),
+      onNotify: ctx.onNotify,
+      onOpenGroups: () => {
+        location.hash = '#/groups';
+      }
+    });
+  });
   root.querySelector('#btnErrCramPrint')?.addEventListener('click', () => ctx.openCramPrint());
   root.querySelector('#btnErrGoHome')?.addEventListener('click', () => go('home'));
   root.querySelectorAll('[data-err-filter]').forEach((b) => {
