@@ -705,9 +705,108 @@
 }
 .adminKpiGrid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
   gap: 12px;
   margin-top: 16px;
+}
+.adminKpiGridCompact {
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  margin-top: 10px;
+}
+.adminKpiSub {
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1.4;
+  margin-top: 2px;
+}
+.adminAnalyticsGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 14px;
+}
+.adminAnalyticsBox {
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+}
+.adminAnalyticsBox h3 {
+  margin: 0 0 10px;
+  font-size: 14.5px;
+  color: var(--ink);
+}
+.adminBarList {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.adminBarRow {
+  display: grid;
+  grid-template-columns: minmax(78px, 112px) 1fr auto;
+  align-items: center;
+  gap: 10px;
+  font-size: 12.5px;
+}
+.adminBarLabel {
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.adminBarTrack {
+  height: 8px;
+  border-radius: 999px;
+  background: var(--line);
+  overflow: hidden;
+}
+.adminBarFill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--brand);
+  transition: width 0.25s ease;
+}
+.adminBarFill.sub {
+  background: #10b981;
+}
+.adminBarFill.page {
+  background: #6366f1;
+}
+.adminBarVal {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.adminTrendTable {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+}
+.adminTrendHead,
+.adminTrendRow {
+  display: grid;
+  grid-template-columns: 52px minmax(72px, 1fr) 56px 74px 66px;
+  align-items: center;
+  gap: 8px;
+}
+.adminTrendHead {
+  color: var(--muted);
+  font-weight: 600;
+  padding-bottom: 4px;
+  border-bottom: 1px dashed var(--line);
+}
+.adminTrendDau {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.adminTrendDau i {
+  display: inline-block;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--brand);
+  max-width: 72px;
 }
 .adminKpiCard {
   padding: 14px 16px;

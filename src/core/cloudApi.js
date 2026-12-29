@@ -13,6 +13,7 @@ const CLIENT_ID_KEY = 'feh-presence-cid-v1';
 const ADMIN_TOKEN_KEY = 'feh-admin-token-v1';
 
 const wikiOverrideCache = new Map();
+let fallbackPresenceClientId = '';
 
 export function getApiBase() {
   const ep = String(COMMENTS_CONFIG?.endpoint || '').trim();
@@ -28,11 +29,15 @@ export function getPresenceClientId() {
   try {
     let cid = localStorage.getItem(CLIENT_ID_KEY);
     if (cid && /^[a-zA-Z0-9_-]{8,64}$/.test(cid)) return cid;
-    cid = `c_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
+    cid = fallbackPresenceClientId || `c_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
+    fallbackPresenceClientId = cid;
     localStorage.setItem(CLIENT_ID_KEY, cid);
     return cid;
   } catch {
-    return `c_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
+    if (!fallbackPresenceClientId) {
+      fallbackPresenceClientId = `c_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
+    }
+    return fallbackPresenceClientId;
   }
 }
 
@@ -100,9 +105,31 @@ export async function sendPresencePing({ subjectId = '', page = '' } = {}) {
   };
 }
 
-export function startPresenceHeartbeat({ getContext, onUpdate, intervalMs = 120_000 }) {
+export function sendPresenceLeave() {
+  const base = getApiBase();
+  if (!base) return;
+  const payload = JSON.stringify({ client_id: getPresenceClientId() });
+  const url = `${base}/presence/leave`;
+  try {
+    if (typeof navigator !== 'undefined' && typeof navigator.sendBeacon === 'function') {
+      const blob = new Blob([payload], { type: 'text/plain;charset=UTF-8' });
+      if (navigator.sendBeacon(url, blob)) return;
+    }
+    fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
+      body: payload,
+      keepalive: true
+    }).catch(() => {});
+  } catch {
+    // ignore unload network errors
+  }
+}
+
+export function startPresenceHeartbeat({ getContext, onUpdate, intervalMs = 60_000 }) {
   if (!hasCloudApi()) return { pingNow: () => {}, stop: () => {} };
-  let lastPingAt = 0;
+  let lastSuccessAt = 0;
+  let lastAttemptAt = 0;
   let lastCtxKey = '';
 
   const pingNow = async (force = false) => {
@@ -112,18 +139,32 @@ export function startPresenceHeartbeat({ getContext, onUpdate, intervalMs = 120_
     const ctx = getContext ? getContext() : {};
     const ctxKey = `${ctx.subjectId || ''}:${ctx.page || ''}`;
     const minGapMs = ctxKey !== lastCtxKey ? 5000 : 30_000;
-    if (!force && now - lastPingAt < minGapMs) return;
-    lastPingAt = now;
-    lastCtxKey = ctxKey;
+    if (!force && now - lastSuccessAt < minGapMs) return;
+    if (!force && now - lastAttemptAt < 5000) return;
+    lastAttemptAt = now;
     const status = await sendPresencePing(ctx);
-    if (status.ok && onUpdate) onUpdate(status);
+    if (status.ok) {
+      lastSuccessAt = Date.now();
+      lastCtxKey = ctxKey;
+      if (onUpdate) onUpdate(status);
+    }
   };
 
   const timer = setInterval(() => pingNow(true), intervalMs);
   const onVis = () => {
     if (document.visibilityState === 'visible') pingNow(false);
   };
+  const onOnline = () => {
+    pingNow(true);
+  };
+  const onPageHide = () => {
+    const ctx = getContext ? getContext() : {};
+    if (ctx.page === 'admin') return;
+    sendPresenceLeave();
+  };
   document.addEventListener('visibilitychange', onVis);
+  window.addEventListener('online', onOnline);
+  window.addEventListener('pagehide', onPageHide);
   pingNow(true);
 
   return {
@@ -131,6 +172,8 @@ export function startPresenceHeartbeat({ getContext, onUpdate, intervalMs = 120_
     stop() {
       clearInterval(timer);
       document.removeEventListener('visibilitychange', onVis);
+      window.removeEventListener('online', onOnline);
+      window.removeEventListener('pagehide', onPageHide);
     }
   };
 }

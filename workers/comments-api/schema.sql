@@ -1,6 +1,8 @@
 CREATE TABLE IF NOT EXISTS course_comments (
   id TEXT PRIMARY KEY,
   subject_id TEXT NOT NULL,
+  question_id TEXT NOT NULL DEFAULT '',
+  question_label TEXT NOT NULL DEFAULT '',
   parent_id TEXT,
   reply_to TEXT NOT NULL DEFAULT '',
   author TEXT NOT NULL,
@@ -15,6 +17,9 @@ CREATE TABLE IF NOT EXISTS course_comments (
 
 CREATE INDEX IF NOT EXISTS idx_comments_subject_created
   ON course_comments(subject_id, created_at DESC);
+
+CREATE INDEX IF NOT EXISTS idx_comments_subject_question_created
+  ON course_comments(subject_id, question_id, created_at DESC);
 
 CREATE INDEX IF NOT EXISTS idx_comments_status_created
   ON course_comments(status, created_at DESC);
@@ -45,7 +50,11 @@ CREATE TABLE IF NOT EXISTS active_presence (
   page TEXT NOT NULL DEFAULT '',
   first_seen INTEGER NOT NULL,
   last_seen INTEGER NOT NULL,
-  day_key TEXT NOT NULL
+  day_key TEXT NOT NULL,
+  session_started_at INTEGER NOT NULL DEFAULT 0,
+  today_active_ms INTEGER NOT NULL DEFAULT 0,
+  today_sessions INTEGER NOT NULL DEFAULT 1,
+  is_online INTEGER NOT NULL DEFAULT 1
 );
 
 CREATE INDEX IF NOT EXISTS idx_presence_last_seen
@@ -53,6 +62,16 @@ CREATE INDEX IF NOT EXISTS idx_presence_last_seen
 
 CREATE INDEX IF NOT EXISTS idx_presence_day_key
   ON active_presence(day_key);
+
+CREATE TABLE IF NOT EXISTS presence_daily_stats (
+  day_key TEXT PRIMARY KEY,
+  peak_online INTEGER NOT NULL DEFAULT 0,
+  peak_at INTEGER NOT NULL DEFAULT 0,
+  dau INTEGER NOT NULL DEFAULT 0,
+  total_active_ms INTEGER NOT NULL DEFAULT 0,
+  total_sessions INTEGER NOT NULL DEFAULT 0,
+  updated_at INTEGER NOT NULL DEFAULT 0
+);
 
 CREATE TABLE IF NOT EXISTS wiki_submissions (
   id TEXT PRIMARY KEY,
@@ -118,3 +137,60 @@ CREATE TABLE IF NOT EXISTS sync_relays (
 
 CREATE INDEX IF NOT EXISTS idx_sync_relays_expires
   ON sync_relays(expires_at);
+
+CREATE TABLE IF NOT EXISTS study_rooms (
+  id TEXT PRIMARY KEY,
+  invite_code TEXT NOT NULL UNIQUE,
+  name TEXT NOT NULL,
+  description TEXT NOT NULL DEFAULT '',
+  subject_id TEXT NOT NULL DEFAULT '',
+  passcode_hash TEXT NOT NULL DEFAULT '',
+  passcode_salt TEXT NOT NULL DEFAULT '',
+  max_members INTEGER NOT NULL DEFAULT 50,
+  owner_member_id TEXT NOT NULL,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_study_rooms_invite
+  ON study_rooms(invite_code);
+
+CREATE TABLE IF NOT EXISTS room_members (
+  id TEXT PRIMARY KEY,
+  room_id TEXT NOT NULL,
+  member_token_hash TEXT NOT NULL,
+  nickname TEXT NOT NULL,
+  role TEXT NOT NULL DEFAULT 'member',
+  profile_tag TEXT NOT NULL DEFAULT '',
+  joined_at INTEGER NOT NULL,
+  last_seen_at INTEGER NOT NULL
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_room_members_token
+  ON room_members(room_id, member_token_hash);
+
+CREATE INDEX IF NOT EXISTS idx_room_members_room_seen
+  ON room_members(room_id, last_seen_at DESC);
+
+CREATE TABLE IF NOT EXISTS room_messages (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  room_id TEXT NOT NULL,
+  member_id TEXT NOT NULL,
+  author_name TEXT NOT NULL,
+  author_role TEXT NOT NULL DEFAULT 'member',
+  msg_type TEXT NOT NULL DEFAULT 'text',
+  body TEXT NOT NULL DEFAULT '',
+  payload_json TEXT NOT NULL DEFAULT '',
+  reply_to_id INTEGER,
+  reply_preview TEXT NOT NULL DEFAULT '',
+  pinned INTEGER NOT NULL DEFAULT 0,
+  reactions_json TEXT NOT NULL DEFAULT '{}',
+  deleted INTEGER NOT NULL DEFAULT 0,
+  created_at INTEGER NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_room_messages_room_id
+  ON room_messages(room_id, id ASC);
+
+CREATE INDEX IF NOT EXISTS idx_room_messages_room_pinned
+  ON room_messages(room_id, pinned, id DESC);

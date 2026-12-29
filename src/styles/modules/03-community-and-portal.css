@@ -231,6 +231,9 @@
 .cmtTag.tagTeacher { background: #eef2ff; color: #3730a3; }
 .cmtTag.tagQa { background: #fff4e5; color: #9a5214; }
 .cmtTag.tagFix { background: #fef2f2; color: #b91c1c; }
+.cmtTag.tagMnemonic { background: #ecfdf5; color: #047857; }
+.cmtTag.tagIdea { background: #eff6ff; color: #1d4ed8; }
+.cmtTag.tagPitfall { background: #fef3c7; color: #b45309; }
 
 .cmtOriginPill {
   font-size: 11px;
@@ -344,6 +347,193 @@
 }
 
 .cmtEmpty p { margin: 4px 0 10px; }
+
+.cmtOfflineBanner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: #fff7ed;
+  border: 1px solid #fed7aa;
+  color: #9a3412;
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.cmtOfflineBanner.compact {
+  padding: 8px 10px;
+  font-size: 12.5px;
+  margin-bottom: 10px;
+}
+
+.cmtCard.isPendingUpload,
+.qDiscussItem.isPendingUpload {
+  border-style: dashed;
+  border-color: #f59e0b;
+  background: #fffdf7;
+}
+
+.cmtQuestionRefRow {
+  margin-bottom: 6px;
+}
+
+.cmtQuestionRef {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 26px;
+  padding: 2px 10px;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 600;
+  background: var(--brand-soft);
+  color: var(--brand-dark);
+  border: 1px solid var(--brand-border);
+  cursor: pointer;
+}
+
+.cmtQuestionRef:hover:enabled {
+  background: var(--brand);
+  color: #fff;
+  border-color: var(--brand);
+}
+
+/* ================= PER-QUESTION DISCUSSION (PRACTICE EXPLANATION) ================= */
+.qDiscussHost {
+  margin-top: 14px;
+}
+
+.qDiscussBox {
+  background: #fafbfe;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.qDiscussHead {
+  padding: 10px 14px;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.qDiscussToggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: transparent;
+  border: none;
+  padding: 2px 0;
+  color: var(--ink);
+  font-weight: 700;
+  font-size: 14px;
+  cursor: pointer;
+  min-height: 28px;
+}
+
+.qDiscussToggle:hover {
+  color: var(--brand-dark);
+}
+
+.qDiscussCount {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 20px;
+  padding: 0 7px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  background: #e5e7eb;
+  color: #4b5563;
+}
+
+.qDiscussCount.hasItems {
+  background: var(--brand-soft);
+  color: var(--brand-dark);
+}
+
+.qDiscussChevron {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--muted);
+}
+
+.qDiscussBody {
+  padding: 0 14px 12px;
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+}
+
+.qDiscussComposer {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  margin-bottom: 10px;
+}
+
+.qDiscussComposer textarea {
+  min-height: 58px;
+  font-size: 13.5px;
+  line-height: 1.6;
+  padding: 8px 10px;
+  border-radius: 8px;
+  resize: vertical;
+}
+
+.qDiscussNickInput {
+  width: 136px;
+  min-height: 30px;
+  padding: 3px 9px;
+  font-size: 12.5px;
+  border-radius: 8px;
+}
+
+.qDiscussList {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.qDiscussItem {
+  padding: 10px 12px;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+
+.qDiscussItem .cmtText {
+  margin: 6px 0;
+  font-size: 13.5px;
+  line-height: 1.65;
+}
+
+.qDiscussReplyList {
+  margin-top: 8px;
+  padding-left: 12px;
+  border-left: 2px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.qDiscussReply {
+  padding: 6px 8px;
+  background: #f8fafc;
+  border-radius: 8px;
+}
+
+.qDiscussEmpty {
+  margin: 4px 0;
+  font-size: 13px;
+}
 
 /* ================= COURSE PORTAL / WIKI / COMMENTS ================= */
 .coursePortalHero h1 {

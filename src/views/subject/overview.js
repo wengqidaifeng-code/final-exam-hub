@@ -169,8 +169,8 @@ export function renderOverviewView(ctx, cloudWikiOverride = undefined) {
     <section class="commentsSection">
       <div class="between" style="margin-bottom:14px">
         <div>
-          <h2>课程讨论区（评论 · 点赞 · 回复）</h2>
-          <small>免注册、无需 GitHub 账号，直接在页内分享授课老师风格、复习时长、真题答疑与避坑经验</small>
+          <h2>本课最新讨论与单题助记动态</h2>
+          <small>汇总同学们在刷题解析区写下的巧记口诀、解题思路与本课综合避坑经验 · 点击题目标签可直达对应题目</small>
         </div>
       </div>
       <div id="courseCommentsMount" class="commentsHost"></div>
@@ -204,14 +204,30 @@ export function renderOverviewView(ctx, cloudWikiOverride = undefined) {
   root.querySelectorAll('[data-open-wiki-editor]').forEach((el) => el.addEventListener('click', openEditor));
   root.querySelectorAll('[data-jump-tab]').forEach((b) => b.addEventListener('click', () => go(b.dataset.jumpTab)));
 
-  mountCourseComments(root.querySelector('#courseCommentsMount'), { meta, onNotify });
-
-  // Fetch approved cloud wiki overrides once per overview render and refresh if updates exist
-  if (cloudWikiOverride === undefined) {
-    fetchCloudWikiOverride(meta.id).then((cloudWiki) => {
-      if (cloudWiki && ctx.getTab() === 'overview' && !ctx.pState.inPractice) {
-        renderOverviewView(ctx, cloudWiki);
+  const commentsMount = root.querySelector('#courseCommentsMount');
+  mountCourseComments(commentsMount, {
+    meta,
+    onNotify,
+    onJumpQuestion: (qid) => {
+      if (ctx.get?.(qid)) {
+        ctx.start([qid], 0, { taskTitle: '讨论区定位刷题' });
+      } else {
+        onNotify?.('当前题库未找到该题（可能已调整题号）');
       }
+    }
+  });
+
+  // Fetch approved cloud wiki overrides once per overview render and refresh ONLY if content changed
+  // and the user is not actively typing inside the comments section
+  if (cloudWikiOverride === undefined) {
+    const prevWikiJson = JSON.stringify(effectiveOfficialWiki || {});
+    fetchCloudWikiOverride(meta.id).then((cloudWiki) => {
+      if (!cloudWiki || ctx.getTab() !== 'overview' || ctx.pState.inPractice) return;
+      const nextMerged = mergeOfficialAndCloudWiki(data.wiki, cloudWiki);
+      if (JSON.stringify(nextMerged || {}) === prevWikiJson) return;
+      const activeEl = typeof document !== 'undefined' ? document.activeElement : null;
+      if (activeEl && commentsMount?.contains(activeEl)) return;
+      renderOverviewView(ctx, cloudWiki);
     });
   }
 }
