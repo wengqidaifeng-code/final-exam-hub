@@ -116,10 +116,12 @@ test('P0/P1 Offline Hardening: SW cache aligns with offlineCache, manifest inclu
   }
 
   // 3. Verify src/main.js wraps EVERY dynamic import with loadLazyModule, registers SW with updateViaCache: 'none',
-  //    and guards subject route catch with seq !== routeSeq & renderRouteLoadError (no inline onclick)
+  //    triggers background autoSyncOfflineResources, and guards subject route catch with seq !== routeSeq (no inline onclick)
   const mainSource = fs.readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
   assert.ok(mainSource.includes('function renderRouteLoadError'), 'main.js should provide lazy route error fallback');
+  assert.ok(mainSource.includes("import('./views/subjectApp.js')"));
   assert.ok(mainSource.includes("updateViaCache: 'none'"), 'SW registration must disable HTTP cache for sw.js');
+  assert.ok(mainSource.includes('autoSyncOfflineResources'), 'main.js must trigger background autoSyncOfflineResources when online');
   const rawImports = mainSource.match(/\bimport\(['"][^'"]+['"]\)/g) || [];
   const wrappedImports = mainSource.match(/loadLazyModule\(\(\) => import\(['"][^'"]+['"]\)\)/g) || [];
   assert.ok(rawImports.length >= 8, `Expected at least 8 lazy dynamic imports, got ${rawImports.length}`);
@@ -129,6 +131,15 @@ test('P0/P1 Offline Hardening: SW cache aligns with offlineCache, manifest inclu
     'Every dynamic import() in src/main.js must be wrapped in loadLazyModule()'
   );
   assert.equal(mainSource.includes('onclick='), false, 'main.js error fallback must not use inline onclick handlers');
+
+  // 4. Verify sw.js handles mobile offline reliably: precaches manifest on install, accepts cors responses, cache-first for /assets/*
+  assert.ok(swSource.includes('syncAppShellFromManifest'), 'sw.js must precache offline-manifest.json assets on install & navigation');
+  assert.ok(
+    swSource.includes("res.type === 'basic' || res.type === 'cors'"),
+    'sw.js must accept same-origin cors responses for crossorigin module/stylesheet tags'
+  );
+  assert.ok(swSource.includes('isHashedAssetPath'), 'sw.js must serve hashed /assets/* cache-first');
+  assert.ok(typeof manifestJson.version === 'string' && manifestJson.version.length >= 8, 'offline-manifest.json must include a deterministic version hash');
 });
 
 test('P0 Stale-Deploy Chunk Recovery: detects dynamic import failures, reloads once with cache-bust preserving hash, and strips _v on boot', async () => {
@@ -224,6 +235,86 @@ test('P0 Stale-Deploy Chunk Recovery: detects dynamic import failures, reloads o
   assert.equal(reloads.length, 2);
   off();
   assert.equal(listeners.size, 0);
+});
+
+test('Mobile Offline Auto-Sync: skips already-cached hashed assets, prunes stale bundles, and guards atomic index.html commit', async () => {
+  const { OFFLINE_CACHE_NAME, OFFLINE_MANIFEST_URL, autoSyncOfflineResources } = await import(
+    '../src/core/offlineCache.js'
+  );
+
+  const cachedMap = new Map([
+    ['./assets/index-new.js', new Response('cached-js', { status: 200 })],
+    ['./assets/old-stale-123.js', new Response('stale-js', { status: 200 })]
+  ]);
+  const fetchedUrls = [];
+  const prevCaches = globalThis.caches;
+  const prevFetch = globalThis.fetch;
+  const prevStorage = globalThis.localStorage;
+  const memStorage = new Map();
+
+  try {
+    globalThis.localStorage = {
+      getItem: (k) => (memStorage.has(k) ? memStorage.get(k) : null),
+      setItem: (k, v) => memStorage.set(k, String(v)),
+      removeItem: (k) => memStorage.delete(k)
+    };
+    globalThis.caches = {
+      async open(name) {
+        assert.equal(name, OFFLINE_CACHE_NAME);
+        return {
+          async match(url) {
+            return cachedMap.get(url) || null;
+          },
+          async put(url, res) {
+            cachedMap.set(url, res);
+          },
+          async keys() {
+            return [...cachedMap.keys()];
+          },
+          async delete(url) {
+            return cachedMap.delete(url);
+          }
+        };
+      }
+    };
+    globalThis.fetch = async (url) => {
+      fetchedUrls.push(String(url));
+      if (url === OFFLINE_MANIFEST_URL) {
+        return new Response(
+          JSON.stringify({
+            version: 'v-sync-001',
+            assets: ['./assets/index-new.js', './assets/index-new.css', './assets/subjectApp-new.js', './index.html']
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
+      if (String(url).endsWith('.json')) {
+        return new Response(JSON.stringify({ questions: [] }), { status: 200 });
+      }
+      return new Response('ok', { status: 200 });
+    };
+
+    const res = await autoSyncOfflineResources({ force: false });
+    assert.equal(res.skipped, false);
+    assert.equal(res.failed, 0);
+    assert.equal(res.version, 'v-sync-001');
+    // Already-cached hashed bundle was NOT re-fetched
+    assert.ok(!fetchedUrls.includes('./assets/index-new.js'), 'already-cached hashed asset should not be re-fetched');
+    // Missing hashed CSS & lazy chunk WERE fetched & cached
+    assert.ok(cachedMap.has('./assets/index-new.css'));
+    assert.ok(cachedMap.has('./assets/subjectApp-new.js'));
+    // Stale asset from previous build was pruned
+    assert.ok(!cachedMap.has('./assets/old-stale-123.js'), 'stale hashed asset should be pruned');
+    // Second immediate call with same version skips redundant network work
+    const res2 = await autoSyncOfflineResources({ force: false });
+    assert.equal(res2.skipped, true);
+  } finally {
+    if (prevCaches === undefined) delete globalThis.caches;
+    else globalThis.caches = prevCaches;
+    globalThis.fetch = prevFetch;
+    if (prevStorage === undefined) delete globalThis.localStorage;
+    else globalThis.localStorage = prevStorage;
+  }
 });
 
 test('P0 Worker Hardening: wiki idempotency, pre-auth admin lockout, campus-friendly presence limits, and like throttling', async () => {

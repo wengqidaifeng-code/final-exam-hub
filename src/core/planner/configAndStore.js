@@ -1,5 +1,5 @@
 /**
- * Planner configuration, time-budget estimation, and scoped daily-plan persistence.
+ * Study Planner Configuration, Time Estimation & Scoped Daily-Plan Persistence.
  */
 import { SUBJECTS } from '../../subjects/registry.js';
 import { safeGetItem, safeSetItem, safeParseJson } from '../dataMigration.js';
@@ -166,12 +166,4 @@ export function saveDailyPlan(plan, scopeId = null) {
   plan.scopeId = resolvedScope;
   plan.updatedAt = Date.now();
   return safeSetItem(planStorageKey(resolvedScope), plan).ok;
-}
-
-export function recomputePlanTotals(plan) {
-  const tasks = Array.isArray(plan.tasks) ? plan.tasks : [];
-  plan.totalTargetCount = tasks.reduce((s, t) => s + (t.targetCount || 0), 0);
-  plan.totalEstMinutes = tasks.reduce((s, t) => s + (t.estMinutes || 0), 0);
-  plan.allCompleted = isPlanAllCompleted(tasks);
-  return plan;
 }

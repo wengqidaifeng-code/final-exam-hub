@@ -1,5 +1,5 @@
 /**
- * Daily study plan generation and exam-date reconciliation engine.
+ * Daily Study Plan Generator, Totals Reconciliation & Exam-Date Reconciliation.
  */
 import { SUBJECTS, getSubjectMeta } from '../../subjects/registry.js';
 import { getLocalDateKey, daysUntil } from '../dateUtils.js';
@@ -10,12 +10,12 @@ import { isMasteredStat } from '../mastery.js';
 import {
   estimateQuestionMinutes,
   loadPlannerConfig,
-  isPlanAllCompleted,
-  recomputePlanTotals
+  isPlanAllCompleted
 } from './configAndStore.js';
 import {
   evaluateSubjectPriority,
   pickByTimeBudget,
+  estimateItemsMinutes,
   buildSubjectTasksForPlan
 } from './priorityAndTasks.js';
 
@@ -24,7 +24,9 @@ export function generateDailyPlan({
   config = loadPlannerConfig(),
   now = new Date(),
   targetDateKey = null,
-  deferredTasks = []
+  deferredTasks = [],
+  scopedSubjectIds = null,
+  failedSubjectIds = []
 } = {}) {
   const todayKey = targetDateKey || getLocalDateKey(now);
   const events = loadStudyEvents();
@@ -33,25 +35,36 @@ export function generateDailyPlan({
     avgSecCache[s.id] = getAverageItemDurationSec(s.id, 'question');
   }
 
-  const totalBudgetMin = Math.max(5, Number(config.dailyMinutes) || 45);
+  const defaultDailyMinutes = Math.max(5, Number(config.dailyMinutes) || 45);
+  const totalBudgetMin = defaultDailyMinutes;
   const tasks = [];
   const overflowTasks = [];
   let remainingBudget = totalBudgetMin;
 
-  // Step 0: Collect all subject DBs & detect ended/paused/out-of-scope subjects so retention excludes them
+  // Step 0: Strictly determine in-scope subjects so unrelated colleges/majors NEVER show "题库尚未加载"
   const loadedSubjectIds = new Set(Object.keys(subjectDataMap || {}));
+  const failedSet = new Set(failedSubjectIds || []);
+  const activeScopeIds = new Set(
+    Array.isArray(scopedSubjectIds) && scopedSubjectIds.length
+      ? scopedSubjectIds
+      : loadedSubjectIds.size > 0
+        ? [...loadedSubjectIds, ...failedSet]
+        : SUBJECTS.map((s) => s.id)
+  );
+  const scopedSubjectMetas = SUBJECTS.filter((s) => activeScopeIds.has(s.id));
+
   const subjectDBs = {};
   const excludeSubjectIds = [];
   const examDatesSnapshot = {};
   for (const s of SUBJECTS) {
     subjectDBs[s.id] = loadSubjectDB(s.id);
     const examDate = getExamDate(s.id);
-    if (loadedSubjectIds.size === 0 || loadedSubjectIds.has(s.id)) {
+    if (activeScopeIds.has(s.id)) {
       examDatesSnapshot[s.id] = examDate;
     }
     const sc = config.subjects?.[s.id];
     const d = daysUntil(examDate, now);
-    if ((sc && (!sc.enabled || sc.paused)) || (d !== null && d < 0) || (loadedSubjectIds.size > 0 && !loadedSubjectIds.has(s.id))) {
+    if (!activeScopeIds.has(s.id) || (sc && (!sc.enabled || sc.paused)) || (d !== null && d < 0)) {
       excludeSubjectIds.push(s.id);
     }
   }
@@ -236,11 +249,21 @@ export function generateDailyPlan({
     }
   }
 
-  // Step 2: Evaluate all eligible subjects
-  const evaluations = SUBJECTS.map((meta) => {
+  // Step 2: Evaluate ONLY in-scope subjects (never leak unrelated colleges/majors as "题库尚未加载")
+  const evaluations = scopedSubjectMetas.map((meta) => {
     const data = subjectDataMap[meta.id] || null;
+    if (!data && failedSet.has(meta.id)) {
+      return {
+        meta,
+        data: null,
+        eligible: false,
+        excludedReason: '题库加载失败，可重试加载',
+        loadFailed: true,
+        days: daysUntil(getExamDate(meta.id), now)
+      };
+    }
     const ev = evaluateSubjectPriority(meta, data, config, { now, todayKey, events });
-    return { meta, data, ...ev };
+    return { meta, data, ...ev, loadFailed: false };
   });
 
   const eligible = evaluations.filter((e) => e.eligible).sort((a, b) => b.score - a.score);
@@ -248,10 +271,11 @@ export function generateDailyPlan({
     subjectId: e.meta.id,
     name: e.meta.shortName,
     reason: e.excludedReason,
+    loadFailed: Boolean(e.loadFailed),
     days: e.days
   }));
 
-  if (eligible.length > 0 && remainingBudget >= 3) {
+  if (eligible.length > 0 && remainingBudget >= 2) {
     // Allocate remaining budget proportionally by priority score without exceeding totalBudgetMin
     const maxSubjects =
       remainingBudget <= 15 ? 1 : remainingBudget <= 30 ? 2 : remainingBudget <= 60 ? 4 : remainingBudget <= 90 ? 5 : 6;
@@ -280,23 +304,27 @@ export function generateDailyPlan({
   // Sort by priority desc (retention always first)
   tasks.sort((a, b) => b.priority - a.priority);
 
-  const totalTargetCount = tasks.reduce((s, t) => s + t.targetCount, 0);
-  const totalEstMinutes = tasks.reduce((s, t) => s + t.estMinutes, 0);
-
-  return {
+  const plan = {
     dateKey: todayKey,
     generatedAt: now.getTime(),
     updatedAt: now.getTime(),
+    defaultDailyMinutes,
     budgetMinutes: totalBudgetMin,
-    totalEstMinutes,
-    totalTargetCount,
+    todayBudgetMode: 'total',
+    totalEstMinutes: 0,
+    completedEstMinutes: 0,
+    remainingEstMinutes: 0,
+    totalTargetCount: 0,
+    remainingTargetCount: 0,
     extraDoneCount: 0,
     tasks,
     overflowTasks,
+    budgetTradeoffs: [],
     excluded,
     examDatesSnapshot,
-    plannedSubjectIds: [...loadedSubjectIds].sort(),
-    allCompleted: isPlanAllCompleted(tasks),
+    plannedSubjectIds: [...activeScopeIds].sort(),
+    allCompleted: false,
+    replanReason: 'initial_generate',
     noWorkReason:
       tasks.length === 0
         ? eligible.length === 0
@@ -304,22 +332,80 @@ export function generateDailyPlan({
           : '今日暂无待推进题目，可进入模拟考试或错题本自由加练。'
         : null
   };
+  return recomputePlanTotals(plan);
+}
+
+export function recomputePlanTotals(plan) {
+  const tasks = Array.isArray(plan.tasks) ? plan.tasks : [];
+  let totalTargetCount = 0;
+  let remainingTargetCount = 0;
+  let totalEstMinutes = 0;
+  let completedEstMinutes = 0;
+  let remainingEstMinutes = 0;
+
+  for (const t of tasks) {
+    const target = Math.max(0, Number(t.targetCount) || 0);
+    const done = Math.min(target, Math.max(0, Number(t.doneCount) || 0));
+    const rem = Math.max(0, target - done);
+    const est = Math.max(0, Number(t.estMinutes) || 0);
+
+    totalTargetCount += target;
+    if (t.status === 'deferred') {
+      continue;
+    }
+    totalEstMinutes += est;
+    if (t.status === 'done' || rem === 0) {
+      completedEstMinutes += est;
+    } else if (done > 0 && target > 0) {
+      const doneEst = Math.min(est, Math.round((est * done) / target));
+      const remEst = Math.max(1, est - doneEst);
+      completedEstMinutes += doneEst;
+      remainingEstMinutes += remEst;
+      remainingTargetCount += rem;
+    } else {
+      remainingEstMinutes += est;
+      remainingTargetCount += rem;
+    }
+  }
+
+  plan.totalTargetCount = totalTargetCount;
+  plan.remainingTargetCount = remainingTargetCount;
+  plan.totalEstMinutes = totalEstMinutes;
+  plan.completedEstMinutes = completedEstMinutes;
+  plan.remainingEstMinutes = remainingEstMinutes;
+  plan.allCompleted = isPlanAllCompleted(tasks);
+  return plan;
 }
 
 /**
  * Reconcile a pinned today plan when any subject's authoritative exam date has changed.
- * Only revises unfinished tasks of affected subjects; preserves all completed progress
- * and leaves unaffected subjects untouched.
+ * Guarantees:
+ * - Preserves all completed work, active drafts, deferred tasks, locked tasks & manual order.
+ * - Reallocates ONLY across unstarted tasks within `plan.budgetMinutes` — NEVER silently
+ *   pushes totalEstMinutes above budget!
+ * - Records explicit `budgetTradeoffs` & `overflowTasks` when lower-priority unstarted tasks
+ *   are swapped out or trimmed so the student sees what changed and can choose.
  */
-export function reconcilePlanForExamDateChanges(plan, { subjectDataMap = {}, config = loadPlannerConfig(), now = new Date() } = {}) {
+export function reconcilePlanForExamDateChanges(
+  plan,
+  { subjectDataMap = {}, config = loadPlannerConfig(), now = new Date(), scopedSubjectIds = null } = {}
+) {
   if (!plan || !Array.isArray(plan.tasks)) return { plan, changed: false };
   const todayKey = plan.dateKey || getLocalDateKey(now);
   const snapshot = plan.examDatesSnapshot && typeof plan.examDatesSnapshot === 'object' ? { ...plan.examDatesSnapshot } : {};
 
+  const activeScopeIds = new Set(
+    Array.isArray(scopedSubjectIds) && scopedSubjectIds.length
+      ? scopedSubjectIds
+      : Object.keys(subjectDataMap || {}).length > 0
+        ? Object.keys(subjectDataMap)
+        : plan.plannedSubjectIds || []
+  );
+
   const subjectIdsToCheck = new Set([
-    ...Object.keys(subjectDataMap || {}),
-    ...plan.tasks.map((t) => t.subjectId).filter((sid) => sid && sid !== 'multi'),
-    ...(plan.excluded || []).map((e) => e.subjectId).filter(Boolean)
+    ...activeScopeIds,
+    ...plan.tasks.map((t) => t.subjectId).filter((sid) => sid && sid !== 'multi' && (!activeScopeIds.size || activeScopeIds.has(sid))),
+    ...(plan.excluded || []).map((e) => e.subjectId).filter((sid) => sid && (!activeScopeIds.size || activeScopeIds.has(sid)))
   ]);
 
   const affected = [];
@@ -350,96 +436,179 @@ export function reconcilePlanForExamDateChanges(plan, { subjectDataMap = {}, con
     avgSecCache[s.id] = getAverageItemDurationSec(s.id, 'question');
   }
 
-  let nextTasks = [...plan.tasks];
-  let nextExcluded = Array.isArray(plan.excluded) ? [...plan.excluded] : [];
-
-  for (const { sid, curDate, curDays } of affected) {
+  const affectedIds = new Set(affected.map((a) => a.sid));
+  for (const { sid, curDate } of affected) {
     snapshot[sid] = curDate;
-    let freedMin = 0;
+  }
 
-    // Preserve completed work; freeze partial progress; remove unfinished zero-progress tasks for `sid`
-    const keptTasks = [];
-    for (const t of nextTasks) {
-      if (t.subjectId !== sid || t.stage === 'retention' || t.status === 'done' || t.status === 'deferred') {
-        keptTasks.push(t);
-        continue;
-      }
-      const doneCnt = Math.min(t.targetCount || 0, t.doneCount || 0);
-      if (doneCnt > 0) {
-        const doneTokens = new Set(t.completedIds || []);
-        const doneIds = (t.queueIds || []).filter((id) => doneTokens.has(`${sid}:${id}`));
-        const preservedIds = doneIds.length ? doneIds : (t.queueIds || []).slice(0, doneCnt);
-        const remRatio = t.targetCount > 0 ? Math.max(0, (t.targetCount - doneCnt) / t.targetCount) : 0;
-        freedMin += Math.round((t.estMinutes || 0) * remRatio);
-        keptTasks.push({
-          ...t,
-          targetCount: doneCnt,
-          doneCount: doneCnt,
-          queueIds: preservedIds,
-          estMinutes: Math.max(1, Math.round((t.estMinutes || 1) * (1 - remRatio))),
-          status: 'done'
-        });
-      } else {
-        freedMin += t.estMinutes || 0;
-      }
-    }
-    nextTasks = keptTasks;
-    nextExcluded = nextExcluded.filter((e) => e.subjectId !== sid);
+  // Separate fixed/preserved tasks from re-allocatable unstarted tasks
+  const preservedTasks = [];
+  const previousUnstarted = [];
 
-    const meta = getSubjectMeta(sid);
-    const data = subjectDataMap[sid] || null;
-    if (!meta) continue;
+  for (const t of plan.tasks) {
+    const isFixed =
+      t.stage === 'retention' ||
+      t.status === 'done' ||
+      t.status === 'deferred' ||
+      t.locked === true ||
+      ((t.doneCount || 0) > 0 && !affectedIds.has(t.subjectId));
 
-    if (curDays !== null && curDays < 0) {
-      nextExcluded.push({
-        subjectId: sid,
-        name: meta.shortName,
-        reason: '考试已结束（已退出自动冲刺，可手动学习）',
-        days: curDays
-      });
+    if (isFixed) {
+      preservedTasks.push(t);
       continue;
     }
 
-    if (data) {
-      const ev = evaluateSubjectPriority(meta, data, config, { now, todayKey, events });
-      if (!ev.eligible) {
-        nextExcluded.push({
-          subjectId: sid,
-          name: meta.shortName,
-          reason: ev.excludedReason,
-          days: ev.days
-        });
-      } else {
-        const usedNow = nextTasks.reduce((s, t) => s + (t.estMinutes || 0), 0);
-        const budgetForSub = Math.max(
-          freedMin,
-          Math.min(Math.max(5, (plan.budgetMinutes || 45) - usedNow), Math.max(8, Math.round((plan.budgetMinutes || 45) / 3)))
-        );
-        if (budgetForSub >= 2) {
-          const scheduledItemKeys = new Set();
-          for (const t of nextTasks) {
-            if (t.stage === 'retention' && Array.isArray(t.queueItems)) {
-              t.queueItems.forEach((qi) => scheduledItemKeys.add(`${qi.subjectId}:${qi.itemId}`));
-            } else if (t.subjectId && Array.isArray(t.queueIds)) {
-              t.queueIds.forEach((id) => scheduledItemKeys.add(`${t.subjectId}:${id}`));
-            }
-          }
-          const { tasks: replacementTasks } = buildSubjectTasksForPlan({ meta, data, ...ev }, budgetForSub, {
-            todayKey,
-            now,
-            avgSecCache,
-            scheduledItemKeys
-          });
-          nextTasks.push(...replacementTasks);
-        }
-      }
+    const doneCnt = Math.min(t.targetCount || 0, t.doneCount || 0);
+    if (doneCnt > 0) {
+      // Affected subject had partial progress: freeze completed portion with accurate scaled estimate
+      const sid = t.subjectId;
+      const doneTokens = new Set(t.completedIds || []);
+      const doneIds = (t.queueIds || []).filter((id) => doneTokens.has(`${sid}:${id}`));
+      const preservedIds = doneIds.length ? doneIds : (t.queueIds || []).slice(0, doneCnt);
+      const scaledEst = subjectDataMap[sid]
+        ? estimateItemsMinutes(sid, preservedIds, subjectDataMap[sid], avgSecCache).estMinutes
+        : Math.max(1, Math.round((t.estMinutes || 1) * (doneCnt / Math.max(1, t.targetCount || 1))));
+      preservedTasks.push({
+        ...t,
+        targetCount: doneCnt,
+        doneCount: doneCnt,
+        queueIds: preservedIds,
+        estMinutes: scaledEst,
+        status: 'done'
+      });
+    } else {
+      previousUnstarted.push(t);
     }
   }
 
-  nextTasks.sort((a, b) => (b.priority || 0) - (a.priority || 0));
+  const scheduledItemKeys = new Set();
+  for (const t of preservedTasks) {
+    if (t.stage === 'retention' && Array.isArray(t.queueItems)) {
+      t.queueItems.forEach((qi) => scheduledItemKeys.add(`${qi.subjectId}:${qi.itemId}`));
+    } else if (t.subjectId && Array.isArray(t.queueIds)) {
+      t.queueIds.forEach((id) => scheduledItemKeys.add(`${t.subjectId}:${id}`));
+    }
+  }
+
+  const budgetCap = Math.max(5, Number(plan.budgetMinutes) || Number(config.dailyMinutes) || 45);
+  const fixedUsedMin = preservedTasks.reduce((s, t) => s + (t.status === 'deferred' ? 0 : t.estMinutes || 0), 0);
+  let remainingBudget = Math.max(0, budgetCap - fixedUsedMin);
+
+  // Re-evaluate all in-scope subjects under updated exam dates
+  const candidateMetas = SUBJECTS.filter((m) => activeScopeIds.has(m.id));
+  const evaluations = candidateMetas.map((meta) => {
+    const data = subjectDataMap[meta.id] || null;
+    const ev = evaluateSubjectPriority(meta, data, config, { now, todayKey, events });
+    return { meta, data, ...ev };
+  });
+
+  const eligible = evaluations.filter((e) => e.eligible).sort((a, b) => b.score - a.score);
+  const nextExcluded = evaluations
+    .filter((e) => !e.eligible)
+    .map((e) => ({
+      subjectId: e.meta.id,
+      name: e.meta.shortName,
+      reason: e.excludedReason,
+      days: e.days
+    }));
+
+  const newUnstartedTasks = [];
+  const budgetTradeoffs = [];
+  const nextOverflow = [];
+
+  if (eligible.length > 0 && remainingBudget >= 2) {
+    const maxSubjects =
+      remainingBudget <= 15 ? 1 : remainingBudget <= 30 ? 2 : remainingBudget <= 60 ? 4 : remainingBudget <= 90 ? 5 : 6;
+    const activeSubjects = eligible.slice(0, maxSubjects);
+    const totalScore = activeSubjects.reduce((s, x) => s + Math.max(10, x.score), 0);
+
+    let budgetLeft = remainingBudget;
+    for (let idx = 0; idx < activeSubjects.length; idx++) {
+      if (budgetLeft < 2) break;
+      const item = activeSubjects[idx];
+      const isLast = idx === activeSubjects.length - 1;
+      const proportional = Math.max(3, Math.floor((Math.max(10, item.score) / totalScore) * remainingBudget));
+      const shareMin = isLast ? budgetLeft : Math.min(proportional, budgetLeft);
+
+      const { tasks: subTasks, usedMin } = buildSubjectTasksForPlan(item, shareMin, {
+        todayKey,
+        now,
+        avgSecCache,
+        scheduledItemKeys
+      });
+      for (const st of subTasks) newUnstartedTasks.push(st);
+      budgetLeft = Math.max(0, budgetLeft - usedMin);
+    }
+
+    // Track eligible subjects that didn't fit in today's budget as explicit tradeoffs/candidates
+    const scheduledSubIds = new Set([...preservedTasks, ...newUnstartedTasks].map((t) => t.subjectId));
+    for (const prevTask of previousUnstarted) {
+      const stillPresent = newUnstartedTasks.find(
+        (nt) => nt.subjectId === prevTask.subjectId && nt.stage === prevTask.stage
+      );
+      if (!stillPresent && !scheduledSubIds.has(prevTask.subjectId)) {
+        const isPast = nextExcluded.some((e) => e.subjectId === prevTask.subjectId);
+        if (!isPast) {
+          budgetTradeoffs.push({
+            subjectId: prevTask.subjectId,
+            subjectName: prevTask.subjectName,
+            action: 'deferred_out',
+            freedMinutes: prevTask.estMinutes || 0,
+            title: prevTask.title,
+            reason: `考期更新后为高优先级科目腾出预算，原「${prevTask.subjectName}」（约 ${prevTask.estMinutes} 分钟）暂移至备选`
+          });
+          nextOverflow.push({
+            ...prevTask,
+            id: `overflow-${todayKey}-${prevTask.subjectId}-${prevTask.stage || 'swap'}`,
+            status: 'overflow',
+            reason: `因考期调整超出今日 ${budgetCap} 分钟预算，可手动加练或顺延明日`
+          });
+        }
+      } else if (stillPresent && (stillPresent.estMinutes || 0) < (prevTask.estMinutes || 0)) {
+        const diff = (prevTask.estMinutes || 0) - (stillPresent.estMinutes || 0);
+        budgetTradeoffs.push({
+          subjectId: prevTask.subjectId,
+          subjectName: prevTask.subjectName,
+          action: 'trimmed',
+          freedMinutes: diff,
+          title: prevTask.title,
+          reason: `从未开始的「${prevTask.subjectName}」调出 ${diff} 分钟给考期更近的科目，今日总时长不突破 ${budgetCap} 分钟`
+        });
+      }
+    }
+  } else if (previousUnstarted.length > 0 && remainingBudget < 2) {
+    for (const prevTask of previousUnstarted) {
+      budgetTradeoffs.push({
+        subjectId: prevTask.subjectId,
+        subjectName: prevTask.subjectName,
+        action: 'deferred_out',
+        freedMinutes: prevTask.estMinutes || 0,
+        title: prevTask.title,
+        reason: `今日预算 ${budgetCap} 分钟已占满，未开始任务移至待选队列`
+      });
+    }
+  }
+
+  const nextTasks = [...preservedTasks, ...newUnstartedTasks];
+  // Keep user manual order for tasks that had explicit manualOrder, otherwise sort by priority desc
+  nextTasks.sort((a, b) => {
+    if (a.manualOrder != null && b.manualOrder != null) return a.manualOrder - b.manualOrder;
+    return (b.priority || 0) - (a.priority || 0);
+  });
+
   plan.tasks = nextTasks;
   plan.excluded = nextExcluded;
+  plan.budgetTradeoffs = budgetTradeoffs;
+  if (nextOverflow.length) {
+    plan.overflowTasks = nextOverflow;
+  }
   plan.examDatesSnapshot = snapshot;
+  plan.replanReason = 'exam_date_change';
   recomputePlanTotals(plan);
   return { plan, changed: true };
 }
+
+/**
+ * Immediately prune/mark stale unfinished tasks across all saved today plans
+ * when a subject's exam date is changed from Lobby / Settings / Sprint Planner.
+ */

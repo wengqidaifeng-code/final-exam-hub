@@ -4,8 +4,8 @@
  * Modularized under `src/core/planner/`:
  * - `configAndStore.js`: planner config, time estimation, and scoped plan storage
  * - `priorityAndTasks.js`: explainable subject priority scoring & task assembly
- * - `generator.js`: daily plan generation & exam-date reconciliation
- * - `lifecycle.js`: today-plan retrieval, progress updates, deferral, minimal day & quick start
+ * - `generator.js`: daily plan generation, totals & exam-date reconciliation
+ * - `lifecycle.js`: today-plan retrieval, progress updates, budget overrides, deferral, minimal day & quick start
  */
 export {
   PLANNER_CONFIG_KEY,
@@ -21,15 +21,23 @@ export {
   saveDailyPlan
 } from './planner/configAndStore.js';
 
-export { evaluateSubjectPriority } from './planner/priorityAndTasks.js';
+export {
+  evaluateSubjectPriority,
+  estimateItemsMinutes
+} from './planner/priorityAndTasks.js';
 
-export { generateDailyPlan } from './planner/generator.js';
+export {
+  generateDailyPlan,
+  recomputePlanTotals
+} from './planner/generator.js';
 
 export {
   reconcileExamDateAcrossSavedPlans,
   getOrCreateTodayPlan,
   markPlanTaskProgress,
   reorderPlanTask,
+  applyTodayBudgetOverride,
+  reallocateBudgetForRemediation,
   deferRemainingTasksToTomorrow,
   previewTomorrowPlan,
   activateLowEnergyMinimalDay,

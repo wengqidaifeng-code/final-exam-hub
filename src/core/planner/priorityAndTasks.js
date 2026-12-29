@@ -1,5 +1,5 @@
 /**
- * Subject priority scoring and time-budgeted task builder for the daily planner.
+ * Subject Priority Scoring, Time-Budgeted Item Selection & Task Assembly.
  */
 import { daysUntil, diffDateKeys } from '../dateUtils.js';
 import { loadSubjectDB, getExamDate, getSubjectProgressSummary } from '../storage.js';
@@ -155,22 +155,70 @@ export function evaluateSubjectPriority(subjectMeta, subjectData, config, contex
 
 /**
  * Pick a time-bounded subset of items from `candidateIds` that fits `budgetMinutes`.
+ * NEVER shrinks an individual item's real estimated duration to fake budget compliance.
  */
-export function pickByTimeBudget(subjectId, candidateIds, qMap, budgetMin, avgSecCache, minCount = 1, maxCount = 30) {
+export function pickByTimeBudget(
+  subjectId,
+  candidateIds,
+  qMap,
+  budgetMin,
+  avgSecCache,
+  minCount = 1,
+  maxCount = 30
+) {
   const picked = [];
   let usedMin = 0;
-  const cap = Math.max(1, Number(budgetMin) || 1);
+  const cap = Math.max(0, Number(budgetMin) || 0);
+  const skippedTooHeavy = [];
+
   for (const id of candidateIds) {
     if (picked.length >= maxCount) break;
     const item = qMap.get(id);
     const est = estimateQuestionMinutes(subjectId, item, avgSecCache);
-    if (picked.length >= minCount && usedMin + est > cap) break;
-    picked.push(id);
-    usedMin += est;
+    if (usedMin + est <= cap + 0.25) {
+      picked.push(id);
+      usedMin += est;
+    } else if (picked.length === 0) {
+      // Look ahead for a lighter item that genuinely fits the remaining budget before giving up
+      skippedTooHeavy.push({ id, est });
+    } else if (picked.length >= minCount) {
+      break;
+    }
   }
-  const rounded = Math.max(1, Math.round(usedMin));
-  const estMinutes = picked.length <= minCount ? Math.min(Math.max(1, Math.ceil(cap)), rounded) : Math.min(Math.floor(cap), rounded);
-  return { ids: picked, estMinutes: Math.max(1, estMinutes) };
+
+  // Only allow exceeding cap if caller explicitly demands minCount >= 1 AND nothing fit AND cap >= 1
+  if (picked.length === 0 && minCount >= 1 && skippedTooHeavy.length > 0 && cap >= 1) {
+    skippedTooHeavy.sort((a, b) => a.est - b.est);
+    picked.push(skippedTooHeavy[0].id);
+    usedMin = skippedTooHeavy[0].est;
+  }
+
+  const estMinutes = picked.length > 0 ? Math.max(1, Math.round(usedMin)) : 0;
+  const minItemMinutes = skippedTooHeavy.length
+    ? Math.min(...skippedTooHeavy.map((x) => x.est))
+    : picked.length
+      ? usedMin
+      : 0;
+  return {
+    ids: picked,
+    estMinutes,
+    estMinutesRaw: Number(usedMin.toFixed(2)),
+    tooTight: picked.length === 0 && candidateIds.length > 0,
+    minItemMinutes: Number(minItemMinutes.toFixed(2))
+  };
+}
+
+export function estimateItemsMinutes(subjectId, itemIds = [], subjectData = null, avgSecCache = {}) {
+  if (!Array.isArray(itemIds) || !itemIds.length) return { estMinutes: 0, estMinutesRaw: 0 };
+  const qMap = new Map([
+    ...((subjectData?.questions || []).map((q) => [q.id, q])),
+    ...((subjectData?.cards || []).map((c) => [c.id, c]))
+  ]);
+  let raw = 0;
+  for (const id of itemIds) {
+    raw += estimateQuestionMinutes(subjectId, qMap.get(id), avgSecCache);
+  }
+  return { estMinutes: Math.max(1, Math.round(raw)), estMinutesRaw: Number(raw.toFixed(2)) };
 }
 
 export function buildSubjectTasksForPlan(item, budgetMin, { todayKey, now, avgSecCache, scheduledItemKeys }) {
@@ -216,64 +264,70 @@ export function buildSubjectTasksForPlan(item, budgetMin, { todayKey, now, avgSe
     }
 
     if (cramPool.length && subBudgetLeft >= 1) {
-      const picked = pickByTimeBudget(meta.id, cramPool, qMap, subBudgetLeft, avgSecCache, 1, 20);
-      picked.ids.forEach((id) => {
-        usedInSubject.add(id);
-        scheduledItemKeys.add(`${meta.id}:${id}`);
-      });
-      generated.push({
-        id: `task-${todayKey}-${meta.id}-examday`,
-        stage: 'exam_cram',
-        stageLabel: '考前急救',
-        subjectId: meta.id,
-        subjectName: meta.shortName,
-        title: `${meta.shortName} · 今日考试急救复习（${picked.ids.length} 题）`,
-        reason: cramNote,
-        priority: item.score + 20,
-        estMinutes: picked.estMinutes,
-        targetCount: picked.ids.length,
-        doneCount: 0,
-        completedIds: [],
-        extraCount: 0,
-        queueIds: picked.ids,
-        status: 'pending'
-      });
-      subBudgetLeft = Math.max(0, subBudgetLeft - picked.estMinutes);
-      totalUsed += picked.estMinutes;
+      const picked = pickByTimeBudget(meta.id, cramPool, qMap, subBudgetLeft, avgSecCache, 0, 20);
+      if (picked.ids.length > 0) {
+        picked.ids.forEach((id) => {
+          usedInSubject.add(id);
+          scheduledItemKeys.add(`${meta.id}:${id}`);
+        });
+        generated.push({
+          id: `task-${todayKey}-${meta.id}-examday`,
+          stage: 'exam_cram',
+          stageLabel: '考前急救',
+          subjectId: meta.id,
+          subjectName: meta.shortName,
+          title: `${meta.shortName} · 今日考试急救复习（${picked.ids.length} 题）`,
+          reason: cramNote,
+          priority: item.score + 20,
+          estMinutes: picked.estMinutes,
+          estMinutesRaw: picked.estMinutesRaw,
+          targetCount: picked.ids.length,
+          doneCount: 0,
+          completedIds: [],
+          extraCount: 0,
+          queueIds: picked.ids,
+          status: 'pending'
+        });
+        subBudgetLeft = Math.max(0, subBudgetLeft - picked.estMinutes);
+        totalUsed += picked.estMinutes;
+      }
     }
   } else {
     // Priority B: Due SRS review (ONLY genuinely due items, NEVER un-due freshly corrected wrongs!)
     const duePool = buckets.dueAllIds.filter((id) => !usedInSubject.has(id));
-    if (duePool.length > 0 && subBudgetLeft >= 3) {
+    if (duePool.length > 0 && subBudgetLeft >= 2) {
       const revBudget = Math.min(subBudgetLeft, Math.max(3, Math.round(subBudgetLeft * 0.5)));
-      const picked = pickByTimeBudget(meta.id, duePool, qMap, revBudget, avgSecCache, 1, 18);
-      picked.ids.forEach((id) => {
-        usedInSubject.add(id);
-        scheduledItemKeys.add(`${meta.id}:${id}`);
-      });
-      generated.push({
-        id: `task-${todayKey}-${meta.id}-due`,
-        stage: 'due_review',
-        stageLabel: '到期复习',
-        subjectId: meta.id,
-        subjectName: meta.shortName,
-        title: `${meta.shortName} · 到期间隔复习（${picked.ids.length} 题）`,
-        reason: `${reason}；按遗忘曲线优先巩固已到期题目（未到期错题暂不打扰）`,
-        priority: item.score + 10,
-        estMinutes: picked.estMinutes,
-        targetCount: picked.ids.length,
-        doneCount: 0,
-        completedIds: [],
-        extraCount: 0,
-        queueIds: picked.ids,
-        status: 'pending'
-      });
-      subBudgetLeft = Math.max(0, subBudgetLeft - picked.estMinutes);
-      totalUsed += picked.estMinutes;
+      const picked = pickByTimeBudget(meta.id, duePool, qMap, revBudget, avgSecCache, 0, 18);
+      if (picked.ids.length > 0) {
+        picked.ids.forEach((id) => {
+          usedInSubject.add(id);
+          scheduledItemKeys.add(`${meta.id}:${id}`);
+        });
+        generated.push({
+          id: `task-${todayKey}-${meta.id}-due`,
+          stage: 'due_review',
+          stageLabel: '到期复习',
+          subjectId: meta.id,
+          subjectName: meta.shortName,
+          title: `${meta.shortName} · 到期间隔复习（${picked.ids.length} 题）`,
+          reason: `${reason}；按遗忘曲线优先巩固已到期题目（未到期错题暂不打扰）`,
+          priority: item.score + 10,
+          estMinutes: picked.estMinutes,
+          estMinutesRaw: picked.estMinutesRaw,
+          targetCount: picked.ids.length,
+          doneCount: 0,
+          completedIds: [],
+          extraCount: 0,
+          queueIds: picked.ids,
+          status: 'pending'
+        });
+        subBudgetLeft = Math.max(0, subBudgetLeft - picked.estMinutes);
+        totalUsed += picked.estMinutes;
+      }
     }
 
     // Priority C: Weak chapter / new study (prioritize user-marked weakChapters or weakestCh)
-    if (subBudgetLeft >= 3) {
+    if (subBudgetLeft >= 2) {
       const weakSet = new Set(subCfg.weakChapters || []);
       if (weakestCh) weakSet.add(weakestCh.ch);
 
@@ -289,32 +343,35 @@ export function buildSubjectTasksForPlan(item, budgetMin, { todayKey, now, avgSe
       const newPool = [...preferredUnseen, ...otherUnseen];
       if (newPool.length > 0) {
         const cardReserve = buckets.dueCardIds.length > 0 && subBudgetLeft >= 7 ? 3 : 0;
-        const studyBudget = Math.max(2, subBudgetLeft - cardReserve);
-        const picked = pickByTimeBudget(meta.id, newPool, qMap, studyBudget, avgSecCache, 1, 18);
-        picked.ids.forEach((id) => {
-          usedInSubject.add(id);
-          scheduledItemKeys.add(`${meta.id}:${id}`);
-        });
-        const focusLabel = weakestCh && preferredUnseen.length > 0 ? `（优先 ${weakestCh.code}）` : '';
-        generated.push({
-          id: `task-${todayKey}-${meta.id}-new`,
-          stage: 'new_study',
-          stageLabel: '新题推进',
-          subjectId: meta.id,
-          subjectName: meta.shortName,
-          title: `${meta.shortName} · 新题学习${focusLabel}（${picked.ids.length} 题）`,
-          reason: `${reason}；按本科题型实际耗时估算约 ${picked.estMinutes} 分钟`,
-          priority: item.score,
-          estMinutes: picked.estMinutes,
-          targetCount: picked.ids.length,
-          doneCount: 0,
-          completedIds: [],
-          extraCount: 0,
-          queueIds: picked.ids,
-          status: 'pending'
-        });
-        subBudgetLeft = Math.max(0, subBudgetLeft - picked.estMinutes);
-        totalUsed += picked.estMinutes;
+        const studyBudget = Math.max(1, subBudgetLeft - cardReserve);
+        const picked = pickByTimeBudget(meta.id, newPool, qMap, studyBudget, avgSecCache, 0, 18);
+        if (picked.ids.length > 0) {
+          picked.ids.forEach((id) => {
+            usedInSubject.add(id);
+            scheduledItemKeys.add(`${meta.id}:${id}`);
+          });
+          const focusLabel = weakestCh && preferredUnseen.length > 0 ? `（优先 ${weakestCh.code}）` : '';
+          generated.push({
+            id: `task-${todayKey}-${meta.id}-new`,
+            stage: 'new_study',
+            stageLabel: '新题推进',
+            subjectId: meta.id,
+            subjectName: meta.shortName,
+            title: `${meta.shortName} · 新题学习${focusLabel}（${picked.ids.length} 题）`,
+            reason: `${reason}；按本科题型实际耗时估算约 ${picked.estMinutes} 分钟`,
+            priority: item.score,
+            estMinutes: picked.estMinutes,
+            estMinutesRaw: picked.estMinutesRaw,
+            targetCount: picked.ids.length,
+            doneCount: 0,
+            completedIds: [],
+            extraCount: 0,
+            queueIds: picked.ids,
+            status: 'pending'
+          });
+          subBudgetLeft = Math.max(0, subBudgetLeft - picked.estMinutes);
+          totalUsed += picked.estMinutes;
+        }
       }
     }
   }
@@ -322,38 +379,45 @@ export function buildSubjectTasksForPlan(item, budgetMin, { todayKey, now, avgSe
   // Priority D: Dedicated Flashcard Stage (P0 #5 Fix: flashcards have their own independent stage!)
   const cardPool = buckets.dueCardIds.filter((id) => !usedInSubject.has(id));
   const fallbackCards =
-    !cardPool.length && cards.length > 0 && subBudgetLeft >= 3 && days !== null && days <= 7
+    !cardPool.length && cards.length > 0 && subBudgetLeft >= 2 && days !== null && days <= 7
       ? cards.filter((c) => !db.stats?.[c.id]?.tries && !usedInSubject.has(c.id)).map((c) => c.id).slice(0, 6)
       : [];
   const finalCardPool = cardPool.length ? cardPool : fallbackCards;
 
   if (finalCardPool.length > 0 && subBudgetLeft >= 2) {
     const cardBudget = Math.min(subBudgetLeft, 6);
-    const picked = pickByTimeBudget(meta.id, finalCardPool, qMap, cardBudget, avgSecCache, 1, 10);
-    picked.ids.forEach((id) => {
-      usedInSubject.add(id);
-      scheduledItemKeys.add(`${meta.id}:${id}`);
-    });
-    generated.push({
-      id: `task-${todayKey}-${meta.id}-cards`,
-      stage: 'card_review',
-      stageLabel: '闪卡记忆',
-      subjectId: meta.id,
-      subjectName: meta.shortName,
-      title: `${meta.shortName} · ${cardPool.length ? '到期速记闪卡' : '高频公式闪卡'}（${picked.ids.length} 张）`,
-      reason: '闪卡独立排程，避免被大题挤压导致公式与概念长期得不到复习',
-      priority: item.score - 2,
-      estMinutes: picked.estMinutes,
-      targetCount: picked.ids.length,
-      doneCount: 0,
-      completedIds: [],
-      extraCount: 0,
-      isCardTask: true,
-      queueIds: picked.ids,
-      status: 'pending'
-    });
-    totalUsed += picked.estMinutes;
+    const picked = pickByTimeBudget(meta.id, finalCardPool, qMap, cardBudget, avgSecCache, 0, 10);
+    if (picked.ids.length > 0) {
+      picked.ids.forEach((id) => {
+        usedInSubject.add(id);
+        scheduledItemKeys.add(`${meta.id}:${id}`);
+      });
+      generated.push({
+        id: `task-${todayKey}-${meta.id}-cards`,
+        stage: 'card_review',
+        stageLabel: '闪卡记忆',
+        subjectId: meta.id,
+        subjectName: meta.shortName,
+        title: `${meta.shortName} · ${cardPool.length ? '到期速记闪卡' : '高频公式闪卡'}（${picked.ids.length} 张）`,
+        reason: '闪卡独立排程，避免被大题挤压导致公式与概念长期得不到复习',
+        priority: item.score - 2,
+        estMinutes: picked.estMinutes,
+        estMinutesRaw: picked.estMinutesRaw,
+        targetCount: picked.ids.length,
+        doneCount: 0,
+        completedIds: [],
+        extraCount: 0,
+        isCardTask: true,
+        queueIds: picked.ids,
+        status: 'pending'
+      });
+      totalUsed += picked.estMinutes;
+    }
   }
 
   return { tasks: generated, usedMin: totalUsed };
 }
+
+/**
+ * Generate a complete, explainable daily study plan for `targetDateKey` (today or tomorrow preview).
+ */

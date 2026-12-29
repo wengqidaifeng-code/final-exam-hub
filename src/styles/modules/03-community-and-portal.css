@@ -1,0 +1,554 @@
+/* ================= NATIVE COURSE COMMENTS (LIKES + THREADS + GITHUB SYNC) ================= */
+.commentsHost {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.cmtComposer {
+  background: #f9fafb;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.cmtComposerTop {
+  gap: 10px;
+}
+
+.cmtTagPicker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.cmtTagBtn {
+  min-height: 30px;
+  padding: 3px 11px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  background: #fff;
+  color: #4b5563;
+  border: 1px solid #dfe3ec;
+}
+
+.cmtTagBtn.on, .cmtTagBtn.on:hover:enabled {
+  background: var(--brand);
+  color: #fff;
+  border-color: var(--brand);
+}
+
+.cmtNickWrap {
+  width: 170px;
+  flex: none;
+}
+
+.cmtNickWrap input {
+  min-height: 32px;
+  padding: 4px 10px;
+  font-size: 13px;
+  border-radius: 8px;
+}
+
+.cmtComposer textarea {
+  min-height: 82px;
+  font-size: 14.5px;
+  line-height: 1.65;
+  padding: 10px 12px;
+  border-radius: 10px;
+  resize: vertical;
+}
+
+.cmtComposerFoot {
+  gap: 10px;
+}
+
+.cmtQuickPrompts {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+.cmtPromptChip {
+  min-height: 26px;
+  padding: 2px 9px;
+  font-size: 12px;
+  font-weight: 500;
+  border-radius: 999px;
+  background: #fff;
+  color: #4b5563;
+  border: 1px dashed #cbd5e1;
+}
+
+.cmtPromptChip:hover:enabled {
+  border-style: solid;
+  border-color: var(--brand-border);
+  color: var(--brand-dark);
+}
+
+.cmtSubmitBtn {
+  min-height: 36px;
+  padding: 6px 16px;
+  font-size: 13.5px;
+}
+
+.cmtToolbar {
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--line);
+  gap: 10px;
+}
+
+.cmtFilterSelect {
+  min-height: 34px;
+  padding: 4px 10px;
+  font-size: 13px;
+  border-radius: 9px;
+}
+
+.cmtSyncBadge {
+  font-size: 12px;
+  font-weight: 600;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: #f1f5f9;
+  color: #475569;
+}
+
+.cmtSyncBadge.ok {
+  background: var(--ok-soft);
+  color: var(--ok);
+}
+
+.cmtSyncBadge.warn {
+  background: var(--gold-soft);
+  color: #845910;
+}
+
+.cmtModeBar {
+  padding: 10px 14px;
+  background: #f8fafc;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  gap: 10px;
+}
+
+.miniLinkBtn {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--brand-dark);
+  background: var(--brand-soft);
+  border: 1px solid var(--brand-border);
+  padding: 5px 12px;
+  border-radius: 9px;
+}
+
+.miniLinkBtn:hover {
+  background: var(--brand);
+  color: #fff;
+}
+
+.cmtList {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.cmtCard {
+  display: flex;
+  gap: 12px;
+  padding: 15px 16px;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+}
+
+.cmtAvatar {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: var(--brand-soft);
+  color: var(--brand-dark);
+  display: grid;
+  place-items: center;
+  font-weight: 700;
+  font-size: 13.5px;
+  flex: none;
+  overflow: hidden;
+  border: 1px solid rgba(0, 0, 0, 0.06);
+}
+
+.cmtAvatar.sm {
+  width: 28px;
+  height: 28px;
+  font-size: 11px;
+}
+
+.cmtAvatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.cmtMain, .cmtReplyBody {
+  flex: 1;
+  min-width: 0;
+}
+
+.cmtMetaRow {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+  font-size: 13.5px;
+}
+
+.cmtReplyTo {
+  font-size: 12px;
+  color: var(--brand-dark);
+  background: var(--brand-soft);
+  padding: 1px 7px;
+  border-radius: 6px;
+  font-weight: 600;
+}
+
+.cmtTag {
+  font-size: 11.5px;
+  font-weight: 600;
+  padding: 1px 8px;
+  border-radius: 999px;
+}
+
+.cmtTag.tagExp { background: var(--ok-soft); color: var(--ok); }
+.cmtTag.tagTeacher { background: #eef2ff; color: #3730a3; }
+.cmtTag.tagQa { background: #fff4e5; color: #9a5214; }
+.cmtTag.tagFix { background: #fef2f2; color: #b91c1c; }
+
+.cmtOriginPill {
+  font-size: 11px;
+  padding: 1px 7px;
+  border-radius: 6px;
+  background: #eff6ff;
+  color: #1d4ed8;
+  font-weight: 600;
+}
+
+.cmtOriginPill.local {
+  background: #f3f4f6;
+  color: #4b5563;
+}
+
+.cmtText {
+  margin: 8px 0;
+  font-size: 14.5px;
+  line-height: 1.72;
+  color: #1f2937;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.cmtActionRow {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.cmtActBtn {
+  min-height: 28px;
+  padding: 3px 10px;
+  font-size: 12.5px;
+  font-weight: 600;
+  border-radius: 8px;
+  background: #f8fafc;
+  border: 1px solid #e5e7eb;
+  color: #4b5563;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.cmtActBtn.liked {
+  background: #fff1f2;
+  border-color: #fecdd3;
+  color: #e11d48;
+}
+
+.cmtActBtn.active {
+  background: var(--brand-soft);
+  border-color: var(--brand-border);
+  color: var(--brand-dark);
+}
+
+.cmtActBtn.danger:hover:enabled {
+  background: #fef2f2;
+  border-color: #fca5a5;
+  color: #b91c1c;
+}
+
+.cmtActLink {
+  font-size: 12.5px;
+  color: var(--muted);
+  text-decoration: none;
+  margin-left: 4px;
+}
+
+.cmtActLink:hover { color: var(--brand-dark); text-decoration: underline; }
+
+.cmtReplyBox {
+  margin-top: 10px;
+  padding: 10px 12px;
+  background: #f8fafc;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+
+.cmtReplyBox textarea {
+  min-height: 58px;
+  font-size: 13.5px;
+  padding: 8px 10px;
+}
+
+.cmtReplyList {
+  margin-top: 12px;
+  padding-left: 14px;
+  border-left: 2px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.cmtReplyItem {
+  display: flex;
+  gap: 10px;
+  padding: 8px 10px;
+  background: #fafbfc;
+  border-radius: 10px;
+}
+
+.cmtEmpty {
+  text-align: center;
+  padding: 28px 20px;
+  background: #fafbfc;
+  border: 1px dashed var(--line);
+  border-radius: 14px;
+}
+
+.cmtEmpty p { margin: 4px 0 10px; }
+
+/* ================= COURSE PORTAL / WIKI / COMMENTS ================= */
+.coursePortalHero h1 {
+  font-size: 30px;
+  margin: 4px 0 8px;
+}
+
+.portalBadge {
+  display: inline-block;
+  font-size: 12.5px;
+  font-weight: 600;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--tint);
+  color: var(--brand);
+}
+
+.portalBadge.subtle {
+  background: var(--bg);
+  color: var(--muted);
+  border: 1px solid var(--line);
+  font-weight: 550;
+}
+
+.portalDesc {
+  max-width: 660px;
+  line-height: 1.7;
+}
+
+.portalStatStrip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin-top: 12px;
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.portalStatStrip b {
+  color: var(--ink);
+  font-size: 17px;
+  margin-right: 3px;
+}
+
+.wikiSectionHead {
+  margin-bottom: 16px;
+}
+
+.wikiSectionHead h2 {
+  margin: 0 0 2px;
+}
+
+.wikiProfileGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.wikiFieldCard {
+  background: #fafbf9;
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  padding: 13px 16px;
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s;
+}
+
+.wikiFieldCard.wide {
+  grid-column: 1 / -1;
+}
+
+.wikiFieldCard.isEmpty {
+  border-style: dashed;
+  background: #fcfcfb;
+}
+
+.wikiFieldCard:hover {
+  border-color: var(--brand-border);
+  background: var(--brand-soft);
+}
+
+.wikiFieldLabel {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--muted);
+  margin-bottom: 5px;
+}
+
+.wikiFieldVal {
+  font-size: 15px;
+  line-height: 1.7;
+  color: var(--ink);
+  white-space: pre-wrap;
+}
+
+.emptyHint {
+  color: var(--muted);
+  opacity: 0.78;
+  font-size: 14px;
+  font-style: italic;
+}
+
+.wikiTipsWrap {
+  margin-top: 20px;
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+}
+
+.wikiTipList {
+  display: grid;
+  gap: 12px;
+}
+
+.wikiTipCard {
+  background: #fffdf9;
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--brand);
+  border-radius: 13px;
+  padding: 15px 18px;
+}
+
+.wikiEmptyBox {
+  background: #fafbf8;
+  border: 1px dashed var(--brand-border);
+  border-radius: 14px;
+  padding: 20px 22px;
+  text-align: center;
+}
+
+.wikiEmptyBox p {
+  margin: 4px 0 10px;
+}
+
+.contributorRow {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.portalModuleGrid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.portalModBtn {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  text-align: left;
+  gap: 4px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: #fafbf9;
+}
+
+.portalModBtn strong {
+  font-size: 15.5px;
+  color: var(--brand-dark);
+}
+
+.portalModBtn small {
+  font-weight: 400;
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.extLinkBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  text-decoration: none;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--brand-dark);
+  background: var(--brand-soft);
+  border: 1px solid var(--brand-border);
+  padding: 6px 13px;
+  border-radius: 10px;
+}
+
+.extLinkBtn:hover {
+  background: var(--brand);
+  color: #fff;
+}
+
+.giscusHost {
+  min-height: 120px;
+}
+
+.wikiEditorDialog {
+  width: min(680px, 95vw);
+}
+
+.wikiForm label span {
+  display: block;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--brand-dark);
+  margin-bottom: 5px;
+}
+
+.wikiForm textarea {
+  min-height: 76px;
+}

@@ -1,27 +1,28 @@
 /**
- * Daily plan runtime lifecycle: retrieval, progress tracking, deferral,
- * minimal-energy day mode, tomorrow preview, and 5-minute quick start.
+ * Daily Study Plan Lifecycle: Today Retrieval, Progress, Overrides, Deferral & Quick Start.
  */
 import { SUBJECTS, getSubjectMeta } from '../../subjects/registry.js';
 import { loadUserProfile, getPlanScopeId } from '../userProfile.js';
 import { getLocalDateKey, shiftLocalDateKey, daysUntil } from '../dateUtils.js';
 import { loadSubjectDB, getExamDate } from '../storage.js';
+import { loadStudyEvents, getAverageItemDurationSec } from '../studyEvents.js';
 import { isSubjective } from '../judge.js';
-import { isWeakStat, isMasteredStat } from '../mastery.js';
+import { isMasteredStat, isWeakStat } from '../mastery.js';
 import {
+  estimateQuestionMinutes,
   loadPlannerConfig,
   listSavedDailyPlanScopes,
   isPlanAllCompleted,
   loadSavedDailyPlan,
-  saveDailyPlan,
-  recomputePlanTotals
+  saveDailyPlan
 } from './configAndStore.js';
-import { generateDailyPlan, reconcilePlanForExamDateChanges } from './generator.js';
+import { pickByTimeBudget, estimateItemsMinutes } from './priorityAndTasks.js';
+import {
+  generateDailyPlan,
+  recomputePlanTotals,
+  reconcilePlanForExamDateChanges
+} from './generator.js';
 
-/**
- * Immediately prune/mark stale unfinished tasks across all saved today plans
- * when a subject's exam date is changed from Lobby / Settings / Sprint Planner.
- */
 export function reconcileExamDateAcrossSavedPlans(subjectId, now = new Date()) {
   if (!subjectId) return;
   const todayKey = getLocalDateKey(now);
@@ -74,7 +75,14 @@ export function reconcileExamDateAcrossSavedPlans(subjectId, now = new Date()) {
  * Never auto-regenerates when tasks are completed; only regenerates on new calendar day
  * or explicit `forceRegenerate: true`, and reconciles affected subjects if exam dates changed.
  */
-export function getOrCreateTodayPlan({ subjectDataMap = {}, forceRegenerate = false, now = new Date(), scopeId = null } = {}) {
+export function getOrCreateTodayPlan({
+  subjectDataMap = {},
+  forceRegenerate = false,
+  now = new Date(),
+  scopeId = null,
+  scopedSubjectIds = null,
+  failedSubjectIds = []
+} = {}) {
   const todayKey = getLocalDateKey(now);
   const saved = loadSavedDailyPlan(scopeId);
   const loadedKeys = Object.keys(subjectDataMap || {}).sort();
@@ -92,9 +100,10 @@ export function getOrCreateTodayPlan({ subjectDataMap = {}, forceRegenerate = fa
       const { changed } = reconcilePlanForExamDateChanges(saved, {
         subjectDataMap,
         config: loadPlannerConfig(),
-        now
+        now,
+        scopedSubjectIds
       });
-      saved.allCompleted = isPlanAllCompleted(saved.tasks);
+      recomputePlanTotals(saved);
       if (changed) saveDailyPlan(saved, scopeId);
       return saved;
     }
@@ -109,7 +118,9 @@ export function getOrCreateTodayPlan({ subjectDataMap = {}, forceRegenerate = fa
     config: loadPlannerConfig(),
     now,
     targetDateKey: todayKey,
-    deferredTasks: deferredForToday
+    deferredTasks: deferredForToday,
+    scopedSubjectIds,
+    failedSubjectIds
   });
   fresh.scopeId = scopeId;
   saveDailyPlan(fresh, scopeId);
@@ -163,7 +174,7 @@ function applyTaskProgressToPlan(plan, { taskId, subjectId, itemId, todayKey }) 
     plan.extraDoneCount = (plan.extraDoneCount || 0) + 1;
   }
 
-  plan.allCompleted = isPlanAllCompleted(plan.tasks);
+  recomputePlanTotals(plan);
   return plan;
 }
 
@@ -196,8 +207,247 @@ export function reorderPlanTask(taskId, direction = -1, scopeId = null) {
   const nextIdx = idx + direction;
   if (idx < 0 || nextIdx < 0 || nextIdx >= plan.tasks.length) return plan;
   [plan.tasks[idx], plan.tasks[nextIdx]] = [plan.tasks[nextIdx], plan.tasks[idx]];
+  plan.tasks.forEach((t, i) => {
+    t.manualOrder = i;
+  });
   saveDailyPlan(plan, scopeId);
   return plan;
+}
+
+/**
+ * Adjust TODAY's budget explicitly ("全天共 X 分钟" or "从现在起还有 X 分钟")
+ * without mutating the user's default daily budget (`plannerConfig.dailyMinutes`).
+ * Preserves all completed work, active drafts, deferred tasks, and trims unstarted tasks cleanly.
+ */
+export function applyTodayBudgetOverride({
+  scopeId = null,
+  minutes = 15,
+  mode = 'remaining', // 'total' | 'remaining'
+  usedEffectiveMin = 0,
+  subjectDataMap = {},
+  now = new Date()
+} = {}) {
+  const plan = loadSavedDailyPlan(scopeId);
+  const todayKey = getLocalDateKey(now);
+  if (!plan || plan.dateKey !== todayKey || !Array.isArray(plan.tasks)) return null;
+
+  const cleanMin = Math.max(2, Math.min(360, Math.round(Number(minutes) || 15)));
+  const remainingCap = mode === 'remaining' ? cleanMin : Math.max(0, cleanMin - Math.max(0, Math.round(usedEffectiveMin)));
+  const totalCap = mode === 'remaining' ? Math.max(0, Math.round(usedEffectiveMin)) + cleanMin : cleanMin;
+
+  const avgSecCache = {};
+  for (const s of SUBJECTS) {
+    avgSecCache[s.id] = getAverageItemDurationSec(s.id, 'question');
+  }
+
+  const kept = [];
+  const tradeoffs = [];
+  let budgetLeft = remainingCap;
+
+  for (const t of plan.tasks) {
+    if (t.status === 'done' || t.status === 'deferred') {
+      kept.push(t);
+      continue;
+    }
+
+    const doneCnt = Math.min(t.targetCount || 0, t.doneCount || 0);
+    const doneSet = new Set(t.completedIds || []);
+    const sData = t.subjectId && t.subjectId !== 'multi' ? subjectDataMap[t.subjectId] : null;
+    const qMap = new Map([
+      ...((sData?.questions || []).map((q) => [q.id, q])),
+      ...((sData?.cards || []).map((c) => [c.id, c]))
+    ]);
+
+    if (doneCnt > 0) {
+      const doneIds = (t.queueIds || []).filter((id) => doneSet.has(`${t.subjectId}:${id}`));
+      const preservedIds = doneIds.length ? doneIds : (t.queueIds || []).slice(0, doneCnt);
+      const doneEst = sData
+        ? estimateItemsMinutes(t.subjectId, preservedIds, sData, avgSecCache).estMinutes
+        : Math.max(1, Math.round((t.estMinutes || 1) * (doneCnt / Math.max(1, t.targetCount || 1))));
+      kept.push({
+        ...t,
+        targetCount: doneCnt,
+        doneCount: doneCnt,
+        queueIds: preservedIds,
+        estMinutes: doneEst,
+        status: 'done'
+      });
+    }
+
+    const remQueue = (t.queueIds || []).filter((id) => !doneSet.has(`${t.subjectId}:${id}`));
+    if (!remQueue.length) continue;
+
+    if (budgetLeft < 1) {
+      tradeoffs.push({
+        subjectId: t.subjectId,
+        subjectName: t.subjectName,
+        action: 'deferred_out',
+        freedMinutes: t.estMinutes || 0,
+        title: t.title,
+        reason: `按「${mode === 'remaining' ? `从现在起还有 ${cleanMin} 分钟` : `全天共 ${cleanMin} 分钟`}」缩减，本项留待后续`
+      });
+      continue;
+    }
+
+    if (sData && t.stage !== 'retention') {
+      const picked = pickByTimeBudget(t.subjectId, remQueue, qMap, budgetLeft, avgSecCache, 0, remQueue.length);
+      if (picked.ids.length > 0) {
+        kept.push({
+          ...t,
+          id: doneCnt > 0 ? `${t.id}-rem` : t.id,
+          title: `${t.subjectName} · ${t.stageLabel || '今日任务'}（${picked.ids.length} 题）`,
+          targetCount: picked.ids.length,
+          doneCount: 0,
+          completedIds: [],
+          queueIds: picked.ids,
+          estMinutes: picked.estMinutes,
+          estMinutesRaw: picked.estMinutesRaw,
+          status: 'pending'
+        });
+        budgetLeft = Math.max(0, budgetLeft - picked.estMinutes);
+        if (picked.ids.length < remQueue.length) {
+          tradeoffs.push({
+            subjectId: t.subjectId,
+            subjectName: t.subjectName,
+            action: 'trimmed',
+            freedMinutes: Math.max(1, (t.estMinutes || 0) - picked.estMinutes),
+            title: t.title,
+            reason: `缩减至 ${picked.ids.length} 题（约 ${picked.estMinutes} 分钟）以适配剩余可用时间`
+          });
+        }
+      } else {
+        tradeoffs.push({
+          subjectId: t.subjectId,
+          subjectName: t.subjectName,
+          action: 'too_tight',
+          freedMinutes: t.estMinutes || 0,
+          title: t.title,
+          reason: `单题预计需 ${Math.ceil(picked.minItemMinutes || 3)} 分钟，大于剩余 ${budgetLeft} 分钟，已暂不排入`
+        });
+      }
+    } else {
+      const estPer = Math.max(0.8, (t.estMinutes || 5) / Math.max(1, t.targetCount || 1));
+      const fitCnt = Math.floor(budgetLeft / estPer);
+      if (fitCnt >= 1) {
+        const fitIds = remQueue.slice(0, fitCnt);
+        const fitMin = Math.max(1, Math.round(fitIds.length * estPer));
+        kept.push({
+          ...t,
+          id: doneCnt > 0 ? `${t.id}-rem` : t.id,
+          targetCount: fitIds.length,
+          doneCount: 0,
+          completedIds: [],
+          queueIds: fitIds,
+          queueItems: Array.isArray(t.queueItems) ? t.queueItems.filter((qi) => fitIds.includes(qi.itemId)) : t.queueItems,
+          estMinutes: fitMin,
+          status: 'pending'
+        });
+        budgetLeft = Math.max(0, budgetLeft - fitMin);
+      } else {
+        tradeoffs.push({
+          subjectId: t.subjectId,
+          subjectName: t.subjectName,
+          action: 'too_tight',
+          freedMinutes: t.estMinutes || 0,
+          title: t.title,
+          reason: `剩余 ${budgetLeft} 分钟不足以完成本项，已留待后续`
+        });
+      }
+    }
+  }
+
+  plan.tasks = kept;
+  plan.budgetMinutes = totalCap;
+  plan.todayBudgetMode = mode;
+  plan.todayBudgetRemainingInput = mode === 'remaining' ? cleanMin : null;
+  plan.budgetTradeoffs = tradeoffs;
+  plan.replanReason = 'budget_adjust';
+  recomputePlanTotals(plan);
+  saveDailyPlan(plan, scopeId);
+  return { plan, tradeoffs, remainingCap, totalCap };
+}
+
+/**
+ * Reallocate `minutesNeeded` from unstarted pending tasks in today's plan to insert a short remediation
+ * without increasing today's total time budget.
+ * Returns `{ adjusted, sourceTaskName, freedMinutes, trimmedCount, message }`.
+ */
+export function reallocateBudgetForRemediation({
+  scopeId = null,
+  minutesNeeded = 3,
+  subjectDataMap = {},
+  now = new Date()
+} = {}) {
+  const plan = loadSavedDailyPlan(scopeId);
+  const todayKey = getLocalDateKey(now);
+  if (!plan || plan.dateKey !== todayKey || !Array.isArray(plan.tasks)) {
+    return { adjusted: false, sourceTaskName: null, freedMinutes: 0, trimmedCount: 0, message: null };
+  }
+
+  // Pick the lowest-priority unstarted new_study or pending non-retention task to carve time from
+  const donors = plan.tasks
+    .filter((t) => t.status === 'pending' && (t.doneCount || 0) === 0 && t.stage !== 'retention' && !t.locked)
+    .sort((a, b) => (a.stage === 'new_study' ? -1 : 1) - (b.stage === 'new_study' ? -1 : 1) || (a.priority || 0) - (b.priority || 0));
+
+  const donor = donors[0];
+  if (!donor || !Array.isArray(donor.queueIds) || donor.queueIds.length <= 1) {
+    return { adjusted: false, sourceTaskName: null, freedMinutes: 0, trimmedCount: 0, message: null };
+  }
+
+  const sData = donor.subjectId && donor.subjectId !== 'multi' ? subjectDataMap[donor.subjectId] : null;
+  const qMap = new Map([
+    ...((sData?.questions || []).map((q) => [q.id, q])),
+    ...((sData?.cards || []).map((c) => [c.id, c]))
+  ]);
+
+  let freed = 0;
+  let removedIds = [];
+  const remainingIds = [...donor.queueIds];
+  while (remainingIds.length > 1 && freed < minutesNeeded) {
+    const popped = remainingIds.pop();
+    const itemMin = sData ? estimateQuestionMinutes(donor.subjectId, qMap.get(popped)) : Math.max(0.7, (donor.estMinutes || 5) / donor.queueIds.length);
+    freed += itemMin;
+    removedIds.push(popped);
+  }
+
+  if (!removedIds.length) {
+    return { adjusted: false, sourceTaskName: null, freedMinutes: 0, trimmedCount: 0, message: null };
+  }
+
+  const freedRounded = Math.max(1, Math.round(freed));
+  const newEst = sData
+    ? estimateItemsMinutes(donor.subjectId, remainingIds, sData).estMinutes
+    : Math.max(1, (donor.estMinutes || 3) - freedRounded);
+  const oldStageLabel = donor.stage === 'new_study' ? `${donor.subjectName}新题` : donor.subjectName;
+
+  donor.queueIds = remainingIds;
+  donor.targetCount = remainingIds.length;
+  donor.estMinutes = newEst;
+  donor.title = `${donor.subjectName} · ${donor.stageLabel || '学习'}（${remainingIds.length} 题）`;
+
+  const message = `这 ${minutesNeeded} 分钟从未开始的${oldStageLabel}中调出（减少 ${removedIds.length} 题），今天总时长不增加`;
+  plan.budgetTradeoffs = [
+    ...(Array.isArray(plan.budgetTradeoffs) ? plan.budgetTradeoffs : []),
+    {
+      subjectId: donor.subjectId,
+      subjectName: donor.subjectName,
+      action: 'remediation_reallocate',
+      freedMinutes: freedRounded,
+      trimmedCount: removedIds.length,
+      title: donor.title,
+      reason: message
+    }
+  ];
+  plan.replanReason = 'remediation_reallocate';
+  recomputePlanTotals(plan);
+  saveDailyPlan(plan, scopeId);
+  return {
+    adjusted: true,
+    sourceTaskName: oldStageLabel,
+    freedMinutes: freedRounded,
+    trimmedCount: removedIds.length,
+    message
+  };
 }
 
 export function deferRemainingTasksToTomorrow(now = new Date(), scopeId = null) {
@@ -318,13 +568,24 @@ export function previewTomorrowPlan({ subjectDataMap = {}, now = new Date(), sco
 /**
  * Low-Energy Minimal Task Day Switch (低状态最小任务日).
  * Shrinks today's remaining unfinished tasks into one achievable micro-task
- * (e.g. 5 items / <= 10 min) while preserving already-completed work and NOT
- * creating a punitive tomorrow backlog snowball.
+ * (<= maxItems & <= maxMinutes) while accurately scaling completed items' estMinutes,
+ * NEVER shrinking a single item's estimate to fake fit, and NOT creating a tomorrow backlog.
  */
-export function activateLowEnergyMinimalDay({ now = new Date(), scopeId = null, maxMinutes = 10, maxItems = 5 } = {}) {
+export function activateLowEnergyMinimalDay({
+  now = new Date(),
+  scopeId = null,
+  maxMinutes = 10,
+  maxItems = 5,
+  subjectDataMap = {}
+} = {}) {
   const plan = loadSavedDailyPlan(scopeId);
   const todayKey = getLocalDateKey(now);
   if (!plan || plan.dateKey !== todayKey || !Array.isArray(plan.tasks)) return null;
+
+  const avgSecCache = {};
+  for (const s of SUBJECTS) {
+    avgSecCache[s.id] = getAverageItemDurationSec(s.id, 'question');
+  }
 
   const doneTasks = [];
   const pendingTasks = [];
@@ -340,11 +601,17 @@ export function activateLowEnergyMinimalDay({ now = new Date(), scopeId = null, 
       if (doneCnt > 0) {
         const doneTokens = new Set(t.completedIds || []);
         const doneIds = (t.queueIds || []).filter((id) => doneTokens.has(`${t.subjectId}:${id}`));
+        const preservedIds = doneIds.length ? doneIds : (t.queueIds || []).slice(0, doneCnt);
+        const sData = t.subjectId && t.subjectId !== 'multi' ? subjectDataMap[t.subjectId] : null;
+        const doneEst = sData
+          ? estimateItemsMinutes(t.subjectId, preservedIds, sData, avgSecCache).estMinutes
+          : Math.max(1, Math.round((t.estMinutes || 1) * (doneCnt / Math.max(1, t.targetCount || 1))));
         doneTasks.push({
           ...t,
           targetCount: doneCnt,
           doneCount: doneCnt,
-          queueIds: doneIds.length ? doneIds : (t.queueIds || []).slice(0, doneCnt),
+          queueIds: preservedIds,
+          estMinutes: doneEst,
           status: 'done'
         });
       }
@@ -352,61 +619,164 @@ export function activateLowEnergyMinimalDay({ now = new Date(), scopeId = null, 
     }
   }
 
-  // Pick the highest-priority pending task and trim it to <= maxItems & <= maxMinutes
+  // Pick the highest-priority pending task and trim it to <= maxItems & <= maxMinutes using real item estimates
   const top = pendingTasks.sort((a, b) => (b.priority || 0) - (a.priority || 0))[0] || null;
   const nextTasks = [...doneTasks];
   let keptCount = 0;
+  let suggestStop = false;
+  let stopReason = null;
 
   if (top) {
     const doneSet = new Set(top.completedIds || []);
     const remQueueItems = Array.isArray(top.queueItems)
-      ? top.queueItems.filter((qi) => !doneSet.has(`${qi.subjectId}:${qi.itemId}`)).slice(0, maxItems)
+      ? top.queueItems.filter((qi) => !doneSet.has(`${qi.subjectId}:${qi.itemId}`))
       : null;
-    const remQueue = remQueueItems
+    const remQueueAll = remQueueItems
       ? remQueueItems.map((qi) => qi.itemId)
       : Array.isArray(top.queueIds)
-        ? top.queueIds.filter((id) => !doneSet.has(`${top.subjectId}:${id}`)).slice(0, maxItems)
+        ? top.queueIds.filter((id) => !doneSet.has(`${top.subjectId}:${id}`))
         : [];
-    keptCount = remQueue.length;
-    if (keptCount > 0) {
-      const estMin = Math.max(3, Math.min(maxMinutes, Math.round(keptCount * 1.4)));
-      nextTasks.push({
-        ...top,
-        id: `task-${todayKey}-minimal-${top.subjectId}`,
-        stageLabel: '最小任务日',
-        title: `${top.subjectName} · 低状态最小任务（${keptCount} 题）`,
-        reason: `已切换低状态最小任务日（原剩余 ${originalRemaining} 题已温和收口，不积压至明日，保住学习节奏）`,
-        estMinutes: estMin,
-        targetCount: keptCount,
-        doneCount: 0,
-        completedIds: [],
-        queueIds: remQueue,
-        queueItems: remQueueItems,
-        status: 'pending'
-      });
+
+    const sid = top.subjectId && top.subjectId !== 'multi' ? top.subjectId : remQueueItems?.[0]?.subjectId || null;
+    const sData = sid ? subjectDataMap[sid] : null;
+
+    if (remQueueAll.length > 0 && sData && top.stage !== 'retention') {
+      const qMap = new Map([
+        ...((sData.questions || []).map((q) => [q.id, q])),
+        ...((sData.cards || []).map((c) => [c.id, c]))
+      ]);
+      const picked = pickByTimeBudget(sid, remQueueAll, qMap, maxMinutes, avgSecCache, 0, maxItems);
+      if (picked.ids.length > 0) {
+        keptCount = picked.ids.length;
+        nextTasks.push({
+          ...top,
+          id: `task-${todayKey}-minimal-${top.subjectId}`,
+          stageLabel: '最小任务日',
+          title: `${top.subjectName} · 低状态最小任务（${keptCount} 题）`,
+          reason: `已切换低状态最小任务日（原剩余 ${originalRemaining} 题温和收口，不积压至明日）`,
+          estMinutes: picked.estMinutes,
+          estMinutesRaw: picked.estMinutesRaw,
+          targetCount: keptCount,
+          doneCount: 0,
+          completedIds: [],
+          queueIds: picked.ids,
+          queueItems: null,
+          status: 'pending'
+        });
+      } else {
+        // Remaining time is smaller than a single question -> switch to achievable flashcard recall or suggest stop
+        const fallbackCards = (sData.cards || []).slice(0, Math.min(maxItems, Math.max(1, Math.floor(maxMinutes / 0.5))));
+        if (fallbackCards.length > 0 && maxMinutes >= 1) {
+          const cardIds = fallbackCards.map((c) => c.id);
+          const cardEst = estimateItemsMinutes(sid, cardIds, sData, avgSecCache).estMinutes;
+          keptCount = cardIds.length;
+          nextTasks.push({
+            id: `task-${todayKey}-minimal-cards-${sid}`,
+            stage: 'card_review',
+            stageLabel: '最小回忆动作',
+            subjectId: sid,
+            subjectName: top.subjectName,
+            title: `${top.subjectName} · 轻量概念回忆（${keptCount} 张闪卡）`,
+            reason: `剩余 ${maxMinutes} 分钟不足以完成一道大题（单题约 ${Math.ceil(picked.minItemMinutes)} 分钟），改为可完成的轻量回忆`,
+            priority: top.priority || 80,
+            estMinutes: Math.min(maxMinutes, cardEst),
+            targetCount: keptCount,
+            doneCount: 0,
+            completedIds: [],
+            extraCount: 0,
+            isCardTask: true,
+            queueIds: cardIds,
+            status: 'pending'
+          });
+        } else {
+          suggestStop = true;
+          stopReason = `剩余可用时间仅 ${maxMinutes} 分钟，不足以完成当前题目（约 ${Math.ceil(picked.minItemMinutes)} 分钟），建议今天安心停在这里。`;
+        }
+      }
+    } else if (remQueueAll.length > 0) {
+      const estPer = Math.max(0.8, (top.estMinutes || 5) / Math.max(1, top.targetCount || 1));
+      const maxFit = Math.min(maxItems, Math.floor(maxMinutes / estPer));
+      const remQueue = remQueueAll.slice(0, maxFit > 0 ? maxFit : 0);
+      keptCount = remQueue.length;
+      if (keptCount > 0) {
+        const estMin = Math.max(1, Math.min(maxMinutes, Math.round(keptCount * estPer)));
+        nextTasks.push({
+          ...top,
+          id: `task-${todayKey}-minimal-${top.subjectId}`,
+          stageLabel: '最小任务日',
+          title: `${top.subjectName} · 低状态最小任务（${keptCount} 题）`,
+          reason: `已切换低状态最小任务日（原剩余 ${originalRemaining} 题温和收口，不积压至明日）`,
+          estMinutes: estMin,
+          targetCount: keptCount,
+          doneCount: 0,
+          completedIds: [],
+          queueIds: remQueue,
+          queueItems: remQueueItems ? remQueueItems.slice(0, keptCount) : null,
+          status: 'pending'
+        });
+      } else {
+        suggestStop = true;
+        stopReason = `剩余 ${maxMinutes} 分钟不足以完成当前题目，建议今天安心停在这里。`;
+      }
     }
   }
 
+  const doneMinutes = doneTasks.reduce((s, t) => s + (t.estMinutes || 0), 0);
+  plan.defaultDailyMinutes = plan.defaultDailyMinutes || plan.budgetMinutes || loadPlannerConfig().dailyMinutes;
   plan.tasks = nextTasks;
   plan.overflowTasks = [];
   plan.minimalDay = true;
+  plan.minimalDayMaxMinutes = maxMinutes;
+  plan.minimalDayMaxItems = maxItems;
   plan.minimalDayOriginalRemaining = originalRemaining;
-  plan.budgetMinutes = Math.min(plan.budgetMinutes || 45, maxMinutes);
+  plan.budgetMinutes = doneMinutes + maxMinutes;
+  plan.replanReason = 'low_energy';
   recomputePlanTotals(plan);
   saveDailyPlan(plan, scopeId);
-  return { plan, shrunkFrom: originalRemaining, keptCount };
+  return { plan, shrunkFrom: originalRemaining, keptCount, suggestStop, stopReason };
 }
 
 /**
  * 5-Minute Anti-Procrastination Quick Start ("今天不想学？先学 5 分钟").
- * Picks a low-friction mix: 1-2 short/recent wrong items + 2-3 flashcards or 1 familiar MCQ.
+ * Guarantees:
+ * - Respects college/major scope, paused/ended subjects, and exam-day new-question lock.
+ * - Deduplicates against recent round / today's already-mastered cards & answered-correct items.
+ * - Never alters the full-day budget.
+ * - Clearly distinguishes insufficient fresh candidates vs explicit wrong-item retry.
  */
-export function buildQuickStartTask({ subjectDataMap = {}, now = new Date() } = {}) {
+export function buildQuickStartTask({
+  subjectDataMap = {},
+  now = new Date(),
+  excludeIds = [],
+  allowWrongRetry = false,
+  scopeSubjectIds = null
+} = {}) {
   const config = loadPlannerConfig();
-  const candidates = [];
+  const todayKey = getLocalDateKey(now);
+  const events = loadStudyEvents();
 
-  // Rank active subjects by exam urgency
+  // Build recently-completed exclusion set from explicit excludeIds + today's answered-right / mastered items
+  const explicitExclude = new Set(excludeIds || []);
+  const recentDoneKeys = new Set();
+  const sixHoursAgo = now.getTime() - 6 * 3600 * 1000;
+  for (const ev of events) {
+    if (!ev || ev.type !== 'attempt' || !ev.subjectId || !ev.itemId) continue;
+    if (ev.dateKey !== todayKey && (ev.ts || 0) < sixHoursAgo) continue;
+    // Exclude items answered right (independent/subjective/paper) recently so "再学 5 分钟" doesn't repeat them
+    if (ev.ok === true) {
+      recentDoneKeys.add(`${ev.subjectId}:${ev.itemId}`);
+    }
+  }
+
+  const isExcluded = (sid, id) => explicitExclude.has(id) || explicitExclude.has(`${sid}:${id}`) || recentDoneKeys.has(`${sid}:${id}`);
+
+  const loadedSet = new Set(Object.keys(subjectDataMap || {}));
+  const scopeSet = Array.isArray(scopeSubjectIds) && scopeSubjectIds.length ? new Set(scopeSubjectIds) : loadedSet;
+
+  // Rank active in-scope subjects by exam urgency
   const activeSubjects = SUBJECTS.filter((s) => {
+    if (scopeSet.size > 0 && !scopeSet.has(s.id)) return false;
+    if (!subjectDataMap[s.id]) return false;
     const c = config.subjects?.[s.id];
     const d = daysUntil(getExamDate(s.id), now);
     return (!c || (c.enabled && !c.paused)) && (d === null || d >= 0);
@@ -416,7 +786,10 @@ export function buildQuickStartTask({ subjectDataMap = {}, now = new Date() } = 
     return da - db;
   });
 
-  const poolSubjects = activeSubjects.length ? activeSubjects : SUBJECTS;
+  const poolSubjects = activeSubjects.length ? activeSubjects : SUBJECTS.filter((s) => Boolean(subjectDataMap[s.id]));
+  let bestSubjectId = null;
+  let bestItems = [];
+  let totalWrongPool = 0;
 
   for (const s of poolSubjects) {
     const data = subjectDataMap[s.id];
@@ -424,44 +797,85 @@ export function buildQuickStartTask({ subjectDataMap = {}, now = new Date() } = 
     const db = loadSubjectDB(s.id);
     const qs = data.questions || [];
     const cards = data.cards || [];
+    const examDays = daysUntil(getExamDate(s.id), now);
+    const isExamDay = examDays === 0;
+    const subPicked = [];
+    const seenLocal = new Set();
 
-    // 1. Up to 2 lightweight objective wrong questions (fast win!)
-    const lightWrong = qs.filter((q) => !isSubjective(q) && isWeakStat(db.stats?.[q.id])).slice(0, 2);
-    for (const q of lightWrong) {
-      candidates.push({ subjectId: s.id, itemId: q.id, itemType: 'question', tag: '轻量错题热身' });
+    const pushItem = (item) => {
+      if (subPicked.length >= 5 || seenLocal.has(item.itemId)) return;
+      seenLocal.add(item.itemId);
+      subPicked.push(item);
+    };
+
+    const allLightWrong = qs.filter((q) => !isSubjective(q) && isWeakStat(db.stats?.[q.id]));
+    totalWrongPool += allLightWrong.length;
+
+    // 1. Up to 2 lightweight objective wrong questions (respect recentDone unless allowWrongRetry)
+    const freshWrong = allLightWrong.filter((q) => allowWrongRetry || !isExcluded(s.id, q.id));
+    for (const q of freshWrong.slice(0, 2)) {
+      pushItem({ subjectId: s.id, itemId: q.id, itemType: 'question', tag: '轻量错题热身' });
     }
 
-    // 2. Up to 3 due or unseen flashcards
-    const dueC = cards.filter((c) => db.stats?.[c.id]?.due > 0 && db.stats[c.id].due <= now.getTime()).slice(0, 3);
-    const pickCards = dueC.length ? dueC : cards.slice(0, 3);
-    for (const c of pickCards) {
-      candidates.push({ subjectId: s.id, itemId: c.id, itemType: 'card', tag: '速记闪卡热身' });
+    // 2. Up to 3 due or fresh flashcards (skip cards just mastered in this session!)
+    const freshDueCards = cards.filter(
+      (c) => db.stats?.[c.id]?.due > 0 && db.stats[c.id].due <= now.getTime() && !isExcluded(s.id, c.id)
+    );
+    const freshUnseenCards = cards.filter(
+      (c) => !isExcluded(s.id, c.id) && !isMasteredStat(db.stats?.[c.id]) && !freshDueCards.includes(c)
+    );
+    for (const c of [...freshDueCards, ...freshUnseenCards].slice(0, 3)) {
+      pushItem({ subjectId: s.id, itemId: c.id, itemType: 'card', tag: '速记闪卡热身' });
     }
 
-    // 3. Up to 2 familiar or quick objective MCQs
-    const easyObjs = qs
-      .filter((q) => !isSubjective(q) && !lightWrong.includes(q) && !isMasteredStat(db.stats?.[q.id]))
-      .slice(0, 2);
-    for (const easyObj of easyObjs) {
-      candidates.push({ subjectId: s.id, itemId: easyObj.id, itemType: 'question', tag: '轻松选择题起步' });
+    // 3. Lightweight objective questions — on exam day (days === 0), STRICTLY block ordinary unseen new questions!
+    let objPool;
+    if (isExamDay) {
+      objPool = qs.filter(
+        (q) =>
+          !isSubjective(q) &&
+          !isExcluded(s.id, q.id) &&
+          (isWeakStat(db.stats?.[q.id]) || Boolean(db.starred?.[q.id]) || Boolean(q.ex))
+      );
+    } else {
+      objPool = qs.filter(
+        (q) => !isSubjective(q) && !isExcluded(s.id, q.id) && !isMasteredStat(db.stats?.[q.id])
+      );
+    }
+    for (const q of objPool) {
+      if (subPicked.length >= 5) break;
+      pushItem({ subjectId: s.id, itemId: q.id, itemType: 'question', tag: isExamDay ? '考前重点速览' : '轻松选择题起步' });
     }
 
-    if (candidates.length >= 5) break;
+    if (subPicked.length > bestItems.length) {
+      bestSubjectId = s.id;
+      bestItems = subPicked;
+    }
+    if (bestItems.length >= 5) break;
   }
 
-  // Pick a balanced 5-item micro-batch (single primary subject for smooth in-subject runner if possible)
-  const primarySid = candidates[0]?.subjectId || poolSubjects[0].id;
-  const primaryItems = candidates.filter((c) => c.subjectId === primarySid).slice(0, 5);
+  const primarySid = bestSubjectId || poolSubjects[0]?.id || SUBJECTS[0].id;
+  const primaryItems = bestItems.slice(0, 5);
+  const insufficientReason =
+    primaryItems.length === 0
+      ? '本轮新增轻量候选已全部练完（为避免机械重复已暂停自动重复推题）。你可以主动选择复练错题或切换科目。'
+      : primaryItems.length < 5
+        ? `当前剩余未重复的轻量热身项共 ${primaryItems.length} 项（已自动避开刚完成的题目与闪卡）。`
+        : null;
 
   return {
-    id: `quick5-${Date.now()}`,
+    id: `quick5-${now.getTime()}`,
     subjectId: primarySid,
     subjectName: getSubjectMeta(primarySid)?.shortName || '快速启动',
-    estMinutes: 5,
+    estMinutes: primaryItems.length > 0 ? Math.max(1, Math.min(5, Math.round(primaryItems.length * 0.9))) : 0,
     items: primaryItems,
     queueIds: primaryItems.map((x) => x.itemId),
+    insufficientReason,
+    canRetryWrong: totalWrongPool > 0,
+    wrongCandidateCount: totalWrongPool,
+    doesNotAlterDailyBudget: true,
     summary: primaryItems.length
-      ? `${getSubjectMeta(primarySid)?.shortName} · ${primaryItems.filter((x) => x.itemType === 'question').length} 道轻量题 + ${primaryItems.filter((x) => x.itemType === 'card').length} 张闪卡（约 5 分钟）`
-      : '请先加载任意一门课程题库'
+      ? `${getSubjectMeta(primarySid)?.shortName} · ${primaryItems.filter((x) => x.itemType === 'question').length} 道轻量题 + ${primaryItems.filter((x) => x.itemType === 'card').length} 张闪卡（约 ${Math.max(1, Math.min(5, Math.round(primaryItems.length * 0.9)))} 分钟）`
+      : insufficientReason || '暂无可用轻量热身题'
   };
 }

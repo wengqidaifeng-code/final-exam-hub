@@ -1,29 +1,173 @@
 const CACHE_NAME = 'final-exam-hub-v4';
-const SHELL_URLS = ['./', './index.html', './manifest.webmanifest', './icon.svg'];
+const OFFLINE_MANIFEST_PATH = './offline-manifest.json';
+const CORE_SHELL_URLS = ['./', './index.html', './manifest.webmanifest', './icon.svg'];
+const NETWORK_TIMEOUT_MS = 5000;
 
 function isCacheableResponse(url, res) {
-  if (!res || res.status !== 200 || res.type !== 'basic') return false;
+  if (!res || res.status !== 200 || !(res.type === 'basic' || res.type === 'cors')) return false;
   const ct = (res.headers.get('content-type') || '').toLowerCase();
+  const pathname = typeof url === 'string' ? url : url?.pathname || '';
   // Never poison JS/CSS cache entries with an HTML fallback/404 response
-  if (/\.(?:m?js|css)$/i.test(url.pathname) && ct.includes('text/html')) {
+  if (/\.(?:m?js|css)$/i.test(pathname) && ct.includes('text/html')) {
     return false;
   }
   return true;
 }
 
+function isHashedAssetPath(pathname) {
+  return /\/assets\/.+\.(js|css|woff2?|ttf|svg|png|webp|jpe?g)$/i.test(pathname);
+}
+
+function isImagePath(pathname) {
+  return /\/images\/.+\.(png|webp|jpe?g|gif|svg)$/i.test(pathname);
+}
+
+function isEssentialManifestAsset(asset) {
+  return (
+    typeof asset === 'string' &&
+    asset.startsWith('./') &&
+    (asset === './index.html' ||
+      asset.endsWith('.js') ||
+      asset.endsWith('.css') ||
+      asset.endsWith('.woff2'))
+  );
+}
+
+function isCriticalBundleAsset(asset) {
+  return typeof asset === 'string' && (asset.endsWith('.js') || asset.endsWith('.css'));
+}
+
+function resolveScopeUrl(relPath) {
+  try {
+    const base = self.registration?.scope || self.location.href;
+    return new URL(relPath, base).href;
+  } catch {
+    return relPath;
+  }
+}
+
+async function fetchWithTimeout(request, timeoutMs = NETWORK_TIMEOUT_MS, init = undefined) {
+  if (typeof AbortController === 'undefined' || !timeoutMs) {
+    return fetch(request, init);
+  }
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(request, { ...(init || {}), signal: controller.signal });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function pruneStaleHashedAssets(cache, manifestAssets) {
+  try {
+    const validSet = new Set((manifestAssets || []).map((a) => resolveScopeUrl(a)));
+    if (validSet.size === 0) return;
+    const keys = await cache.keys();
+    await Promise.all(
+      keys.map((req) => {
+        try {
+          const url = new URL(req.url);
+          if (isHashedAssetPath(url.pathname) && !validSet.has(url.href)) {
+            return cache.delete(req);
+          }
+        } catch {
+          // ignore
+        }
+        return Promise.resolve();
+      })
+    );
+  } catch {
+    // ignore cleanup failures
+  }
+}
+
+/**
+ * Fetch offline-manifest.json and ensure every JS/CSS/woff2 bundle chunk is cached.
+ * If freshHtmlRes is provided, only commit it to ./index.html and ./ after all critical
+ * JS/CSS chunks are confirmed in Cache Storage so an interrupted online visit never
+ * leaves index.html pointing to uncached hashed assets.
+ */
+async function syncAppShellFromManifest(cache, freshHtmlRes = null) {
+  let criticalFailures = 0;
+  let manifestAssets = null;
+  let manifestCopy = null;
+
+  try {
+    const manifestUrl = resolveScopeUrl(OFFLINE_MANIFEST_PATH);
+    const manifestRes = await fetch(manifestUrl, { cache: 'no-cache' });
+    if (isCacheableResponse(manifestUrl, manifestRes)) {
+      manifestCopy = manifestRes.clone();
+      const manifest = await manifestRes.json();
+      manifestAssets = Array.isArray(manifest?.assets) ? manifest.assets : null;
+
+      if (manifestAssets && manifestAssets.length > 0) {
+        const essential = manifestAssets.filter((a) => isEssentialManifestAsset(a) && a !== './index.html');
+        for (let i = 0; i < essential.length; i += 6) {
+          const batch = essential.slice(i, i + 6);
+          await Promise.all(
+            batch.map(async (asset) => {
+              const absUrl = resolveScopeUrl(asset);
+              try {
+                const existing = await cache.match(absUrl);
+                if (existing) return;
+                const res = await fetch(absUrl, { cache: 'no-cache' });
+                if (isCacheableResponse(absUrl, res)) {
+                  await cache.put(absUrl, res);
+                } else if (isCriticalBundleAsset(asset)) {
+                  criticalFailures++;
+                }
+              } catch {
+                if (isCriticalBundleAsset(asset)) criticalFailures++;
+              }
+            })
+          );
+        }
+      }
+    }
+  } catch {
+    // Dev server or offline environment without offline-manifest.json
+  }
+
+  if (criticalFailures === 0) {
+    if (freshHtmlRes) {
+      const indexUrl = resolveScopeUrl('./index.html');
+      const rootUrl = resolveScopeUrl('./');
+      await Promise.all([
+        cache.put(indexUrl, freshHtmlRes.clone()).catch(() => {}),
+        cache.put(rootUrl, freshHtmlRes.clone()).catch(() => {})
+      ]);
+    }
+    if (manifestCopy) {
+      await cache.put(resolveScopeUrl(OFFLINE_MANIFEST_PATH), manifestCopy).catch(() => {});
+    }
+    if (manifestAssets) {
+      await pruneStaleHashedAssets(cache, manifestAssets);
+    }
+  }
+}
+
+async function precacheInitialShell() {
+  const cache = await caches.open(CACHE_NAME);
+  await Promise.all(
+    CORE_SHELL_URLS.map(async (rel) => {
+      const absUrl = resolveScopeUrl(rel);
+      try {
+        const res = await fetch(absUrl, { cache: 'no-cache' });
+        if (isCacheableResponse(absUrl, res)) {
+          await cache.put(absUrl, res);
+        }
+      } catch {
+        // ignore individual shell fetch failure during install
+      }
+    })
+  );
+  await syncAppShellFromManifest(cache);
+}
+
 self.addEventListener('install', (event) => {
   self.skipWaiting();
-  event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) =>
-      Promise.all(
-        SHELL_URLS.map((u) =>
-          fetch(u, { cache: 'no-cache' })
-            .then((res) => (res && res.ok ? cache.put(u, res) : null))
-            .catch(() => {})
-        )
-      )
-    )
-  );
+  event.waitUntil(precacheInitialShell().catch(() => {}));
 });
 
 self.addEventListener('activate', (event) => {
@@ -35,74 +179,115 @@ self.addEventListener('activate', (event) => {
   );
 });
 
+self.addEventListener('message', (event) => {
+  if (event?.data?.type === 'SYNC_OFFLINE_SHELL') {
+    event.waitUntil(
+      caches
+        .open(CACHE_NAME)
+        .then((cache) => syncAppShellFromManifest(cache))
+        .catch(() => {})
+    );
+  }
+});
+
+async function matchNavigateFallback(cache, req) {
+  return (
+    (await cache.match(req)) ||
+    (await cache.match(req, { ignoreSearch: true })) ||
+    (await cache.match(resolveScopeUrl('./index.html'))) ||
+    (await cache.match(resolveScopeUrl('./')))
+  );
+}
+
 self.addEventListener('fetch', (event) => {
   const req = event.request;
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
 
-  // 1. HTML navigations: always revalidate against GitHub Pages (`no-cache`) to bypass
-  //    the 10-minute browser HTTP cache (`max-age=600`) and avoid stale index.html -> dead chunk hash.
-  if (req.mode === 'navigate') {
+  // 1. Hashed immutable Vite build assets (/assets/*): Cache-First for instant offline/online loads
+  if (isHashedAssetPath(url.pathname) || url.pathname.includes('/assets/')) {
     event.respondWith(
-      fetch(req, { cache: 'no-cache' })
-        .then((res) => {
+      caches.open(CACHE_NAME).then(async (cache) => {
+        const cached = (await cache.match(req)) || (await cache.match(url.href));
+        if (cached) return cached;
+        try {
+          const res = await fetch(req);
           if (isCacheableResponse(url, res)) {
-            const copy1 = res.clone();
-            const copy2 = res.clone();
-            caches
-              .open(CACHE_NAME)
-              .then((cache) => Promise.all([cache.put(req, copy1), cache.put('./index.html', copy2)]))
-              .catch(() => {});
+            cache.put(url.href, res.clone()).catch(() => {});
           }
           return res;
-        })
-        .catch(() =>
-          caches
-            .match('./index.html')
-            .then((hit) => hit || caches.match(req))
-            .then((hit) => hit || new Response('Offline', { status: 503, statusText: 'Service Unavailable' }))
-        )
+        } catch {
+          return new Response('Offline', { status: 503, statusText: 'Service Unavailable' });
+        }
+      })
     );
     return;
   }
 
-  // 2. Content-hashed build assets (`/assets/*`): cache-first so an open tab with precached
-  //    chunks keeps working across mid-session deploys; on cache miss fetch from network.
-  if (url.pathname.includes('/assets/')) {
+  // 2. Navigation requests (HTML): Network-First with `no-cache` (bypassing 10m HTTP cache) & atomic shell sync
+  if (req.mode === 'navigate' || url.pathname.endsWith('/index.html')) {
     event.respondWith(
-      caches.match(req).then((hit) => {
-        if (hit) return hit;
-        return fetch(req)
+      caches.open(CACHE_NAME).then(async (cache) => {
+        const cached = await matchNavigateFallback(cache, req);
+        try {
+          const res = await fetchWithTimeout(req, cached ? NETWORK_TIMEOUT_MS : 0, { cache: 'no-cache' });
+          if (isCacheableResponse(url, res)) {
+            const copy = res.clone();
+            event.waitUntil(syncAppShellFromManifest(cache, copy));
+            return res;
+          }
+          if (cached) return cached;
+          return res;
+        } catch {
+          if (cached) return cached;
+          return new Response('Offline', { status: 503, statusText: 'Service Unavailable' });
+        }
+      })
+    );
+    return;
+  }
+
+  // 3. Images (/images/*): Stale-While-Revalidate so offline works instantly and online updates silently
+  if (isImagePath(url.pathname)) {
+    event.respondWith(
+      caches.open(CACHE_NAME).then(async (cache) => {
+        const cached = (await cache.match(req)) || (await cache.match(url.href));
+        const networkPromise = fetch(req)
           .then((res) => {
             if (isCacheableResponse(url, res)) {
-              const copy = res.clone();
-              caches.open(CACHE_NAME).then((cache) => cache.put(req, copy)).catch(() => {});
+              cache.put(url.href, res.clone()).catch(() => {});
             }
             return res;
           })
-          .catch(() => new Response('Offline', { status: 503, statusText: 'Service Unavailable' }));
+          .catch(() => null);
+        if (cached) {
+          event.waitUntil(networkPromise);
+          return cached;
+        }
+        const fresh = await networkPromise;
+        return fresh || new Response('Offline', { status: 503, statusText: 'Service Unavailable' });
       })
     );
     return;
   }
 
-  // 3. Subject JSONs, offline-manifest.json & other same-origin resources: network-first with
-  //    conditional revalidation (`no-cache`) so data updates arrive immediately when online,
-  //    falling back to cache when offline.
+  // 4. JSON data, manifest & other same-origin GETs: Network-First (`no-cache`) with cache fallback offline
   event.respondWith(
-    fetch(req, { cache: 'no-cache' })
-      .then((res) => {
+    caches.open(CACHE_NAME).then(async (cache) => {
+      const cached = (await cache.match(req)) || (await cache.match(url.href));
+      try {
+        const res = await fetchWithTimeout(req, cached ? NETWORK_TIMEOUT_MS : 0, { cache: 'no-cache' });
         if (isCacheableResponse(url, res)) {
-          const copy = res.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(req, copy)).catch(() => {});
+          cache.put(url.href, res.clone()).catch(() => {});
+          return res;
         }
+        if (cached) return cached;
         return res;
-      })
-      .catch(() =>
-        caches
-          .match(req)
-          .then((hit) => hit || new Response('Offline', { status: 503, statusText: 'Service Unavailable' }))
-      )
+      } catch {
+        if (cached) return cached;
+        return new Response('Offline', { status: 503, statusText: 'Service Unavailable' });
+      }
+    })
   );
 });

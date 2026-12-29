@@ -6,7 +6,7 @@ import { formatExamCountdown, getLocalDateKey } from '../../core/dateUtils.js';
 import { partitionSubjectReviewBuckets } from '../../core/reviewScheduler.js';
 import { loadSavedDailyPlan, generateDailyPlan } from '../../core/studyPlanner.js';
 import { loadUserProfile, getPlanScopeId } from '../../core/userProfile.js';
-import { loadActiveSession } from '../../core/studySession.js';
+import { loadActiveSession, findResumableSessionForTask } from '../../core/studySession.js';
 import { isChapterReadyForDiagnostic } from '../../core/chapterDiagnostic.js';
 import { mountCourseReview } from './courseProbability.js';
 
@@ -451,6 +451,18 @@ export function renderHomeView(ctx) {
   root.querySelector('#btnStartDailySprint')?.addEventListener('click', () => {
     const t = subRemainingTasks[0];
     if (!t) return;
+    const matched = findResumableSessionForTask(t, {
+      scopeId: activeScopeId,
+      collegeId: meta.collegeId,
+      majorId: loadUserProfile()?.majorId || '',
+      subjectDataMap: { [meta.id]: ctx.data },
+      getExamDateFn: getExamDate,
+      plan: todayPlan
+    });
+    if (matched?.session) {
+      ctx.resumeSession(matched.session);
+      return;
+    }
     const remainQueue = (t.queueIds || []).filter((id) => !(t.completedIds || []).includes(`${meta.id}:${id}`));
     const qIds = remainQueue.length ? remainQueue : t.queueIds || [];
     if (qIds.length) {
