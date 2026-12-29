@@ -1,5 +1,8 @@
 import { COMMENTS_CONFIG } from '../subjects/registry.js';
 import { esc } from './escape.js';
+import { connectRealtimeSocket } from './realtimeClient.js';
+
+let activeQuestionWs = null;
 
 const STORAGE_PREFIX = 'feh-comments-v1:';
 const NICK_KEY = 'feh-comment-nickname';
@@ -890,6 +893,52 @@ export function mountQuestionDiscussion(container, { subjectId, questionId, ques
   }
 
   render();
+
+  if (activeQuestionWs) {
+    activeQuestionWs.destroy();
+    activeQuestionWs = null;
+  }
+  if (hasCloudBackend() && COMMENTS_CONFIG?.provider !== 'supabase') {
+    activeQuestionWs = connectRealtimeSocket(
+      `/ws/subject/${encodeURIComponent(subjectId)}?question_id=${encodeURIComponent(questionId)}`,
+      {
+        onEvent: (evt) => {
+          if (isStale()) {
+            activeQuestionWs?.destroy();
+            activeQuestionWs = null;
+            return;
+          }
+          if (evt?.type === 'comment:created' && evt.comment && String(evt.question_id || '') === questionId) {
+            const c = evt.comment;
+            const id = String(c.id);
+            if (cloudItems.some((x) => x.id === id)) return;
+            cloudItems = [
+              {
+                id,
+                questionId: String(c.question_id || questionId),
+                questionLabel: String(c.question_label || questionLabel || ''),
+                parentId: c.parent_id ? String(c.parent_id) : null,
+                replyTo: c.reply_to || '',
+                author: c.author || '匿名同学',
+                tag: c.tag || '巧记口诀',
+                body: String(c.body || ''),
+                createdAt: c.created_at || new Date().toISOString(),
+                baseLikes: Number(c.likes || 0),
+                pinned: Boolean(c.pinned),
+                source: 'cloud'
+              },
+              ...cloudItems
+            ];
+            backendStatus = 'cloud';
+            syncCache();
+            expanded = true;
+            onNotify?.(`⚡ 本题刚刚收到 ${c.author || '同学'} 的新助记/讨论`);
+            render();
+          }
+        }
+      }
+    );
+  }
 
   if (hasCloudBackend() && !hasFreshCache) {
     fetchCloudComments(subjectId, { questionId }).then(async (res) => {

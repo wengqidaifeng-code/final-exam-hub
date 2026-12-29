@@ -682,6 +682,8 @@ async function renderRoute() {
   lastNavHash = location.hash || '#/';
   document.querySelectorAll('dialog[open]').forEach((d) => d.close());
   const route = parseRoute();
+  document.body.classList.toggle('isGroupsView', route.view === 'groups');
+  if (groupsNavBtn) groupsNavBtn.hidden = route.view === 'groups';
 
   // Reuse active subject controller on in-subject tab/practice/back navigation so
   // filter state, scroll position, and practice progress stay intact without flashing.

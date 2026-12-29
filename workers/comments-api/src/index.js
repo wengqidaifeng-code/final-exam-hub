@@ -10,6 +10,9 @@
  */
 
 import { handleGroupRoutes } from './groups.js';
+import { RealtimeHub, broadcastToChannel } from './realtimeHub.js';
+
+export { RealtimeHub };
 
 const ALLOWED_TAGS = new Set([
   '经验分享',
@@ -1200,23 +1203,41 @@ export default {
           })
         );
 
+        const createdComment = {
+          id,
+          subject_id: subjectId,
+          question_id: questionId,
+          question_label: questionLabel,
+          parent_id: parentId,
+          reply_to: replyTo,
+          author,
+          tag,
+          body,
+          likes: 0,
+          pinned: 0,
+          status,
+          pending: status === 'pending',
+          created_at: createdAt
+        };
+
+        if (status === 'approved') {
+          await broadcastToChannel(
+            env,
+            `subject:${subjectId}`,
+            {
+              type: 'comment:created',
+              subject_id: subjectId,
+              question_id: questionId,
+              comment: createdComment
+            },
+            { filterQuestionId: questionId || null }
+          );
+        }
+
         return jsonResponse(
           request,
           {
-            id,
-            subject_id: subjectId,
-            question_id: questionId,
-            question_label: questionLabel,
-            parent_id: parentId,
-            reply_to: replyTo,
-            author,
-            tag,
-            body,
-            likes: 0,
-            pinned: 0,
-            status,
-            pending: status === 'pending',
-            created_at: createdAt,
+            ...createdComment,
             delete_token: deleteToken
           },
           201
@@ -1687,6 +1708,56 @@ export default {
         }
 
         return jsonResponse(request, { error: 'Admin endpoint not found' }, 404);
+      }
+
+      // ==================== Real-Time WebSocket Upgrades (Durable Objects) ====================
+      if (request.method === 'GET' && path.startsWith('/ws/')) {
+        if (!env?.REALTIME_HUB) {
+          return jsonResponse(request, { error: '实时推送服务未启用' }, 503);
+        }
+        const upgradeHeader = request.headers.get('Upgrade') || '';
+        if (upgradeHeader.toLowerCase() !== 'websocket') {
+          return jsonResponse(request, { error: 'Expected WebSocket upgrade' }, 426);
+        }
+
+        const wsGroupMatch = path.match(/^\/ws\/group\/([a-zA-Z0-9-]{8,64})$/);
+        if (wsGroupMatch) {
+          const roomId = wsGroupMatch[1];
+          const token = String(url.searchParams.get('token') || request.headers.get('X-Group-Token') || '').trim();
+          if (!token || token.length < 16 || token.length > 128) {
+            return jsonResponse(request, { error: '缺少群聊鉴权令牌' }, 403);
+          }
+          const tokenHash = await sha256Hex(token);
+          const member = await env.DB.prepare(
+            'SELECT id, nickname, role FROM room_members WHERE room_id = ? AND member_token_hash = ?'
+          )
+            .bind(roomId, tokenHash)
+            .first();
+          if (!member) {
+            return jsonResponse(request, { error: '无权连接该群聊实时通道' }, 403);
+          }
+
+          const stub = env.REALTIME_HUB.get(env.REALTIME_HUB.idFromName(`group:${roomId}`));
+          const doUrl = new URL('https://do.internal/ws');
+          doUrl.searchParams.set('channel_type', 'group');
+          doUrl.searchParams.set('member_id', member.id);
+          doUrl.searchParams.set('nickname', member.nickname || '匿名同学');
+          doUrl.searchParams.set('role', member.role || 'member');
+          return stub.fetch(new Request(doUrl.toString(), { headers: request.headers }));
+        }
+
+        const wsSubjectMatch = path.match(/^\/ws\/subject\/([a-z0-9-]{1,48})$/);
+        if (wsSubjectMatch) {
+          const subjectId = wsSubjectMatch[1];
+          const qid = String(url.searchParams.get('question_id') || '').trim();
+          const stub = env.REALTIME_HUB.get(env.REALTIME_HUB.idFromName(`subject:${subjectId}`));
+          const doUrl = new URL('https://do.internal/ws');
+          doUrl.searchParams.set('channel_type', 'subject');
+          if (qid && QUESTION_ID_RE.test(qid)) doUrl.searchParams.set('question_id', qid);
+          return stub.fetch(new Request(doUrl.toString(), { headers: request.headers }));
+        }
+
+        return jsonResponse(request, { error: 'Unknown WebSocket channel' }, 404);
       }
 
       // ==================== Private Study Groups & Mistake Sharing ====================
