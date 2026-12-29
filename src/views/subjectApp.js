@@ -14,8 +14,8 @@ import {
   getMasteryTier,
   computeIndependentAccuracy
 } from '../core/mastery.js';
-import { isDueStat, isCardId } from '../core/reviewScheduler.js';
-import { recordStudyEvent, recordQuickStartCompletion, replaceStudyEventOutcome } from '../core/studyEvents.js';
+import { isDueStat, isCardId, computeRetentionCohortMetrics } from '../core/reviewScheduler.js';
+import { recordStudyEvent, recordQuickStartCompletion, replaceStudyEventOutcome, loadStudyEvents } from '../core/studyEvents.js';
 import { markPlanTaskProgress } from '../core/studyPlanner.js';
 import { loadUserProfile, getPlanScopeId } from '../core/userProfile.js';
 import {
@@ -28,6 +28,13 @@ import {
   clearActiveSession,
   saveLastSummary
 } from '../core/studySession.js';
+import {
+  markRemediationCompleted,
+  getRetentionCohortSnapshot,
+  recordVoluntaryStop,
+  recordSkippedChoice
+} from '../core/learningCoach.js';
+import { getLocalDateKey } from '../core/dateUtils.js';
 import { evaluateAchievements } from '../core/achievements.js';
 import { getFocusManager } from './focusMode.js';
 import { renderStudySummaryView } from './studySummary.js';
@@ -169,6 +176,10 @@ export function createSubjectController({
     paceLeft: 0,
     isRetention: false,
     isQuick5: false,
+    isRemediation: false,
+    remediationMeta: null,
+    remediationHintOpen: false,
+    remediationAttempts: {},
     session: null
   };
 
@@ -409,7 +420,9 @@ export function createSubjectController({
     }
 
     const days = daysUntil(getExamDate(meta.id));
-    const { stat: nextStat, cooledDown, changed } = applyOutcomeToStat(prev, outcome, days);
+    const attachSession = !opts.detachSession && pState.inPractice && Boolean(pState.session);
+    const isRemediation = Boolean(opts.isRemediation || (attachSession && pState.isRemediation));
+    const { stat: nextStat, cooledDown, changed } = applyOutcomeToStat(prev, outcome, days, { isRemediation });
 
     if (changed) {
       db.stats[x.id] = nextStat;
@@ -422,9 +435,9 @@ export function createSubjectController({
 
     const fm = getFocusManager(onNotify);
     const focusRunning = fm.getSnapshot().active && fm.getSnapshot().running;
-    const attachSession = !opts.detachSession && pState.inPractice && Boolean(pState.session);
     const activeMode = opts.mode || (attachSession ? pState.session.mode : null) || 'practice';
     const activeTaskId = opts.taskId !== undefined ? opts.taskId : attachSession ? pState.session.taskId || null : null;
+    const activeScopeId = attachSession && pState.session?.scopeId ? pState.session.scopeId : getPlanScopeId(meta.collegeId, loadUserProfile());
 
     const rawDur =
       opts.durationSec != null
@@ -445,6 +458,8 @@ export function createSubjectController({
       revealedBeforeAnswer: outcome === OUTCOMES.REVEALED_ONLY,
       isVariant: false,
       isRetention: Boolean(attachSession && pState.isRetention),
+      isRemediation,
+      scopeId: activeScopeId,
       durationSec: outcome === OUTCOMES.SKIPPED ? 0 : rawDur,
       countedInFocusTimer: focusRunning,
       taskId: activeTaskId,
@@ -464,8 +479,8 @@ export function createSubjectController({
       saveActiveSession(pState.session);
     }
 
-    // Only real answered items (not skipped or revealed_only) advance daily plan targets
-    if (outcome !== OUTCOMES.SKIPPED && outcome !== OUTCOMES.REVEALED_ONLY) {
+    // Only real answered items (not skipped, revealed_only, or instant remediation) advance daily plan targets
+    if (!isRemediation && outcome !== OUTCOMES.SKIPPED && outcome !== OUTCOMES.REVEALED_ONLY) {
       markPlanTaskProgress({
         taskId: activeTaskId,
         subjectId: meta.id,
@@ -648,6 +663,9 @@ export function createSubjectController({
     pState.session = null;
     pState.isRetention = false;
     pState.isQuick5 = false;
+    pState.isRemediation = false;
+    pState.remediationMeta = null;
+    pState.remediationHintOpen = false;
     pState.paceSec = 0;
     practiceHistoryPushed = false;
 
@@ -735,6 +753,32 @@ export function createSubjectController({
       recordQuickStartCompletion(meta.id);
     }
 
+    const activeScopeId = getPlanScopeId(meta.collegeId, loadUserProfile());
+    const todayKey = getLocalDateKey();
+
+    if (sess?.isRemediation && sess.remediationMeta?.fingerprint) {
+      markRemediationCompleted(sess.remediationMeta.fingerprint, {
+        dateKey: todayKey,
+        scopeId: activeScopeId,
+        count: sess.ledger?.answered || 0,
+        itemIds: sess.queue || []
+      });
+    }
+
+    let retentionCohort = null;
+    if (sess?.isRetention) {
+      const snap = getRetentionCohortSnapshot(activeScopeId || meta.collegeId || 'global', todayKey);
+      const expectedItems = snap?.expectedItems?.length
+        ? snap.expectedItems
+        : (sess.queue || []).map((id) => ({ subjectId: meta.id, itemId: id, itemType: isCardId(id) ? 'card' : 'question' }));
+      retentionCohort = computeRetentionCohortMetrics({
+        expectedItems,
+        events: loadStudyEvents(),
+        targetDateKey: todayKey,
+        scopeId: activeScopeId
+      });
+    }
+
     const achRes = evaluateAchievements({ ...subjectDataMap, [meta.id]: data });
     const summaryObj = {
       subjectId: meta.id,
@@ -742,6 +786,10 @@ export function createSubjectController({
       taskTitle: sess?.taskTitle || `${meta.shortName} 练习`,
       isRetention: Boolean(sess?.isRetention),
       isQuick5: Boolean(sess?.isQuick5),
+      isRemediation: Boolean(sess?.isRemediation),
+      remediationMeta: sess?.remediationMeta || null,
+      lastQuick5Ids: sess?.isQuick5 ? [...(sess.queue || [])] : [],
+      retentionCohort,
       ledger: sess?.ledger || null,
       focusEffectiveSec: focusSnap?.effectiveSec || 0,
       newlyUnlocked: achRes.newlyUnlocked,
@@ -759,10 +807,11 @@ export function createSubjectController({
     );
     saveLastSummary(summaryObj);
     pState.session = null;
+    pState.isRemediation = false;
+    pState.remediationMeta = null;
     syncSubjectHash(tab, 'summary', 'replace');
     emitPracticeState();
 
-    const activeScopeId = getPlanScopeId(meta.collegeId, loadUserProfile());
     const collegeTodayHash = meta.collegeId ? `#/college/${meta.collegeId}` : '#/';
     const collegeTomorrowHash = meta.collegeId ? `#/college/${meta.collegeId}?plan=tomorrow` : '#/today?plan=tomorrow';
 
@@ -783,8 +832,15 @@ export function createSubjectController({
         });
       },
       onQuick5More: () => {
-        if (typeof onLaunchQuick5 === 'function') onLaunchQuick5();
+        if (typeof onLaunchQuick5 === 'function') onLaunchQuick5({ excludeIds: summaryObj.lastQuick5Ids });
         else location.hash = collegeTodayHash;
+      },
+      onSwitchSubject: () => {
+        recordSkippedChoice(activeScopeId || meta.collegeId || 'global', {
+          dateKey: todayKey,
+          subjectId: meta.id
+        });
+        location.hash = collegeTodayHash;
       },
       onGoTodayPlan: () => {
         location.hash = collegeTodayHash;
@@ -793,6 +849,10 @@ export function createSubjectController({
         location.hash = collegeTomorrowHash;
       },
       onFinishToday: () => {
+        recordVoluntaryStop(activeScopeId || meta.collegeId || 'global', {
+          dateKey: todayKey,
+          reason: '结算页选择今天到这里'
+        });
         location.hash = collegeTodayHash;
       },
       onBackSubject: () => exitPractice({ notifyUser: false })
@@ -834,6 +894,9 @@ export function createSubjectController({
       practiceHistoryPushed = false;
     }
 
+    const profile = loadUserProfile();
+    const activeScopeId = getPlanScopeId(meta.collegeId, profile);
+
     pState.inPractice = true;
     pState.inSummary = false;
     pState.queue = [...validIds];
@@ -841,20 +904,32 @@ export function createSubjectController({
     pState.paceSec = Number(safeOpts.paceSec || 0);
     pState.isRetention = Boolean(safeOpts.isRetention);
     pState.isQuick5 = Boolean(safeOpts.isQuick5);
+    pState.isRemediation = Boolean(safeOpts.isRemediation);
+    pState.remediationMeta = safeOpts.remediationMeta || null;
+    pState.remediationHintOpen = false;
+    pState.remediationAttempts = {};
 
     pState.session = createSessionRecord({
       subjectId: meta.id,
       queue: pState.queue,
       idx: startIdx,
-      mode: safeOpts.mode || (safeOpts.isRetention ? 'retention' : safeOpts.isQuick5 ? 'quick5' : 'practice'),
+      mode:
+        safeOpts.mode ||
+        (safeOpts.isRemediation ? 'remediation' : safeOpts.isRetention ? 'retention' : safeOpts.isQuick5 ? 'quick5' : 'practice'),
       taskId: safeOpts.taskId || null,
       taskTitle: safeOpts.taskTitle || '',
       isRetention: pState.isRetention,
       isQuick5: pState.isQuick5,
+      isRemediation: pState.isRemediation,
+      remediationMeta: pState.remediationMeta,
       paceSec: pState.paceSec,
       cardMode: pState.cardMode,
       queueKey: safeOpts.queueKey || '',
-      originTab: tab
+      originTab: tab,
+      scopeId: activeScopeId,
+      collegeId: meta.collegeId || null,
+      majorId: profile?.majorId || '',
+      dateKey: getLocalDateKey()
     });
     pState.session.resolvedSlots = {};
     saveActiveSession(pState.session);
@@ -931,6 +1006,9 @@ export function createSubjectController({
     pState.paceSec = Number(savedSession.paceSec || 0);
     pState.isRetention = Boolean(savedSession.isRetention);
     pState.isQuick5 = Boolean(savedSession.isQuick5);
+    pState.isRemediation = Boolean(savedSession.isRemediation);
+    pState.remediationMeta = savedSession.remediationMeta || null;
+    pState.remediationHintOpen = false;
     pState.clozeMode = false;
     pState.bilingualMode = false;
     pState.paceLeft = pState.paceSec;

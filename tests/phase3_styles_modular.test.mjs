@@ -39,13 +39,14 @@ test('P1 Phase 3: main.css is a thin ordered manifest and all 8 modular CSS part
   ]);
 });
 
-test('P1 Phase 3: redesign.css is a thin ordered manifest and all 5 modular CSS partials have balanced braces', () => {
+test('P1 Phase 3: redesign.css is a thin ordered manifest and all 6 modular CSS partials have balanced braces', () => {
   loadManifestAndPartials('redesign.css', [
     './redesign/01-primitives-and-header.css',
     './redesign/02-today-dashboard.css',
     './redesign/03-practice-workarea.css',
     './redesign/04-study-guide-and-lists.css',
-    './redesign/05-dialogs-media-and-responsive.css'
+    './redesign/05-dialogs-media-and-responsive.css',
+    './redesign/06-v5-coach-and-sync.css'
   ]);
 });
 
@@ -58,7 +59,8 @@ test('P1 Phase 3: fully shadowed legacy rules removed from base modules while pr
     './redesign/02-today-dashboard.css',
     './redesign/03-practice-workarea.css',
     './redesign/04-study-guide-and-lists.css',
-    './redesign/05-dialogs-media-and-responsive.css'
+    './redesign/05-dialogs-media-and-responsive.css',
+    './redesign/06-v5-coach-and-sync.css'
   ]);
 
   assert.doesNotMatch(baseCss, /^\.brandLink\s*\{/m);

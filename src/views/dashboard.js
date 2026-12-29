@@ -1,10 +1,13 @@
 /**
- * Today's Learning Home Dashboard — Editorial Evening-Campus Edition.
+ * Today's Learning Home Dashboard — v5.0 Personal Final-Exam Learning Coach.
  *
- * Keeps 100% of authentic planner logic, discipline challenge, minimal day,
- * deferral, quick-5, interrupted-session resume, focus settlement, reorder,
- * tomorrow preview, and exam-date reconciliation while giving the student an
- * immediate, calm 3-second answer to: What now? How long? Where to start?
+ * Preserves the calm v4 evening-campus blue-violet visual language while turning
+ * the home screen into a grounded, explainable coach:
+ * - One primary recommendation powered by pure `decideNextCoachAction()`
+ * - Expandable "为什么这样安排？" and "今天还剩多少时间？" (zero clutter)
+ * - Five real student-state controls ("只剩 5 分钟" / "今天状态差" / "这章我已经会了" / "先换一科" / "今天到这里")
+ * - Unified interrupt-resume across top button, task row, resume card, and subject page
+ * - Strictly scoped discipline & budget tracking per college/major (`scopeId`)
  */
 import { esc } from '../core/render.js';
 import {
@@ -21,7 +24,8 @@ import {
   getExamDate,
   setExamDate,
   daysUntil,
-  getSubjectProgressSummary
+  getSubjectProgressSummary,
+  loadSubjectDB
 } from '../core/storage.js';
 import {
   formatDurationCompact,
@@ -31,7 +35,8 @@ import {
   getTodaySummary,
   getTodaySummaryForSubjects,
   getScopedDailySummaries,
-  loadDailySummaries
+  loadDailySummaries,
+  loadStudyEvents
 } from '../core/studyEvents.js';
 import { computeStreaks } from '../core/learningAnalytics.js';
 import {
@@ -40,6 +45,7 @@ import {
   reorderPlanTask,
   deferRemainingTasksToTomorrow,
   activateLowEnergyMinimalDay,
+  applyTodayBudgetOverride,
   reconcileExamDateAcrossSavedPlans
 } from '../core/studyPlanner.js';
 import {
@@ -51,7 +57,21 @@ import {
   evaluateTodayMinimumStatus,
   build7DayProcrastinationTrend
 } from '../core/disciplineChallenge.js';
-import { loadActiveSession } from '../core/studySession.js';
+import {
+  resolveScopedResumeState,
+  clearActiveSession
+} from '../core/studySession.js';
+import { buildRetentionQueue } from '../core/reviewScheduler.js';
+import {
+  loadCoachState,
+  dismissCoachOffer,
+  recordVoluntaryStop,
+  clearVoluntaryStop,
+  recordSkippedChoice,
+  resetSkippedChoices,
+  ensureRetentionCohortSnapshot,
+  decideNextCoachAction
+} from '../core/learningCoach.js';
 import { CAMPUS_SVG } from '../core/campusIllustration.js';
 import {
   svgIcon,
@@ -61,6 +81,7 @@ import {
 } from '../core/uiAssets.js';
 import { getFocusManager } from './focusMode.js';
 import { openDisciplineConfigModal, openDeferReasonModal } from './disciplineModal.js';
+import { openChapterDiagnosticModal } from './diagnosticModal.js';
 import { renderDailyPlanEditor } from './dailyPlan.js';
 
 function formatShortCountdown(days) {
@@ -91,7 +112,7 @@ function openQuickExamDatesModal({ subjects, onSaved, onNotify }) {
       <h2 style="margin:0;font-size:20px">考试日程</h2>
       <button type="button" class="iconBtn" id="qedCloseBtn" aria-label="关闭">${svgIcon('close')}</button>
     </div>
-    <p class="muted" style="margin:0 0 14px;font-size:14.5px">设定各科考试日期后，今日安排与复习频率将自动按考期优先级动态调整。</p>
+    <p class="muted" style="margin:0 0 14px;font-size:14.5px">设定各科考试日期后，今日安排会在原时间预算内按考期优先级自动重排，不会静默超预算。</p>
     <form id="qedForm">
       ${subjects
         .map(
@@ -101,7 +122,7 @@ function openQuickExamDatesModal({ subjects, onSaved, onNotify }) {
           </label>`
         )
         .join('')}
-      <button type="submit" class="primary" style="width:100%;margin-top:20px">保存考试日程</button>
+      <button type="submit" class="primary" style="width:100%;margin-top:20px">保存并重排今日计划</button>
     </form>
   `;
 
@@ -117,7 +138,7 @@ function openQuickExamDatesModal({ subjects, onSaved, onNotify }) {
       }
     });
     dlg.close();
-    onNotify?.('考试日程已更新，今日计划已同步调整');
+    onNotify?.('考试日程已更新，今日计划已在预算内同步重排');
     onSaved?.();
   });
   dlg.addEventListener('click', (e) => {
@@ -135,10 +156,13 @@ export function renderDashboardView(
     college = null,
     profile = loadUserProfile(),
     subjectDataMap = {},
+    failedSubjectIds = [],
     initialSubMode = 'today', // 'today' | 'config' | 'tomorrow'
     onLaunchTask,
+    onLaunchRemediation,
     onResumeSession,
     onLaunchQuick5,
+    onReloadSubjects,
     onOpenSubject,
     onOpenCourses,
     onOpenReview,
@@ -146,8 +170,11 @@ export function renderDashboardView(
   }
 ) {
   let subMode = initialSubMode;
+  let dismissedInvalidNotice = false;
   const scopeId = getPlanScopeId(college?.id || null, profile);
+  const scopeKey = scopeId || college?.id || 'global';
   const scopedSubjects = college ? getScopedSubjectsForCollege(college.id, profile) : SUBJECTS;
+  const scopedSubjectIds = scopedSubjects.map((s) => s.id);
 
   function draw() {
     if (subMode === 'config' || subMode === 'tomorrow') {
@@ -161,6 +188,8 @@ export function renderDashboardView(
           draw();
         },
         onPlanUpdated: () => {
+          clearVoluntaryStop(scopeKey);
+          resetSkippedChoices(scopeKey);
           subMode = 'today';
           draw();
         },
@@ -172,23 +201,72 @@ export function renderDashboardView(
     const now = new Date();
     const todayKey = getLocalDateKey(now);
     const cfg = loadPlannerConfig();
-    const plan = getOrCreateTodayPlan({ subjectDataMap, scopeId });
-    recordDailyPlanSnapshot(plan, todayKey);
+    const plan = getOrCreateTodayPlan({
+      subjectDataMap,
+      scopeId,
+      scopedSubjectIds,
+      failedSubjectIds,
+      now
+    });
+    recordDailyPlanSnapshot(plan, todayKey, scopeId);
 
-    const scopedSubjectIds = scopedSubjects.map((s) => s.id);
+    const events = loadStudyEvents();
     const todaySum = college ? getTodaySummaryForSubjects(scopedSubjectIds, todayKey) : getTodaySummary(todayKey);
     const scopedSummaries = college ? getScopedDailySummaries(scopedSubjectIds) : loadDailySummaries();
     const streaks = computeStreaks(scopedSummaries, todayKey);
     const discState = loadDisciplineState();
-    const minStatus = evaluateTodayMinimumStatus(discState, todaySum, todayKey);
-    const deferAllowance = canDeferToday(discState, todayKey);
-    const trend7 = build7DayProcrastinationTrend(discState, scopedSummaries, todayKey);
+    const minStatus = evaluateTodayMinimumStatus(discState, todaySum, todayKey, scopeId);
+    const deferAllowance = canDeferToday(discState, todayKey, scopeId);
+    const trend7 = build7DayProcrastinationTrend(discState, scopedSummaries, todayKey, scopeId);
 
-    const activeSessionRaw = loadActiveSession();
-    const activeSession =
-      activeSessionRaw && (!college || scopedSubjects.some((s) => s.id === activeSessionRaw.subjectId))
-        ? activeSessionRaw
-        : null;
+    // Freeze today's retention cohort denominator once if retention candidates exist (never shrinks on miss/skip/absence!)
+    const subjectDBs = Object.fromEntries(scopedSubjects.map((s) => [s.id, loadSubjectDB(s.id)]));
+    const excludeForRet = SUBJECTS.filter((s) => !scopedSubjectIds.includes(s.id)).map((s) => s.id);
+    const retQueueToday = buildRetentionQueue({
+      events,
+      subjectDBs,
+      todayKey,
+      excludeSubjectIds: excludeForRet,
+      maxItems: (plan.budgetMinutes || cfg.dailyMinutes) <= 15 ? 4 : 8
+    });
+    if (retQueueToday.allCandidates.length > 0) {
+      ensureRetentionCohortSnapshot({
+        scopeId: scopeKey,
+        dateKey: todayKey,
+        retentionQueue: retQueueToday,
+        now: now.getTime()
+      });
+    }
+
+    const resumeState = resolveScopedResumeState({
+      now,
+      todayKey,
+      scopeId,
+      collegeId: college?.id || null,
+      majorId: profile?.majorId || '',
+      scopedSubjectIds,
+      subjectDataMap,
+      getExamDateFn: getExamDate,
+      plan
+    });
+    const activeSession = resumeState.session;
+    const coachState = loadCoachState();
+
+    const coach = decideNextCoachAction({
+      now,
+      scopeId,
+      college,
+      profile,
+      scopedSubjects,
+      subjectDataMap,
+      failedSubjectIds,
+      plan,
+      todaySummary: todaySum,
+      events,
+      resumeState,
+      coachState,
+      disciplineState: discState
+    });
 
     const fm = getFocusManager(onNotify);
     const focusSnap = fm.getSnapshot();
@@ -201,88 +279,12 @@ export function renderDashboardView(
       return { meta: s, prog, examDate, days };
     });
 
-    const hasAnyExamDate = subjectsMeta.some((x) => Boolean(x.examDate));
     const totalTarget = plan.totalTargetCount || 0;
     const totalDone = (plan.tasks || []).reduce((s, t) => s + Math.min(t.targetCount || 0, t.doneCount || 0), 0);
     const pendingTasks = (plan.tasks || []).filter((t) => t.status !== 'done' && t.status !== 'deferred');
-    const deferredTasks = (plan.tasks || []).filter((t) => t.status === 'deferred');
-    const activeRemainingCount = pendingTasks.reduce(
-      (s, t) => s + Math.max(0, (t.targetCount || 0) - Math.min(t.targetCount || 0, t.doneCount || 0)),
-      0
-    );
-    const deferredItemCount = deferredTasks.reduce(
-      (s, t) => s + Math.max(0, (t.targetCount || 0) - Math.min(t.targetCount || 0, t.doneCount || 0)),
-      0
-    );
-    const isAllDeferredSettled = (plan.tasks || []).length > 0 && pendingTasks.length === 0 && deferredTasks.length > 0;
-    const topTask = pendingTasks[0] || null;
-    const effMin = Math.round((todaySum.effectiveSec || 0) / 60);
-
-    // Derive calm, concrete hero data for all real scenarios
-    const topSubId =
-      topTask && topTask.subjectId && topTask.subjectId !== 'multi'
-        ? topTask.subjectId
-        : topTask?.queueItems?.[0]?.subjectId || scopedSubjects[0]?.id || null;
-    const topSubMeta = topSubId ? getSubjectMeta(topSubId) : null;
-
-    let heroTopicLeft = topSubMeta?.shortName || college?.shortName || '今日推荐';
-    let heroTopicRight = topTask?.stageLabel || (plan.minimalDay ? '低状态最小日' : '学习日程');
-    let heroTitle = '';
-    let heroMetaHtml = '';
-    let heroPrimaryLabel = '开始练习';
-    let heroPrimaryAction = 'start-top';
-    let heroSecondaryLabel = '章节精读';
-    let heroSecondaryAction = 'read-top';
-
-    if (plan.allCompleted) {
-      heroTopicLeft = college?.shortName || '今日学习';
-      heroTopicRight = '全部完成';
-      heroTitle = '今日目标已完成';
-      heroMetaHtml = `<span>已完成 ${totalDone} / ${totalTarget} 题</span><i></i><span>有效学习 ${esc(
-        formatDurationCompact(todaySum.effectiveSec)
-      )}</span>${plan.extraDoneCount ? `<i></i><span>额外加练 +${plan.extraDoneCount}</span>` : ''}`;
-      heroPrimaryLabel = '复盘错题';
-      heroPrimaryAction = 'go-review';
-      heroSecondaryLabel = '明日计划';
-      heroSecondaryAction = 'go-tomorrow';
-    } else if (isAllDeferredSettled) {
-      heroTopicLeft = college?.shortName || '今日学习';
-      heroTopicRight = '已改期至明日';
-      heroTitle = totalDone > 0 ? '剩余任务已改期至明日' : '今日任务已改期至明日';
-      heroMetaHtml = `<span>今日完成 ${totalDone} / ${totalTarget} 题</span><i></i><span>已改期 ${deferredItemCount} 题</span>`;
-      heroPrimaryLabel = '查看明日计划';
-      heroPrimaryAction = 'go-tomorrow';
-      heroSecondaryLabel = '自由选课';
-      heroSecondaryAction = 'go-courses';
-    } else if (topTask) {
-      const escapedPrefix = String(topSubMeta?.shortName || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-      const cleanTitle = (
-        escapedPrefix
-          ? String(topTask.title || '').replace(new RegExp(`^${escapedPrefix}\\s*[·・\\-]?\\s*`), '')
-          : String(topTask.title || '')
-      ).trim() || topTask.title;
-      heroTitle = cleanTitle;
-      const taskDone = Math.min(topTask.targetCount || 0, topTask.doneCount || 0);
-      heroMetaHtml = `<span>${taskDone > 0 ? `已答 ${taskDone} / ${topTask.targetCount} 题` : `${topTask.targetCount} 题`}</span><i></i><span>${svgIcon(
-        'clock'
-      )}约 ${topTask.estMinutes} 分钟</span>${
-        !hasAnyExamDate ? '<i></i><button type="button" class="inlineLinkBtn" id="btnQuickSetExam">设定考期</button>' : ''
-      }`;
-      heroPrimaryLabel = taskDone > 0 ? '继续练习' : '开始练习';
-      heroPrimaryAction = 'start-top';
-      heroSecondaryLabel = '章节精读';
-      heroSecondaryAction = 'read-top';
-    } else {
-      const isFresh = (todaySum.answered || 0) === 0 && streaks.studyDayIndex <= 1;
-      heroTopicLeft = college?.shortName || '今日学习';
-      heroTopicRight = isFresh ? '初次使用' : '暂无待排';
-      heroTitle = isFresh ? '从第一套练习开始' : '今日暂无待排任务';
-      heroMetaHtml = `<span>${esc(plan.noWorkReason || '可调整学习预算、启用科目或直接选课开始练习')}</span>`;
-      heroPrimaryLabel = hasAnyExamDate ? '浏览本院课程' : '设定考试日期';
-      heroPrimaryAction = hasAnyExamDate ? 'go-courses' : 'open-dates';
-      heroSecondaryLabel = '调整计划';
-      heroSecondaryAction = 'go-config';
-    }
+    const activeRemainingCount = coach.budgetSummary.remainingTodoCount;
+    const effMin = coach.budgetSummary.usedEffectiveMin;
+    const bs = coach.budgetSummary;
 
     // Sort exam schedule: upcoming dated exams first, then past dated, then undated
     const sortedExams = [...subjectsMeta].sort((a, b) => {
@@ -293,7 +295,15 @@ export function renderDashboardView(
       return 0;
     });
 
-    const totalPlanEst = plan.tasks.reduce((s, t) => s + (t.status === 'deferred' ? 0 : t.estMinutes || 0), 0);
+    const planSubHeader = bs.isMinimalDay
+      ? `低状态最小日 · 还剩 ${bs.remainingTodoCount} 题，约 ${bs.remainingTodoMin} 分钟（默认预算 ${bs.defaultDailyMinutes} 分钟留在设置）`
+      : `待办 ${bs.remainingTodoCount} 题 · 约 ${bs.remainingTodoMin} 分钟（今日预算 ${bs.todayBudgetMinutes} 分钟，已用 ${bs.usedEffectiveMin} 分钟）`;
+
+    const canVerifyChapter = Boolean(
+      coach.subjectId &&
+        subjectDataMap[coach.subjectId]?.chapters?.length &&
+        ['plan_task', 'short_remediation', 'resume', 'retention'].includes(coach.kind)
+    );
 
     root.innerHTML = `
       <div class="todayHeadline spread">
@@ -304,44 +314,109 @@ export function renderDashboardView(
         <button type="button" id="btnOpenPlanConfig" class="secondaryBtn">${svgIcon('settings')}调整计划</button>
       </div>
 
-      <section class="todayHeroBanner">
+      <section class="todayHeroBanner coachHero" data-coach-kind="${esc(coach.kind)}">
         ${CAMPUS_SVG}
         <div class="heroLead">
-          <div class="topicline">${svgIcon('book')}<span>${esc(heroTopicLeft)}</span><i></i><span>${esc(heroTopicRight)}</span></div>
-          <h2>${esc(heroTitle)}</h2>
-          <div class="heroMetas">${heroMetaHtml}</div>
+          <div class="topicline">
+            ${svgIcon('book')}
+            <span>${esc(coach.subjectName || college?.shortName || '今日建议')}</span>
+            <i></i>
+            <span>${esc(coach.chapterLabel || '学习建议')}</span>
+            ${coach.estMinutes > 0 ? `<i></i><span>约 ${coach.estMinutes} 分钟</span>` : ''}
+          </div>
+          <h2>${esc(coach.headline)}</h2>
+          <p class="coachHeroReason">${esc(coach.reason)}${
+            !coach.hasAnyExamDate && coach.kind !== 'load_failed'
+              ? ' <button type="button" class="inlineLinkBtn" id="btnQuickSetExam">补录考期</button>'
+              : ''
+          }</p>
           <div class="heroActions">
-            <button type="button" class="primary heroMainBtn" id="btnStartTopTask" data-hero-action="${esc(heroPrimaryAction)}">${svgIcon(
-              'play',
-              true
-            )}${esc(heroPrimaryLabel)}</button>
-            <button type="button" class="flatBtn heroSecBtn" id="btnHeroSecondary" data-hero-action="${esc(heroSecondaryAction)}">${svgIcon(
-              'notes'
-            )}${esc(heroSecondaryLabel)}</button>
-            <button type="button" class="flatBtn heroQuick5Btn" id="btnQuick5Start" title="低门槛 5 分钟微任务，快速进入学习状态">${svgIcon(
-              'bolt'
-            )}先学 5 分钟</button>
+            <button type="button" class="primary heroMainBtn" id="btnStartTopTask">${svgIcon('play', true)}${esc(
+              coach.primaryCta
+            )}</button>
+            ${
+              coach.secondaryCta
+                ? `<button type="button" class="flatBtn heroSecBtn" id="btnHeroSecondary">${esc(coach.secondaryCta)}</button>`
+                : ''
+            }
+            ${
+              coach.kind === 'short_remediation'
+                ? `<button type="button" class="flatBtn" id="btnDismissRemediation">暂不订正</button>`
+                : `<button type="button" class="flatBtn heroQuick5Btn" id="btnQuick5Start" title="低门槛 5 分钟微任务，不改全天预算">${svgIcon(
+                    'bolt'
+                  )}先学 5 分钟</button>`
+            }
+          </div>
+
+          <div class="coachExpandRow">
+            <details class="coachDetails">
+              <summary>为什么这样安排？</summary>
+              <ul class="coachDetailList">
+                ${(coach.whyDetails || []).map((line) => `<li>${esc(line)}</li>`).join('')}
+              </ul>
+            </details>
+            <details class="coachDetails">
+              <summary>今天还剩多少时间？</summary>
+              <div class="coachBudgetPanel">
+                <div class="coachBudgetNums">
+                  <span>日常默认预算：<b>${bs.defaultDailyMinutes} 分钟</b></span>
+                  <span>今日可用预算：<b>${bs.todayBudgetMinutes} 分钟</b>${bs.todayBudgetMode === 'remaining' ? '（按剩余输入）' : ''}</span>
+                  <span>已用有效时长：<b>${bs.usedEffectiveMin} 分钟</b></span>
+                  <span>剩余可用 / 待办：<b>${bs.remainingAvailableMin} / ${bs.remainingTodoMin} 分钟</b></span>
+                </div>
+                <div class="coachQuickBudgetRow">
+                  <label class="inlineLabel" style="font-size:13px">
+                    <select id="selTodayBudgetMode" aria-label="时间预算含义">
+                      <option value="remaining" ${bs.todayBudgetMode === 'remaining' ? 'selected' : ''}>从现在起还有</option>
+                      <option value="total" ${bs.todayBudgetMode === 'total' ? 'selected' : ''}>全天一共</option>
+                    </select>
+                    <input type="number" id="inpTodayBudgetMin" min="2" max="240" value="${
+                      bs.todayBudgetMode === 'remaining' ? bs.remainingAvailableMin || 15 : bs.todayBudgetMinutes
+                    }" style="width:74px;min-height:34px">
+                    <span>分钟</span>
+                  </label>
+                  <button type="button" class="miniBtn primary" id="btnApplyTodayBudget">仅调整今天</button>
+                </div>
+              </div>
+            </details>
           </div>
         </div>
       </section>
 
+      <div class="coachStateStrip" role="group" aria-label="快捷调整今日学习状态">
+        <button type="button" class="miniBtn" id="btnQuickOnly5Min">只剩 5 分钟</button>
+        ${
+          pendingTasks.length && !plan.minimalDay
+            ? '<button type="button" class="miniBtn" id="btnSwitchMinimalDay">今天状态差</button>'
+            : ''
+        }
+        ${canVerifyChapter ? '<button type="button" class="miniBtn" id="btnClaimMastered">这章我已经会了</button>' : ''}
+        ${pendingTasks.length > 1 || coach.kind === 'short_remediation' ? '<button type="button" class="miniBtn" id="btnSwitchSubjectCoach">先换一科</button>' : ''}
+        ${
+          coach.kind !== 'voluntary_stop' && coach.kind !== 'all_done'
+            ? '<button type="button" class="miniBtn" id="btnStopTodayCoach">今天到这里</button>'
+            : coach.kind === 'voluntary_stop'
+              ? '<button type="button" class="miniBtn primary" id="btnResumeTodayCoach">恢复今日安排</button>'
+              : ''
+        }
+      </div>
+
       <div class="todayProgressLine">
         <div class="todayProgressStats">
-          <span>第 <b>${streaks.studyDayIndex}</b> 天${streaks.currentStreak > 0 ? ` · 连续 <b>${streaks.currentStreak}</b> 天` : ''}</span>
+          <span>计划已练 <b>${totalDone} / ${totalTarget}</b> 题</span>
           <i aria-hidden="true"></i>
-          <span>进度 <b>${totalDone} / ${totalTarget}</b> 题</span>
-          <i aria-hidden="true"></i>
-          <span>有效 <b>${effMin} / ${cfg.dailyMinutes}</b> 分</span>
+          ${
+            bs.isMinimalDay
+              ? `<span>低状态剩余 <b>${bs.remainingTodoCount} 题 · 约 ${bs.remainingTodoMin} 分</b></span>`
+              : `<span>今日有效 <b>${effMin} / ${bs.todayBudgetMinutes}</b> 分</span>`
+          }
           <i aria-hidden="true"></i>
           <span>今日作答 <b>${todaySum.answered || 0}</b> 题</span>
+          <i aria-hidden="true"></i>
+          <span>第 <b>${streaks.studyDayIndex}</b> 天${streaks.currentStreak > 0 ? ` · 连续 <b>${streaks.currentStreak}</b> 天` : ''}</span>
           ${plan.minimalDay ? '<span class="tag">低状态最小日</span>' : ''}
         </div>
         <div class="todayProgressTools">
-          ${
-            pendingTasks.length && !plan.minimalDay
-              ? '<button type="button" class="miniBtn" id="btnSwitchMinimalDay" title="状态不佳时缩减为最小任务日，不积压明日">低状态减量</button>'
-              : ''
-          }
           <button type="button" class="miniBtn ${discState.config.enabled ? 'isActive' : ''}" id="btnOpenDiscConfig">${svgIcon(
             'shield'
           )}${
@@ -353,6 +428,18 @@ export function renderDashboardView(
           }${trend7.executionRate !== null ? ` · ${trend7.executionRate}%` : ''}</button>
         </div>
       </div>
+
+      ${
+        coach.invalidNotice && !dismissedInvalidNotice
+          ? `<div class="inlineNoticeStrip">
+              <div>
+                <span class="tag">暂存状态提示</span>
+                <span style="margin-left:8px">${esc(coach.invalidNotice.reason)}</span>
+              </div>
+              <button type="button" class="miniBtn" id="btnDismissInvalidDraft">知道了</button>
+            </div>`
+          : ''
+      }
 
       ${
         focusSnap.active
@@ -375,9 +462,25 @@ export function renderDashboardView(
               <div>
                 <span class="tag">上次进度已暂存</span>
                 <b style="margin-left:8px">${esc(activeSession.taskTitle || '未完成的练习队列')}</b>
-                <span class="muted" style="margin-left:8px;font-size:14px">第 ${activeSession.idx + 1} / ${activeSession.queue.length} 题 · 已答 ${activeSession.ledger?.answered || 0} 题</span>
+                <span class="muted" style="margin-left:8px;font-size:14px">第 ${activeSession.idx + 1} / ${activeSession.queue.length} 题${
+                  activeSession.draft?.length ? ` · 已选 ${esc(activeSession.draft.join(''))}` : ''
+                } · 已答 ${activeSession.ledger?.answered || 0} 题</span>
               </div>
               <button type="button" class="miniBtn primary" id="btnResumeCard">继续上次进度</button>
+            </div>`
+          : ''
+      }
+
+      ${
+        bs.tradeoffs.length
+          ? `<div class="inlineNoticeStrip">
+              <div>
+                <span class="tag">预算取舍说明</span>
+                <span style="margin-left:8px">${esc(bs.tradeoffs[0].reason)}${
+                  bs.tradeoffs.length > 1 ? `（另有 ${bs.tradeoffs.length - 1} 项调整）` : ''
+                }</span>
+              </div>
+              <button type="button" class="miniBtn" id="btnOpenBudgetChoice">调整预算</button>
             </div>`
           : ''
       }
@@ -387,7 +490,7 @@ export function renderDashboardView(
           <div class="sheetTitleBar spread">
             <div>
               <h2>今日安排</h2>
-              <span class="subtle">${plan.tasks.length} 项 · 约 ${totalPlanEst} 分钟（预算 ${plan.budgetMinutes} 分钟）</span>
+              <span class="subtle">${esc(planSubHeader)}</span>
             </div>
             <div class="row" style="gap:6px">
               <button type="button" class="miniBtn" id="btnOpenTomorrow">明日计划</button>
@@ -407,6 +510,7 @@ export function renderDashboardView(
                   ${plan.tasks
                     .map((t, idx) => {
                       const doneN = Math.min(t.targetCount || 0, t.doneCount || 0);
+                      const remN = Math.max(0, (t.targetCount || 0) - doneN);
                       const pct = t.targetCount ? Math.min(100, Math.round((doneN / t.targetCount) * 100)) : 0;
                       const isDone = t.status === 'done';
                       const isDeferred = t.status === 'deferred';
@@ -416,14 +520,18 @@ export function renderDashboardView(
                         ? '已完成'
                         : isDeferred
                           ? '已改期'
-                          : `${t.estMinutes} 分钟`;
+                          : doneN > 0 && t.targetCount > 0
+                            ? `剩约 ${Math.max(1, Math.round((t.estMinutes || 1) * (remN / t.targetCount)))} 分钟`
+                            : `${t.estMinutes} 分钟`;
+
+                      const hasDraft = Boolean(activeSession && activeSession.taskId === t.id);
 
                       return `
                         <div class="taskRow ${isDone ? 'isDone' : ''} ${isDeferred ? 'isDeferred' : ''}">
                           <button type="button" class="taskRowMain" data-start-task="${esc(t.id)}" ${isDeferred ? 'disabled' : ''}>
                             ${renderBookCover(coverSid)}
                             <span class="taskRowText">
-                              <strong>${esc(subMeta?.shortName || t.stageLabel)}</strong>
+                              <strong>${esc(subMeta?.shortName || t.stageLabel)}${hasDraft ? ' · 有暂存' : ''}</strong>
                               <small>${esc(t.title)}</small>
                             </span>
                             <span class="taskRowProgress">
@@ -452,8 +560,8 @@ export function renderDashboardView(
 
           ${
             plan.overflowTasks?.length
-              ? `<div class="sheetFootNote">超出今日 ${plan.budgetMinutes} 分钟预算的待排改期题：${plan.overflowTasks
-                  .map((o) => `${esc(o.subjectName || '')} ${o.targetCount} 题`)
+              ? `<div class="sheetFootNote">超出今日 ${plan.budgetMinutes} 分钟预算的待选任务（未强行塞入）：${plan.overflowTasks
+                  .map((o) => `${esc(o.subjectName || '')} ${o.targetCount} 题（约 ${o.estMinutes} 分钟）`)
                   .join(' · ')}</div>`
               : ''
           }
@@ -461,7 +569,11 @@ export function renderDashboardView(
             plan.excluded?.length
               ? `<div class="sheetFootNote">未自动排入：${plan.excluded
                   .map((e) => `${esc(e.name)}（${esc(e.reason)}）`)
-                  .join(' · ')}</div>`
+                  .join(' · ')}${
+                  plan.excluded.some((e) => e.loadFailed)
+                    ? ' <button type="button" class="inlineLinkBtn" id="btnRetryFailedLoad">重试加载</button>'
+                    : ''
+                }</div>`
               : ''
           }
         </section>
@@ -494,7 +606,9 @@ export function renderDashboardView(
         <div class="sheetTitleBar spread">
           <div>
             <h2>${college ? `${esc(college.shortName)} · 科目进度` : '科目进度'}</h2>
-            <span class="subtle">按当前身份共 ${subjectsMeta.length} 门课程</span>
+            <span class="subtle">当前范围共 ${subjectsMeta.length} 门课程${
+              !profile?.majorId && college?.majors?.length ? '（未选专业时已标注通用课与各专业课）' : ''
+            }</span>
           </div>
           <button type="button" class="miniBtn" id="btnOpenCoursesList">全部课程目录</button>
         </div>
@@ -536,34 +650,158 @@ export function renderDashboardView(
       </section>
     `;
 
-    // Hero primary & secondary actions
-    const runHeroAction = (action) => {
-      if (action === 'start-top' && topTask) onLaunchTask?.(topTask);
-      else if (action === 'read-top' && topSubId) onOpenSubject?.(topSubId, 'chapters');
-      else if (action === 'go-review') {
+    // Primary Hero Action
+    root.querySelector('#btnStartTopTask')?.addEventListener('click', () => {
+      if (coach.kind === 'load_failed') {
+        onReloadSubjects?.();
+      } else if (coach.kind === 'active_exam' && coach.activeExamSubject) {
+        onOpenSubject?.(coach.activeExamSubject.meta.id, 'exams');
+      } else if (coach.kind === 'resume' && coach.session) {
+        onResumeSession?.(coach.session);
+      } else if (coach.kind === 'short_remediation' && coach.remediation) {
+        onLaunchRemediation?.(coach.remediation);
+      } else if ((coach.kind === 'retention' || coach.kind === 'plan_task' || coach.kind === 'exam_cram') && coach.task) {
+        onLaunchTask?.(coach.task);
+      } else if (coach.kind === 'all_done') {
         if (onOpenReview) onOpenReview();
         else location.hash = college ? `#/college/${college.id}/review` : '#/review';
-      } else if (action === 'go-tomorrow') {
+      } else if (coach.kind === 'voluntary_stop' || coach.kind === 'deferred') {
         subMode = 'tomorrow';
         draw();
-      } else if (action === 'go-config') {
-        subMode = 'config';
+      } else if (coach.kind === 'empty') {
+        if (coach.hasAnyExamDate) {
+          if (onOpenCourses) onOpenCourses();
+          else location.hash = college ? `#/college/${college.id}/courses` : '#/courses';
+        } else {
+          openQuickExamDatesModal({ subjects: scopedSubjects, onSaved: draw, onNotify });
+        }
+      }
+    });
+
+    // Secondary Hero Action
+    root.querySelector('#btnHeroSecondary')?.addEventListener('click', () => {
+      if (coach.kind === 'short_remediation') {
+        // Declining remediation and jumping directly to the next plan subject suppresses repeat nagging this round
+        dismissCoachOffer(coach.fingerprint, { dateKey: todayKey, scopeId });
+        if (coach.secondaryTask) {
+          onLaunchTask?.(coach.secondaryTask);
+        } else {
+          draw();
+        }
+      } else if (coach.kind === 'voluntary_stop') {
+        clearVoluntaryStop(scopeKey);
         draw();
-      } else if (action === 'go-courses') {
+      } else if (coach.kind === 'all_done') {
+        subMode = 'tomorrow';
+        draw();
+      } else if (coach.kind === 'deferred') {
         if (onOpenCourses) onOpenCourses();
         else location.hash = college ? `#/college/${college.id}/courses` : '#/courses';
-      } else if (action === 'open-dates') {
-        openQuickExamDatesModal({ subjects: scopedSubjects, onSaved: draw, onNotify });
+      } else if (coach.kind === 'empty') {
+        subMode = 'config';
+        draw();
+      } else if (coach.kind === 'load_failed') {
+        location.hash = college ? `#/college/${college.id}/settings` : '#/settings';
+      } else if (coach.secondaryTask) {
+        onLaunchTask?.(coach.secondaryTask);
+      } else if (coach.subjectId) {
+        onOpenSubject?.(coach.subjectId, 'chapters');
       }
-    };
+    });
 
-    root.querySelector('#btnStartTopTask')?.addEventListener('click', (e) => {
-      runHeroAction(e.currentTarget.dataset.heroAction);
+    // Explicit dismiss short remediation (does not pop up again in this round)
+    root.querySelector('#btnDismissRemediation')?.addEventListener('click', () => {
+      dismissCoachOffer(coach.fingerprint, { dateKey: todayKey, scopeId });
+      onNotify?.('已跳过本轮短订正，本轮不再重复提示');
+      draw();
     });
-    root.querySelector('#btnHeroSecondary')?.addEventListener('click', (e) => {
-      runHeroAction(e.currentTarget.dataset.heroAction);
-    });
+
     root.querySelector('#btnQuick5Start')?.addEventListener('click', () => onLaunchQuick5?.());
+    root.querySelector('#btnQuickOnly5Min')?.addEventListener('click', () => {
+      onLaunchQuick5?.();
+    });
+
+    root.querySelector('#btnApplyTodayBudget')?.addEventListener('click', () => {
+      const mode = root.querySelector('#selTodayBudgetMode')?.value || 'remaining';
+      const mins = Number(root.querySelector('#inpTodayBudgetMin')?.value) || 15;
+      const res = applyTodayBudgetOverride({
+        scopeId,
+        minutes: mins,
+        mode,
+        usedEffectiveMin: effMin,
+        subjectDataMap,
+        now: new Date()
+      });
+      if (res) {
+        recordDailyPlanSnapshot(res.plan, todayKey, scopeId);
+        onNotify?.(
+          mode === 'remaining'
+            ? `已按「从现在起还有 ${mins} 分钟」调整今日待办（默认预算未改）`
+            : `已按「全天共 ${mins} 分钟」调整今日计划（默认预算未改）`
+        );
+        draw();
+      }
+    });
+
+    root.querySelector('#btnClaimMastered')?.addEventListener('click', () => {
+      const sid = coach.subjectId;
+      const sData = sid ? subjectDataMap[sid] : null;
+      const subMeta = sid ? getSubjectMeta(sid) : null;
+      if (!sData || !subMeta || !sData.chapters?.length) return;
+      const targetChIdx = coach.remediation?.chapterIndex ?? 0;
+      const chapter = sData.chapters.find((c) => c.ch === targetChIdx) || sData.chapters[0];
+      const db = loadSubjectDB(sid);
+      onNotify?.('声称会了需通过短闭卷验证，不能直接加掌握分');
+      openChapterDiagnosticModal({
+        subjectMeta: subMeta,
+        chapter,
+        allQuestions: sData.questions || [],
+        db,
+        onCompleted: () => draw(),
+        onStartDrill: (qIds, title) =>
+          onOpenSubject?.(sid, 'home'),
+        onOpenGuide: () => onOpenSubject?.(sid, 'chapters'),
+        onNotify
+      });
+    });
+
+    root.querySelector('#btnSwitchSubjectCoach')?.addEventListener('click', () => {
+      if (coach.kind === 'short_remediation') {
+        dismissCoachOffer(coach.fingerprint, { dateKey: todayKey, scopeId });
+      } else {
+        recordSkippedChoice(scopeKey, {
+          dateKey: todayKey,
+          taskId: coach.taskId || null,
+          subjectId: coach.subjectId || null
+        });
+      }
+      onNotify?.('已切换到下一项可学任务');
+      draw();
+    });
+
+    root.querySelector('#btnStopTodayCoach')?.addEventListener('click', () => {
+      recordVoluntaryStop(scopeKey, { dateKey: todayKey, reason: '主动选择今天到这里' });
+      onNotify?.('今天先停在这里，已保留全部真实记录');
+      draw();
+    });
+
+    root.querySelector('#btnResumeTodayCoach')?.addEventListener('click', () => {
+      clearVoluntaryStop(scopeKey);
+      draw();
+    });
+
+    root.querySelector('#btnDismissInvalidDraft')?.addEventListener('click', () => {
+      dismissedInvalidNotice = true;
+      clearActiveSession({ removeFromStash: true });
+      draw();
+    });
+
+    root.querySelector('#btnRetryFailedLoad')?.addEventListener('click', () => onReloadSubjects?.());
+    root.querySelector('#btnOpenBudgetChoice')?.addEventListener('click', () => {
+      subMode = 'config';
+      draw();
+    });
+
     root.querySelector('#btnQuickSetExam')?.addEventListener('click', () => {
       openQuickExamDatesModal({ subjects: scopedSubjects, onSaved: draw, onNotify });
     });
@@ -609,12 +847,17 @@ export function renderDashboardView(
         now: new Date(),
         scopeId,
         maxMinutes: discState.config.minimalDayMinutes,
-        maxItems: discState.config.minimalDayItems
+        maxItems: discState.config.minimalDayItems,
+        subjectDataMap
       });
       if (res) {
         markMinimalDayActivated(todayKey, { scopeId, shrunkFrom: res.shrunkFrom, keptCount: res.keptCount });
-        recordDailyPlanSnapshot(res.plan, todayKey);
-        onNotify?.(`已切换为低状态最小任务日（保留 ${res.keptCount} 题）`);
+        recordDailyPlanSnapshot(res.plan, todayKey, scopeId);
+        if (res.suggestStop && res.stopReason) {
+          onNotify?.(res.stopReason);
+        } else {
+          onNotify?.(`已切换为低状态最小任务日（还剩 ${res.keptCount} 题，约 ${res.plan.remainingEstMinutes} 分钟）`);
+        }
         draw();
       }
     };
@@ -641,7 +884,7 @@ export function renderDashboardView(
                 deferredItemCount: activeRemainingCount,
                 deferredTaskCount: res.deferredCount
               });
-              recordDailyPlanSnapshot(res.plan, todayKey);
+              recordDailyPlanSnapshot(res.plan, todayKey, scopeId);
               onNotify?.(`已将 ${res.deferredCount} 项剩余任务改期至明日（${res.tomorrowKey}）`);
               draw();
             }
@@ -661,7 +904,7 @@ export function renderDashboardView(
           deferredItemCount: activeRemainingCount,
           deferredTaskCount: res.deferredCount
         });
-        recordDailyPlanSnapshot(res.plan, todayKey);
+        recordDailyPlanSnapshot(res.plan, todayKey, scopeId);
       }
       onNotify?.(`已将 ${res?.deferredCount || 0} 项剩余任务改期至明日（${res?.tomorrowKey || ''}）`);
       draw();

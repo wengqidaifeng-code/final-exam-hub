@@ -1,7 +1,7 @@
 /**
  * Final Exam Hub — v4 Visual Redesign Layer Entry Manifest (Modularized).
  *
- * Preserves exact cascade order across 5 domain modules under `src/styles/redesign/`.
+ * Preserves exact cascade order across 6 domain modules under `src/styles/redesign/`.
  * Loaded immediately after `src/styles/main.css` in `src/main.js`.
  * Vite inlines `@import` rules at build time into the single production CSS bundle.
  */
@@ -10,3 +10,4 @@
 @import './redesign/03-practice-workarea.css';
 @import './redesign/04-study-guide-and-lists.css';
 @import './redesign/05-dialogs-media-and-responsive.css';
+@import './redesign/06-v5-coach-and-sync.css';
