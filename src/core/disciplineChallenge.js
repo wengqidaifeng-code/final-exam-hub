@@ -1,14 +1,14 @@
 /**
- * Self-Discipline Challenge Mode Engine (自律挑战模式).
+ * Self-Discipline Challenge Mode Engine (自律挑战模式 · v5.0 Scope-Isolated).
  *
- * Voluntary opt-in strict study rules designed to build sustainable exam habits
- * without punitive backlog spirals:
- * - Minimum daily effective study floor (minutes OR answered items; adapts on minimal days)
- * - Mandatory deferral reason logging & daily deferral count cap
- * - Plan execution rate (7-day & today) grounded strictly in real completions
- * - 7-day procrastination trend detection (deferrals, unexecuted targets, minimal days)
- * - Weekly unfinished-reason review & reflection persistence
- * - Low-energy Minimal Task Day switch (keeps streak alive without tomorrow backlog explosion)
+ * Scope & Backward-Compatibility Guarantees:
+ * - Personal discipline preferences (`config`) are shared globally.
+ * - Plan execution snapshots (`dailyPlansLog`), minimal days (`minimalDays`),
+ *   deferral counts/reasons (`deferralLog`), and weekly reflections (`weeklyReviews`)
+ *   are strictly isolated per `scopeId` (college/grade/major via `getPlanScopeId`).
+ * - Pre-v5 unscoped legacy records are preserved untouched under `legacyUnscoped`
+ *   (visible as identifiable historical records, NEVER copied into every college and
+ *   NEVER erased from localStorage).
  */
 import { getLocalDateKey, getDayRangeKeys, getWeekRangeKeys } from './dateUtils.js';
 import { safeGetItem, safeSetItem, safeParseJson } from './dataMigration.js';
@@ -24,9 +24,17 @@ export const DEFER_REASONS = [
   { id: 'other', label: '其他原因', suggestion: '记录具体原因有助于每周复盘识别隐性干扰源。' }
 ];
 
+function emptyScopeBucket() {
+  return {
+    minimalDays: {},
+    dailyPlansLog: {},
+    weeklyReviews: {}
+  };
+}
+
 export function defaultDisciplineState() {
   return {
-    version: 1,
+    version: 2,
     config: {
       enabled: false,
       minDailyMinutes: 20,
@@ -36,10 +44,22 @@ export function defaultDisciplineState() {
       minimalDayItems: 5
     },
     deferralLog: [], // [{ id, dateKey, scopeId, reasonId, note, deferredItemCount, deferredTaskCount, ts }]
-    minimalDays: {}, // { [dateKey]: { activatedAt, scopeId, shrunkFrom, keptCount } }
-    dailyPlansLog: {}, // { [dateKey]: { targetCount, doneCount, deferredCount, extraCount, minimalDay, updatedAt } }
-    weeklyReviews: {}, // { [weekKey]: { weekKey, reflection, nextAction, updatedAt } }
+    // Scoped per college/major scopeId:
+    scoped: {}, // { [scopeId]: { minimalDays, dailyPlansLog, weeklyReviews } }
+    // Legacy v1 unscoped records preserved intact (never copied into every college):
+    minimalDays: {},
+    dailyPlansLog: {},
+    weeklyReviews: {},
     updatedAt: 0
+  };
+}
+
+function normalizeScopeBucket(raw) {
+  if (!raw || typeof raw !== 'object') return emptyScopeBucket();
+  return {
+    minimalDays: raw.minimalDays && typeof raw.minimalDays === 'object' ? { ...raw.minimalDays } : {},
+    dailyPlansLog: raw.dailyPlansLog && typeof raw.dailyPlansLog === 'object' ? { ...raw.dailyPlansLog } : {},
+    weeklyReviews: raw.weeklyReviews && typeof raw.weeklyReviews === 'object' ? { ...raw.weeklyReviews } : {}
   };
 }
 
@@ -47,23 +67,105 @@ export function normalizeDisciplineState(raw) {
   const def = defaultDisciplineState();
   if (!raw || typeof raw !== 'object') return def;
   const rc = raw.config && typeof raw.config === 'object' ? raw.config : {};
+  const scoped = {};
+  if (raw.scoped && typeof raw.scoped === 'object' && !Array.isArray(raw.scoped)) {
+    for (const [sid, bucket] of Object.entries(raw.scoped)) {
+      if (sid && bucket && typeof bucket === 'object') {
+        scoped[sid] = normalizeScopeBucket(bucket);
+      }
+    }
+  }
   return {
-    version: 1,
+    version: 2,
     config: {
       enabled: Boolean(rc.enabled),
       minDailyMinutes: Math.max(5, Math.min(180, Number(rc.minDailyMinutes) || def.config.minDailyMinutes)),
       minDailyAnswered: Math.max(1, Math.min(100, Number(rc.minDailyAnswered) || def.config.minDailyAnswered)),
-      maxDeferralsPerDay: Math.max(0, Math.min(5, rc.maxDeferralsPerDay != null ? Number(rc.maxDeferralsPerDay) : def.config.maxDeferralsPerDay)),
+      maxDeferralsPerDay: Math.max(
+        0,
+        Math.min(5, rc.maxDeferralsPerDay != null ? Number(rc.maxDeferralsPerDay) : def.config.maxDeferralsPerDay)
+      ),
       minimalDayMinutes: Math.max(5, Math.min(30, Number(rc.minimalDayMinutes) || def.config.minimalDayMinutes)),
       minimalDayItems: Math.max(2, Math.min(15, Number(rc.minimalDayItems) || def.config.minimalDayItems))
     },
     deferralLog: Array.isArray(raw.deferralLog)
-      ? raw.deferralLog.filter((x) => x && typeof x === 'object' && x.dateKey).slice(-200)
+      ? raw.deferralLog.filter((x) => x && typeof x === 'object' && x.dateKey).slice(-250)
       : [],
+    scoped,
+    // Keep legacy top-level maps untouched for backward compatibility & historical auditability
     minimalDays: raw.minimalDays && typeof raw.minimalDays === 'object' ? { ...raw.minimalDays } : {},
     dailyPlansLog: raw.dailyPlansLog && typeof raw.dailyPlansLog === 'object' ? { ...raw.dailyPlansLog } : {},
     weeklyReviews: raw.weeklyReviews && typeof raw.weeklyReviews === 'object' ? { ...raw.weeklyReviews } : {},
     updatedAt: Math.max(0, Number(raw.updatedAt) || 0)
+  };
+}
+
+function getBucketForRead(state, scopeId = null) {
+  if (scopeId) {
+    return state.scoped?.[scopeId] || emptyScopeBucket();
+  }
+  // Global/unscoped read (no college scope specified): merge legacy top-level + all scoped buckets
+  const minimalDays = { ...(state.minimalDays || {}) };
+  const dailyPlansLog = { ...(state.dailyPlansLog || {}) };
+  const weeklyReviews = { ...(state.weeklyReviews || {}) };
+  for (const bucket of Object.values(state.scoped || {})) {
+    if (!bucket || typeof bucket !== 'object') continue;
+    for (const [dk, info] of Object.entries(bucket.minimalDays || {})) {
+      if (!minimalDays[dk] || (info.activatedAt || 0) > (minimalDays[dk].activatedAt || 0)) {
+        minimalDays[dk] = info;
+      }
+    }
+    for (const [dk, info] of Object.entries(bucket.dailyPlansLog || {})) {
+      const prev = dailyPlansLog[dk];
+      if (!prev) {
+        dailyPlansLog[dk] = { ...info };
+      } else {
+        dailyPlansLog[dk] = {
+          targetCount: (prev.targetCount || 0) + (info.targetCount || 0),
+          doneCount: (prev.doneCount || 0) + (info.doneCount || 0),
+          deferredCount: (prev.deferredCount || 0) + (info.deferredCount || 0),
+          extraCount: (prev.extraCount || 0) + (info.extraCount || 0),
+          minimalDay: Boolean(prev.minimalDay || info.minimalDay),
+          updatedAt: Math.max(prev.updatedAt || 0, info.updatedAt || 0)
+        };
+      }
+    }
+    for (const [wk, rev] of Object.entries(bucket.weeklyReviews || {})) {
+      if (!weeklyReviews[wk] || (rev.updatedAt || 0) > (weeklyReviews[wk].updatedAt || 0)) {
+        weeklyReviews[wk] = rev;
+      }
+    }
+  }
+  return { minimalDays, dailyPlansLog, weeklyReviews };
+}
+
+function ensureBucketForWrite(state, scopeId = null) {
+  if (!scopeId) return state;
+  state.scoped = state.scoped || {};
+  if (!state.scoped[scopeId]) state.scoped[scopeId] = emptyScopeBucket();
+  return state.scoped[scopeId];
+}
+
+function filterDeferralsForScope(deferralLog, scopeId = null) {
+  const list = Array.isArray(deferralLog) ? deferralLog : [];
+  if (!scopeId) return list;
+  return list.filter((d) => d.scopeId === scopeId);
+}
+
+/**
+ * Inspect identifiable legacy unscoped discipline records (if any exist from pre-v5 usage).
+ */
+export function getLegacyUnscopedDisciplineSummary(state = loadDisciplineState()) {
+  const legacyPlanDays = Object.keys(state.dailyPlansLog || {}).length;
+  const legacyMinimalDays = Object.keys(state.minimalDays || {}).length;
+  const legacyDeferrals = (state.deferralLog || []).filter((d) => !d.scopeId).length;
+  const legacyReviews = Object.keys(state.weeklyReviews || {}).length;
+  return {
+    hasLegacy: legacyPlanDays > 0 || legacyMinimalDays > 0 || legacyDeferrals > 0 || legacyReviews > 0,
+    legacyPlanDays,
+    legacyMinimalDays,
+    legacyDeferrals,
+    legacyReviews
   };
 }
 
@@ -91,9 +193,10 @@ export function getDeferReasonLabel(reasonId) {
 /**
  * Check whether the student is still allowed to defer tasks today under Challenge Mode rules.
  */
-export function canDeferToday(state = loadDisciplineState(), dateKey = getLocalDateKey()) {
+export function canDeferToday(state = loadDisciplineState(), dateKey = getLocalDateKey(), scopeId = null) {
   const cfg = state.config;
-  const usedToday = (state.deferralLog || []).filter((x) => x.dateKey === dateKey).length;
+  const scopedDefs = filterDeferralsForScope(state.deferralLog, scopeId);
+  const usedToday = scopedDefs.filter((x) => x.dateKey === dateKey).length;
   if (!cfg.enabled) {
     return { allowed: true, enforced: false, usedToday, maxPerDay: cfg.maxDeferralsPerDay, remaining: Infinity };
   }
@@ -120,7 +223,7 @@ export function recordDeferralLog({
   const entry = {
     id: `deflog-${ts.toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
     dateKey,
-    scopeId,
+    scopeId: scopeId || null,
     reasonId: DEFER_REASONS.some((r) => r.id === reasonId) ? reasonId : 'other',
     note: String(note || '').trim().slice(0, 140),
     deferredItemCount: Math.max(0, Number(deferredItemCount) || 0),
@@ -132,43 +235,49 @@ export function recordDeferralLog({
   return entry;
 }
 
-export function markMinimalDayActivated(dateKey = getLocalDateKey(), { scopeId = null, shrunkFrom = 0, keptCount = 0, now = Date.now() } = {}) {
+export function markMinimalDayActivated(
+  dateKey = getLocalDateKey(),
+  { scopeId = null, shrunkFrom = 0, keptCount = 0, now = Date.now() } = {}
+) {
   const state = loadDisciplineState();
-  state.minimalDays[dateKey] = {
+  const bucket = ensureBucketForWrite(state, scopeId);
+  bucket.minimalDays[dateKey] = {
     activatedAt: now,
-    scopeId,
+    scopeId: scopeId || null,
     shrunkFrom: Math.max(0, Number(shrunkFrom) || 0),
     keptCount: Math.max(0, Number(keptCount) || 0)
   };
   saveDisciplineState(state);
-  return state.minimalDays[dateKey];
+  return bucket.minimalDays[dateKey];
 }
 
 /**
- * Snapshot today's plan progress so historical Plan Execution Rate is 100% authentic.
+ * Snapshot today's plan progress into the plan's exact `scopeId` so different colleges/majors
+ * never leak execution rates into one another.
  */
-export function recordDailyPlanSnapshot(plan, dateKey = plan?.dateKey || getLocalDateKey()) {
+export function recordDailyPlanSnapshot(plan, dateKey = plan?.dateKey || getLocalDateKey(), explicitScopeId = undefined) {
   if (!plan || !Array.isArray(plan.tasks) || !dateKey) return null;
+  const scopeId = explicitScopeId !== undefined ? explicitScopeId : plan.scopeId ?? null;
   const state = loadDisciplineState();
+  const bucket = ensureBucketForWrite(state, scopeId);
+
   const targetCount = plan.tasks.reduce((s, t) => s + (t.targetCount || 0), 0);
   const doneCount = plan.tasks.reduce((s, t) => s + Math.min(t.targetCount || 0, t.doneCount || 0), 0);
   const deferredCount = plan.tasks
     .filter((t) => t.status === 'deferred')
     .reduce((s, t) => s + Math.max(0, (t.targetCount || 0) - Math.min(t.targetCount || 0, t.doneCount || 0)), 0);
 
-  const prev = state.dailyPlansLog[dateKey] || {};
+  const prev = bucket.dailyPlansLog[dateKey] || {};
+  const isMinimal = Boolean(plan.minimalDay || bucket.minimalDays[dateKey]);
   const next = {
-    targetCount: Math.max(targetCount, prev.minimalDay ? targetCount : prev.targetCount || 0),
+    targetCount: isMinimal ? targetCount : Math.max(targetCount, prev.minimalDay ? targetCount : prev.targetCount || 0),
     doneCount: Math.max(doneCount, prev.doneCount || 0),
     deferredCount: Math.max(deferredCount, prev.deferredCount || 0),
     extraCount: Math.max(plan.extraDoneCount || 0, prev.extraCount || 0),
-    minimalDay: Boolean(plan.minimalDay || state.minimalDays[dateKey]),
+    minimalDay: isMinimal,
     updatedAt: Date.now()
   };
-  if (plan.minimalDay) {
-    next.targetCount = targetCount;
-  }
-  state.dailyPlansLog[dateKey] = next;
+  bucket.dailyPlansLog[dateKey] = next;
   saveDisciplineState(state);
   return next;
 }
@@ -176,9 +285,15 @@ export function recordDailyPlanSnapshot(plan, dateKey = plan?.dateKey || getLoca
 /**
  * Evaluate today's minimum effective study floor (adapts automatically on minimal days).
  */
-export function evaluateTodayMinimumStatus(state = loadDisciplineState(), todaySum = {}, dateKey = getLocalDateKey()) {
+export function evaluateTodayMinimumStatus(
+  state = loadDisciplineState(),
+  todaySum = {},
+  dateKey = getLocalDateKey(),
+  scopeId = null
+) {
   const cfg = state.config;
-  const isMinimal = Boolean(state.minimalDays?.[dateKey]);
+  const bucket = getBucketForRead(state, scopeId);
+  const isMinimal = Boolean(bucket.minimalDays?.[dateKey]);
   const targetMin = isMinimal ? cfg.minimalDayMinutes : cfg.minDailyMinutes;
   const targetAns = isMinimal ? cfg.minimalDayItems : cfg.minDailyAnswered;
 
@@ -208,10 +323,18 @@ export function evaluateTodayMinimumStatus(state = loadDisciplineState(), todayS
 }
 
 /**
- * Compute 7-day procrastination trend & plan execution rate from real daily logs.
+ * Compute 7-day procrastination trend & plan execution rate strictly scoped to `scopeId`.
  */
-export function build7DayProcrastinationTrend(state = loadDisciplineState(), summaries = {}, todayKey = getLocalDateKey()) {
+export function build7DayProcrastinationTrend(
+  state = loadDisciplineState(),
+  summaries = {},
+  todayKey = getLocalDateKey(),
+  scopeId = null
+) {
+  const bucket = getBucketForRead(state, scopeId);
+  const scopedDeferrals = filterDeferralsForScope(state.deferralLog, scopeId);
   const keys = getDayRangeKeys(todayKey, 7);
+
   let sumTarget = 0;
   let sumDone = 0;
   let totalDeferrals = 0;
@@ -221,15 +344,15 @@ export function build7DayProcrastinationTrend(state = loadDisciplineState(), sum
   let plannedDays = 0;
 
   const days = keys.map((dk) => {
-    const planLog = state.dailyPlansLog?.[dk] || null;
+    const planLog = bucket.dailyPlansLog?.[dk] || null;
     const sum = summaries?.[dk] || {};
-    const defs = (state.deferralLog || []).filter((d) => d.dateKey === dk);
-    const isMinimal = Boolean(state.minimalDays?.[dk] || planLog?.minimalDay);
+    const defs = scopedDeferrals.filter((d) => d.dateKey === dk);
+    const isMinimal = Boolean(bucket.minimalDays?.[dk] || planLog?.minimalDay);
     const target = planLog?.targetCount || 0;
     const done = planLog?.doneCount || 0;
     const execRate = target > 0 ? Math.min(100, Math.round((done / target) * 100)) : null;
 
-    const minEval = evaluateTodayMinimumStatus(state, sum, dk);
+    const minEval = evaluateTodayMinimumStatus(state, sum, dk, scopeId);
     if (minEval.met) minGoalMetDays++;
     if (target > 0) {
       plannedDays++;
@@ -260,7 +383,6 @@ export function build7DayProcrastinationTrend(state = loadDisciplineState(), sum
 
   const executionRate = sumTarget > 0 ? Math.min(100, Math.round((sumDone / sumTarget) * 100)) : null;
 
-  // Compare first half vs second half of the 7-day window to describe real trend direction
   const firstHalfDefs = days.slice(0, 3).reduce((s, d) => s + d.deferrals, 0);
   const secondHalfDefs = days.slice(3).reduce((s, d) => s + d.deferrals, 0);
   let trendLabel = '数据积累中';
@@ -279,8 +401,12 @@ export function build7DayProcrastinationTrend(state = loadDisciplineState(), sum
     trendTone = 'gold';
   }
 
+  // Detect consecutive unfinished planned days for voluntary budget adjustment suggestion
+  const unfinishedPlannedDays = days.filter((d) => d.target > 0 && d.done < d.target && !d.isToday).length;
+
   return {
     todayKey,
+    scopeId,
     days,
     plannedDays,
     executionRate,
@@ -288,19 +414,27 @@ export function build7DayProcrastinationTrend(state = loadDisciplineState(), sum
     deferredDays,
     minimalDayCount,
     minGoalMetDays,
+    unfinishedPlannedDays,
     trendLabel,
     trendTone
   };
 }
 
 /**
- * Build Weekly Unfinished-Reason Review for the current week (Mon..Sun).
+ * Build Weekly Unfinished-Reason Review for the current week (Mon..Sun), scoped to `scopeId`.
  */
-export function buildWeeklyDisciplineReview(state = loadDisciplineState(), summaries = {}, now = new Date()) {
+export function buildWeeklyDisciplineReview(
+  state = loadDisciplineState(),
+  summaries = {},
+  now = new Date(),
+  scopeId = null
+) {
+  const bucket = getBucketForRead(state, scopeId);
+  const scopedDeferrals = filterDeferralsForScope(state.deferralLog, scopeId);
   const weekKeys = getWeekRangeKeys(now);
   const weekKey = `${weekKeys[0]}~${weekKeys[weekKeys.length - 1]}`;
   const weekSet = new Set(weekKeys);
-  const weekDeferrals = (state.deferralLog || []).filter((d) => weekSet.has(d.dateKey));
+  const weekDeferrals = scopedDeferrals.filter((d) => weekSet.has(d.dateKey));
 
   const reasonCounts = {};
   for (const d of weekDeferrals) {
@@ -319,14 +453,15 @@ export function buildWeeklyDisciplineReview(state = loadDisciplineState(), summa
   const elapsedWeekKeys = weekKeys.filter((k) => k <= todayKey);
   const missedMinDays = elapsedWeekKeys.filter((dk) => {
     const sum = summaries?.[dk] || {};
-    return !evaluateTodayMinimumStatus(state, sum, dk).met;
+    return !evaluateTodayMinimumStatus(state, sum, dk, scopeId).met;
   });
 
-  const savedReview = state.weeklyReviews?.[weekKey] || null;
+  const savedReview = bucket.weeklyReviews?.[weekKey] || null;
   const needsReviewPrompt = weekDeferrals.length > 0 || missedMinDays.length >= 2;
 
   return {
     weekKey,
+    scopeId,
     weekDeferralsCount: weekDeferrals.length,
     topReasons,
     missedMinDaysCount: missedMinDays.length,
@@ -335,21 +470,63 @@ export function buildWeeklyDisciplineReview(state = loadDisciplineState(), summa
   };
 }
 
-export function saveWeeklyReviewReflection(weekKey, { reflection = '', nextAction = '' } = {}) {
+export function saveWeeklyReviewReflection(weekKey, { reflection = '', nextAction = '' } = {}, scopeId = null) {
   if (!weekKey) return null;
   const state = loadDisciplineState();
-  state.weeklyReviews[weekKey] = {
+  const bucket = ensureBucketForWrite(state, scopeId);
+  bucket.weeklyReviews[weekKey] = {
     weekKey,
     reflection: String(reflection || '').trim().slice(0, 300),
     nextAction: String(nextAction || '').trim().slice(0, 160),
     updatedAt: Date.now()
   };
   saveDisciplineState(state);
-  return state.weeklyReviews[weekKey];
+  return bucket.weeklyReviews[weekKey];
+}
+
+function mergeScopeBuckets(localBucket, remoteBucket) {
+  const lb = normalizeScopeBucket(localBucket);
+  const rb = normalizeScopeBucket(remoteBucket);
+
+  const minimalDays = { ...lb.minimalDays };
+  for (const [dk, info] of Object.entries(rb.minimalDays)) {
+    if (!minimalDays[dk] || (info.activatedAt || 0) > (minimalDays[dk].activatedAt || 0)) {
+      minimalDays[dk] = info;
+    }
+  }
+
+  const dailyPlansLog = { ...lb.dailyPlansLog };
+  for (const [dk, info] of Object.entries(rb.dailyPlansLog)) {
+    const prev = dailyPlansLog[dk];
+    if (!prev) {
+      dailyPlansLog[dk] = info;
+    } else {
+      const isMinimal = Boolean(prev.minimalDay || info.minimalDay);
+      dailyPlansLog[dk] = {
+        targetCount: isMinimal
+          ? Math.min(prev.targetCount || info.targetCount || 0, info.targetCount || prev.targetCount || 0)
+          : Math.max(prev.targetCount || 0, info.targetCount || 0),
+        doneCount: Math.max(prev.doneCount || 0, info.doneCount || 0),
+        deferredCount: Math.max(prev.deferredCount || 0, info.deferredCount || 0),
+        extraCount: Math.max(prev.extraCount || 0, info.extraCount || 0),
+        minimalDay: isMinimal,
+        updatedAt: Math.max(prev.updatedAt || 0, info.updatedAt || 0)
+      };
+    }
+  }
+
+  const weeklyReviews = { ...lb.weeklyReviews };
+  for (const [wk, rev] of Object.entries(rb.weeklyReviews)) {
+    if (!weeklyReviews[wk] || (rev.updatedAt || 0) > (weeklyReviews[wk].updatedAt || 0)) {
+      weeklyReviews[wk] = rev;
+    }
+  }
+
+  return { minimalDays, dailyPlansLog, weeklyReviews };
 }
 
 /**
- * Conflict-free cross-device merge for Self-Discipline Challenge state.
+ * Conflict-free cross-device merge for Self-Discipline Challenge state (preserves scoped & legacy buckets).
  */
 export function mergeDisciplineState(localRaw, remoteRaw) {
   const local = normalizeDisciplineState(localRaw);
@@ -362,46 +539,23 @@ export function mergeDisciplineState(localRaw, remoteRaw) {
   for (const entry of [...local.deferralLog, ...remote.deferralLog]) {
     if (entry?.id) defMap.set(entry.id, entry);
   }
-  const deferralLog = [...defMap.values()].sort((a, b) => (a.ts || 0) - (b.ts || 0)).slice(-200);
+  const deferralLog = [...defMap.values()].sort((a, b) => (a.ts || 0) - (b.ts || 0)).slice(-250);
 
-  const minimalDays = { ...local.minimalDays };
-  for (const [dk, info] of Object.entries(remote.minimalDays)) {
-    if (!minimalDays[dk] || (info.activatedAt || 0) > (minimalDays[dk].activatedAt || 0)) {
-      minimalDays[dk] = info;
-    }
-  }
-
-  const dailyPlansLog = { ...local.dailyPlansLog };
-  for (const [dk, info] of Object.entries(remote.dailyPlansLog)) {
-    const prev = dailyPlansLog[dk];
-    if (!prev) {
-      dailyPlansLog[dk] = info;
-    } else {
-      dailyPlansLog[dk] = {
-        targetCount: Math.max(prev.targetCount || 0, info.targetCount || 0),
-        doneCount: Math.max(prev.doneCount || 0, info.doneCount || 0),
-        deferredCount: Math.max(prev.deferredCount || 0, info.deferredCount || 0),
-        extraCount: Math.max(prev.extraCount || 0, info.extraCount || 0),
-        minimalDay: Boolean(prev.minimalDay || info.minimalDay),
-        updatedAt: Math.max(prev.updatedAt || 0, info.updatedAt || 0)
-      };
-    }
-  }
-
-  const weeklyReviews = { ...local.weeklyReviews };
-  for (const [wk, rev] of Object.entries(remote.weeklyReviews)) {
-    if (!weeklyReviews[wk] || (rev.updatedAt || 0) > (weeklyReviews[wk].updatedAt || 0)) {
-      weeklyReviews[wk] = rev;
-    }
+  const legacyMerged = mergeScopeBuckets(local, remote);
+  const scoped = {};
+  const allScopeKeys = new Set([...Object.keys(local.scoped || {}), ...Object.keys(remote.scoped || {})]);
+  for (const sk of allScopeKeys) {
+    scoped[sk] = mergeScopeBuckets(local.scoped?.[sk], remote.scoped?.[sk]);
   }
 
   return {
-    version: 1,
+    version: 2,
     config: cfg,
     deferralLog,
-    minimalDays,
-    dailyPlansLog,
-    weeklyReviews,
+    scoped,
+    minimalDays: legacyMerged.minimalDays,
+    dailyPlansLog: legacyMerged.dailyPlansLog,
+    weeklyReviews: legacyMerged.weeklyReviews,
     updatedAt: Math.max(local.updatedAt || 0, remote.updatedAt || 0)
   };
 }

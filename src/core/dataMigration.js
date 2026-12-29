@@ -28,6 +28,13 @@ export function safeSetItem(key, value) {
   try {
     const str = typeof value === 'string' ? value : JSON.stringify(value);
     localStorage.setItem(key, str);
+    if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function' && typeof CustomEvent === 'function') {
+      try {
+        window.dispatchEvent(new CustomEvent('feh-storage-mutated', { detail: { key } }));
+      } catch {
+        // ignore event dispatch errors
+      }
+    }
     return { ok: true, quotaExceeded: false, error: null, bytes: str.length * 2 };
   } catch (err) {
     const name = err?.name || '';

@@ -1,11 +1,12 @@
 /**
- * Authentic Daily / Session Study Settlement Screen (P0 #4 + P1 Core).
+ * Authentic Daily / Session Study Settlement Screen (v5.0 Personal Learning Coach).
  *
- * - Strictly reports real learning outcomes: actual answered, independent correct,
- *   wrong, guessed, revealed, skipped, effective time, conquered wrong items,
- *   today's goal completion, retention rate, streak, newly unlocked achievements,
- *   and tomorrow's key focus suggestion.
- * - Zero fabricated achievements or inflated completion numbers.
+ * - Explains in 3 concise truthful sentences: what you did, what still needs verification,
+ *   and what is most worth doing next.
+ * - Separates short remediation ("今天已订正 2 题，明天闭卷再试" + 3 clear exits) from
+ *   independent first-attempts and next-day closed-book verification.
+ * - For Next-Day Retention, displays the 4 real groups (独立首答对 / 仍错 / 借助提示或看答案 / 待验证)
+ *   with expandable per-question drilldown & next destination.
  */
 import { esc } from '../core/render.js';
 import { SUBJECTS, getSubjectMeta } from '../subjects/registry.js';
@@ -17,6 +18,7 @@ import { computeStreaks } from '../core/learningAnalytics.js';
 import { computeRetentionStats } from '../core/reviewScheduler.js';
 import { loadSavedDailyPlan, previewTomorrowPlan } from '../core/studyPlanner.js';
 import { evaluateAchievements } from '../core/achievements.js';
+import { buildThreeSentenceSettlement } from '../core/learningCoach.js';
 
 export function renderStudySummaryView(
   root,
@@ -27,6 +29,7 @@ export function renderStudySummaryView(
     onRetryWrong,
     onContinueExtra,
     onQuick5More,
+    onSwitchSubject,
     onGoTodayPlan,
     onGoTomorrowPlan,
     onFinishToday,
@@ -70,7 +73,6 @@ export function renderStudySummaryView(
   const indDenom = (ledger.independentCorrect || 0) + (ledger.wrong || 0);
   const indAcc = indDenom > 0 ? Math.round(((ledger.independentCorrect || 0) / indDenom) * 100) : null;
 
-  // Today's overall goal progress
   const planTarget = todayPlan?.dateKey === todayKey ? todayPlan.totalTargetCount || 0 : 0;
   const planDone =
     todayPlan?.dateKey === todayKey
@@ -78,28 +80,34 @@ export function renderStudySummaryView(
       : 0;
   const goalPct = planTarget > 0 ? Math.min(100, Math.round((planDone / planTarget) * 100)) : null;
 
-  // Tomorrow recommendation (computed from real state)
   const tmrPlan = Object.keys(subjectDataMap).length ? previewTomorrowPlan({ subjectDataMap, scopeId: resolvedScope }) : null;
   const tmrTop = tmrPlan?.tasks?.[0] || null;
+  const cohort = summary?.retentionCohort || null;
 
-  // Headline strictly reflects REAL outcomes (P0 #4: never congratulate 15 skips!)
+  const threeSentences = buildThreeSentenceSettlement({
+    summary,
+    ledger,
+    retentionCohort: cohort,
+    tmrTop,
+    todayPlan
+  });
+
+  // Truthful headline strictly aligned with real session mode & outcomes
   let headline = '本轮学习结算';
-  let subline = '';
-  if (ledger.answered === 0 && ledger.skipped > 0) {
+  if (summary?.isRemediation) {
+    headline = `今天已订正 ${ledger.answered} 题，明天闭卷再试`;
+  } else if (ledger.answered === 0 && ledger.skipped > 0) {
     headline = '本轮未产生有效作答';
-    subline = `你跳过了 ${ledger.skipped} 道题（不计入有效练习与正确率）。如果现在状态不好，可以试试「5 分钟快速启动」先做 2 道简单题热身。`;
   } else if (ledger.answered === 0 && ledger.revealed > 0) {
     headline = `已浏览 ${ledger.revealed} 道题解析`;
-    subline = '仅查看答案不计入独立掌握度，这些题目已加入后续复测队列，明天闭卷验证一次就能真正记住！';
   } else if (summary?.isQuick5) {
-    headline = '🎉 5 分钟快速启动完成！';
-    subline = `你成功打破了拖延，完成了 ${ledger.answered} 道真实练习（有效用时 ${formatDurationCompact(sessionEffSec)}）。现在可以见好就收，或者顺势进入完整学习计划！`;
+    headline = `5 分钟热身完成 · 有效用时 ${formatDurationCompact(sessionEffSec)}`;
+  } else if (summary?.isRetention) {
+    headline = `闭卷隔日复测结算 · 独立答对 ${ledger.independentCorrect} 题`;
   } else if (todayPlan?.allCompleted && todayPlan.dateKey === todayKey) {
-    headline = '🎯 今日全部学习目标已达成！';
-    subline = `本轮有效作答 ${ledger.answered} 题，今日累计有效学习 ${formatDurationCompact(todaySum.effectiveSec)}。`;
+    headline = '今日全部学习目标已达成';
   } else {
     headline = `完成本轮学习 · 有效作答 ${ledger.answered} 题`;
-    subline = `${summary?.taskTitle ? `${summary.taskTitle} · ` : ''}有效学习 ${formatDurationCompact(sessionEffSec)}`;
   }
 
   const subjectRows = Object.entries(ledger.subjectBreakdown || {}).map(([sid, info]) => {
@@ -107,18 +115,60 @@ export function renderStudySummaryView(
     return { name: m?.shortName || sid, ...info };
   });
 
+  const lookupQuestionStem = (sid, itemId) => {
+    const data = subjectDataMap[sid];
+    const q = data?.questions?.find((x) => x.id === itemId);
+    if (q) return `${q.chCode || ''} ${String(q.q || '').replace(/\s+/g, ' ').slice(0, 48)}`;
+    const c = data?.cards?.find((x) => x.id === itemId);
+    if (c) return `闪卡：${String(c.ask || '').slice(0, 48)}`;
+    return itemId;
+  };
+
+  const renderRetentionGroupDetails = (title, tone, items, destination) => `
+    <details class="retentionGroupDetail ${tone}">
+      <summary>
+        <span>${esc(title)}</span>
+        <b>${items.length} 题</b>
+      </summary>
+      ${
+        items.length
+          ? `<ul class="bulletList" style="margin-top:8px">
+              ${items
+                .map(
+                  (it) =>
+                    `<li><b>${esc(getSubjectMeta(it.subjectId)?.shortName || it.subjectId)}</b> · ${esc(
+                      lookupQuestionStem(it.subjectId, it.itemId)
+                    )} <span class="muted">→ ${esc(destination)}</span></li>`
+                )
+                .join('')}
+            </ul>`
+          : '<p class="muted" style="margin:6px 0 0;font-size:13.5px">本组暂无题目。</p>'
+      }
+    </details>
+  `;
+
   root.innerHTML = `
     <section class="summaryHero">
       <div class="between">
         <div>
-          <span class="pill gold">${summary?.isRetention ? '隔日闭卷复测结算' : summary?.isQuick5 ? '防拖延快速启动' : '学习成果结算'}</span>
-          <h1 style="margin:8px 0 4px">${esc(headline)}</h1>
-          <p class="muted" style="margin:0">${esc(subline)}</p>
+          <span class="pill gold">${
+            summary?.isRemediation
+              ? '短订正结算（不替代隔日验证）'
+              : summary?.isRetention
+                ? '隔日闭卷复测结算'
+                : summary?.isQuick5
+                  ? '5 分钟快速启动（不改全天预算）'
+                  : '学习成果结算'
+          }</span>
+          <h1 style="margin:8px 0 8px">${esc(headline)}</h1>
+          <div class="coachThreeSentences">
+            ${threeSentences.map((line) => `<p style="margin:4px 0">${esc(line)}</p>`).join('')}
+          </div>
         </div>
         ${
           goalPct !== null
             ? `<div class="miniRing summaryRing" style="--p:${goalPct}%">
-                <div><strong>${goalPct}%</strong><span>今日目标</span></div>
+                <div><strong>${goalPct}%</strong><span>计划已练</span></div>
               </div>`
             : ''
         }
@@ -136,14 +186,24 @@ export function renderStudySummaryView(
           <span>独立答对 ${ledger.independentCorrect}${ledger.subjectiveCorrect + ledger.paperSelfCorrect > 0 ? ` · 自评对 ${ledger.subjectiveCorrect + ledger.paperSelfCorrect}` : ''}</span>
         </div>
         <div class="summaryKpi">
-          <small>独立首答正确率</small>
-          <strong>${indAcc !== null ? `${indAcc}%` : '—'}</strong>
+          <small>${summary?.isRemediation ? '本轮当场订正' : '独立首答正确率'}</small>
+          <strong>${summary?.isRemediation ? `${ledger.answered} 题` : indAcc !== null ? `${indAcc}%` : '尚未验证'}</strong>
           <span>答错 ${ledger.wrong} · 蒙对 ${ledger.guessed}</span>
         </div>
         <div class="summaryKpi">
-          <small>昨日知识保留率</small>
-          <strong>${retStats.day1Rate !== null ? `${retStats.day1Rate}%` : '暂无数据'}</strong>
-          <span>连续学习 ${streaks.currentStreak} 天</span>
+          <small>${cohort?.hasSnapshot ? '今日隔日复测覆盖' : '昨日知识保留率'}</small>
+          <strong>${
+            cohort?.hasSnapshot
+              ? `${cohort.independentFirstCount}/${cohort.expectedCount}`
+              : retStats.day1Rate !== null
+                ? `${retStats.day1Rate}%`
+                : '暂无样本'
+          }</strong>
+          <span>${
+            cohort?.hasSnapshot
+              ? `独立首答 ${cohort.accuracyDisplay}`
+              : `连续学习 ${streaks.currentStreak} 天`
+          }</span>
         </div>
       </div>
 
@@ -156,6 +216,25 @@ export function renderStudySummaryView(
         <span>⏭️ 跳过（不计完成） <b>${ledger.skipped}</b></span>
       </div>
     </section>
+
+    ${
+      cohort?.hasSnapshot
+        ? `<section class="retentionCohortBox">
+            <div class="between" style="margin-bottom:10px;flex-wrap:wrap;gap:8px">
+              <div>
+                <h2 style="margin:0">隔日闭卷验证分组明细（点击任一组查看题目与去向）</h2>
+                <small class="muted">覆盖率 ${esc(cohort.coverageDisplay)} · 独立首答正确率 ${esc(cohort.accuracyDisplay)}（同日即时重做不覆盖首答口径）</small>
+              </div>
+            </div>
+            <div class="retentionGroupGrid">
+              ${renderRetentionGroupDetails('独立首答正确', 'ok', cohort.groups.independentCorrect, '已通过隔日验证，按间隔进入下一轮复习')}
+              ${renderRetentionGroupDetails('独立首答仍错', 'bad', cohort.groups.independentWrong, '留在错题本并排入下次闭卷复测')}
+              ${renderRetentionGroupDetails('借助提示 / 蒙对 / 看答案', 'warn', cohort.groups.assisted, '未计入独立首答，保留为待验证')}
+              ${renderRetentionGroupDetails('尚未作答（待验证）', 'neutral', cohort.groups.pending, '保留在今日/下次闭卷复测，不缩小分母')}
+            </div>
+          </section>`
+        : ''
+    }
 
     ${
       newlyUnlocked.length
@@ -209,24 +288,30 @@ export function renderStudySummaryView(
     <section>
       <div class="row">
         ${
-          summary?.isQuick5
+          summary?.isRemediation
             ? `
-              <button type="button" class="primary" id="btnSumEnterFull">进入完整学习计划 →</button>
-              <button type="button" id="btnSumQuick5More">再学 5 分钟</button>
-              <button type="button" id="btnSumFinish">结束本次学习</button>
+              <button type="button" class="primary" id="btnSumHome">回到原计划 →</button>
+              <button type="button" id="btnSumSwitchSub">先换一科</button>
+              <button type="button" id="btnSumFinish">今天到这里</button>
             `
-            : `
-              <button type="button" class="primary" id="btnSumHome">返回今日学习首页</button>
-              ${
-                (ledger.wrongIds || []).length
-                  ? `<button type="button" class="bad" id="btnSumRetryWrong">查看/重练本轮错题 (${ledger.wrongIds.length})</button>`
-                  : ''
-              }
-              <button type="button" id="btnSumExtra">继续额外挑战 →</button>
-              <button type="button" id="btnSumTomorrow">制定/查看明日计划</button>
-              ${onBackSubject ? '<button type="button" id="btnSumBackSub">返回当前科目</button>' : ''}
-              <button type="button" id="btnSumFinish">结束今天学习</button>
-            `
+            : summary?.isQuick5
+              ? `
+                <button type="button" class="primary" id="btnSumEnterFull">进入今日学习计划 →</button>
+                <button type="button" id="btnSumQuick5More">再学 5 分钟（自动避开刚做项）</button>
+                <button type="button" id="btnSumFinish">今天到这里</button>
+              `
+              : `
+                <button type="button" class="primary" id="btnSumHome">返回今日学习首页</button>
+                ${
+                  (ledger.wrongIds || []).length
+                    ? `<button type="button" class="bad" id="btnSumRetryWrong">查看/重练本轮错题 (${ledger.wrongIds.length})</button>`
+                    : ''
+                }
+                <button type="button" id="btnSumExtra">额外挑战（独立记账）→</button>
+                <button type="button" id="btnSumTomorrow">查看明日计划</button>
+                ${onBackSubject ? '<button type="button" id="btnSumBackSub">返回当前科目</button>' : ''}
+                <button type="button" id="btnSumFinish">今天到这里</button>
+              `
         }
       </div>
     </section>
@@ -236,6 +321,7 @@ export function renderStudySummaryView(
   const fallbackTomorrowHash = collegeId ? `#/college/${collegeId}?plan=tomorrow` : '#/today?plan=tomorrow';
   root.querySelector('#btnSumHome')?.addEventListener('click', () => (onGoTodayPlan ? onGoTodayPlan() : (location.hash = fallbackTodayHash)));
   root.querySelector('#btnSumEnterFull')?.addEventListener('click', () => (onGoTodayPlan ? onGoTodayPlan() : (location.hash = fallbackTodayHash)));
+  root.querySelector('#btnSumSwitchSub')?.addEventListener('click', () => (onSwitchSubject ? onSwitchSubject() : (location.hash = fallbackTodayHash)));
   root.querySelector('#btnSumFinish')?.addEventListener('click', () => (onFinishToday ? onFinishToday() : (location.hash = fallbackTodayHash)));
   root.querySelector('#btnSumQuick5More')?.addEventListener('click', () => onQuick5More?.());
   root.querySelector('#btnSumRetryWrong')?.addEventListener('click', () => onRetryWrong?.(ledger.wrongIds || []));

@@ -7,7 +7,7 @@
  */
 import { esc } from '../core/render.js';
 import { getSubjectMeta } from '../subjects/registry.js';
-import { loadUserProfile, getScopedSubjectsForCollege } from '../core/userProfile.js';
+import { loadUserProfile, getScopedSubjectsForCollege, getPlanScopeId } from '../core/userProfile.js';
 import { buildHeatmapCalendar } from '../core/learningAnalytics.js';
 import { evaluateAchievements } from '../core/achievements.js';
 import { loadPlannerConfig } from '../core/studyPlanner.js';
@@ -16,13 +16,15 @@ import {
   loadDisciplineState,
   build7DayProcrastinationTrend,
   buildWeeklyDisciplineReview,
-  saveWeeklyReviewReflection
+  saveWeeklyReviewReflection,
+  getLegacyUnscopedDisciplineSummary
 } from '../core/disciplineChallenge.js';
 import { openDisciplineConfigModal } from './disciplineModal.js';
 import { formatDurationCompact, getLocalDateKey } from '../core/dateUtils.js';
 
 export function renderAchievementsView(root, { college = null, profile = loadUserProfile(), subjectDataMap = {} } = {}) {
   const cfg = loadPlannerConfig();
+  const scopeId = getPlanScopeId(college?.id || null, profile);
   const scopedSubjects = college ? getScopedSubjectsForCollege(college.id, profile) : null;
   const scopedSummaries = scopedSubjects
     ? getScopedDailySummaries(scopedSubjects.map((s) => s.id))
@@ -33,8 +35,9 @@ export function renderAchievementsView(root, { college = null, profile = loadUse
 
   function draw() {
     const discState = loadDisciplineState();
-    const trend7 = build7DayProcrastinationTrend(discState, scopedSummaries, cal.todayKey);
-    const weeklyRev = buildWeeklyDisciplineReview(discState, scopedSummaries, new Date());
+    const trend7 = build7DayProcrastinationTrend(discState, scopedSummaries, cal.todayKey, scopeId);
+    const weeklyRev = buildWeeklyDisciplineReview(discState, scopedSummaries, new Date(), scopeId);
+    const legacyInfo = scopeId ? getLegacyUnscopedDisciplineSummary(discState) : { hasLegacy: false };
     const selectedCell = cal.cells.find((c) => c.dateKey === selectedDateKey) || cal.cells[cal.cells.length - 1];
     const subBreakdown = Object.entries(selectedCell?.subjectSec || {})
       .filter(([, sec]) => sec > 0)
@@ -69,7 +72,12 @@ export function renderAchievementsView(root, { college = null, profile = loadUse
               }</span>
               <span class="pill ${esc(trend7.trendTone)}">${esc(trend7.trendLabel)}</span>
             </div>
-            <h2 style="margin:0">计划执行率、近 7 天拖延趋势与每周复盘</h2>
+            <h2 style="margin:0">计划执行率、近 7 天拖延趋势与每周复盘${college ? `（${esc(college.shortName)}）` : ''}</h2>
+            ${
+              legacyInfo.hasLegacy
+                ? `<small class="muted">已按学院/专业隔离统计；早期无范围历史记录（${legacyInfo.legacyPlanDays} 天）单独保留，未复制到各学院。</small>`
+                : ''
+            }
           </div>
           <button type="button" class="miniBtn primary" id="btnAchDiscConfig">⚙ ${
             discState.config.enabled ? '调整自律规则' : '开启自律挑战模式'
@@ -243,7 +251,7 @@ export function renderAchievementsView(root, { college = null, profile = loadUse
     root.querySelector('#btnSaveWeeklyReview')?.addEventListener('click', () => {
       const reflection = root.querySelector('#weeklyDiscReflect')?.value || '';
       const nextAction = root.querySelector('#weeklyDiscAction')?.value || '';
-      saveWeeklyReviewReflection(weeklyRev.weekKey, { reflection, nextAction });
+      saveWeeklyReviewReflection(weeklyRev.weekKey, { reflection, nextAction }, scopeId);
       draw();
     });
     root.querySelectorAll('[data-hm-date]').forEach((b) => {

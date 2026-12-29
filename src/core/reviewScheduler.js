@@ -105,10 +105,15 @@ export function buildRetentionQueue({
   const yesterdayKey = shiftLocalDateKey(todayKey, -1);
   const excludedSubSet = new Set(excludeSubjectIds || []);
 
-  // Track items already tested in retention OR answered independently today
+  // Track items already tested in retention OR answered independently today (excluding instant remediation)
   const testedToday = new Set();
   for (const ev of events) {
-    if (ev.dateKey === todayKey && ev.outcome !== OUTCOMES.SKIPPED && ev.outcome !== OUTCOMES.REVEALED_ONLY) {
+    if (
+      ev.dateKey === todayKey &&
+      !ev.isRemediation &&
+      ev.outcome !== OUTCOMES.SKIPPED &&
+      ev.outcome !== OUTCOMES.REVEALED_ONLY
+    ) {
       if (ev.isRetention || ev.type === 'attempt') {
         testedToday.add(`${ev.subjectId}:${ev.itemId}`);
       }
@@ -120,6 +125,7 @@ export function buildRetentionQueue({
   let priorEvents = events.filter(
     (e) =>
       e.type === 'attempt' &&
+      !e.isRemediation &&
       e.dateKey === yesterdayKey &&
       e.outcome !== OUTCOMES.SKIPPED &&
       (!subjectFilter || e.subjectId === subjectFilter) &&
@@ -132,6 +138,7 @@ export function buildRetentionQueue({
         .filter(
           (e) =>
             e.type === 'attempt' &&
+            !e.isRemediation &&
             e.dateKey < todayKey &&
             diffDateKeys(e.dateKey, todayKey) <= 3 &&
             !excludedSubSet.has(e.subjectId)
@@ -143,6 +150,7 @@ export function buildRetentionQueue({
       priorEvents = events.filter(
         (e) =>
           e.type === 'attempt' &&
+          !e.isRemediation &&
           e.dateKey === sourceDateKey &&
           e.outcome !== OUTCOMES.SKIPPED &&
           (!subjectFilter || e.subjectId === subjectFilter) &&
@@ -198,16 +206,193 @@ export function buildRetentionQueue({
   }
 
   const allCandidates = [...scored.values()].sort((a, b) => b.priority - a.priority).slice(0, maxItems);
+  const fullCandidatePool = [...scored.values()].sort((a, b) => b.priority - a.priority);
   const pending = allCandidates.filter((c) => !c.completedToday);
   const completedCount = allCandidates.length - pending.length;
 
   return {
     sourceDateKey,
     totalDue: allCandidates.length,
+    fullPoolCount: fullCandidatePool.length,
     completedCount,
     pending,
     allCandidates,
+    fullCandidatePool,
     reservedKeySet: new Set(allCandidates.map((c) => c.key))
+  };
+}
+
+/**
+ * Unified, strict Next-Day Retention Cohort Metrics (T08 & Section V.2).
+ *
+ * Formulas (strictly deduplicated by subjectId + itemType + itemId on targetDateKey):
+ * - 隔日复测覆盖率 = independentFirstCount / expectedCount
+ * - 隔日独立首答正确率 = independentFirstCorrect / independentFirstCount
+ *
+ * Anti-inflation guarantees:
+ * 1. Denominator (`expectedItems`) is frozen per cohort and NEVER shrinks after wrong/skip/reveal/absence.
+ * 2. Only the FIRST non-skipped, non-variant, non-remediation attempt on `targetDateKey` defines the item's status.
+ * 3. Instant same-day redo after independent_wrong does NOT overwrite the first-attempt wrong result.
+ * 4. If first action was revealed_only / hint_correct / guessed_correct, same-day redo CANNOT upgrade it to independent first attempt.
+ * 5. Cross-subject same itemId (e.g. two subjects both having `q1`) NEVER merges; multi-source same subject+itemId deduplicates cleanly.
+ * 6. Zero denominator -> coverageRate = null ("暂无样本"); non-zero denominator with 0 independent attempts -> coverageRate = 0, accuracy = null ("尚未验证").
+ */
+export function computeRetentionCohortMetrics({
+  expectedItems = null, // [{ subjectId, itemId, itemType? }] | null (missing snapshot)
+  events = loadStudyEvents(),
+  targetDateKey = getLocalDateKey(),
+  scopeId = null
+} = {}) {
+  if (!Array.isArray(expectedItems)) {
+    return {
+      hasSnapshot: false,
+      snapshotMissing: true,
+      targetDateKey,
+      expectedCount: 0,
+      independentFirstCount: 0,
+      independentFirstCorrect: 0,
+      independentFirstWrong: 0,
+      assistedCount: 0,
+      selfGradedCount: 0,
+      unattemptedCount: 0,
+      pendingVerifyCount: 0,
+      coverageRate: null,
+      coverageDisplay: '暂无样本（缺分母快照）',
+      independentAccuracyRate: null,
+      accuracyDisplay: '尚未验证',
+      groups: {
+        independentCorrect: [],
+        independentWrong: [],
+        assisted: [],
+        selfGraded: [],
+        pending: []
+      }
+    };
+  }
+
+  // Deduplicate expected cohort strictly by (subjectId, itemType, itemId)
+  const expectedMap = new Map();
+  for (const item of expectedItems) {
+    if (!item || !item.subjectId || !item.itemId) continue;
+    const itemType = item.itemType || (isCardId(item.itemId) ? 'card' : 'question');
+    const key = `${item.subjectId}::${itemType}::${item.itemId}`;
+    if (!expectedMap.has(key)) {
+      expectedMap.set(key, { ...item, itemType, key });
+    }
+  }
+
+  const dedupExpected = [...expectedMap.values()];
+  const expectedCount = dedupExpected.length;
+
+  // Collect chronologically sorted non-variant, non-remediation, non-skipped events on targetDateKey
+  const dayEventsByKey = new Map();
+  const sortedDayEvents = (events || [])
+    .filter(
+      (e) =>
+        e &&
+        e.type === 'attempt' &&
+        e.dateKey === targetDateKey &&
+        !e.isVariant &&
+        !e.isRemediation &&
+        e.outcome !== OUTCOMES.SKIPPED &&
+        e.subjectId &&
+        e.itemId &&
+        (!scopeId || !e.scopeId || e.scopeId === scopeId)
+    )
+    .sort((a, b) => (a.ts || 0) - (b.ts || 0));
+
+  for (const ev of sortedDayEvents) {
+    const itemType = ev.itemType || (isCardId(ev.itemId) ? 'card' : 'question');
+    const key = `${ev.subjectId}::${itemType}::${ev.itemId}`;
+    if (!dayEventsByKey.has(key)) dayEventsByKey.set(key, []);
+    dayEventsByKey.get(key).push(ev);
+  }
+
+  const groups = {
+    independentCorrect: [],
+    independentWrong: [],
+    assisted: [],
+    selfGraded: [],
+    pending: []
+  };
+
+  for (const exp of dedupExpected) {
+    const list = dayEventsByKey.get(exp.key) || [];
+    if (!list.length) {
+      groups.pending.push({ ...exp, status: 'unattempted', firstOutcome: null });
+      continue;
+    }
+
+    const first = list[0];
+    const out = first.outcome;
+    const cleanInd =
+      !first.usedHint &&
+      !first.revealedBeforeAnswer &&
+      (out === OUTCOMES.INDEPENDENT_CORRECT || out === OUTCOMES.INDEPENDENT_WRONG);
+
+    if (cleanInd && out === OUTCOMES.INDEPENDENT_CORRECT) {
+      groups.independentCorrect.push({ ...exp, status: 'independent_correct', firstOutcome: out, eventId: first.id });
+    } else if (cleanInd && out === OUTCOMES.INDEPENDENT_WRONG) {
+      const laterCorrected = list.slice(1).some((e) => e.ok === true);
+      groups.independentWrong.push({
+        ...exp,
+        status: 'independent_wrong',
+        firstOutcome: out,
+        laterCorrected,
+        eventId: first.id
+      });
+    } else if (
+      out === OUTCOMES.HINT_CORRECT ||
+      out === OUTCOMES.REVEALED_ONLY ||
+      out === OUTCOMES.GUESSED_CORRECT ||
+      first.usedHint ||
+      first.revealedBeforeAnswer
+    ) {
+      groups.assisted.push({ ...exp, status: 'assisted', firstOutcome: out, eventId: first.id });
+    } else if (
+      out === OUTCOMES.SUBJECTIVE_CORRECT ||
+      out === OUTCOMES.SUBJECTIVE_WRONG ||
+      out === OUTCOMES.PAPER_SELF_CORRECT ||
+      out === OUTCOMES.PAPER_SELF_WRONG
+    ) {
+      groups.selfGraded.push({ ...exp, status: 'self_graded', firstOutcome: out, ok: first.ok, eventId: first.id });
+    } else {
+      groups.pending.push({ ...exp, status: 'unattempted', firstOutcome: out });
+    }
+  }
+
+  const independentFirstCorrect = groups.independentCorrect.length;
+  const independentFirstWrong = groups.independentWrong.length;
+  const independentFirstCount = independentFirstCorrect + independentFirstWrong;
+  const assistedCount = groups.assisted.length;
+  const selfGradedCount = groups.selfGraded.length;
+  const unattemptedCount = groups.pending.length;
+  const pendingVerifyCount = expectedCount - independentFirstCount;
+
+  const coverageRate = expectedCount > 0 ? Math.round((independentFirstCount / expectedCount) * 100) : null;
+  const independentAccuracyRate =
+    independentFirstCount > 0 ? Math.round((independentFirstCorrect / independentFirstCount) * 100) : null;
+
+  return {
+    hasSnapshot: true,
+    snapshotMissing: false,
+    targetDateKey,
+    expectedCount,
+    independentFirstCount,
+    independentFirstCorrect,
+    independentFirstWrong,
+    assistedCount,
+    selfGradedCount,
+    unattemptedCount,
+    pendingVerifyCount,
+    coverageRate,
+    coverageDisplay: expectedCount === 0 ? '暂无样本' : `${coverageRate}%（${independentFirstCount}/${expectedCount}）`,
+    independentAccuracyRate,
+    accuracyDisplay:
+      independentFirstCount === 0
+        ? '尚未验证'
+        : `${independentAccuracyRate}%（${independentFirstCorrect}/${independentFirstCount}）`,
+    groups
   };
 }
 

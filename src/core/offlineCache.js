@@ -3,46 +3,159 @@ import { SUBJECTS } from '../subjects/registry.js';
 export const OFFLINE_CACHE_NAME = 'final-exam-hub-v4';
 export const OFFLINE_MANIFEST_URL = './offline-manifest.json';
 
-/**
- * Collect and cache the app shell, all built JS/CSS/font chunks (including lazy routes),
- * all subject JSON packs, and every referenced local image so the entire hub works reliably
- * without internet in libraries/dorms/subways.
- */
-export async function precacheAllResources(onProgress = () => {}) {
+const SYNC_META_KEY = 'feh-offline-sync-meta-v1';
+const AUTO_SYNC_TTL_MS = 15 * 60 * 1000;
+
+let inflightAutoSync = null;
+
+function readSyncMeta() {
+  try {
+    const raw = globalThis.localStorage?.getItem(SYNC_META_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeSyncMeta(meta) {
+  try {
+    globalThis.localStorage?.setItem(SYNC_META_KEY, JSON.stringify(meta));
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
+function isHashedAssetUrl(u) {
+  return typeof u === 'string' && /^\.\/assets\/.+\.(js|css|woff2?|ttf|svg|png|webp|jpe?g)$/i.test(u);
+}
+
+function isEssentialManifestAsset(u) {
+  return (
+    typeof u === 'string' &&
+    u.startsWith('./') &&
+    (u === './index.html' || u.endsWith('.js') || u.endsWith('.css') || u.endsWith('.woff2'))
+  );
+}
+
+function isCriticalBundleAsset(u) {
+  return typeof u === 'string' && (u.endsWith('.js') || u.endsWith('.css'));
+}
+
+async function hasCachedEntry(cache, url) {
+  if (typeof cache?.match !== 'function') return false;
+  try {
+    return Boolean(await cache.match(url));
+  } catch {
+    return false;
+  }
+}
+
+async function pruneObsoleteAssets(cache, manifestAssets) {
+  if (typeof cache?.keys !== 'function' || typeof cache?.delete !== 'function') return;
+  if (!Array.isArray(manifestAssets) || manifestAssets.length === 0) return;
+  try {
+    const baseHref = globalThis.location?.href;
+    const valid = new Set(
+      manifestAssets.map((a) => {
+        try {
+          return baseHref ? new URL(a, baseHref).href : a;
+        } catch {
+          return a;
+        }
+      })
+    );
+    const keys = await cache.keys();
+    await Promise.all(
+      keys.map((req) => {
+        const keyUrl = typeof req === 'string' ? req : req?.url || '';
+        if (!keyUrl) return Promise.resolve();
+        if (/\/assets\/.+\.(js|css|woff2?|ttf|svg|png|webp|jpe?g)$/i.test(keyUrl) && !valid.has(keyUrl)) {
+          return cache.delete(req).catch(() => {});
+        }
+        return Promise.resolve();
+      })
+    );
+  } catch {
+    // ignore cleanup errors
+  }
+}
+
+async function runOfflineSync({ force = false, includeLegacyFonts = false, onProgress = () => {} } = {}) {
   const cacheStorage = typeof globalThis !== 'undefined' ? globalThis.caches : undefined;
   if (!cacheStorage) {
     throw new Error('当前浏览器不支持 Cache Storage 离线缓存');
   }
   const cache = await cacheStorage.open(OFFLINE_CACHE_NAME);
-  const urls = new Set(['./', './index.html', './manifest.webmanifest', './icon.svg']);
+  const prevMeta = readSyncMeta();
+
+  let manifestVersion = '';
+  let manifestAssets = [];
+  let manifestCopy = null;
 
   // 0. Discover all built JS/CSS/font assets (including lazy-loaded route chunks)
-  let activeAssetSet = null;
   try {
     const manifestRes = await fetch(OFFLINE_MANIFEST_URL, { cache: 'no-cache' });
     if (manifestRes.ok) {
-      const clone = manifestRes.clone();
-      await cache.put(OFFLINE_MANIFEST_URL, clone);
+      manifestCopy = manifestRes.clone();
       const manifest = await manifestRes.json();
-      activeAssetSet = new Set();
-      for (const asset of manifest?.assets || []) {
-        if (typeof asset === 'string' && asset.startsWith('./')) {
-          urls.add(asset);
-          activeAssetSet.add(asset.slice(1)); // e.g. "/assets/subjectApp-abc.js"
-        }
-      }
+      manifestVersion = typeof manifest?.version === 'string' ? manifest.version : '';
+      manifestAssets = Array.isArray(manifest?.assets)
+        ? manifest.assets.filter((a) => typeof a === 'string' && a.startsWith('./'))
+        : [];
     }
   } catch {
     // Dev server or offline environments without a build manifest can still cache shell + data
   }
 
-  // 1. Fetch & cache all subject JSONs and harvest image URLs
-  for (const s of SUBJECTS) {
-    urls.add(s.dataUrl);
+  const targetAssets = includeLegacyFonts
+    ? manifestAssets
+    : manifestAssets.filter((a) => isEssentialManifestAsset(a));
+
+  const versionChanged = Boolean(manifestVersion && prevMeta?.version && prevMeta.version !== manifestVersion);
+
+  // Fast skip for automatic background sync when same version was synced recently AND all core assets exist
+  if (
+    !force &&
+    manifestVersion &&
+    prevMeta?.version === manifestVersion &&
+    Date.now() - (prevMeta.syncedAt || 0) < AUTO_SYNC_TTL_MS
+  ) {
+    let allCorePresent = true;
+    for (const asset of targetAssets) {
+      if (isCriticalBundleAsset(asset) && !(await hasCachedEntry(cache, asset))) {
+        allCorePresent = false;
+        break;
+      }
+    }
+    if (allCorePresent) {
+      return {
+        skipped: true,
+        version: manifestVersion,
+        syncedAt: prevMeta.syncedAt,
+        total: 0,
+        cached: 0,
+        failed: 0
+      };
+    }
   }
 
+  const urls = new Set(['./', './index.html', './manifest.webmanifest', './icon.svg']);
+  for (const asset of targetAssets) {
+    urls.add(asset);
+  }
+
+  // 1. Fetch & cache all subject JSONs and harvest image URLs
   const subjectUrls = SUBJECTS.map((s) => s.dataUrl);
+  for (const dataUrl of subjectUrls) {
+    urls.add(dataUrl);
+  }
+
   let failed = 0;
+  let criticalFailures = 0;
+  const imageUrls = new Set();
+
   for (const dataUrl of subjectUrls) {
     try {
       const res = await fetch(dataUrl, { cache: 'no-cache' });
@@ -54,6 +167,7 @@ export async function precacheAllResources(onProgress = () => {}) {
           for (const img of q.img || []) {
             if (typeof img === 'string' && img.startsWith('./')) {
               urls.add(img);
+              imageUrls.add(img);
             }
           }
         }
@@ -66,23 +180,34 @@ export async function precacheAllResources(onProgress = () => {}) {
   }
 
   const list = [...urls];
-  let done = 0;
+  const shellOnly = new Set(['./', './index.html']);
+  const remaining = list.filter((u) => !subjectUrls.includes(u) && !shellOnly.has(u));
+  const shellList = list.filter((u) => shellOnly.has(u));
 
-  // Cache remaining assets (shell, lazy chunks, CSS, fonts, images) in small batches of 6
-  const remaining = list.filter((u) => !subjectUrls.includes(u));
-  done = subjectUrls.length;
+  let done = subjectUrls.length;
   onProgress({ done, total: list.length, failed });
 
+  // 2. Cache bundle assets & images FIRST (skipping already-cached immutable hashed assets)
   for (let i = 0; i < remaining.length; i += 6) {
     const batch = remaining.slice(i, i + 6);
     await Promise.all(
       batch.map(async (u) => {
         try {
+          const skipHashed = !force && isHashedAssetUrl(u) && (await hasCachedEntry(cache, u));
+          const skipUnchangedImage =
+            !force && !versionChanged && imageUrls.has(u) && (await hasCachedEntry(cache, u));
+          if (skipHashed || skipUnchangedImage) return;
+
           const res = await fetch(u, { cache: 'no-cache' });
-          if (res.ok) await cache.put(u, res);
-          else failed++;
+          if (res.ok) {
+            await cache.put(u, res);
+          } else {
+            failed++;
+            if (isCriticalBundleAsset(u)) criticalFailures++;
+          }
         } catch {
           failed++;
+          if (isCriticalBundleAsset(u)) criticalFailures++;
         } finally {
           done++;
           onProgress({ done, total: list.length, failed });
@@ -91,33 +216,91 @@ export async function precacheAllResources(onProgress = () => {}) {
     );
   }
 
-  // Prune obsolete hashed `/assets/*` entries from previous deployments
-  if (activeAssetSet && activeAssetSet.size > 0 && typeof cache.keys === 'function' && typeof cache.delete === 'function') {
+  // 3. Commit index.html, ./, offline-manifest.json & prune stale assets ONLY when all critical JS/CSS succeeded
+  for (const u of shellList) {
     try {
-      const cachedKeys = await cache.keys();
-      for (const key of cachedKeys) {
-        const keyUrl = typeof key === 'string' ? key : key?.url || '';
-        const match = keyUrl.match(/(\/assets\/[^?#]+)/);
-        if (match && !activeAssetSet.has(match[1])) {
-          await cache.delete(key);
-        }
+      if (criticalFailures === 0) {
+        const res = await fetch(u, { cache: 'no-cache' });
+        if (res.ok) await cache.put(u, res);
+        else failed++;
+      } else {
+        failed++;
       }
     } catch {
-      // ignore pruning errors
+      failed++;
+    } finally {
+      done++;
+      onProgress({ done, total: list.length, failed });
     }
   }
 
-  return { total: list.length, cached: list.length - failed, failed };
+  if (manifestCopy && criticalFailures === 0) {
+    await cache.put(OFFLINE_MANIFEST_URL, manifestCopy);
+  }
+
+  if (criticalFailures === 0 && manifestAssets.length > 0) {
+    await pruneObsoleteAssets(cache, manifestAssets);
+  }
+
+  const syncedAt = Date.now();
+  if (criticalFailures === 0) {
+    writeSyncMeta({
+      version: manifestVersion || prevMeta?.version || '',
+      syncedAt,
+      cachedCount: list.length - failed
+    });
+  }
+
+  return {
+    skipped: false,
+    version: manifestVersion,
+    syncedAt,
+    total: list.length,
+    cached: list.length - failed,
+    failed
+  };
+}
+
+/**
+ * Manual full precache (includes all legacy font formats & forces refresh of every resource).
+ */
+export async function precacheAllResources(onProgress = () => {}) {
+  return runOfflineSync({ force: true, includeLegacyFonts: true, onProgress });
+}
+
+/**
+ * Silent automatic background sync called when online so the latest online version
+ * (shell, all lazy JS/CSS chunks, subject JSON banks, and images) is always ready offline.
+ */
+export async function autoSyncOfflineResources({ force = false, onProgress = () => {} } = {}) {
+  if (typeof globalThis === 'undefined') return null;
+  if (globalThis.navigator && globalThis.navigator.onLine === false) return null;
+  if (globalThis.location?.protocol === 'file:') return null;
+  if (!globalThis.caches) return null;
+
+  if (inflightAutoSync) return inflightAutoSync;
+  inflightAutoSync = runOfflineSync({ force, includeLegacyFonts: false, onProgress })
+    .catch(() => null)
+    .finally(() => {
+      inflightAutoSync = null;
+    });
+  return inflightAutoSync;
 }
 
 export async function getOfflineCacheStatus() {
   const cacheStorage = typeof globalThis !== 'undefined' ? globalThis.caches : undefined;
-  if (!cacheStorage) return { supported: false, count: 0 };
+  if (!cacheStorage) return { supported: false, count: 0, syncedAt: null, version: '' };
   try {
     const cache = await cacheStorage.open(OFFLINE_CACHE_NAME);
     const keys = await cache.keys();
-    return { supported: true, count: keys.length };
+    const meta = readSyncMeta();
+    return {
+      supported: true,
+      count: keys.length,
+      syncedAt: meta?.syncedAt || null,
+      version: meta?.version || ''
+    };
   } catch {
-    return { supported: false, count: 0 };
+    return { supported: false, count: 0, syncedAt: null, version: '' };
   }
 }

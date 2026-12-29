@@ -5,22 +5,33 @@
  */
 import { esc } from '../core/render.js';
 import { SUBJECTS } from '../subjects/registry.js';
-import { loadUserProfile, getScopedSubjectsForCollege } from '../core/userProfile.js';
+import { loadUserProfile, getScopedSubjectsForCollege, getPlanScopeId } from '../core/userProfile.js';
 import { getSubjectProgressSummary } from '../core/storage.js';
 import { loadDailySummaries, loadStudyEvents, getScopedDailySummaries } from '../core/studyEvents.js';
-import { computeRetentionStats } from '../core/reviewScheduler.js';
+import { computeRetentionStats, computeRetentionCohortMetrics } from '../core/reviewScheduler.js';
+import { getRetentionCohortSnapshot, loadCoachState } from '../core/learningCoach.js';
 import { getMistakeReasonMeta } from '../core/mistakeAnalysis.js';
-import { formatDurationCompact, getDayRangeKeys } from '../core/dateUtils.js';
-import { renderWeeklyReportHtml } from './weeklyReport.js';
+import { formatDurationCompact, getDayRangeKeys, getLocalDateKey } from '../core/dateUtils.js';
+import { renderWeeklyReportHtml, bindWeeklyReportControls } from './weeklyReport.js';
 
 export function renderLearningStatsView(root, { college = null, profile = loadUserProfile(), subjectDataMap = {}, onOpenSubject }) {
+  const scopeId = getPlanScopeId(college?.id || null, profile);
+  const scopeKey = scopeId || college?.id || 'global';
   const scopedSubjects = college ? getScopedSubjectsForCollege(college.id, profile) : SUBJECTS;
   const scopedSubjectIds = scopedSubjects.map((s) => s.id);
   const allSummaries = loadDailySummaries();
   const events = loadStudyEvents();
   const summaries = college ? getScopedDailySummaries(scopedSubjectIds, { events, summaries: allSummaries }) : allSummaries;
   const scopedEvents = college ? events.filter((e) => scopedSubjectIds.includes(e.subjectId)) : events;
-  const retStats = computeRetentionStats(scopedEvents);
+  const todayKey = getLocalDateKey();
+  const retStats = computeRetentionStats(scopedEvents, todayKey);
+  const todaySnap = getRetentionCohortSnapshot(scopeKey, todayKey, loadCoachState());
+  const todayCohort = computeRetentionCohortMetrics({
+    expectedItems: todaySnap?.expectedItems || null,
+    events: scopedEvents,
+    targetDateKey: todayKey,
+    scopeId
+  });
   const globalAnswered = Object.values(allSummaries).reduce((n, s) => n + (s?.answered || 0), 0);
 
   let totalEffSec = 0;
@@ -104,14 +115,18 @@ export function renderLearningStatsView(root, { college = null, profile = loadUs
           <span>独立 ${totalIndCorrect}/${totalIndTries} · 蒙对 ${totalGuessed}</span>
         </div>
         <div class="summaryKpi">
-          <small>隔日知识保留率 (1d/3d/7d)</small>
-          <strong>${retStats.day1Rate !== null ? `${retStats.day1Rate}%` : '暂无'}</strong>
-          <span>3日 ${retStats.day3Rate !== null ? `${retStats.day3Rate}%` : '暂无'} · 7日 ${retStats.day7Rate !== null ? `${retStats.day7Rate}%` : '暂无'}</span>
+          <small>隔日复测覆盖 / 独立首答</small>
+          <strong>${todayCohort.hasSnapshot ? esc(todayCohort.coverageDisplay) : retStats.day1Rate !== null ? `${retStats.day1Rate}%` : '暂无样本'}</strong>
+          <span>${
+            todayCohort.hasSnapshot
+              ? `独立首答 ${esc(todayCohort.accuracyDisplay)} · 待验证 ${todayCohort.pendingVerifyCount} 题`
+              : `1d ${retStats.day1Rate !== null ? `${retStats.day1Rate}%` : '暂无'} · 3d ${retStats.day3Rate !== null ? `${retStats.day3Rate}%` : '暂无'}`
+          }</span>
         </div>
       </div>
     </section>
 
-    ${renderWeeklyReportHtml(subjectDataMap, { summaries, scopedSubjects })}
+    ${renderWeeklyReportHtml(subjectDataMap, { summaries, scopedSubjects, scopeId })}
 
     <div class="grid">
       <section>
@@ -175,6 +190,9 @@ export function renderLearningStatsView(root, { college = null, profile = loadUs
     </section>
   `;
 
+  bindWeeklyReportControls(root, () =>
+    renderLearningStatsView(root, { college, profile, subjectDataMap, onOpenSubject })
+  );
   root.querySelectorAll('[data-stat-sub]').forEach((b) => {
     b.addEventListener('click', () => onOpenSubject?.(b.dataset.statSub, 'home'));
   });

@@ -19,8 +19,12 @@ import { saveActiveSession } from '../../core/studySession.js';
 import {
   MISTAKE_REASONS,
   saveQuestionMistake,
-  getMistakeRecommendation
+  getMistakeRecommendation,
+  getQuestionMistake
 } from '../../core/mistakeAnalysis.js';
+import { buildGuidedRemediationStep, recordSkippedChoice, recordVoluntaryStop } from '../../core/learningCoach.js';
+import { getLocalDateKey } from '../../core/dateUtils.js';
+import { loadUserProfile, getPlanScopeId } from '../../core/userProfile.js';
 import { hasVariantGenerator } from '../../core/variantEngine.js';
 import {
   svgIcon,
@@ -110,6 +114,10 @@ export function createPracticeHandlers(ctx) {
         const res = logAttempt(x, outcome, { usedHint: pState.usedHint });
         pState.cooledDownHint = Boolean(res?.cooledDown);
         pState.lastEventId = res?.eventId || null;
+        if (pState.isRemediation && !right) {
+          pState.remediationAttempts = pState.remediationAttempts || {};
+          pState.remediationAttempts[x.id] = (pState.remediationAttempts[x.id] || 0) + 1;
+        }
       } else {
         // P0 #2 Fix: Blank objective reveal records REVEALED_ONLY (NEVER fake mastery!)
         pState.outcome = OUTCOMES.REVEALED_ONLY;
@@ -432,8 +440,67 @@ export function createPracticeHandlers(ctx) {
           </div>`
         : '';
 
+      // Guided Remediation Coach Card (active recall -> optional minimal hint -> full explanation)
+      let remediationCardHtml = '';
+      if (pState.isRemediation && !pState.cardMode) {
+        const savedMk = getQuestionMistake(meta.id, x.id);
+        const effReason = savedMk?.reason || pState.remediationMeta?.recordedReasonId || null;
+        const attemptRound = (pState.remediationAttempts?.[x.id] || 0) + 1;
+        const guide = buildGuidedRemediationStep({
+          subjectId: meta.id,
+          question: x,
+          subjectData: ctx.data,
+          reasonId: effReason,
+          attemptRound
+        });
+        const reallocMsg = pState.remediationMeta?.reallocation?.adjusted ? pState.remediationMeta.reallocation.message : '';
+
+        remediationCardHtml = `
+          <div class="coachGuideCard">
+            <div class="spread" style="margin-bottom:6px;flex-wrap:wrap;gap:6px">
+              <div class="row" style="gap:6px">
+                <span class="tag">${esc(guide.badge)}</span>
+                <b>短订正引导（第 ${pState.idx + 1}/${pState.queue.length} 题）</b>
+                ${guide.reasonLabel ? `<span class="subtleTag">错因：${esc(guide.reasonLabel)}</span>` : ''}
+              </div>
+              <small class="muted">同场订正单独记录，明天仍闭卷验证</small>
+            </div>
+            <p class="coachGuidePrompt">${esc(guide.recallPrompt)}</p>
+            ${reallocMsg ? `<small class="muted" style="display:block;margin-bottom:8px">${esc(reallocMsg)}</small>` : ''}
+            ${
+              !pState.shown && guide.minimalHint
+                ? `<div class="row" style="gap:8px;flex-wrap:wrap">
+                    <button type="button" class="miniBtn" id="btnToggleRemHint">${pState.remediationHintOpen ? '收起最小提示' : '需要一点提示（不直接看答案）'}</button>
+                    ${
+                      guide.secondaryDrill?.kind === 'variant'
+                        ? `<button type="button" class="miniBtn" id="btnRemVariant">${esc(guide.secondaryDrill.label)}</button>`
+                        : guide.secondaryDrill?.kind === 'chapter_guide'
+                          ? `<button type="button" class="miniBtn" id="btnRemChapterGuide">${esc(guide.secondaryDrill.label)}</button>`
+                          : ''
+                    }
+                  </div>
+                  ${pState.remediationHintOpen ? `<div class="coachMinimalHint"><b>最小提示：</b>${renderRich(guide.minimalHint)}</div>` : ''}`
+                : ''
+            }
+            ${
+              pState.shown && pState.result === false
+                ? `<div class="coachRemEscalate">
+                    <span>这题还是卡住了：${attemptRound >= 2 ? '可以换更基础的例题、先换一科或标记待求助，不必死磕。' : '可以先看下方解析后重试一次，或先跳过换题。'}</span>
+                    <div class="row" style="gap:8px;margin-top:8px;flex-wrap:wrap">
+                      ${attemptRound < 2 ? '<button type="button" class="miniBtn primary" id="btnRemTryAgain">看懂了，再独立试一次</button>' : ''}
+                      <button type="button" class="miniBtn" id="btnRemMarkHelp">★ 标记待求助并继续</button>
+                      <button type="button" class="miniBtn" id="btnRemSwitchSub">先换一科</button>
+                    </div>
+                  </div>`
+                : ''
+            }
+          </div>
+        `;
+      }
+
       body = `
         ${qmetaHtml}
+        ${remediationCardHtml}
         ${matHtml}
         <div class="qtext">${renderRich(x.q, x.img)}</div>
         ${renderImageGallery(x.img, `${curMat} ${x.q || ''}`)}
@@ -722,6 +789,38 @@ export function createPracticeHandlers(ctx) {
       ctx.setFocusBarUnsub(unsub);
     }
 
+    root.querySelector('#btnToggleRemHint')?.addEventListener('click', () => {
+      pState.remediationHintOpen = !pState.remediationHintOpen;
+      renderPracticeView(false);
+    });
+    root.querySelector('#btnRemVariant')?.addEventListener('click', () => ctx.openVariant(x));
+    root.querySelector('#btnRemChapterGuide')?.addEventListener('click', () => {
+      const idx = ctx.CHAPTERS.findIndex((c) => c.ch === (x.ch ?? 0));
+      if (idx >= 0) ctx.chState.ch = idx;
+      ctx.chState.lastScrollY = 0;
+      go('chapters');
+    });
+    root.querySelector('#btnRemTryAgain')?.addEventListener('click', () => {
+      pState.shown = false;
+      pState.draft = [];
+      pState.outcome = null;
+      pState.result = null;
+      pState.lastEventId = null;
+      pState.remediationHintOpen = true;
+      renderPracticeView(false);
+    });
+    root.querySelector('#btnRemMarkHelp')?.addEventListener('click', () => {
+      if (!isStarred(x.id)) toggleStar(x.id);
+      const curNote = getNote(x.id);
+      if (!curNote.includes('待求助')) setNote(x.id, curNote ? `${curNote}｜待求助` : '待求助：短订正二次仍错');
+      onNotify('已标记 ★ 待求助，不强行死磕');
+      move(pState.idx + 1, { skipCurrentOnLeave: false });
+    });
+    root.querySelector('#btnRemSwitchSub')?.addEventListener('click', () => {
+      const scopeId = getPlanScopeId(meta.collegeId, loadUserProfile());
+      recordSkippedChoice(scopeId || meta.collegeId || 'global', { dateKey: getLocalDateKey(), subjectId: meta.id });
+      location.hash = meta.collegeId ? `#/college/${meta.collegeId}` : '#/';
+    });
     root.querySelector('#btnToggleMat')?.addEventListener('click', () => {
       matCollapsed = !matCollapsed;
       renderPracticeView(false);

@@ -10,16 +10,22 @@ import {
   getSubjectMeta,
   applyTheme
 } from './subjects/registry.js';
-import { getColorMode, setColorMode } from './core/storage.js';
+import { getColorMode, setColorMode, getExamDate } from './core/storage.js';
 import {
   loadUserProfile,
   hasUserProfile,
   formatProfileShort,
   formatProfileFull,
-  getScopedSubjectsForCollege
+  getScopedSubjectsForCollege,
+  getPlanScopeId
 } from './core/userProfile.js';
 import { migrateAllStorageIfNeeded } from './core/dataMigration.js';
-import { buildQuickStartTask } from './core/studyPlanner.js';
+import {
+  buildQuickStartTask,
+  reallocateBudgetForRemediation,
+  loadSavedDailyPlan
+} from './core/studyPlanner.js';
+import { findResumableSessionForTask, loadActiveSession } from './core/studySession.js';
 import { initImageLightbox, esc } from './core/render.js';
 import {
   BRAND_LOGO_SVG,
@@ -40,6 +46,7 @@ import {
   forceFreshReload,
   installVitePreloadErrorHandler
 } from './core/chunkRecovery.js';
+import { startAutoCloudSync } from './core/cloudSync.js';
 
 // Clean one-time cache-bust query param after chunk recovery reload & guard Vite preload errors
 stripCacheBustParam();
@@ -234,7 +241,7 @@ function openWorkspaceMenuModal() {
       <div class="wmSectionLabel">同步与工具</div>
       <div class="wmList">
         <button type="button" class="wmRowBtn" id="wmSyncBtn">
-          <span class="row" style="gap:10px">${svgIcon('sync')}<span><strong>跨设备进度同步</strong><small class="muted">进度码合并与本地备份</small></span></span>
+          <span class="row" style="gap:10px">${svgIcon('sync')}<span><strong>跨设备进度同步</strong><small class="muted">云端自动同步 · 6 位短码 · 离线备份</small></span></span>
           ${svgIcon('next')}
         </button>
         ${
@@ -311,7 +318,7 @@ function openMobileMoreSheet(collegeId, activeTabId) {
         )
         .join('')}
       <button type="button" class="wmRowBtn" id="mmSyncBtn">
-        <span class="row" style="gap:10px">${svgIcon('sync')}<span><strong>跨设备进度同步</strong><small class="muted">生成或导入进度码</small></span></span>
+        <span class="row" style="gap:10px">${svgIcon('sync')}<span><strong>跨设备进度同步</strong><small class="muted">云端自动同步 · 6 位短码 · 离线备份</small></span></span>
         ${svgIcon('next')}
       </button>
       <button type="button" class="wmRowBtn" id="mmWorkspaceBtn">
@@ -375,19 +382,30 @@ function cleanupController() {
   }
 }
 
-async function fetchSubjectData(meta) {
-  if (dataCache.has(meta.id)) return dataCache.get(meta.id);
+const failedLoadIds = new Set();
+
+async function fetchSubjectData(meta, { forceRetry = false } = {}) {
+  if (!forceRetry && dataCache.has(meta.id)) return dataCache.get(meta.id);
   const res = await fetch(meta.dataUrl, { cache: 'no-cache' });
-  if (!res.ok) throw new Error(`加载科目数据失败（HTTP ${res.status}）`);
+  if (!res.ok) {
+    failedLoadIds.add(meta.id);
+    throw new Error(`加载科目数据失败（HTTP ${res.status}）`);
+  }
   const json = await res.json();
+  failedLoadIds.delete(meta.id);
   dataCache.set(meta.id, json);
   return json;
 }
 
-async function ensureCollegeSubjectsLoaded(collegeId, profile = loadUserProfile()) {
+async function ensureCollegeSubjectsLoaded(collegeId, profile = loadUserProfile(), { forceRetry = false } = {}) {
   const list = collegeId ? getScopedSubjectsForCollege(collegeId, profile) : SUBJECTS;
-  await Promise.allSettled(list.map((s) => fetchSubjectData(s)));
+  await Promise.allSettled(list.map((s) => fetchSubjectData(s, { forceRetry })));
   return Object.fromEntries(list.filter((s) => dataCache.has(s.id)).map((s) => [s.id, dataCache.get(s.id)]));
+}
+
+function getFailedSubjectIdsForCollege(collegeId, profile = loadUserProfile()) {
+  const list = collegeId ? getScopedSubjectsForCollege(collegeId, profile) : SUBJECTS;
+  return list.filter((s) => failedLoadIds.has(s.id) && !dataCache.has(s.id)).map((s) => s.id);
 }
 
 function getLoadedDataMap(collegeId = null, profile = loadUserProfile()) {
@@ -455,6 +473,7 @@ function parseRoute() {
   const params = new URLSearchParams(queryPart);
 
   if (/^#\/admin(\/|$)/i.test(pathPart)) return { view: 'admin', params };
+  if (/^#\/sync(\/|$)/i.test(pathPart)) return { view: 'sync', params };
 
   const subMatch = pathPart.match(/^#\/subject\/([a-z0-9-]+)(?:\/([a-z0-9-]+))?/i);
   if (subMatch) return { view: 'subject', subjectId: subMatch[1], tab: subMatch[2] || 'overview', params };
@@ -490,14 +509,22 @@ function openSubjectWithLaunch(subjectId, tab = 'home', options = null) {
   }
 }
 
-async function launchQuick5Flow(collegeId = activeCollegeId) {
-  const map = await ensureCollegeSubjectsLoaded(collegeId);
-  const q5 = buildQuickStartTask({ subjectDataMap: map });
+async function launchQuick5Flow(collegeId = activeCollegeId, opts = {}) {
+  const profile = loadUserProfile();
+  const scopedList = collegeId ? getScopedSubjectsForCollege(collegeId, profile) : SUBJECTS;
+  const map = await ensureCollegeSubjectsLoaded(collegeId, profile);
+  const q5 = buildQuickStartTask({
+    subjectDataMap: map,
+    excludeIds: opts.excludeIds || [],
+    allowWrongRetry: Boolean(opts.allowWrongRetry),
+    scopeSubjectIds: scopedList.map((s) => s.id)
+  });
   if (!q5.queueIds.length) {
-    notify('暂无可用快速启动题目，请进入任意科目刷题');
-    return;
+    notify(q5.insufficientReason || '暂无可用快速启动题目，请进入任意科目刷题');
+    return q5;
   }
-  notify(`5 分钟快速启动：${q5.summary}`);
+  if (q5.insufficientReason) notify(q5.insufficientReason);
+  else notify(`5 分钟快速启动：${q5.summary}`);
   openSubjectWithLaunch(q5.subjectId, 'home', {
     queueIds: q5.queueIds,
     mode: 'quick5',
@@ -505,10 +532,39 @@ async function launchQuick5Flow(collegeId = activeCollegeId) {
     taskId: q5.id,
     taskTitle: `5 分钟快速启动 · ${q5.subjectName}`
   });
+  return q5;
 }
 
-function launchPlanTaskFlow(task) {
+function launchPlanTaskFlow(task, { collegeId = activeCollegeId, profile = loadUserProfile() } = {}) {
   if (!task) return;
+  const scopeId = getPlanScopeId(collegeId, profile);
+  const dataMap = getLoadedDataMap(collegeId, profile);
+  const plan = loadSavedDailyPlan(scopeId);
+
+  // Unified resume check (T01): top hero button, task row, resume card, and subject home
+  // MUST all restore the exact same valid session & draft instead of rebuilding a shortened queue!
+  const matched = findResumableSessionForTask(task, {
+    scopeId,
+    collegeId,
+    majorId: profile?.majorId || '',
+    subjectDataMap: dataMap,
+    getExamDateFn: getExamDate,
+    plan
+  });
+  if (matched?.session) {
+    if (matched.validation?.reason) notify(matched.validation.reason);
+    openSubjectWithLaunch(matched.session.subjectId, matched.session.originTab || 'home', {
+      resumeSession: matched.session
+    });
+    return;
+  }
+
+  // If another different task has an active draft, let student know it was preserved in stash
+  const prevActive = loadActiveSession();
+  if (prevActive && prevActive.taskId && prevActive.taskId !== task.id && !prevActive.isQuick5) {
+    notify('原任务的暂存草稿已自动保留，随时可返回继续');
+  }
+
   const doneSet = new Set(task.completedIds || []);
 
   if (task.stage === 'retention' && Array.isArray(task.queueItems) && task.queueItems.length) {
@@ -516,12 +572,20 @@ function launchPlanTaskFlow(task) {
     const pool = pendingItems.length ? pendingItems : task.queueItems;
     const firstSid = pool[0].subjectId;
     const sameSubIds = pool.filter((x) => x.subjectId === firstSid).map((x) => x.itemId);
+    const remainingOtherSubs = [...new Set(pool.filter((x) => x.subjectId !== firstSid).map((x) => x.subjectId))];
+    if (remainingOtherSubs.length) {
+      const curName = getSubjectMeta(firstSid)?.shortName || firstSid;
+      const nextName = getSubjectMeta(remainingOtherSubs[0])?.shortName || remainingOtherSubs[0];
+      notify(`跨科复测：先测 ${curName}（${sameSubIds.length} 题），完成后继续 ${nextName}`);
+    }
     openSubjectWithLaunch(firstSid, 'home', {
       queueIds: sameSubIds,
       mode: 'retention',
       isRetention: true,
       taskId: task.id,
-      taskTitle: task.title
+      taskTitle: remainingOtherSubs.length
+        ? `${getSubjectMeta(firstSid)?.shortName || ''} · 跨科闭卷复测（第 1 科）`
+        : task.title
     });
     return;
   }
@@ -535,6 +599,28 @@ function launchPlanTaskFlow(task) {
     taskId: task.id,
     taskTitle: task.title,
     cardMode: Boolean(task.isCardTask)
+  });
+}
+
+function launchRemediationFlow(remediation, { collegeId = activeCollegeId, profile = loadUserProfile() } = {}) {
+  if (!remediation || !remediation.subjectId || !remediation.pickedIds?.length) return;
+  const scopeId = getPlanScopeId(collegeId, profile);
+  const dataMap = getLoadedDataMap(collegeId, profile);
+  const reallocation = reallocateBudgetForRemediation({
+    scopeId,
+    minutesNeeded: remediation.estMinutes || 3,
+    subjectDataMap: dataMap
+  });
+  if (reallocation.adjusted && reallocation.message) {
+    notify(reallocation.message);
+  }
+  openSubjectWithLaunch(remediation.subjectId, 'home', {
+    queueIds: remediation.pickedIds,
+    mode: 'remediation',
+    isRemediation: true,
+    remediationMeta: { ...remediation, reallocation },
+    taskId: null,
+    taskTitle: `${remediation.subjectName} · ${remediation.shortChapterName} 短订正`
   });
 }
 
@@ -597,6 +683,22 @@ async function renderRoute() {
       renderRouteLoadError('管理员后台加载失败', err, '#/');
     }
     window.scrollTo(0, 0);
+    return;
+  }
+
+  if (route.view === 'sync') {
+    const initialRelay = route.params.get('relay') || '';
+    const initialKey = route.params.get('key') || '';
+    const fallbackCollege = loadLastCollegeId();
+    const targetHash = fallbackCollege ? `#/college/${fallbackCollege}/today` : '#/';
+    try {
+      history.replaceState(null, '', targetHash);
+      lastNavHash = targetHash;
+    } catch {
+      location.hash = targetHash;
+    }
+    await renderRoute();
+    openSync(null, { initialRelay, initialKey });
     return;
   }
 
@@ -715,10 +817,16 @@ async function renderRoute() {
         college,
         profile,
         subjectDataMap: dataMap,
+        failedSubjectIds: getFailedSubjectIdsForCollege(college.id, profile),
         initialSubMode: planParam === 'tomorrow' ? 'tomorrow' : planParam === 'config' ? 'config' : 'today',
-        onLaunchTask: launchPlanTaskFlow,
+        onLaunchTask: (task) => launchPlanTaskFlow(task, { collegeId: college.id, profile }),
+        onLaunchRemediation: (rem) => launchRemediationFlow(rem, { collegeId: college.id, profile }),
         onResumeSession: (sess) => openSubjectWithLaunch(sess.subjectId, sess.originTab || 'home', { resumeSession: sess }),
-        onLaunchQuick5: () => launchQuick5Flow(college.id),
+        onLaunchQuick5: (opts) => launchQuick5Flow(college.id, opts),
+        onReloadSubjects: async () => {
+          await ensureCollegeSubjectsLoaded(college.id, profile, { forceRetry: true });
+          renderRoute();
+        },
         onOpenSubject: (id, tab = 'home') => openSubjectWithLaunch(id, tab),
         onOpenCourses: () => openCollege(college.id, 'courses'),
         onOpenReview: () => openCollege(college.id, 'review'),
@@ -849,7 +957,7 @@ async function renderRoute() {
       subjectDataMap: getLoadedDataMap(meta.collegeId),
       onNotify: notify,
       onOpenSync: () => openSync(meta.id),
-      onLaunchQuick5: () => launchQuick5Flow(meta.collegeId),
+      onLaunchQuick5: (opts) => launchQuick5Flow(meta.collegeId, opts),
       onHashSynced: (h) => {
         lastNavHash = h;
       },
@@ -866,11 +974,12 @@ async function renderRoute() {
   }
 }
 
-async function openSync(subjectId = activeSubjectId) {
+async function openSync(subjectId = activeSubjectId, extraOptions = {}) {
   try {
     const { openTransferModal } = await loadLazyModule(() => import('./views/transferModal.js'));
     openTransferModal({
       subjectId,
+      ...extraOptions,
       onMerged: () => {
         notify('学习进度已合并更新');
         if (activeController) {
@@ -922,6 +1031,16 @@ const presenceHandle = startPresenceHeartbeat({
   onUpdate: updateOnlineBadge
 });
 
+startAutoCloudSync({
+  onRemoteMerged: () => {
+    notify('已自动同步另一台设备的最新进度');
+    if (activeController) {
+      activeController.reloadFromStorage();
+    } else {
+      renderRoute();
+    }
+  }
+});
 function handleBrowserNavigation() {
   const currentHash = location.hash || '#/';
   if (currentHash === lastNavHash) return;
@@ -948,10 +1067,57 @@ function initOfflineIndicator() {
   };
   syncNetUi();
   window.addEventListener('offline', syncNetUi);
-  window.addEventListener('online', syncNetUi);
+
+  let swReg = null;
+  let lastSwUpdateCheck = 0;
+  const checkSwUpdate = () => {
+    if (!swReg || !navigator.onLine) return;
+    const now = Date.now();
+    if (now - lastSwUpdateCheck < 60 * 1000) return;
+    lastSwUpdateCheck = now;
+    swReg.update().catch(() => {});
+  };
+
+  const scheduleAutoOfflineSync = (delayMs = 1500, force = false) => {
+    if (!navigator.onLine || location.protocol === 'file:') return;
+    const run = () => {
+      loadLazyModule(() => import('./core/offlineCache.js'))
+        .then(({ autoSyncOfflineResources }) => autoSyncOfflineResources({ force }))
+        .catch(() => {});
+    };
+    if (typeof window.requestIdleCallback === 'function') {
+      setTimeout(() => window.requestIdleCallback(run, { timeout: 4000 }), delayMs);
+    } else {
+      setTimeout(run, delayMs);
+    }
+  };
+
+  window.addEventListener('online', () => {
+    syncNetUi();
+    checkSwUpdate();
+    scheduleAutoOfflineSync(400, false);
+  });
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && navigator.onLine) {
+      checkSwUpdate();
+      scheduleAutoOfflineSync(1200, false);
+    }
+  });
 
   if (location.protocol !== 'file:' && 'serviceWorker' in navigator) {
-    navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).catch(() => {});
+    navigator.serviceWorker
+      .register('./sw.js', { updateViaCache: 'none' })
+      .then((reg) => {
+        swReg = reg;
+        checkSwUpdate();
+        scheduleAutoOfflineSync(1500, false);
+      })
+      .catch(() => {
+        scheduleAutoOfflineSync(1500, false);
+      });
+  } else {
+    scheduleAutoOfflineSync(1500, false);
   }
 }
 
