@@ -39,8 +39,17 @@ import {
   updateMyGroupProfile,
   removeGroupMember,
   dissolveStudyGroup,
-  importSharedQuestionsToLocal
+  importSharedQuestionsToLocal,
+  uploadGroupImage,
+  resolveGroupImageUrl
 } from '../core/studyGroups.js';
+import {
+  compressImageFileToBase64,
+  openCreatePkModal,
+  openPkArenaModal,
+  openSecretPaperModal,
+  openFocusDeskModal
+} from './groupSocialModals.js';
 
 const POLL_INTERVAL_MS = 3500;
 
@@ -57,6 +66,47 @@ function formatMsgTime(ts) {
       d.getDate() === now.getDate();
     return sameDay ? hhmm : `${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${hhmm}`;
   } catch {
+    if (msg.msg_type === 'pk') {
+      const ended = p.endsAt && Date.now() >= Number(p.endsAt);
+      return `
+        <div class="sgMistakeCard sgPkCard">
+          <div class="sgMistakeHead">
+            <span class="sgMistakeSubTag">⚔️ 限时刷题 PK · ${esc(p.subjectName || p.subjectId)}</span>
+            <small class="muted">${Number(p.questionCount || 0)} 题 · ${Math.round(Number(p.durationSec || 300) / 60)} 分钟</small>
+          </div>
+          <strong style="font-size:15px">${esc(p.title || '群内限时 PK')}</strong>
+          <div class="sgCardActions">
+            <button type="button" class="primary miniBtn" data-open-pk="${esc(p.pkId || '')}">${ended ? '🏆 查看榜单与阵亡率' : '⚔️ 加入抢答 / 看战况'}</button>
+          </div>
+        </div>
+      `;
+    }
+
+    if (msg.msg_type === 'focus_report') {
+      return `
+        <div class="sgMistakeCard sgFocusCard">
+          <div class="sgMistakeHead">
+            <span class="sgMistakeSubTag">🍅 云端自习战报 · ${esc(p.subjectName || '自主复习')}</span>
+            <small class="muted">专注 ${Number(p.actualMin || 25)} 分钟</small>
+          </div>
+          <div class="row" style="gap:10px;font-size:13px">
+            <span>本轮刷题 <strong>${Number(p.doneDelta || 0)}</strong> 题</span>
+            <span>攻克错题 <strong>${Number(p.masteredDelta || 0)}</strong> 题</span>
+          </div>
+        </div>
+      `;
+    }
+
+    if (msg.msg_type === 'image' && p.url) {
+      const fullUrl = resolveGroupImageUrl(p.url);
+      return `
+        <div class="sgImgCard">
+          <img src="${esc(fullUrl)}" alt="${esc(p.caption || '群聊图片')}" loading="lazy" class="sgChatImg" data-lightbox-src="${esc(fullUrl)}">
+          ${p.caption ? `<small class="muted">${esc(p.caption)}</small>` : ''}
+        </div>
+      `;
+    }
+
     return '';
   }
 }
@@ -108,6 +158,9 @@ export function renderStudyGroupsView(
     onlineCount: 0,
     messages: [],
     pinnedMessages: [],
+    activeFocus: [],
+    activePks: [],
+    focusBaseline: null,
     latestId: 0,
     loading: false,
     error: '',
@@ -137,6 +190,8 @@ export function renderStudyGroupsView(
     state.onlineCount = 0;
     state.messages = [];
     state.pinnedMessages = [];
+    state.activeFocus = [];
+    state.activePks = [];
     state.latestId = 0;
     state.error = '';
     state.replyTo = null;
@@ -191,6 +246,8 @@ export function renderStudyGroupsView(
       state.members = d.members || [];
       state.onlineCount = Number(d.online_count || 0);
       state.pinnedMessages = d.pinned_messages || [];
+      state.activeFocus = d.active_focus || [];
+      state.activePks = d.active_pks || [];
       state.error = '';
       state.loading = false;
 
@@ -345,6 +402,47 @@ export function renderStudyGroupsView(
         </div>
       `;
     }
+    if (msg.msg_type === 'pk') {
+      const ended = p.endsAt && Date.now() >= Number(p.endsAt);
+      return `
+        <div class="sgMistakeCard sgPkCard">
+          <div class="sgMistakeHead">
+            <span class="sgMistakeSubTag">⚔️ 限时刷题 PK · ${esc(p.subjectName || p.subjectId)}</span>
+            <small class="muted">${Number(p.questionCount || 0)} 题 · ${Math.round(Number(p.durationSec || 300) / 60)} 分钟</small>
+          </div>
+          <strong style="font-size:15px">${esc(p.title || '群内限时 PK')}</strong>
+          <div class="sgCardActions">
+            <button type="button" class="primary miniBtn" data-open-pk="${esc(p.pkId || '')}">${ended ? '🏆 查看榜单与阵亡率' : '⚔️ 加入抢答 / 看战况'}</button>
+          </div>
+        </div>
+      `;
+    }
+
+    if (msg.msg_type === 'focus_report') {
+      return `
+        <div class="sgMistakeCard sgFocusCard">
+          <div class="sgMistakeHead">
+            <span class="sgMistakeSubTag">🍅 云端自习战报 · ${esc(p.subjectName || '自主复习')}</span>
+            <small class="muted">专注 ${Number(p.actualMin || 25)} 分钟</small>
+          </div>
+          <div class="row" style="gap:10px;font-size:13px">
+            <span>本轮刷题 <strong>${Number(p.doneDelta || 0)}</strong> 题</span>
+            <span>攻克错题 <strong>${Number(p.masteredDelta || 0)}</strong> 题</span>
+          </div>
+        </div>
+      `;
+    }
+
+    if (msg.msg_type === 'image' && p.url) {
+      const fullUrl = resolveGroupImageUrl(p.url);
+      return `
+        <div class="sgImgCard">
+          <img src="${esc(fullUrl)}" alt="${esc(p.caption || '群聊图片')}" loading="lazy" class="sgChatImg" data-lightbox-src="${esc(fullUrl)}">
+          ${p.caption ? `<small class="muted">${esc(p.caption)}</small>` : ''}
+        </div>
+      `;
+    }
+
     return '';
   }
 
@@ -485,12 +583,29 @@ export function renderStudyGroupsView(
                           }
                         </div>
                       </div>
-                      <div class="row" style="gap:6px">
+                      <div class="row" style="gap:6px;flex-wrap:wrap">
+                        <button type="button" class="primary miniBtn" id="btnStartPk">⚔️ 发起 PK</button>
+                        <button type="button" class="secondaryBtn miniBtn" id="btnSecretPaper">📑 绝密卷</button>
+                        <button type="button" class="secondaryBtn miniBtn" id="btnFocusDesk">🍅 自习桌${state.activeFocus.length ? ` (${state.activeFocus.length})` : ''}</button>
                         <button type="button" class="miniBtn" id="btnRefreshRoom" title="立即刷新">刷新</button>
                         <button type="button" class="secondaryBtn miniBtn" id="btnInviteModal">邀请好友</button>
                         <button type="button" class="miniBtn" id="btnRoomSettings">成员与设置</button>
                       </div>
                     </div>
+
+                    ${
+                      state.activeFocus.length
+                        ? `<div class="sgFocusBar">
+                            <span>🍅 <strong>云端自习桌</strong>（${state.activeFocus.length} 人正在专注）：${state.activeFocus
+                              .slice(0, 4)
+                              .map((f) => `${esc(f.nickname)}·${esc(f.subject_name)}`)
+                              .join(' / ')}${state.activeFocus.length > 4 ? ' …' : ''}</span>
+                            <button type="button" class="miniBtn" id="btnFocusBarAction">${
+                              state.activeFocus.some((f) => f.member_id === state.me?.id) ? '结算战报' : '一起上桌'
+                            }</button>
+                          </div>`
+                        : ''
+                    }
 
                     ${
                       room?.description
@@ -556,8 +671,12 @@ export function renderStudyGroupsView(
                         : ''
                     }
                     <div class="sgComposerToolbar">
-                      <button type="button" class="secondaryBtn miniBtn" id="btnPickMistake">📌 发我的错题 / 错题单</button>
-                      <small class="muted">私密群聊 · Enter 发送，Shift+Enter 换行</small>
+                      <div class="row" style="gap:6px">
+                        <button type="button" class="secondaryBtn miniBtn" id="btnPickMistake">📌 发我的错题 / 错题单</button>
+                        <button type="button" class="secondaryBtn miniBtn" id="btnUploadImg">📷 拍题 / 发手写图</button>
+                        <input type="file" id="sgImageFileInput" accept="image/*" hidden>
+                      </div>
+                      <small class="muted">私密群聊 · Enter 发送 · 支持直接粘贴图片</small>
                     </div>
                     <div class="sgComposerRow">
                       <textarea id="sgComposerInput" class="sgComposerInput" rows="1" maxlength="1200" placeholder="输入讨论内容，或点击上方发送错题卡片…">${esc(activeInputVal)}</textarea>
@@ -651,6 +770,174 @@ export function renderStudyGroupsView(
     root.querySelector('#btnInviteModal')?.addEventListener('click', openInviteModal);
     root.querySelector('#btnRoomSettings')?.addEventListener('click', openRoomSettingsModal);
     root.querySelector('#btnPickMistake')?.addEventListener('click', openInChatMistakePicker);
+
+    const openFocusModalNow = () => {
+      const myFocus = state.activeFocus.find((f) => f.member_id === state.me?.id) || null;
+      openFocusDeskModal({
+        roomId: state.activeRoomId,
+        defaultSubjectId: state.room?.subject_id || '',
+        activeFocus: state.activeFocus,
+        myFocus,
+        focusBaseline: state.focusBaseline,
+        onUpdated: ({ activeFocus, message, baseline, clearedBaseline }) => {
+          if (Array.isArray(activeFocus)) state.activeFocus = activeFocus;
+          if (baseline) state.focusBaseline = baseline;
+          if (clearedBaseline) state.focusBaseline = null;
+          if (message) {
+            mergeMessages([message]);
+            state.latestId = Math.max(state.latestId, message.id);
+            markGroupRead(state.activeRoomId, state.latestId);
+          }
+          render();
+        },
+        onNotify
+      });
+    };
+
+    root.querySelector('#btnFocusDesk')?.addEventListener('click', openFocusModalNow);
+    root.querySelector('#btnFocusBarAction')?.addEventListener('click', openFocusModalNow);
+
+    root.querySelector('#btnStartPk')?.addEventListener('click', () => {
+      openCreatePkModal({
+        roomId: state.activeRoomId,
+        defaultSubjectId: state.room?.subject_id || '',
+        messages: state.messages,
+        fetchSubjectData,
+        onCreated: ({ pk, message }) => {
+          if (message) {
+            mergeMessages([message]);
+            state.latestId = Math.max(state.latestId, message.id);
+            markGroupRead(state.activeRoomId, state.latestId);
+          }
+          render();
+          if (pk?.id) {
+            openPkArenaModal({
+              roomId: state.activeRoomId,
+              pkId: pk.id,
+              me: state.me,
+              fetchSubjectData,
+              onPostedMessage: (msg) => {
+                if (msg) mergeMessages([msg]);
+                syncActiveRoom({ full: true, scrollToBottom: true });
+              },
+              onNotify
+            });
+          }
+        },
+        onNotify
+      });
+    });
+
+    root.querySelector('#btnSecretPaper')?.addEventListener('click', () => {
+      openSecretPaperModal({
+        roomName: state.room?.name || '学习群',
+        messages: state.messages,
+        fetchSubjectData,
+        onLaunchPractice,
+        onNotify
+      });
+    });
+
+    root.querySelectorAll('[data-open-pk]').forEach((b) => {
+      b.addEventListener('click', () => {
+        const pkId = b.dataset.openPk;
+        if (!pkId) return;
+        openPkArenaModal({
+          roomId: state.activeRoomId,
+          pkId,
+          me: state.me,
+          fetchSubjectData,
+          onPostedMessage: (msg) => {
+            if (msg) mergeMessages([msg]);
+            syncActiveRoom({ full: true, scrollToBottom: true });
+          },
+          onNotify
+        });
+      });
+    });
+
+    const uploadAndSendImage = async (file) => {
+      if (!file || !state.activeRoomId) return;
+      const btn = root.querySelector('#btnUploadImg');
+      if (btn) {
+        btn.disabled = true;
+        btn.textContent = '压缩上传中…';
+      }
+      try {
+        const compressed = await compressImageFileToBase64(file);
+        const up = await uploadGroupImage(state.activeRoomId, compressed);
+        if (!up.ok) {
+          onNotify(up.error || '图片上传失败');
+          return;
+        }
+        const caption = root.querySelector('#sgComposerInput')?.value?.trim() || '';
+        const res = await sendGroupMessage(state.activeRoomId, {
+          msgType: 'image',
+          body: caption,
+          replyToId: state.replyTo?.id || null,
+          payload: {
+            imageId: up.data.id,
+            url: up.data.url,
+            width: compressed.width,
+            height: compressed.height,
+            caption: ''
+          }
+        });
+        if (!res.ok) {
+          onNotify(res.error || '发送图片消息失败');
+          return;
+        }
+        const input = root.querySelector('#sgComposerInput');
+        if (input) input.value = '';
+        state.replyTo = null;
+        if (res.data?.message) {
+          mergeMessages([res.data.message]);
+          state.latestId = Math.max(state.latestId, res.data.message.id);
+          markGroupRead(state.activeRoomId, state.latestId);
+        }
+        render();
+        requestAnimationFrame(() => {
+          const list = root.querySelector('#sgMsgList');
+          if (list) list.scrollTop = list.scrollHeight;
+        });
+        onNotify('图片已发送到群聊');
+      } catch (err) {
+        onNotify(err?.message || '处理图片失败');
+      } finally {
+        if (btn) {
+          btn.disabled = false;
+          btn.textContent = '📷 拍题 / 发手写图';
+        }
+      }
+    };
+
+    const imgInput = root.querySelector('#sgImageFileInput');
+    root.querySelector('#btnUploadImg')?.addEventListener('click', () => imgInput?.click());
+    imgInput?.addEventListener('change', (e) => {
+      const f = e.target.files?.[0];
+      if (f) uploadAndSendImage(f);
+      e.target.value = '';
+    });
+
+    root.querySelector('#sgComposerInput')?.addEventListener('paste', (e) => {
+      const items = e.clipboardData?.items || [];
+      for (const it of items) {
+        if (it.type?.startsWith('image/')) {
+          const file = it.getAsFile();
+          if (file) {
+            e.preventDefault();
+            uploadAndSendImage(file);
+            break;
+          }
+        }
+      }
+    });
+
+    root.querySelectorAll('[data-lightbox-src]').forEach((img) => {
+      img.addEventListener('click', () => {
+        window.open(img.dataset.lightboxSrc, '_blank', 'noopener');
+      });
+    });
 
     root.querySelectorAll('[data-sg-filter]').forEach((b) => {
       b.addEventListener('click', () => {

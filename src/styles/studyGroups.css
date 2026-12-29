@@ -647,6 +647,93 @@
   background: var(--card);
 }
 
+/* Social Extensions: PK, Cloud Focus Desk & Chat Images */
+.sgFocusBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: var(--warn-soft);
+  border: 1px solid var(--line);
+  color: var(--warn);
+  font-size: 13px;
+  flex-wrap: wrap;
+}
+
+.sgPkCard {
+  border-color: var(--brand);
+  background: linear-gradient(135deg, var(--brand-soft), var(--paper));
+}
+
+.sgFocusCard {
+  border-color: var(--warn);
+  background: var(--warn-soft);
+}
+
+.sgImgCard {
+  margin-top: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.sgChatImg {
+  max-width: min(320px, 72vw);
+  max-height: 280px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  object-fit: contain;
+  cursor: zoom-in;
+  background: #fff;
+}
+
+.sgWideDialog {
+  width: min(680px, 95vw);
+}
+
+.sgPkStem {
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  font-size: 14.5px;
+  line-height: 1.65;
+}
+
+.sgPkOpts {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.sgPkOptBtn {
+  width: 100%;
+  text-align: left;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--paper);
+  color: var(--ink);
+  cursor: pointer;
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  font-size: 14px;
+}
+
+.sgPkOptBtn:hover {
+  border-color: var(--brand);
+}
+
+.sgPkOptBtn.isSelected {
+  border-color: var(--brand);
+  background: var(--brand-soft);
+  color: var(--brand);
+}
+
 @media (max-width: 820px) {
   .sgShell {
     grid-template-columns: 1fr;
