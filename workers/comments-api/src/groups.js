@@ -9,11 +9,18 @@
  *   quoted replies, reactions, pinning, member management, invite code rotation, and dissolution.
  */
 
+import {
+  handlePublicGroupImage,
+  fetchRoomSocialSummary,
+  cleanupRoomSocialData,
+  handleGroupExtraRoutes
+} from './groupExtras.js';
+
 const INVITE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const INVITE_CODE_RE = /^[A-Z0-9]{6,12}$/;
 const ROOM_ID_RE = /^[a-zA-Z0-9-]{8,64}$/;
 const SUBJECT_ID_RE = /^[a-z0-9-]{1,48}$/;
-const ALLOWED_MSG_TYPES = new Set(['text', 'question', 'mistake_pack']);
+const ALLOWED_MSG_TYPES = new Set(['text', 'question', 'mistake_pack', 'image']);
 const ALLOWED_REACTIONS = new Set(['👍', '🔥', '💡', '❓']);
 const GROUP_ONLINE_WINDOW_MS = 3 * 60 * 1000;
 const MEMBER_SEEN_WRITE_GAP_MS = 45 * 1000;
@@ -148,6 +155,22 @@ function sanitizeMessagePayload(msgType, rawPayload) {
     return { ok: true, json: JSON.stringify(clean) };
   }
 
+  if (msgType === 'image') {
+    const imageId = String(rawPayload.imageId || rawPayload.id || '').trim().slice(0, 64);
+    const url = String(rawPayload.url || '').trim().slice(0, 200);
+    if (!imageId || !url.startsWith('/groups/images/')) {
+      return { ok: false, error: '无效的图片消息载荷' };
+    }
+    const clean = {
+      imageId,
+      url,
+      width: Math.max(0, Math.min(4096, Math.round(Number(rawPayload.width) || 0))),
+      height: Math.max(0, Math.min(4096, Math.round(Number(rawPayload.height) || 0))),
+      caption: String(rawPayload.caption || '').trim().slice(0, 200)
+    };
+    return { ok: true, json: JSON.stringify(clean) };
+  }
+
   return { ok: false, error: '不支持的消息类型' };
 }
 
@@ -249,6 +272,9 @@ async function insertSystemMessage(env, roomId, text, now = Date.now()) {
 
 export async function handleGroupRoutes(request, env, url, path, helpers) {
   if (!path.startsWith('/groups')) return null;
+
+  const publicImgRes = await handlePublicGroupImage(request, env, path);
+  if (publicImgRes) return publicImgRes;
 
   const { jsonResponse, readJsonLimited, checkRateLimit, sha256Hex, timingSafeEqual } = helpers;
 
@@ -526,6 +552,7 @@ export async function handleGroupRoutes(request, env, url, path, helpers) {
     const messages = msgRows.map((r) => formatMessageRow(r, member.id));
     const pinnedMessages = (pinnedRows || []).map((r) => formatMessageRow(r, member.id));
     const latestId = messages.length ? messages[messages.length - 1].id : afterId;
+    const { activeFocus, activePks } = await fetchRoomSocialSummary(env, roomId, now);
 
     return jsonResponse(request, {
       ok: true,
@@ -541,6 +568,8 @@ export async function handleGroupRoutes(request, env, url, path, helpers) {
       online_count: members.filter((m) => m.online).length,
       messages,
       pinned_messages: pinnedMessages,
+      active_focus: activeFocus,
+      active_pks: activePks,
       latest_id: latestId,
       server_time: now
     });
@@ -830,11 +859,19 @@ export async function handleGroupRoutes(request, env, url, path, helpers) {
     if (member.role !== 'owner') {
       return jsonResponse(request, { error: '只有群主可以解散群聊' }, 403);
     }
+    await cleanupRoomSocialData(env, roomId);
     await env.DB.prepare('DELETE FROM room_messages WHERE room_id = ?').bind(roomId).run();
     await env.DB.prepare('DELETE FROM room_members WHERE room_id = ?').bind(roomId).run();
     await env.DB.prepare('DELETE FROM study_rooms WHERE id = ?').bind(roomId).run();
     return jsonResponse(request, { ok: true, id: roomId });
   }
+
+  // 12. Social Extensions: PK Rooms, Cloud Focus Desk & Group Images
+  const extraRes = await handleGroupExtraRoutes(request, env, room, member, subPath, {
+    ...helpers,
+    formatMessageRow
+  });
+  if (extraRes) return extraRes;
 
   return jsonResponse(request, { error: 'Group endpoint not found' }, 404);
 }

@@ -33,12 +33,20 @@ function createGroupsD1Mock() {
   const rooms = new Map(); // id -> row
   const members = new Map(); // id -> row
   const messages = []; // auto-increment id
+  const pkSessions = new Map(); // id -> row
+  const pkSubmissions = new Map(); // `${pk_id}:${member_id}` -> row
+  const focusSessions = new Map(); // `${room_id}:${member_id}` -> row
+  const roomImages = new Map(); // id -> row
   let nextMsgId = 1;
 
   return {
     rooms,
     members,
     messages,
+    pkSessions,
+    pkSubmissions,
+    focusSessions,
+    roomImages,
     prepare(sql) {
       const s = sql.replace(/\s+/g, ' ').trim();
       let params = [];
@@ -98,19 +106,44 @@ function createGroupsD1Mock() {
             const found = messages.find((m) => m.id === Number(params[0]) && m.room_id === params[1]);
             return found ? { ...found } : null;
           }
+          if (s.startsWith('SELECT * FROM room_pk_sessions WHERE id = ? AND room_id = ?')) {
+            const p = pkSessions.get(params[0]);
+            return p && p.room_id === params[1] ? { ...p } : null;
+          }
+          if (s.startsWith('SELECT subject_id, subject_name, duration_min, started_at FROM room_focus_sessions WHERE room_id = ? AND member_id = ?')) {
+            const f = focusSessions.get(`${params[0]}:${params[1]}`);
+            return f ? { ...f } : null;
+          }
+          if (s.startsWith('SELECT content_type, data_base64 FROM room_images WHERE id = ?')) {
+            const img = roomImages.get(params[0]);
+            return img ? { ...img } : null;
+          }
           if (s.startsWith('INSERT INTO room_messages') && s.includes('RETURNING *')) {
-            const [
-              room_id,
-              member_id,
-              author_name,
-              author_role,
-              msg_type,
-              body,
-              payload_json,
-              reply_to_id,
-              reply_preview,
-              created_at
-            ] = params;
+            let room_id, member_id, author_name, author_role, msg_type, body, payload_json, reply_to_id, reply_preview, created_at;
+            if (s.includes("'focus_report'")) {
+              [room_id, member_id, author_name, author_role, body, payload_json, created_at] = params;
+              msg_type = 'focus_report';
+              reply_to_id = null;
+              reply_preview = '';
+            } else if (s.includes("'pk'")) {
+              [room_id, member_id, author_name, author_role, body, payload_json, created_at] = params;
+              msg_type = 'pk';
+              reply_to_id = null;
+              reply_preview = '';
+            } else {
+              [
+                room_id,
+                member_id,
+                author_name,
+                author_role,
+                msg_type,
+                body,
+                payload_json,
+                reply_to_id,
+                reply_preview,
+                created_at
+              ] = params;
+            }
             const row = {
               id: nextMsgId++,
               room_id,
@@ -170,6 +203,35 @@ function createGroupsD1Mock() {
                 return b.last_seen_at - a.last_seen_at;
               })
               .map((m) => ({ ...m }));
+            return { results: rows };
+          }
+          if (s.startsWith('SELECT member_id, nickname, subject_id, subject_name, duration_min, started_at, ends_at FROM room_focus_sessions')) {
+            const [roomId, now] = params;
+            const rows = [...focusSessions.values()]
+              .filter((f) => f.room_id === roomId && f.ends_at > now)
+              .sort((a, b) => a.started_at - b.started_at);
+            return { results: rows };
+          }
+          if (s.startsWith('SELECT p.*, (SELECT COUNT(*) FROM room_pk_submissions')) {
+            const roomId = params[0];
+            const rows = [...pkSessions.values()]
+              .filter((p) => p.room_id === roomId)
+              .sort((a, b) => b.started_at - a.started_at)
+              .slice(0, 5)
+              .map((p) => {
+                let cnt = 0;
+                for (const sub of pkSubmissions.values()) {
+                  if (sub.pk_id === p.id) cnt += 1;
+                }
+                return { ...p, participant_count: cnt };
+              });
+            return { results: rows };
+          }
+          if (s.startsWith('SELECT * FROM room_pk_submissions WHERE pk_id = ?')) {
+            const pkId = params[0];
+            const rows = [...pkSubmissions.values()]
+              .filter((sub) => sub.pk_id === pkId)
+              .sort((a, b) => b.score - a.score || a.elapsed_sec - b.elapsed_sec);
             return { results: rows };
           }
           return { results: [] };
@@ -314,6 +376,120 @@ function createGroupsD1Mock() {
           }
           if (s.startsWith('DELETE FROM study_rooms WHERE id = ?')) {
             rooms.delete(params[0]);
+            return { success: true };
+          }
+          if (s.startsWith('INSERT INTO room_images')) {
+            const [id, room_id, member_id, content_type, data_base64, byte_size, created_at] = params;
+            roomImages.set(id, { id, room_id, member_id, content_type, data_base64, byte_size, created_at });
+            return { success: true };
+          }
+          if (s.startsWith('DELETE FROM room_focus_sessions WHERE room_id = ? AND ends_at <= ?')) {
+            for (const [k, v] of focusSessions.entries()) {
+              if (v.room_id === params[0] && v.ends_at <= params[1]) focusSessions.delete(k);
+            }
+            return { success: true };
+          }
+          if (s.startsWith('DELETE FROM room_focus_sessions WHERE room_id = ? AND member_id = ?')) {
+            focusSessions.delete(`${params[0]}:${params[1]}`);
+            return { success: true };
+          }
+          if (s.startsWith('INSERT INTO room_focus_sessions')) {
+            const [room_id, member_id, nickname, subject_id, subject_name, duration_min, started_at, ends_at] = params;
+            focusSessions.set(`${room_id}:${member_id}`, {
+              room_id,
+              member_id,
+              nickname,
+              subject_id,
+              subject_name,
+              duration_min,
+              started_at,
+              ends_at
+            });
+            return { success: true };
+          }
+          if (s.startsWith('INSERT INTO room_pk_sessions')) {
+            const [
+              id,
+              room_id,
+              creator_member_id,
+              creator_name,
+              title,
+              subject_id,
+              subject_name,
+              question_ids_json,
+              duration_sec,
+              started_at,
+              ends_at,
+              message_id
+            ] = params;
+            pkSessions.set(id, {
+              id,
+              room_id,
+              creator_member_id,
+              creator_name,
+              title,
+              subject_id,
+              subject_name,
+              question_ids_json,
+              duration_sec,
+              status: 'active',
+              started_at,
+              ends_at,
+              message_id
+            });
+            return { success: true };
+          }
+          if (s.startsWith('INSERT INTO room_pk_submissions')) {
+            const [
+              id,
+              pk_id,
+              room_id,
+              member_id,
+              nickname,
+              correct_count,
+              total_count,
+              score,
+              elapsed_sec,
+              results_json,
+              submitted_at
+            ] = params;
+            pkSubmissions.set(`${pk_id}:${member_id}`, {
+              id,
+              pk_id,
+              room_id,
+              member_id,
+              nickname,
+              correct_count,
+              total_count,
+              score,
+              elapsed_sec,
+              results_json,
+              submitted_at
+            });
+            return { success: true };
+          }
+          if (s.startsWith("UPDATE room_pk_sessions SET status = 'ended'")) {
+            const p = pkSessions.get(params[1]);
+            if (p) {
+              p.status = 'ended';
+              p.ends_at = Math.min(p.ends_at, params[0]);
+            }
+            return { success: true };
+          }
+          if (s.startsWith('DELETE FROM room_pk_submissions WHERE room_id = ?')) {
+            for (const [k, v] of pkSubmissions.entries()) if (v.room_id === params[0]) pkSubmissions.delete(k);
+            return { success: true };
+          }
+          if (s.startsWith('DELETE FROM room_pk_sessions WHERE room_id = ?')) {
+            for (const [k, v] of pkSessions.entries()) if (v.room_id === params[0]) pkSessions.delete(k);
+            return { success: true };
+          }
+          if (s.startsWith('DELETE FROM room_focus_sessions WHERE room_id = ?')) {
+            for (const [k, v] of focusSessions.entries()) if (v.room_id === params[0]) focusSessions.delete(k);
+            return { success: true };
+          }
+          if (s.startsWith('DELETE FROM room_images WHERE room_id = ?')) {
+            for (const [k, v] of roomImages.entries()) if (v.room_id === params[0]) roomImages.delete(k);
             return { success: true };
           }
           return { success: true };
@@ -566,4 +742,119 @@ test('Study Groups Frontend Client: importSharedQuestionsToLocal safely stars an
   );
   assert.equal(second.addedStars, 0);
   assert.equal(second.addedNotes, 0);
+});
+
+test('Group Social Features: PK Room leaderboard + fatality rate, Cloud Focus Desk, Image upload/serve & Secret Paper ranking', async () => {
+  const { default: worker } = await import('../workers/comments-api/src/index.js');
+  const { buildGroupHotMistakes } = await import('../src/core/studyGroups.js');
+  const db = createGroupsD1Mock();
+  const env = { DB: db };
+  const origin = 'https://20268686.xyz';
+
+  async function callApi(method, path, { body = null, token = '', ip = '10.0.1.1' } = {}) {
+    const headers = { Origin: origin, 'CF-Connecting-IP': ip, 'Content-Type': 'application/json' };
+    if (token) headers['X-Group-Token'] = token;
+    const req = new Request(`https://api.20268686.xyz${path}`, {
+      method,
+      headers,
+      body: body != null ? JSON.stringify(body) : undefined
+    });
+    const res = await worker.fetch(req, env);
+    const ct = res.headers.get('Content-Type') || '';
+    const data = ct.includes('application/json') ? await res.json() : await res.arrayBuffer();
+    return { status: res.status, data, headers: res.headers };
+  }
+
+  const created = await callApi('POST', '/groups', { body: { name: '模电冲刺房', nickname: '小张' } });
+  assert.equal(created.status, 201);
+  assert.equal(created.headers.get('Access-Control-Allow-Origin'), 'https://20268686.xyz');
+  const roomId = created.data.room.id;
+  const ownerToken = created.data.member_token;
+
+  const joined = await callApi('POST', '/groups/join', {
+    body: { invite_code: created.data.room.invite_code, nickname: '小李' },
+    ip: '10.0.1.2'
+  });
+  const memberToken = joined.data.member_token;
+
+  const pkRes = await callApi('POST', `/groups/${roomId}/pk`, {
+    token: ownerToken,
+    body: {
+      title: '模电十连绝杀',
+      subject_id: 'analog-electronics',
+      subject_name: '模电',
+      question_ids: ['q1', 'q2', 'q3'],
+      duration_sec: 300
+    }
+  });
+  assert.equal(pkRes.status, 201);
+  const pkId = pkRes.data.pk.id;
+
+  await callApi('POST', `/groups/${roomId}/pk/${pkId}/submit`, {
+    token: ownerToken,
+    body: { results: { q1: true, q2: false, q3: true }, elapsed_sec: 85 }
+  });
+  const sub2 = await callApi('POST', `/groups/${roomId}/pk/${pkId}/submit`, {
+    token: memberToken,
+    body: { results: { q1: true, q2: false, q3: false }, elapsed_sec: 60 }
+  });
+  assert.equal(sub2.status, 200);
+  assert.equal(sub2.data.pk.leaderboard[0].nickname, '小张');
+  assert.equal(sub2.data.pk.hardest_question.question_id, 'q2');
+  assert.equal(sub2.data.pk.hardest_question.wrong_rate, 100);
+
+  const fStart = await callApi('POST', `/groups/${roomId}/focus/start`, {
+    token: memberToken,
+    body: { subject_id: 'analog-electronics', subject_name: '模电', duration_min: 25 }
+  });
+  assert.equal(fStart.status, 200);
+  assert.equal(fStart.data.active_focus.length, 1);
+
+  const syncWithFocus = await callApi('GET', `/groups/${roomId}/sync?after_id=0`, { token: ownerToken });
+  assert.equal(syncWithFocus.data.active_focus.length, 1);
+  assert.equal(syncWithFocus.data.active_pks.length, 1);
+
+  const fFinish = await callApi('POST', `/groups/${roomId}/focus/finish`, {
+    token: memberToken,
+    body: { completed: true, actual_min: 25, done_delta: 14, mastered_delta: 5, note: '拿下共射放大电路' }
+  });
+  assert.equal(fFinish.status, 200);
+  assert.equal(fFinish.data.active_focus.length, 0);
+  assert.equal(fFinish.data.message.msg_type, 'focus_report');
+  assert.equal(fFinish.data.message.payload.doneDelta, 14);
+
+  const fakeJpeg = Buffer.alloc(128, 0xff).toString('base64');
+  const up = await callApi('POST', `/groups/${roomId}/images`, {
+    token: ownerToken,
+    body: { content_type: 'image/jpeg', data_base64: fakeJpeg }
+  });
+  assert.equal(up.status, 201);
+  assert.ok(up.data.url.startsWith('/groups/images/'));
+
+  const imgGet = await callApi('GET', up.data.url);
+  assert.equal(imgGet.status, 200);
+  assert.equal(imgGet.headers.get('Content-Type'), 'image/jpeg');
+  assert.equal(imgGet.data.byteLength, 128);
+
+  const hot = buildGroupHotMistakes([
+    {
+      id: 1,
+      msg_type: 'question',
+      created_at: Date.now(),
+      pinned: true,
+      reactions: { '❓': 3, '🔥': 2 },
+      payload: { subjectId: 'probability', subjectName: '概率论', questionId: 'p1', questionLabel: '第1题', note: '易错' }
+    },
+    {
+      id: 2,
+      msg_type: 'question',
+      created_at: Date.now(),
+      pinned: false,
+      reactions: {},
+      payload: { subjectId: 'probability', subjectName: '概率论', questionId: 'p2', questionLabel: '第2题' }
+    }
+  ]);
+  assert.equal(hot.length, 2);
+  assert.equal(hot[0].questionId, 'p1');
+  assert.ok(hot[0].heat > hot[1].heat);
 });

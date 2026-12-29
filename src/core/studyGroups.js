@@ -465,3 +465,162 @@ export function importSharedQuestionsToLocal(subjectId, questionIds = [], notesM
   saveSubjectDB(subjectId, db);
   return { addedStars, addedNotes };
 }
+
+// ==================== Social Extensions: PK, Focus Desk, Images & Hot Paper ====================
+
+export function resolveGroupImageUrl(pathOrUrl) {
+  const s = String(pathOrUrl || '').trim();
+  if (!s) return '';
+  if (/^https?:\/\//i.test(s)) return s;
+  const base = getApiBase();
+  return base ? `${base}${s.startsWith('/') ? '' : '/'}${s}` : s;
+}
+
+export async function uploadGroupImage(roomId, { contentType, dataBase64 }) {
+  const local = getJoinedGroup(roomId);
+  if (!local) return { ok: false, status: 403, error: '你尚未加入该群聊' };
+  return groupFetch(`/groups/${encodeURIComponent(roomId)}/images`, {
+    method: 'POST',
+    token: local.memberToken,
+    timeoutMs: 18_000,
+    body: { content_type: contentType, data_base64: dataBase64 }
+  });
+}
+
+export async function startGroupFocus(roomId, { subjectId = '', subjectName = '自主复习', durationMin = 25 }) {
+  const local = getJoinedGroup(roomId);
+  if (!local) return { ok: false, status: 403, error: '你尚未加入该群聊' };
+  return groupFetch(`/groups/${encodeURIComponent(roomId)}/focus/start`, {
+    method: 'POST',
+    token: local.memberToken,
+    body: { subject_id: subjectId, subject_name: subjectName, duration_min: durationMin }
+  });
+}
+
+export async function finishGroupFocus(
+  roomId,
+  { completed = true, subjectId = '', subjectName = '', actualMin = 25, doneDelta = 0, masteredDelta = 0, note = '' } = {}
+) {
+  const local = getJoinedGroup(roomId);
+  if (!local) return { ok: false, status: 403, error: '你尚未加入该群聊' };
+  return groupFetch(`/groups/${encodeURIComponent(roomId)}/focus/finish`, {
+    method: 'POST',
+    token: local.memberToken,
+    body: {
+      completed,
+      subject_id: subjectId,
+      subject_name: subjectName,
+      actual_min: actualMin,
+      done_delta: doneDelta,
+      mastered_delta: masteredDelta,
+      note
+    }
+  });
+}
+
+export async function createGroupPk(roomId, { title, subjectId, subjectName, questionIds, durationSec = 300 }) {
+  const local = getJoinedGroup(roomId);
+  if (!local) return { ok: false, status: 403, error: '你尚未加入该群聊' };
+  return groupFetch(`/groups/${encodeURIComponent(roomId)}/pk`, {
+    method: 'POST',
+    token: local.memberToken,
+    body: {
+      title,
+      subject_id: subjectId,
+      subject_name: subjectName,
+      question_ids: questionIds,
+      duration_sec: durationSec
+    }
+  });
+}
+
+export async function fetchGroupPk(roomId, pkId) {
+  const local = getJoinedGroup(roomId);
+  if (!local) return { ok: false, status: 403, error: '你尚未加入该群聊' };
+  return groupFetch(`/groups/${encodeURIComponent(roomId)}/pk/${encodeURIComponent(pkId)}`, {
+    token: local.memberToken
+  });
+}
+
+export async function submitGroupPk(roomId, pkId, { results, elapsedSec }) {
+  const local = getJoinedGroup(roomId);
+  if (!local) return { ok: false, status: 403, error: '你尚未加入该群聊' };
+  return groupFetch(`/groups/${encodeURIComponent(roomId)}/pk/${encodeURIComponent(pkId)}/submit`, {
+    method: 'POST',
+    token: local.memberToken,
+    body: { results, elapsed_sec: elapsedSec }
+  });
+}
+
+export async function endGroupPk(roomId, pkId) {
+  const local = getJoinedGroup(roomId);
+  if (!local) return { ok: false, status: 403, error: '你尚未加入该群聊' };
+  return groupFetch(`/groups/${encodeURIComponent(roomId)}/pk/${encodeURIComponent(pkId)}/end`, {
+    method: 'POST',
+    token: local.memberToken,
+    body: {}
+  });
+}
+
+/**
+ * Aggregate high-frequency / heavily-reacted mistakes from group chat messages
+ * to synthesize "本群考前绝密卷" (sorted by heat score: shares + ❓/🔥 reactions).
+ */
+export function buildGroupHotMistakes(messages = [], { days = 7, subjectId = '', now = Date.now() } = {}) {
+  const cutoff = days > 0 ? now - days * 24 * 60 * 60 * 1000 : 0;
+  const map = new Map(); // `${sid}:${qid}` -> entry
+
+  for (const m of messages) {
+    if (!m || m.deleted) continue;
+    if (cutoff && Number(m.created_at || 0) < cutoff) continue;
+    const p = m.payload;
+    if (!p || !p.subjectId) continue;
+    if (subjectId && p.subjectId !== subjectId) continue;
+
+    const hotVotes = Number(m.reactions?.['❓'] || 0) * 3 + Number(m.reactions?.['🔥'] || 0) * 2 + Number(m.reactions?.['💡'] || 0);
+    const pinBonus = m.pinned ? 4 : 0;
+
+    if (m.msg_type === 'question' && p.questionId) {
+      const key = `${p.subjectId}:${p.questionId}`;
+      const cur = map.get(key) || {
+        subjectId: p.subjectId,
+        subjectName: p.subjectName || p.subjectId,
+        questionId: p.questionId,
+        questionLabel: p.questionLabel || p.questionId,
+        questionPreview: p.questionPreview || '',
+        shares: 0,
+        hotVotes: 0,
+        heat: 0,
+        notes: []
+      };
+      cur.shares += 1;
+      cur.hotVotes += hotVotes;
+      cur.heat += 3 + hotVotes + pinBonus;
+      if (p.note && !cur.notes.includes(p.note)) cur.notes.push(p.note);
+      map.set(key, cur);
+    } else if (m.msg_type === 'mistake_pack' && Array.isArray(p.questionIds)) {
+      for (const qid of p.questionIds) {
+        const key = `${p.subjectId}:${qid}`;
+        const cur = map.get(key) || {
+          subjectId: p.subjectId,
+          subjectName: p.subjectName || p.subjectId,
+          questionId: qid,
+          questionLabel: qid,
+          questionPreview: '',
+          shares: 0,
+          hotVotes: 0,
+          heat: 0,
+          notes: []
+        };
+        cur.shares += 1;
+        cur.hotVotes += hotVotes;
+        cur.heat += 2 + Math.ceil(hotVotes / 2) + pinBonus;
+        const n = p.notesMap?.[qid];
+        if (n && !cur.notes.includes(n)) cur.notes.push(n);
+        map.set(key, cur);
+      }
+    }
+  }
+
+  return [...map.values()].sort((a, b) => b.heat - a.heat || b.shares - a.shares);
+}
