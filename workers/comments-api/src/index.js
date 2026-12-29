@@ -872,18 +872,28 @@ export default {
         const page = String(payload.page || '').trim().slice(0, 64);
         const dayKey = getChinaDayKey(now);
 
+        const origin = request.headers.get('Origin') || '';
+        const isLocalOrigin = /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(origin);
+        if (isLocalOrigin) {
+          const settings = await getSiteSettings(env);
+          const onlineCount = settings.show_public_online ? await getCachedPublicOnlineCount(env, now) : null;
+          return jsonResponse(request, {
+            ok: true,
+            showPublicOnline: settings.show_public_online,
+            onlineCount
+          });
+        }
+
         // Exclude admin console visits from student presence / DAU metrics
         if (page === 'admin') {
-          if (isoState.presenceClients.has(clientId)) {
-            isoState.presenceClients.delete(clientId);
-            isoState.onlineCountCache = null;
-            try {
-              await env.DB.prepare('UPDATE active_presence SET is_online = 0 WHERE client_id = ?')
-                .bind(clientId)
-                .run();
-            } catch {
-              // ignore on legacy schema
-            }
+          isoState.presenceClients.delete(clientId);
+          isoState.onlineCountCache = null;
+          try {
+            await env.DB.prepare('UPDATE active_presence SET is_online = 0 WHERE client_id = ? AND is_online = 1')
+              .bind(clientId)
+              .run();
+          } catch {
+            // ignore on legacy schema
           }
           const settings = await getSiteSettings(env);
           const onlineCount = settings.show_public_online ? await getCachedPublicOnlineCount(env, now) : null;
@@ -920,13 +930,12 @@ export default {
                  END,
                  today_sessions = CASE
                    WHEN active_presence.day_key != excluded.day_key THEN 1
-                   WHEN active_presence.is_online = 0 OR (excluded.last_seen - active_presence.last_seen) > ? THEN active_presence.today_sessions + 1
+                   WHEN (excluded.last_seen - active_presence.last_seen) > ? THEN active_presence.today_sessions + 1
                    ELSE active_presence.today_sessions
                  END,
                  session_started_at = CASE
                    WHEN active_presence.day_key != excluded.day_key
                      OR active_presence.session_started_at = 0
-                     OR active_presence.is_online = 0
                      OR (excluded.last_seen - active_presence.last_seen) > ?
                    THEN excluded.last_seen
                    ELSE active_presence.session_started_at
@@ -994,6 +1003,10 @@ export default {
       }
 
       if (request.method === 'POST' && path === '/presence/leave') {
+        const origin = request.headers.get('Origin') || '';
+        if (/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(origin)) {
+          return jsonResponse(request, { ok: true });
+        }
         const now = Date.now();
         const isoState = getIsolateState(env);
         const clientIp = request.headers.get('CF-Connecting-IP') || 'unknown';
