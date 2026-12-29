@@ -1,0 +1,20 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "final-exam-hub-web",
+  "compatibility_date": "2026-12-27",
+  "workers_dev": true,
+  "routes": [
+    {
+      "pattern": "20268686.xyz",
+      "custom_domain": true
+    },
+    {
+      "pattern": "www.20268686.xyz",
+      "custom_domain": true
+    }
+  ],
+  "assets": {
+    "directory": "./dist",
+    "not_found_handling": "single-page-application"
+  }
+}
