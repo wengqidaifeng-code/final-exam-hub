@@ -27,11 +27,22 @@ export function renderLearningStatsView(root, { college = null, profile = loadUs
   const retStats = computeRetentionStats(scopedEvents, todayKey);
   const todaySnap = getRetentionCohortSnapshot(scopeKey, todayKey, loadCoachState());
   const todayCohort = computeRetentionCohortMetrics({
-    expectedItems: todaySnap?.expectedItems || null,
+    expectedItems: todaySnap?.fullExpectedItems || todaySnap?.expectedItems || null,
     events: scopedEvents,
     targetDateKey: todayKey,
     scopeId
   });
+  const todayBatchCohort = todaySnap?.batchExpectedItems?.length
+    ? computeRetentionCohortMetrics({
+        expectedItems: todaySnap.batchExpectedItems,
+        events: scopedEvents,
+        targetDateKey: todayKey,
+        scopeId
+      })
+    : null;
+  const hasSeparateFull = Boolean(
+    todayCohort.hasSnapshot && todayBatchCohort?.hasSnapshot && todayCohort.expectedCount > todayBatchCohort.expectedCount
+  );
   const globalAnswered = Object.values(allSummaries).reduce((n, s) => n + (s?.answered || 0), 0);
 
   let totalEffSec = 0;
@@ -116,11 +127,19 @@ export function renderLearningStatsView(root, { college = null, profile = loadUs
         </div>
         <div class="summaryKpi">
           <small>隔日复测覆盖 / 独立首答</small>
-          <strong>${todayCohort.hasSnapshot ? esc(todayCohort.coverageDisplay) : retStats.day1Rate !== null ? `${retStats.day1Rate}%` : '暂无样本'}</strong>
+          <strong>${
+            hasSeparateFull
+              ? `本批 ${todayBatchCohort.independentFirstCount}/${todayBatchCohort.expectedCount}`
+              : todayCohort.hasSnapshot
+                ? esc(todayCohort.coverageDisplay)
+                : '暂无样本'
+          }</strong>
           <span>${
-            todayCohort.hasSnapshot
-              ? `独立首答 ${esc(todayCohort.accuracyDisplay)} · 待验证 ${todayCohort.pendingVerifyCount} 题`
-              : `1d ${retStats.day1Rate !== null ? `${retStats.day1Rate}%` : '暂无'} · 3d ${retStats.day3Rate !== null ? `${retStats.day3Rate}%` : '暂无'}`
+            hasSeparateFull
+              ? `全天应验证 ${todayCohort.independentFirstCount}/${todayCohort.expectedCount} · 独立首答 ${esc(todayCohort.accuracyDisplay)}`
+              : todayCohort.hasSnapshot
+                ? `独立首答 ${esc(todayCohort.accuracyDisplay)} · 待验证 ${todayCohort.pendingVerifyCount} 题`
+                : '缺今日分母快照（不用其他正确率替代）'
           }</span>
         </div>
       </div>

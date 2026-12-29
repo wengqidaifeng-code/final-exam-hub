@@ -821,6 +821,19 @@ async function renderRoute() {
         initialSubMode: planParam === 'tomorrow' ? 'tomorrow' : planParam === 'config' ? 'config' : 'today',
         onLaunchTask: (task) => launchPlanTaskFlow(task, { collegeId: college.id, profile }),
         onLaunchRemediation: (rem) => launchRemediationFlow(rem, { collegeId: college.id, profile }),
+        onLaunchDrill: (subjectId, qIds, title) => {
+          const dedupIds = [...new Set((qIds || []).filter(Boolean))];
+          if (!subjectId || !dedupIds.length) return;
+          const prevActive = loadActiveSession();
+          if (prevActive && !prevActive.isQuick5) {
+            notify('原任务的暂存草稿已自动保留，正在进入诊断补弱练习');
+          }
+          openSubjectWithLaunch(subjectId, 'home', {
+            queueIds: dedupIds,
+            mode: 'diagnostic_remediation',
+            taskTitle: title || '闭卷诊断补弱'
+          });
+        },
         onResumeSession: (sess) => openSubjectWithLaunch(sess.subjectId, sess.originTab || 'home', { resumeSession: sess }),
         onLaunchQuick5: (opts) => launchQuick5Flow(college.id, opts),
         onReloadSubjects: async () => {

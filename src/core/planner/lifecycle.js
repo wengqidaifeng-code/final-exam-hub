@@ -217,13 +217,17 @@ export function reorderPlanTask(taskId, direction = -1, scopeId = null) {
 /**
  * Adjust TODAY's budget explicitly ("全天共 X 分钟" or "从现在起还有 X 分钟")
  * without mutating the user's default daily budget (`plannerConfig.dailyMinutes`).
- * Preserves all completed work, active drafts, deferred tasks, and trims unstarted tasks cleanly.
+ * Preserves all completed work, active drafts, deferred tasks, locked tasks,
+ * records the exact anchor effectiveSec for "从现在起还有" decrementing,
+ * and stashes trimmed/removed candidates so increasing budget later can preview & recover them!
  */
 export function applyTodayBudgetOverride({
   scopeId = null,
   minutes = 15,
   mode = 'remaining', // 'total' | 'remaining'
   usedEffectiveMin = 0,
+  usedEffectiveSec = null,
+  activeTaskId = null,
   subjectDataMap = {},
   now = new Date()
 } = {}) {
@@ -231,9 +235,15 @@ export function applyTodayBudgetOverride({
   const todayKey = getLocalDateKey(now);
   if (!plan || plan.dateKey !== todayKey || !Array.isArray(plan.tasks)) return null;
 
-  const cleanMin = Math.max(2, Math.min(360, Math.round(Number(minutes) || 15)));
-  const remainingCap = mode === 'remaining' ? cleanMin : Math.max(0, cleanMin - Math.max(0, Math.round(usedEffectiveMin)));
-  const totalCap = mode === 'remaining' ? Math.max(0, Math.round(usedEffectiveMin)) + cleanMin : cleanMin;
+  const rawNum = Number(minutes);
+  const cleanMin = Number.isFinite(rawNum) ? Math.max(0, Math.min(360, Math.round(rawNum))) : 15;
+  const anchorSec =
+    usedEffectiveSec != null && Number.isFinite(Number(usedEffectiveSec))
+      ? Math.max(0, Math.round(Number(usedEffectiveSec)))
+      : Math.max(0, Math.round(Number(usedEffectiveMin) || 0) * 60);
+  const effectiveUsedMin = Math.round(anchorSec / 60);
+  const remainingCap = mode === 'remaining' ? cleanMin : Math.max(0, cleanMin - effectiveUsedMin);
+  const totalCap = mode === 'remaining' ? effectiveUsedMin + cleanMin : cleanMin;
 
   const avgSecCache = {};
   for (const s of SUBJECTS) {
@@ -242,14 +252,91 @@ export function applyTodayBudgetOverride({
 
   const kept = [];
   const tradeoffs = [];
-  let budgetLeft = remainingCap;
+  const nextStash = [];
+  const scheduledKeys = new Set();
+  const prevStash = Array.isArray(plan.budgetStash) ? plan.budgetStash : [];
+
+  const registerTaskKeys = (t) => {
+    if (t.stage === 'retention' && Array.isArray(t.queueItems)) {
+      t.queueItems.forEach((qi) => scheduledKeys.add(`${qi.subjectId}:${qi.itemId}`));
+    } else if (t.subjectId && Array.isArray(t.queueIds)) {
+      t.queueIds.forEach((id) => scheduledKeys.add(`${t.subjectId}:${id}`));
+    }
+  };
+
+  const flexibleTasks = [];
+  let fixedRemainingMin = 0;
 
   for (const t of plan.tasks) {
-    if (t.status === 'done' || t.status === 'deferred') {
+    const isProtected =
+      t.status === 'done' ||
+      t.status === 'deferred' ||
+      t.locked === true ||
+      (activeTaskId && t.id === activeTaskId);
+
+    if (isProtected) {
       kept.push(t);
+      registerTaskKeys(t);
+      if (t.status !== 'done' && t.status !== 'deferred') {
+        const doneCnt = Math.min(t.targetCount || 0, t.doneCount || 0);
+        const remCnt = Math.max(0, (t.targetCount || 0) - doneCnt);
+        const remEst =
+          doneCnt > 0 && t.targetCount > 0
+            ? Math.max(1, Math.round((t.estMinutes || 1) * (remCnt / t.targetCount)))
+            : t.estMinutes || 0;
+        fixedRemainingMin += remEst;
+      }
       continue;
     }
+    flexibleTasks.push(t);
+  }
 
+  const poolTasks = [];
+  const mergedByKey = new Map();
+
+  const addToPool = (t, fromStash = false) => {
+    const key = t.stage === 'retention' ? 'retention' : `${t.subjectId}:${t.stage || 'new_study'}`;
+    if (!mergedByKey.has(key)) {
+      const clone = {
+        ...t,
+        queueIds: [...(t.queueIds || [])],
+        queueItems: Array.isArray(t.queueItems) ? [...t.queueItems] : t.queueItems,
+        _fromStash: fromStash
+      };
+      mergedByKey.set(key, clone);
+      poolTasks.push(clone);
+    } else {
+      const existing = mergedByKey.get(key);
+      if (t.stage === 'retention' && Array.isArray(t.queueItems)) {
+        const seen = new Set((existing.queueItems || []).map((qi) => `${qi.subjectId}:${qi.itemId}`));
+        for (const qi of t.queueItems) {
+          const k = `${qi.subjectId}:${qi.itemId}`;
+          if (!seen.has(k) && !scheduledKeys.has(k)) {
+            seen.add(k);
+            existing.queueItems.push(qi);
+            existing.queueIds.push(qi.itemId);
+          }
+        }
+      } else if (Array.isArray(t.queueIds)) {
+        const seen = new Set(existing.queueIds || []);
+        for (const id of t.queueIds) {
+          if (!seen.has(id) && !scheduledKeys.has(`${t.subjectId}:${id}`)) {
+            seen.add(id);
+            existing.queueIds.push(id);
+          }
+        }
+      }
+      existing.targetCount = existing.queueIds.length;
+    }
+  };
+
+  for (const t of flexibleTasks) addToPool(t, false);
+  for (const st of prevStash) addToPool(st, true);
+
+  let budgetLeft = Math.max(0, remainingCap - fixedRemainingMin);
+  let recoveredCount = 0;
+
+  for (const t of poolTasks) {
     const doneCnt = Math.min(t.targetCount || 0, t.doneCount || 0);
     const doneSet = new Set(t.completedIds || []);
     const sData = t.subjectId && t.subjectId !== 'multi' ? subjectDataMap[t.subjectId] : null;
@@ -264,27 +351,48 @@ export function applyTodayBudgetOverride({
       const doneEst = sData
         ? estimateItemsMinutes(t.subjectId, preservedIds, sData, avgSecCache).estMinutes
         : Math.max(1, Math.round((t.estMinutes || 1) * (doneCnt / Math.max(1, t.targetCount || 1))));
-      kept.push({
+      const donePart = {
         ...t,
         targetCount: doneCnt,
         doneCount: doneCnt,
         queueIds: preservedIds,
         estMinutes: doneEst,
         status: 'done'
-      });
+      };
+      delete donePart._fromStash;
+      kept.push(donePart);
+      registerTaskKeys(donePart);
     }
 
-    const remQueue = (t.queueIds || []).filter((id) => !doneSet.has(`${t.subjectId}:${id}`));
+    const remQueueItems =
+      t.stage === 'retention' && Array.isArray(t.queueItems)
+        ? t.queueItems.filter((qi) => !doneSet.has(`${qi.subjectId}:${qi.itemId}`) && !scheduledKeys.has(`${qi.subjectId}:${qi.itemId}`))
+        : null;
+    const remQueue = remQueueItems
+      ? remQueueItems.map((qi) => qi.itemId)
+      : (t.queueIds || []).filter((id) => !doneSet.has(`${t.subjectId}:${id}`) && !scheduledKeys.has(`${t.subjectId}:${id}`));
     if (!remQueue.length) continue;
 
     if (budgetLeft < 1) {
+      nextStash.push({
+        ...t,
+        doneCount: 0,
+        completedIds: [],
+        targetCount: remQueue.length,
+        queueIds: remQueue,
+        queueItems: remQueueItems,
+        estMinutes: sData
+          ? estimateItemsMinutes(t.subjectId, remQueue, sData, avgSecCache).estMinutes
+          : Math.max(1, Math.round(remQueue.length * 1.1)),
+        status: 'stashed'
+      });
       tradeoffs.push({
         subjectId: t.subjectId,
         subjectName: t.subjectName,
         action: 'deferred_out',
         freedMinutes: t.estMinutes || 0,
         title: t.title,
-        reason: `按「${mode === 'remaining' ? `从现在起还有 ${cleanMin} 分钟` : `全天共 ${cleanMin} 分钟`}」缩减，本项留待后续`
+        reason: `按「${mode === 'remaining' ? `从现在起还有 ${cleanMin} 分钟` : `全天共 ${cleanMin} 分钟`}」暂移出 ${remQueue.length} 题（加回时间时可恢复）`
       });
       continue;
     }
@@ -292,7 +400,9 @@ export function applyTodayBudgetOverride({
     if (sData && t.stage !== 'retention') {
       const picked = pickByTimeBudget(t.subjectId, remQueue, qMap, budgetLeft, avgSecCache, 0, remQueue.length);
       if (picked.ids.length > 0) {
-        kept.push({
+        const pickedSet = new Set(picked.ids);
+        const leftoverIds = remQueue.filter((id) => !pickedSet.has(id));
+        const nextTask = {
           ...t,
           id: doneCnt > 0 ? `${t.id}-rem` : t.id,
           title: `${t.subjectName} · ${t.stageLabel || '今日任务'}（${picked.ids.length} 题）`,
@@ -303,68 +413,129 @@ export function applyTodayBudgetOverride({
           estMinutes: picked.estMinutes,
           estMinutesRaw: picked.estMinutesRaw,
           status: 'pending'
-        });
+        };
+        delete nextTask._fromStash;
+        kept.push(nextTask);
+        registerTaskKeys(nextTask);
+        if (t._fromStash) recoveredCount += picked.ids.length;
         budgetLeft = Math.max(0, budgetLeft - picked.estMinutes);
-        if (picked.ids.length < remQueue.length) {
+        if (leftoverIds.length > 0) {
+          nextStash.push({
+            ...t,
+            doneCount: 0,
+            completedIds: [],
+            targetCount: leftoverIds.length,
+            queueIds: leftoverIds,
+            estMinutes: estimateItemsMinutes(t.subjectId, leftoverIds, sData, avgSecCache).estMinutes,
+            status: 'stashed'
+          });
           tradeoffs.push({
             subjectId: t.subjectId,
             subjectName: t.subjectName,
             action: 'trimmed',
             freedMinutes: Math.max(1, (t.estMinutes || 0) - picked.estMinutes),
             title: t.title,
-            reason: `缩减至 ${picked.ids.length} 题（约 ${picked.estMinutes} 分钟）以适配剩余可用时间`
+            reason: `缩减至 ${picked.ids.length} 题（约 ${picked.estMinutes} 分钟），其余 ${leftoverIds.length} 题暂存待恢复`
           });
         }
       } else {
+        nextStash.push({
+          ...t,
+          doneCount: 0,
+          completedIds: [],
+          targetCount: remQueue.length,
+          queueIds: remQueue,
+          estMinutes: estimateItemsMinutes(t.subjectId, remQueue, sData, avgSecCache).estMinutes,
+          status: 'stashed'
+        });
         tradeoffs.push({
           subjectId: t.subjectId,
           subjectName: t.subjectName,
           action: 'too_tight',
           freedMinutes: t.estMinutes || 0,
           title: t.title,
-          reason: `单题预计需 ${Math.ceil(picked.minItemMinutes || 3)} 分钟，大于剩余 ${budgetLeft} 分钟，已暂不排入`
+          reason: `单题预计需 ${Math.ceil(picked.minItemMinutes || 3)} 分钟，大于剩余 ${budgetLeft} 分钟，已暂存待恢复`
         });
       }
     } else {
-      const estPer = Math.max(0.8, (t.estMinutes || 5) / Math.max(1, t.targetCount || 1));
+      const estPer = Math.max(0.8, (t.estMinutes || 5) / Math.max(1, t.targetCount || remQueue.length || 1));
       const fitCnt = Math.floor(budgetLeft / estPer);
       if (fitCnt >= 1) {
         const fitIds = remQueue.slice(0, fitCnt);
+        const leftoverIds = remQueue.slice(fitCnt);
         const fitMin = Math.max(1, Math.round(fitIds.length * estPer));
-        kept.push({
+        const nextTask = {
           ...t,
           id: doneCnt > 0 ? `${t.id}-rem` : t.id,
           targetCount: fitIds.length,
           doneCount: 0,
           completedIds: [],
           queueIds: fitIds,
-          queueItems: Array.isArray(t.queueItems) ? t.queueItems.filter((qi) => fitIds.includes(qi.itemId)) : t.queueItems,
+          queueItems: remQueueItems ? remQueueItems.slice(0, fitCnt) : t.queueItems,
           estMinutes: fitMin,
           status: 'pending'
-        });
+        };
+        delete nextTask._fromStash;
+        kept.push(nextTask);
+        registerTaskKeys(nextTask);
+        if (t._fromStash) recoveredCount += fitIds.length;
         budgetLeft = Math.max(0, budgetLeft - fitMin);
+        if (leftoverIds.length > 0) {
+          nextStash.push({
+            ...t,
+            doneCount: 0,
+            completedIds: [],
+            targetCount: leftoverIds.length,
+            queueIds: leftoverIds,
+            queueItems: remQueueItems ? remQueueItems.slice(fitCnt) : null,
+            estMinutes: Math.max(1, Math.round(leftoverIds.length * estPer)),
+            status: 'stashed'
+          });
+        }
       } else {
+        nextStash.push({
+          ...t,
+          doneCount: 0,
+          completedIds: [],
+          targetCount: remQueue.length,
+          queueIds: remQueue,
+          queueItems: remQueueItems,
+          estMinutes: Math.max(1, Math.round(remQueue.length * estPer)),
+          status: 'stashed'
+        });
         tradeoffs.push({
           subjectId: t.subjectId,
           subjectName: t.subjectName,
           action: 'too_tight',
           freedMinutes: t.estMinutes || 0,
           title: t.title,
-          reason: `剩余 ${budgetLeft} 分钟不足以完成本项，已留待后续`
+          reason: `剩余 ${budgetLeft} 分钟不足以完成本项，已暂存待恢复`
         });
       }
     }
   }
 
   plan.tasks = kept;
+  plan.budgetStash = nextStash;
   plan.budgetMinutes = totalCap;
   plan.todayBudgetMode = mode;
   plan.todayBudgetRemainingInput = mode === 'remaining' ? cleanMin : null;
+  plan.todayBudgetAnchorEffectiveSec = mode === 'remaining' ? anchorSec : 0;
+  plan.todayBudgetSetAt = now.getTime();
+  plan.minimalDay = false;
   plan.budgetTradeoffs = tradeoffs;
   plan.replanReason = 'budget_adjust';
   recomputePlanTotals(plan);
   saveDailyPlan(plan, scopeId);
-  return { plan, tradeoffs, remainingCap, totalCap };
+  return {
+    plan,
+    tradeoffs,
+    remainingCap,
+    totalCap,
+    recoveredCount,
+    stashedCount: nextStash.reduce((s, x) => s + (x.targetCount || 0), 0),
+    stashedTasks: nextStash
+  };
 }
 
 /**

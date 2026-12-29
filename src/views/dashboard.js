@@ -81,7 +81,7 @@ import {
 } from '../core/uiAssets.js';
 import { getFocusManager } from './focusMode.js';
 import { openDisciplineConfigModal, openDeferReasonModal } from './disciplineModal.js';
-import { openChapterDiagnosticModal } from './diagnosticModal.js';
+import { loadLazyModule, isChunkLoadError } from '../core/chunkRecovery.js';
 import { renderDailyPlanEditor } from './dailyPlan.js';
 
 function formatShortCountdown(days) {
@@ -150,6 +150,61 @@ function openQuickExamDatesModal({ subjects, onSaved, onNotify }) {
   dlg.showModal();
 }
 
+function openChapterVerifyPickerModal({ subjectMeta, chapters = [], preferredChapterIds = [], allQuestions = [], onPick }) {
+  const existing = document.getElementById('chapterVerifyPickerDialog');
+  if (existing) existing.remove();
+
+  const dlg = document.createElement('dialog');
+  dlg.id = 'chapterVerifyPickerDialog';
+  dlg.className = 'cleanDialog';
+  const prefSet = new Set(preferredChapterIds || []);
+  const sortedChapters = [...chapters].sort((a, b) => {
+    const ap = prefSet.has(a.ch) ? 0 : 1;
+    const bp = prefSet.has(b.ch) ? 0 : 1;
+    if (ap !== bp) return ap - bp;
+    return (a.ch ?? 0) - (b.ch ?? 0);
+  });
+
+  dlg.innerHTML = `
+    <div class="between" style="margin-bottom:10px">
+      <h2 style="margin:0;font-size:19px">选择要闭卷验证的章节</h2>
+      <button type="button" class="iconBtn" id="cvpCloseBtn" aria-label="关闭">${svgIcon('close')}</button>
+    </div>
+    <p class="muted" style="margin:0 0 12px;font-size:14px">${esc(subjectMeta.shortName)} 当前任务涉及多个章节或未绑定单章，请明确选择要闭卷验证的章节：</p>
+    <div class="wmList">
+      ${sortedChapters
+        .map((c) => {
+          const cnt = allQuestions.filter((q) => q.ch === c.ch).length;
+          return `<button type="button" class="wmRowBtn" data-pick-ch="${c.ch}" ${cnt === 0 ? 'disabled' : ''}>
+            <span>
+              <strong>${esc(c.code)} ${esc(c.title || '')}</strong>
+              <small class="muted">${prefSet.has(c.ch) ? '当前任务涉及 · ' : ''}${cnt > 0 ? `可用诊断题 ${cnt} 题` : '暂无诊断题'}</small>
+            </span>
+            ${svgIcon('next')}
+          </button>`;
+        })
+        .join('')}
+    </div>
+  `;
+
+  dlg.querySelector('#cvpCloseBtn')?.addEventListener('click', () => dlg.close());
+  dlg.querySelectorAll('[data-pick-ch]').forEach((b) => {
+    b.addEventListener('click', () => {
+      const chIdx = Number(b.dataset.pickCh);
+      const chosen = chapters.find((c) => c.ch === chIdx);
+      dlg.close();
+      if (chosen) onPick?.(chosen);
+    });
+  });
+  dlg.addEventListener('click', (e) => {
+    if (e.target === dlg) dlg.close();
+  });
+  dlg.addEventListener('close', () => dlg.remove());
+
+  document.body.append(dlg);
+  dlg.showModal();
+}
+
 export function renderDashboardView(
   root,
   {
@@ -160,6 +215,7 @@ export function renderDashboardView(
     initialSubMode = 'today', // 'today' | 'config' | 'tomorrow'
     onLaunchTask,
     onLaunchRemediation,
+    onLaunchDrill,
     onResumeSession,
     onLaunchQuick5,
     onReloadSubjects,
@@ -304,6 +360,7 @@ export function renderDashboardView(
         subjectDataMap[coach.subjectId]?.chapters?.length &&
         ['plan_task', 'short_remediation', 'resume', 'retention'].includes(coach.kind)
     );
+    const isNarrowMobile = typeof window !== 'undefined' && window.innerWidth <= 768;
 
     root.innerHTML = `
       <div class="todayHeadline spread">
@@ -360,18 +417,29 @@ export function renderDashboardView(
               <div class="coachBudgetPanel">
                 <div class="coachBudgetNums">
                   <span>日常默认预算：<b>${bs.defaultDailyMinutes} 分钟</b></span>
-                  <span>今日可用预算：<b>${bs.todayBudgetMinutes} 分钟</b>${bs.todayBudgetMode === 'remaining' ? '（按剩余输入）' : ''}</span>
+                  <span>今日可用预算：<b>${bs.todayBudgetMinutes} 分钟</b>${
+                    bs.isMinimalDay
+                      ? '（低状态最小日）'
+                      : bs.todayBudgetMode === 'remaining'
+                        ? `（从现在起 ${bs.todayBudgetRemainingInput ?? 0} 分钟，已过 ${bs.elapsedSinceBudgetSetMin || 0} 分钟）`
+                        : '（按全天预算）'
+                  }</span>
                   <span>已用有效时长：<b>${bs.usedEffectiveMin} 分钟</b></span>
                   <span>剩余可用 / 待办：<b>${bs.remainingAvailableMin} / ${bs.remainingTodoMin} 分钟</b></span>
                 </div>
+                ${
+                  bs.stashedCount > 0
+                    ? `<small class="muted" style="display:block;margin:6px 0">因缩减预算暂移出的 ${bs.stashedCount} 题已保留，调大时间后可自动恢复。</small>`
+                    : ''
+                }
                 <div class="coachQuickBudgetRow">
                   <label class="inlineLabel" style="font-size:13px">
                     <select id="selTodayBudgetMode" aria-label="时间预算含义">
                       <option value="remaining" ${bs.todayBudgetMode === 'remaining' ? 'selected' : ''}>从现在起还有</option>
                       <option value="total" ${bs.todayBudgetMode === 'total' ? 'selected' : ''}>全天一共</option>
                     </select>
-                    <input type="number" id="inpTodayBudgetMin" min="2" max="240" value="${
-                      bs.todayBudgetMode === 'remaining' ? bs.remainingAvailableMin || 15 : bs.todayBudgetMinutes
+                    <input type="number" id="inpTodayBudgetMin" min="0" max="240" value="${
+                      bs.todayBudgetMode === 'remaining' ? bs.remainingAvailableMin : bs.todayBudgetMinutes
                     }" style="width:74px;min-height:34px">
                     <span>分钟</span>
                   </label>
@@ -384,21 +452,26 @@ export function renderDashboardView(
       </section>
 
       <div class="coachStateStrip" role="group" aria-label="快捷调整今日学习状态">
-        <button type="button" class="miniBtn" id="btnQuickOnly5Min">只剩 5 分钟</button>
-        ${
-          pendingTasks.length && !plan.minimalDay
-            ? '<button type="button" class="miniBtn" id="btnSwitchMinimalDay">今天状态差</button>'
-            : ''
-        }
-        ${canVerifyChapter ? '<button type="button" class="miniBtn" id="btnClaimMastered">这章我已经会了</button>' : ''}
         ${pendingTasks.length > 1 || coach.kind === 'short_remediation' ? '<button type="button" class="miniBtn" id="btnSwitchSubjectCoach">先换一科</button>' : ''}
-        ${
-          coach.kind !== 'voluntary_stop' && coach.kind !== 'all_done'
-            ? '<button type="button" class="miniBtn" id="btnStopTodayCoach">今天到这里</button>'
-            : coach.kind === 'voluntary_stop'
-              ? '<button type="button" class="miniBtn primary" id="btnResumeTodayCoach">恢复今日安排</button>'
-              : ''
-        }
+        <details class="coachAdjustDetails" id="coachAdjustDetails" ${isNarrowMobile ? '' : 'open'}>
+          <summary class="miniBtn">调整今天</summary>
+          <div class="coachAdjustActions">
+            <button type="button" class="miniBtn" id="btnQuickOnly5Min">只剩 5 分钟</button>
+            ${
+              pendingTasks.length && !plan.minimalDay
+                ? '<button type="button" class="miniBtn" id="btnSwitchMinimalDay">今天状态差</button>'
+                : ''
+            }
+            ${canVerifyChapter ? '<button type="button" class="miniBtn" id="btnClaimMastered">这章我已经会了</button>' : ''}
+            ${
+              coach.kind !== 'voluntary_stop' && coach.kind !== 'all_done'
+                ? '<button type="button" class="miniBtn" id="btnStopTodayCoach">今天到这里</button>'
+                : coach.kind === 'voluntary_stop'
+                  ? '<button type="button" class="miniBtn primary" id="btnResumeTodayCoach">恢复今日安排</button>'
+                  : ''
+            }
+          </div>
+        </details>
       </div>
 
       <div class="todayProgressLine">
@@ -723,21 +796,26 @@ export function renderDashboardView(
 
     root.querySelector('#btnApplyTodayBudget')?.addEventListener('click', () => {
       const mode = root.querySelector('#selTodayBudgetMode')?.value || 'remaining';
-      const mins = Number(root.querySelector('#inpTodayBudgetMin')?.value) || 15;
+      const rawVal = root.querySelector('#inpTodayBudgetMin')?.value;
+      const parsed = rawVal === '' || rawVal == null ? 15 : Number(rawVal);
+      const mins = Number.isFinite(parsed) ? Math.max(0, Math.round(parsed)) : 15;
       const res = applyTodayBudgetOverride({
         scopeId,
         minutes: mins,
         mode,
         usedEffectiveMin: effMin,
+        usedEffectiveSec: todaySum.effectiveSec || 0,
+        activeTaskId: activeSession?.taskId || null,
         subjectDataMap,
         now: new Date()
       });
       if (res) {
         recordDailyPlanSnapshot(res.plan, todayKey, scopeId);
+        const recNote = res.recoveredCount > 0 ? `，已恢复此前移出的 ${res.recoveredCount} 题` : '';
         onNotify?.(
           mode === 'remaining'
-            ? `已按「从现在起还有 ${mins} 分钟」调整今日待办（默认预算未改）`
-            : `已按「全天共 ${mins} 分钟」调整今日计划（默认预算未改）`
+            ? `已按「从现在起还有 ${mins} 分钟」调整今日待办${recNote}（默认预算未改）`
+            : `已按「全天共 ${mins} 分钟」调整今日计划${recNote}（默认预算未改）`
         );
         draw();
       }
@@ -748,20 +826,74 @@ export function renderDashboardView(
       const sData = sid ? subjectDataMap[sid] : null;
       const subMeta = sid ? getSubjectMeta(sid) : null;
       if (!sData || !subMeta || !sData.chapters?.length) return;
-      const targetChIdx = coach.remediation?.chapterIndex ?? 0;
-      const chapter = sData.chapters.find((c) => c.ch === targetChIdx) || sData.chapters[0];
-      const db = loadSubjectDB(sid);
-      onNotify?.('声称会了需通过短闭卷验证，不能直接加掌握分');
-      openChapterDiagnosticModal({
+
+      const launchDiagForChapter = async (chapter) => {
+        if (!chapter) return;
+        const chQs = (sData.questions || []).filter((q) => q.ch === chapter.ch);
+        if (!chQs.length) {
+          onNotify?.(`${chapter.code || '当前章节'}暂无可用于闭卷诊断的题目`);
+          return;
+        }
+        let openChapterDiagnosticModal;
+        try {
+          ({ openChapterDiagnosticModal } = await loadLazyModule(() => import('./diagnosticModal.js')));
+        } catch (err) {
+          onNotify?.(isChunkLoadError(err) ? '站点已更新，请刷新页面后再试' : '闭卷诊断模块加载失败，请重试');
+          return;
+        }
+        const db = loadSubjectDB(sid);
+        onNotify?.('声称会了需通过短闭卷验证，不能直接加掌握分');
+        openChapterDiagnosticModal({
+          subjectMeta: subMeta,
+          chapter,
+          allQuestions: sData.questions || [],
+          db,
+          onCompleted: () => draw(),
+          onStartDrill: (qIds, title) => {
+            const dedupIds = [...new Set((qIds || []).filter(Boolean))];
+            if (!dedupIds.length) {
+              onNotify?.('当前没有可补弱的题目');
+              return;
+            }
+            const drillTitle = title || `${chapter.code} 闭卷诊断补弱`;
+            if (onLaunchDrill) {
+              onLaunchDrill(sid, dedupIds, drillTitle, { chapter });
+            } else {
+              onOpenSubject?.(sid, 'home', {
+                queueIds: dedupIds,
+                mode: 'diagnostic_remediation',
+                taskTitle: drillTitle
+              });
+            }
+          },
+          onOpenGuide: () => onOpenSubject?.(sid, 'chapters'),
+          onNotify
+        });
+      };
+
+      const chIds = Array.isArray(coach.chapterIds) ? coach.chapterIds : [];
+      if (chIds.length === 1) {
+        const exactChapter = sData.chapters.find((c) => c.ch === chIds[0]);
+        if (exactChapter) {
+          launchDiagForChapter(exactChapter);
+          return;
+        }
+      }
+      if (coach.chapterIndex != null && !coach.isMultiChapter) {
+        const exactChapter = sData.chapters.find((c) => c.ch === coach.chapterIndex);
+        if (exactChapter) {
+          launchDiagForChapter(exactChapter);
+          return;
+        }
+      }
+
+      // Cross-chapter or undetermined chapter: let the student explicitly pick the chapter (never silently default to ch 0)
+      openChapterVerifyPickerModal({
         subjectMeta: subMeta,
-        chapter,
+        chapters: sData.chapters,
+        preferredChapterIds: chIds,
         allQuestions: sData.questions || [],
-        db,
-        onCompleted: () => draw(),
-        onStartDrill: (qIds, title) =>
-          onOpenSubject?.(sid, 'home'),
-        onOpenGuide: () => onOpenSubject?.(sid, 'chapters'),
-        onNotify
+        onPick: launchDiagForChapter
       });
     });
 

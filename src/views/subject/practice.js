@@ -117,6 +117,9 @@ export function createPracticeHandlers(ctx) {
         if (pState.isRemediation && !right) {
           pState.remediationAttempts = pState.remediationAttempts || {};
           pState.remediationAttempts[x.id] = (pState.remediationAttempts[x.id] || 0) + 1;
+          if (pState.session) {
+            pState.session.remediationAttempts = { ...pState.remediationAttempts };
+          }
         }
       } else {
         // P0 #2 Fix: Blank objective reveal records REVEALED_ONLY (NEVER fake mastery!)
@@ -440,12 +443,14 @@ export function createPracticeHandlers(ctx) {
           </div>`
         : '';
 
-      // Guided Remediation Coach Card (active recall -> optional minimal hint -> full explanation)
+      // Guided Remediation Coach Card (active recall -> optional non-leaking thinking hint -> full explanation)
       let remediationCardHtml = '';
+      let activeGuide = null;
       if (pState.isRemediation && !pState.cardMode) {
         const savedMk = getQuestionMistake(meta.id, x.id);
         const effReason = savedMk?.reason || pState.remediationMeta?.recordedReasonId || null;
-        const attemptRound = (pState.remediationAttempts?.[x.id] || 0) + 1;
+        const failedCount = pState.remediationAttempts?.[x.id] || 0;
+        const attemptRound = failedCount + 1;
         const guide = buildGuidedRemediationStep({
           subjectId: meta.id,
           question: x,
@@ -453,43 +458,79 @@ export function createPracticeHandlers(ctx) {
           reasonId: effReason,
           attemptRound
         });
+        activeGuide = guide;
         const reallocMsg = pState.remediationMeta?.reallocation?.adjusted ? pState.remediationMeta.reallocation.message : '';
+
+        const renderDrillBtn = (drill, btnId = '') => {
+          if (!drill) return '';
+          if (drill.kind === 'variant') {
+            return `<button type="button" class="miniBtn" id="${btnId || 'btnRemVariant'}">${esc(drill.label)}</button>`;
+          }
+          if (drill.kind === 'sibling' && drill.itemId) {
+            return `<button type="button" class="miniBtn" id="${btnId || 'btnRemSibling'}" data-sibling-id="${esc(drill.itemId)}">${esc(drill.label)}</button>`;
+          }
+          if (drill.kind === 'chapter_guide') {
+            return `<button type="button" class="miniBtn" id="${btnId || 'btnRemChapterGuide'}">${esc(drill.label)}</button>`;
+          }
+          return '';
+        };
 
         remediationCardHtml = `
           <div class="coachGuideCard">
             <div class="spread" style="margin-bottom:6px;flex-wrap:wrap;gap:6px">
               <div class="row" style="gap:6px">
                 <span class="tag">${esc(guide.badge)}</span>
-                <b>短订正引导（第 ${pState.idx + 1}/${pState.queue.length} 题）</b>
+                <b>短订正引导（第 ${pState.idx + 1}/${pState.queue.length} 题 · 同题复习）</b>
                 ${guide.reasonLabel ? `<span class="subtleTag">错因：${esc(guide.reasonLabel)}</span>` : ''}
+                ${pState.usedHint && !pState.shown ? '<span class="pill warn">已用提示（本题记为受助）</span>' : ''}
               </div>
               <small class="muted">同场订正单独记录，明天仍闭卷验证</small>
             </div>
             <p class="coachGuidePrompt">${esc(guide.recallPrompt)}</p>
             ${reallocMsg ? `<small class="muted" style="display:block;margin-bottom:8px">${esc(reallocMsg)}</small>` : ''}
             ${
-              !pState.shown && guide.minimalHint
+              !pState.shown && (guide.hasMinimalHint || guide.secondaryDrill)
                 ? `<div class="row" style="gap:8px;flex-wrap:wrap">
-                    <button type="button" class="miniBtn" id="btnToggleRemHint">${pState.remediationHintOpen ? '收起最小提示' : '需要一点提示（不直接看答案）'}</button>
                     ${
-                      guide.secondaryDrill?.kind === 'variant'
-                        ? `<button type="button" class="miniBtn" id="btnRemVariant">${esc(guide.secondaryDrill.label)}</button>`
-                        : guide.secondaryDrill?.kind === 'chapter_guide'
-                          ? `<button type="button" class="miniBtn" id="btnRemChapterGuide">${esc(guide.secondaryDrill.label)}</button>`
-                          : ''
+                      guide.hasMinimalHint
+                        ? `<button type="button" class="miniBtn" id="btnToggleRemHint">${
+                            pState.remediationHintOpen ? '收起思考路径' : '看思考路径提示（记为受助）'
+                          }</button>`
+                        : ''
                     }
+                    ${renderDrillBtn(guide.secondaryDrill)}
                   </div>
-                  ${pState.remediationHintOpen ? `<div class="coachMinimalHint"><b>最小提示：</b>${renderRich(guide.minimalHint)}</div>` : ''}`
+                  ${
+                    pState.remediationHintOpen && guide.minimalHint
+                      ? `<div class="coachMinimalHint"><b>思考路径提示（不含答案）：</b>${renderRich(guide.minimalHint)}</div>`
+                      : ''
+                  }`
                 : ''
             }
             ${
               pState.shown && pState.result === false
                 ? `<div class="coachRemEscalate">
-                    <span>这题还是卡住了：${attemptRound >= 2 ? '可以换更基础的例题、先换一科或标记待求助，不必死磕。' : '可以先看下方解析后重试一次，或先跳过换题。'}</span>
+                    <span>这题还是卡住了：${
+                      failedCount >= 2
+                        ? '已尝试两次仍卡住，不强迫同题死循环。可退回基础练法、标记待求助、先换一科或结束今天。'
+                        : '可以先看下方解析后重试一次，或先做一步基础练习，也可以标记待求助或先换一科。'
+                    }</span>
                     <div class="row" style="gap:8px;margin-top:8px;flex-wrap:wrap">
-                      ${attemptRound < 2 ? '<button type="button" class="miniBtn primary" id="btnRemTryAgain">看懂了，再独立试一次</button>' : ''}
+                      ${failedCount < 2 ? '<button type="button" class="miniBtn primary" id="btnRemTryAgain">看懂了，再试一次</button>' : ''}
+                      ${renderDrillBtn(guide.secondaryDrill || { kind: 'chapter_guide', ch: x.ch ?? 0, label: '查看本章基础精读' }, '')}
                       <button type="button" class="miniBtn" id="btnRemMarkHelp">★ 标记待求助并继续</button>
                       <button type="button" class="miniBtn" id="btnRemSwitchSub">先换一科</button>
+                      <button type="button" class="miniBtn" id="btnRemStopToday">今天到这里</button>
+                    </div>
+                  </div>`
+                : ''
+            }
+            ${
+              pState.shown && pState.result === true && guide.transferDrill
+                ? `<div class="coachRemEscalate" style="margin-top:8px">
+                    <span>已当场改对本题（同题复习）。想验证是否真正理解，可做一道同知识点新题迁移测试：</span>
+                    <div class="row" style="gap:8px;margin-top:6px;flex-wrap:wrap">
+                      ${renderDrillBtn(guide.transferDrill, 'btnRemTransfer')}
                     </div>
                   </div>`
                 : ''
@@ -789,11 +830,37 @@ export function createPracticeHandlers(ctx) {
       ctx.setFocusBarUnsub(unsub);
     }
 
+    const markCurrentSlotHintUsed = () => {
+      pState.usedHint = true;
+      if (pState.session) {
+        pState.session.hintUsedSlots = pState.session.hintUsedSlots || {};
+        pState.session.hintUsedSlots[`${pState.idx}:${x.id}`] = true;
+        saveActiveSession(pState.session);
+      }
+    };
+
     root.querySelector('#btnToggleRemHint')?.addEventListener('click', () => {
       pState.remediationHintOpen = !pState.remediationHintOpen;
+      if (pState.remediationHintOpen) {
+        markCurrentSlotHintUsed();
+      }
       renderPracticeView(false);
     });
     root.querySelector('#btnRemVariant')?.addEventListener('click', () => ctx.openVariant(x));
+    root.querySelector('#btnRemSibling')?.addEventListener('click', (e) => {
+      const sibId = e.currentTarget.dataset.siblingId;
+      if (sibId) {
+        start([sibId], 0, { taskTitle: `${x.chCode || meta.shortName} · 同知识点迁移测试`, mode: 'transfer' });
+      }
+    });
+    root.querySelector('#btnRemTransfer')?.addEventListener('click', (e) => {
+      const sibId = e.currentTarget.dataset.siblingId;
+      if (sibId) {
+        start([sibId], 0, { taskTitle: `${x.chCode || meta.shortName} · 同知识点迁移测试`, mode: 'transfer' });
+      } else {
+        ctx.openVariant(x);
+      }
+    });
     root.querySelector('#btnRemChapterGuide')?.addEventListener('click', () => {
       const idx = ctx.CHAPTERS.findIndex((c) => c.ch === (x.ch ?? 0));
       if (idx >= 0) ctx.chState.ch = idx;
@@ -806,19 +873,26 @@ export function createPracticeHandlers(ctx) {
       pState.outcome = null;
       pState.result = null;
       pState.lastEventId = null;
-      pState.remediationHintOpen = true;
+      // Preserve hint usage history (do not clear usedHint) and do not auto-open hint without user clicking
+      pState.remediationHintOpen = false;
       renderPracticeView(false);
     });
     root.querySelector('#btnRemMarkHelp')?.addEventListener('click', () => {
       if (!isStarred(x.id)) toggleStar(x.id);
       const curNote = getNote(x.id);
-      if (!curNote.includes('待求助')) setNote(x.id, curNote ? `${curNote}｜待求助` : '待求助：短订正二次仍错');
+      if (!curNote.includes('待求助')) setNote(x.id, curNote ? `${curNote}｜待求助` : '待求助：短订正仍卡住');
       onNotify('已标记 ★ 待求助，不强行死磕');
       move(pState.idx + 1, { skipCurrentOnLeave: false });
     });
     root.querySelector('#btnRemSwitchSub')?.addEventListener('click', () => {
       const scopeId = getPlanScopeId(meta.collegeId, loadUserProfile());
       recordSkippedChoice(scopeId || meta.collegeId || 'global', { dateKey: getLocalDateKey(), subjectId: meta.id });
+      location.hash = meta.collegeId ? `#/college/${meta.collegeId}` : '#/';
+    });
+    root.querySelector('#btnRemStopToday')?.addEventListener('click', () => {
+      const scopeId = getPlanScopeId(meta.collegeId, loadUserProfile());
+      recordVoluntaryStop(scopeId || meta.collegeId || 'global', { dateKey: getLocalDateKey(), reason: '短订正卡住后主动停在这里' });
+      onNotify('今天先停在这里，已保留全部真实记录');
       location.hash = meta.collegeId ? `#/college/${meta.collegeId}` : '#/';
     });
     root.querySelector('#btnToggleMat')?.addEventListener('click', () => {
@@ -865,7 +939,7 @@ export function createPracticeHandlers(ctx) {
       });
     });
     root.querySelector('#btnUseHint')?.addEventListener('click', () => {
-      pState.usedHint = true;
+      markCurrentSlotHintUsed();
       renderPracticeView(false);
     });
     root.querySelector('#btnPracticeCloze')?.addEventListener('click', () => {

@@ -12,8 +12,11 @@ import { buildWeeklyReport } from '../core/learningAnalytics.js';
 import { formatDurationCompact, getLocalDateKey } from '../core/dateUtils.js';
 import { loadPlannerConfig } from '../core/studyPlanner.js';
 import { loadDisciplineState, build7DayProcrastinationTrend } from '../core/disciplineChallenge.js';
+import { loadStudyEvents } from '../core/studyEvents.js';
+import { computeRetentionCohortMetrics, computeRetentionStats } from '../core/reviewScheduler.js';
 import {
   loadCoachState,
+  getRetentionCohortSnapshot,
   applySuggestedBudgetAdjustment,
   undoLastBudgetAdjustment,
   COACH_THRESHOLDS
@@ -25,47 +28,71 @@ export function renderWeeklyReportHtml(subjectDataMap = {}, { summaries, scopedS
   const maxSubMin = Math.max(1, ...rep.subjectDistribution.map((s) => s.minutes));
   const cfg = loadPlannerConfig();
   const discState = loadDisciplineState();
-  const trend7 = build7DayProcrastinationTrend(discState, summaries || {}, getLocalDateKey(), scopeId);
+  const todayKey = getLocalDateKey();
+  const trend7 = build7DayProcrastinationTrend(discState, summaries || {}, todayKey, scopeId);
   const coachState = loadCoachState();
   const undoInfo = coachState.budgetAdjustmentUndo;
 
-  // 1. One concrete progress item (citing date range & sample size)
-  let progressText = `时间段 ${rep.rangeLabel} 尚无有效作答样本（0 题），完成首轮练习后自动生成复盘对比。`;
+  // Compute authentic retention, transfer, coverage, and time-cost metrics for this scope
+  const scopedIds = new Set((scopedSubjects || []).map((s) => s.id));
+  const allEvents = loadStudyEvents();
+  const scopedEvents = scopedIds.size ? allEvents.filter((e) => scopedIds.has(e.subjectId)) : allEvents;
+  const retStats = computeRetentionStats(scopedEvents, todayKey);
+  const scopeKey = scopeId || 'global';
+  const todaySnap = getRetentionCohortSnapshot(scopeKey, todayKey, coachState);
+  const todayCohort = computeRetentionCohortMetrics({
+    expectedItems: todaySnap?.fullExpectedItems || todaySnap?.expectedItems || null,
+    events: scopedEvents,
+    targetDateKey: todayKey,
+    scopeId
+  });
+  // Transfer / same-knowledge-point new-item practice (variants + transfer mode attempts)
+  const transferEvents = scopedEvents.filter(
+    (e) => e && e.type === 'attempt' && (e.isVariant || e.mode === 'transfer') && e.outcome !== 'skipped' && e.outcome !== 'revealed_only'
+  );
+  const transferOk = transferEvents.filter((e) => e.ok === true).length;
+  const transferRate = transferEvents.length ? Math.round((transferOk / transferEvents.length) * 100) : null;
+  const avgMinPerItem = cur.answered > 0 ? (cur.effectiveSec / 60 / cur.answered).toFixed(1) : null;
+
+  // 1. One concrete progress item (citing date range & sample size; never predicts scores)
+  let progressText = `时间段 ${rep.rangeLabel} 尚无有效作答样本（n=0），完成首轮练习后自动生成复盘对比（不预测分数）。`;
   if (cur.answered > 0) {
     if (rep.accuracyDelta !== null && rep.accuracyDelta > 0) {
-      progressText = `${rep.rangeLabel} 完成 ${cur.answered} 题（独立样本 ${cur.indTries} 题），独立首答正确率较上周提升 +${rep.accuracyDelta}%（达 ${cur.accuracy}%）。`;
+      progressText = `${rep.rangeLabel} 完成 ${cur.answered} 题（独立样本 n=${cur.indTries}），独立首答正确率较上周变化 +${rep.accuracyDelta}%（达 ${cur.accuracy}%）。`;
     } else if (cur.conqueredWrong > 0) {
-      progressText = `${rep.rangeLabel} 有效学习 ${cur.studyDays} 天（${cur.effectiveMin} 分钟，样本 ${cur.answered} 题），攻克历史错题 ${cur.conqueredWrong} 道。`;
+      progressText = `${rep.rangeLabel} 有效学习 ${cur.studyDays} 天（${cur.effectiveMin} 分钟，样本 n=${cur.answered}），攻克历史错题 ${cur.conqueredWrong} 道。`;
     } else {
-      progressText = `${rep.rangeLabel} 坚持有效学习 ${cur.studyDays} 天，完成 ${cur.answered} 题有效作答（有效时长 ${cur.effectiveMin} 分钟）。`;
+      progressText = `${rep.rangeLabel} 有效学习 ${cur.studyDays} 天，完成 ${cur.answered} 题有效作答（样本 n=${cur.answered}，耗时 ${cur.effectiveMin} 分钟）。`;
     }
   }
 
   // 2. One recurring bottleneck (with explicit sample size)
-  let bottleneckText = '当前样本量不足，尚未识别到重复卡住的章节或错因。';
+  let bottleneckText = '当前样本量不足（n=0），尚未识别到重复卡住的章节或错因。';
   if (rep.weakestNodes.length > 0) {
     const w = rep.weakestNodes[0];
-    bottleneckText = `最反复卡住：「${w.subjectName} · ${w.code} ${w.title}」（已练 ${w.practiced}/${w.questionCount} 题，累计错 ${w.errorCount} 次，独立正确率 ${
+    bottleneckText = `最反复卡住：「${w.subjectName} · ${w.code} ${w.title}」（样本 n=${w.practiced}/${w.questionCount} 题，累计错 ${w.errorCount} 次，独立正确率 ${
       w.accuracy !== null ? `${w.accuracy}%` : '样本不足'
     }）。`;
   } else if (rep.topMistakes.length > 0) {
     const m = rep.topMistakes[0];
-    bottleneckText = `高频错因：「${m.meta?.label || m.id}」（本周标注 ${m.count} 次）：${m.meta?.tip || ''}`;
+    bottleneckText = `高频错因：「${m.meta?.label || m.id}」（本周标注 n=${m.count} 次）：${m.meta?.tip || ''}`;
   }
 
-  // 3. One actionable adjustment with preview & undo
+  // 3. Strictly ONE actionable weekly improvement suggestion with explicit sample size
   const suggestLowerBudget =
     (trend7.unfinishedPlannedDays >= COACH_THRESHOLDS.consecutiveUnfinishedDaysForBudgetHint || trend7.totalDeferrals >= 2) &&
     cfg.dailyMinutes > 20;
   const suggestedNextMin = suggestLowerBudget ? Math.max(15, cfg.dailyMinutes - 10) : Math.min(90, cfg.dailyMinutes + 10);
   const adjustmentTitle = suggestLowerBudget
-    ? `下调每日预算：${cfg.dailyMinutes} 分钟 → ${suggestedNextMin} 分钟`
+    ? `仅此一条改进建议：下调每日预算 ${cfg.dailyMinutes} → ${suggestedNextMin} 分钟（样本：近 7 天 ${trend7.unfinishedPlannedDays} 天未完成、改期 ${trend7.totalDeferrals} 次）`
     : rep.mostNeededSubject
-      ? `将精力向「${rep.mostNeededSubject.name}」倾斜`
-      : `维持当前每日 ${cfg.dailyMinutes} 分钟预算`;
+      ? `仅此一条改进建议：优先巩固「${rep.mostNeededSubject.name}」（样本：本周 ${cur.answered} 题，该科待巩固 ${rep.mostNeededSubject.prog.wrong} 题）`
+      : `仅此一条改进建议：先完成首轮闭卷复测积累样本（当前样本 n=${cur.answered} 题）`;
   const adjustmentBasis = suggestLowerBudget
-    ? `依据：近 7 天有 ${trend7.unfinishedPlannedDays} 个计划日未完成、改期 ${trend7.totalDeferrals} 次。调低预算能提升连续达成感（需你确认才生效，可随时撤销）。`
-    : rep.nextWeekPlan[0] || '保持每天 5–10 分钟闭卷隔日复测与适量新题推进。';
+    ? '依据近期计划完成率与改期记录调低每日预算，降低启动门槛（需你确认才生效，可随时撤销；不预设提分幅度）。'
+    : cur.answered === 0
+      ? '当前尚无足够样本，先按每日预算完成 1 轮练习与次日闭卷复测，再生成针对性调整（无数据时不预测分数）。'
+      : '建议每天先完成闭卷隔日复测，再针对最薄弱章节集中练 1 组同知识点新题。';
 
   return `
     <section class="weeklyReportCard">
@@ -106,55 +133,50 @@ export function renderWeeklyReportHtml(subjectDataMap = {}, { summaries, scopedS
 
       <div class="summaryKpiGrid">
         <div class="summaryKpi">
-          <small>本周有效学习时长</small>
+          <small>同题隔日独立首答</small>
+          <strong>${
+            todayCohort.hasSnapshot && todayCohort.independentAccuracyRate !== null
+              ? `${todayCohort.independentAccuracyRate}%`
+              : retStats.day1Rate !== null
+                ? `${retStats.day1Rate}%`
+                : '暂无样本'
+          }</strong>
+          <span>${
+            todayCohort.hasSnapshot
+              ? `今日样本 ${todayCohort.independentFirstCorrect}/${todayCohort.independentFirstCount}`
+              : retStats.day1Sample > 0
+                ? `跨日样本 n=${retStats.day1Sample}`
+                : '需隔日闭卷首答积累样本'
+          }</span>
+        </div>
+        <div class="summaryKpi">
+          <small>同知识点新题 / 迁移</small>
+          <strong>${transferRate !== null ? `${transferRate}%` : '暂无样本'}</strong>
+          <span>${transferEvents.length ? `迁移样本 ${transferOk}/${transferEvents.length} 题` : '变式与同类迁移单独统计'}</span>
+        </div>
+        <div class="summaryKpi">
+          <small>隔日复测覆盖率</small>
+          <strong>${todayCohort.hasSnapshot ? esc(todayCohort.coverageDisplay) : '暂无样本'}</strong>
+          <span>${todayCohort.hasSnapshot ? `待验证 ${todayCohort.pendingVerifyCount} 题` : '缺今日分母快照（不替代）'}</span>
+        </div>
+        <div class="summaryKpi">
+          <small>本周时间成本</small>
           <strong>${esc(formatDurationCompact(cur.effectiveSec))}</strong>
-          <span>页面停留 ${esc(formatDurationCompact(cur.staySec))}</span>
-        </div>
-        <div class="summaryKpi">
-          <small>本周有效作答</small>
-          <strong>${cur.answered} 题</strong>
-          <span>攻克历史错题 ${cur.conqueredWrong} 道</span>
-        </div>
-        <div class="summaryKpi">
-          <small>本周独立首答正确率</small>
-          <strong>${cur.accuracy !== null ? `${cur.accuracy}%` : '暂无样本'}</strong>
-          <span>${
-            rep.accuracyDelta !== null
-              ? `较上周 ${rep.accuracyDelta >= 0 ? `+${rep.accuracyDelta}%` : `${rep.accuracyDelta}%`}`
-              : '上周无对比样本'
-          }</span>
-        </div>
-        <div class="summaryKpi">
-          <small>最需增加投入科目</small>
-          <strong>${esc(rep.mostNeededSubject?.name || '暂无')}</strong>
-          <span>${
-            rep.mostNeededSubject
-              ? `掌握度 ${rep.mostNeededSubject.prog.masteryPct}% · 待巩固 ${rep.mostNeededSubject.prog.wrong} 题`
-              : '可按原计划推进'
-          }</span>
+          <span>${avgMinPerItem ? `均耗 ${avgMinPerItem} 分/题 · 共 ${cur.answered} 题` : `停留 ${esc(formatDurationCompact(cur.staySec))} · 0 题`}</span>
         </div>
       </div>
 
-      <div class="grid" style="margin-top:14px">
-        <div>
-          <h3>各科目本周时间分配</h3>
-          ${rep.subjectDistribution
-            .map((s) => {
-              const w = Math.round((s.minutes / maxSubMin) * 100);
-              return `<div style="margin:8px 0">
-                <div class="between"><small><b>${esc(s.name)}</b></small><small>${s.minutes} 分钟 · ${s.answered} 题</small></div>
-                <div class="bar" style="margin:4px 0 0"><div style="width:${s.minutes ? Math.max(6, w) : 0}%"></div></div>
-              </div>`;
-            })
-            .join('')}
-        </div>
-
-        <div>
-          <h3>下周建议清单</h3>
-          <ul class="bulletList">
-            ${rep.nextWeekPlan.map((line) => `<li>${esc(line)}</li>`).join('')}
-          </ul>
-        </div>
+      <div style="margin-top:14px">
+        <h3>各科目本周时间分配</h3>
+        ${rep.subjectDistribution
+          .map((s) => {
+            const w = Math.round((s.minutes / maxSubMin) * 100);
+            return `<div style="margin:8px 0">
+              <div class="between"><small><b>${esc(s.name)}</b></small><small>${s.minutes} 分钟 · ${s.answered} 题</small></div>
+              <div class="bar" style="margin:4px 0 0"><div style="width:${s.minutes ? Math.max(6, w) : 0}%"></div></div>
+            </div>`;
+          })
+          .join('')}
       </div>
     </section>
   `;
