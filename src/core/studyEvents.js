@@ -45,6 +45,8 @@ export function emptyDailySummary(dateKey) {
     variantCorrect: 0,
     retentionTries: 0,
     retentionCorrect: 0,
+    remediationTries: 0,
+    remediationCorrect: 0,
     quickStartCompleted: 0,
     conqueredWrong: 0,
     newlyMastered: 0,
@@ -120,6 +122,16 @@ function applyEventToSummary(sum, ev) {
     sum.effectiveSec += cappedDur;
     sum.staySec += cappedDur;
     sum.subjectSec[sid] = (sum.subjectSec[sid] || 0) + cappedDur;
+  }
+
+  if (ev.isRemediation) {
+    sum.remediationTries = (sum.remediationTries || 0) + 1;
+    if (isCorrectOutcome(outcome)) sum.remediationCorrect = (sum.remediationCorrect || 0) + 1;
+    if (ev.mistakeReason) {
+      sum.mistakes[ev.mistakeReason] = (sum.mistakes[ev.mistakeReason] || 0) + 1;
+    }
+    sum.updatedAt = Math.max(sum.updatedAt || 0, ev.ts || Date.now());
+    return;
   }
 
   sum.answered++;
@@ -202,6 +214,8 @@ export function recordStudyEvent(raw) {
     revealedBeforeAnswer: Boolean(raw.revealedBeforeAnswer || outcome === OUTCOMES.REVEALED_ONLY),
     isVariant: Boolean(raw.isVariant),
     isRetention: Boolean(raw.isRetention),
+    isRemediation: Boolean(raw.isRemediation),
+    scopeId: raw.scopeId || null,
     mistakeReason: raw.mistakeReason || null,
     mistakeReflection: raw.mistakeReflection ? String(raw.mistakeReflection).slice(0, 160) : null,
     durationSec: Math.max(0, Math.round(Number(raw.durationSec) || 0)),

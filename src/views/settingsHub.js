@@ -10,6 +10,7 @@ import {
   getScopedSubjectsForCollege
 } from '../core/userProfile.js';
 import { getColorMode, setColorMode, getExamDate, setExamDate, daysUntil, buildTransferBundle } from '../core/storage.js';
+import { loadSyncConfig } from '../core/cloudSync.js';
 import { reconcileExamDateAcrossSavedPlans } from '../core/studyPlanner.js';
 import { getStorageHealth } from '../core/dataMigration.js';
 import { formatExamCountdown } from '../core/dateUtils.js';
@@ -58,10 +59,17 @@ export function renderSettingsHubView(root, { college = null, profile = loadUser
         </section>
 
         <section>
-          <h2>↻ 跨设备同步与备份（兼容旧版 JSON）</h2>
-          <p class="muted">支持压缩进度码（<code>FEZ.</code>）与 JSON 备份合并；自动按真实作答时间去重，保留本机未交卷模考草稿。</p>
+          <h2>↻ 跨设备同步与备份</h2>
+          ${(() => {
+            const syncCfg = loadSyncConfig();
+            return syncCfg.enabled && syncCfg.passphrase
+              ? `<p class="muted"><span class="syncStatusPill" style="margin-right:6px">● 云端自动同步中</span>口令 <code>${esc(
+                  syncCfg.passphrase
+                )}</code> · 同时支持 6 位短码/扫码快传与离线进度码/JSON 兜底。</p>`
+              : `<p class="muted">支持 <b>云端口令自动同步</b>（端到端加密）、<b>6 位短码/扫码快传</b>，以及离线进度码（<code>FEZ.</code>）与 JSON 备份。</p>`;
+          })()}
           <div class="row">
-            <button type="button" class="primary" id="btnHubOpenSync">打开跨设备合并面板</button>
+            <button type="button" class="primary" id="btnHubOpenSync">打开跨设备同步面板</button>
             <button type="button" id="btnHubExportAll">导出全站完整 JSON 备份</button>
           </div>
         </section>
@@ -172,13 +180,16 @@ export function renderSettingsHubView(root, { college = null, profile = loadUser
     });
 
     const offEl = root.querySelector('#settingsOfflineHint');
-    getOfflineCacheStatus().then(({ supported, count }) => {
+    getOfflineCacheStatus().then(({ supported, count, syncedAt }) => {
       if (!offEl) return;
+      const timeTag = syncedAt
+        ? `（上次同步 ${new Date(syncedAt).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' })}）`
+        : '';
       offEl.textContent = !supported
         ? '当前浏览器不支持离线缓存'
         : count > 10
-          ? `✓ 已缓存 ${count} 项资源`
-          : `已缓存 ${count} 项基础壳层`;
+          ? `✓ 已缓存 ${count} 项资源${timeTag}`
+          : `已缓存 ${count} 项基础壳层${timeTag}`;
     });
 
     root.querySelector('#btnSettingsPrecache')?.addEventListener('click', async (ev) => {

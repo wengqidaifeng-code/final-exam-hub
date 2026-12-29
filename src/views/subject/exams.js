@@ -100,6 +100,7 @@ export function createExamHandlers(ctx) {
       q: ids(qs),
       weights,
       a: {},
+      paperAttempted: {},
       pos: 0,
       submitted: false,
       marks: {},
@@ -140,6 +141,17 @@ export function createExamHandlers(ctx) {
     if (!e) return renderExamsView();
     const all = e.q.map(get).filter(Boolean);
     const lost = all.filter((x) => (e.marks[x.id] || 0) < examWeight(e, x));
+    const answeredList = all.filter(
+      (x) =>
+        isAnswered(x, e.a?.[x.id]) ||
+        (isSubjective(x) && (Boolean(e.paperAttempted?.[x.id]) || (e.marks[x.id] || 0) > 0))
+    );
+    const omittedCount = Math.max(0, all.length - answeredList.length);
+    const fullScoreCount = all.filter((x) => (e.marks[x.id] || 0) >= examWeight(e, x)).length;
+    const partialScoreCount = all.filter(
+      (x) => (e.marks[x.id] || 0) > 0 && (e.marks[x.id] || 0) < examWeight(e, x)
+    ).length;
+    const zeroAnsweredCount = answeredList.filter((x) => (e.marks[x.id] || 0) === 0).length;
     const byT = TYPES.map((t) => {
       const g = all.filter((x) => x.t === t);
       if (!g.length) return '';
@@ -155,7 +167,7 @@ export function createExamHandlers(ctx) {
       <section>
         <small>${esc(e.title)}　·　${new Date(e.end).toLocaleString()}</small>
         <h1>${examSummary(e)}</h1>
-        <p>共 ${all.length} 题，失分 ${lost.length} 题。</p>
+        <p>共 ${all.length} 题：已作答 <b>${answeredList.length}/${all.length}</b> 题，漏答 <b>${omittedCount}</b> 题（满分 ${fullScoreCount} · 部分得分 ${partialScoreCount} · 已作答 0 分 ${zeroAnsweredCount}），总失分 ${lost.length} 题。</p>
         <div class="row">
           <button type="button" id="btnBackExams">返回模考首页</button>
           <button type="button" class="primary" id="btnRetryLost" ${!lost.length ? 'disabled' : ''}>立即重练本场失分题 (${
@@ -346,23 +358,31 @@ export function createExamHandlers(ctx) {
           .map((t) => {
             const w = examWeight(e, t);
             const cur = e.marks[t.id];
+            const hasTyped = isAnswered(t, e.a[t.id]);
+            const paperDone = Boolean(e.paperAttempted?.[t.id] || hasTyped);
             return `
               <section>
                 <div class="between"><span class="pill">${esc(t.t)} · ${w} 分</span><small>${esc(qLabel(t))}</small></div>
                 ${t.mat ? `<div class="matBox">${renderRich(t.mat, t.img)}</div>` : ''}
                 <div class="qStem">${renderRich(t.q, t.img)}</div>
-                <div class="txt"><b>你的作答：</b>\n${esc((e.a[t.id] || [''])[0] || '（纸笔作答 / 未输入）')}</div>
+                <div class="txt"><b>你的作答：</b>\n${esc((e.a[t.id] || [''])[0] || (paperDone ? '（已确认纸笔作答）' : '（未作答 / 空白）'))}</div>
                 <div class="ansPanel"><b>参考答案</b><div class="ansText">${renderRich(t.ans, t.img)}</div></div>
                 <hr>
-                <label><b>本题自评得分（0 ~ ${w} 分）：</b>
-                  <select data-sub-score="${esc(t.id)}">
-                    <option disabled ${cur == null ? 'selected' : ''}>请选择得分</option>
-                    ${Array.from(
-                      { length: w + 1 },
-                      (_, j) => `<option value="${j}" ${cur === j ? 'selected' : ''}>${j} 分</option>`
-                    ).join('')}
-                  </select>
-                </label>
+                <div class="row" style="gap:16px;flex-wrap:wrap;align-items:center">
+                  <label class="inlineCheck">
+                    <input type="checkbox" data-sub-paper="${esc(t.id)}" ${paperDone ? 'checked' : ''} ${hasTyped ? 'disabled' : ''}>
+                    <span>已用纸笔作答（勾选后即使自评 0 分也区分于漏答）</span>
+                  </label>
+                  <label><b>本题自评得分（0 ~ ${w} 分）：</b>
+                    <select data-sub-score="${esc(t.id)}">
+                      <option disabled ${cur == null ? 'selected' : ''}>请选择得分</option>
+                      ${Array.from(
+                        { length: w + 1 },
+                        (_, j) => `<option value="${j}" ${cur === j ? 'selected' : ''}>${j} 分</option>`
+                      ).join('')}
+                    </select>
+                  </label>
+                </div>
               </section>`;
           })
           .join('')}
@@ -374,9 +394,21 @@ export function createExamHandlers(ctx) {
         </section>
       `);
 
+      root.querySelectorAll('[data-sub-paper]').forEach((chk) => {
+        chk.addEventListener('change', () => {
+          db.exam.paperAttempted = db.exam.paperAttempted || {};
+          db.exam.paperAttempted[chk.dataset.subPaper] = Boolean(chk.checked);
+          save();
+        });
+      });
       root.querySelectorAll('[data-sub-score]').forEach((sel) => {
         sel.addEventListener('change', () => {
-          db.exam.marks[sel.dataset.subScore] = Number(sel.value);
+          const score = Number(sel.value);
+          db.exam.marks[sel.dataset.subScore] = score;
+          if (score > 0) {
+            db.exam.paperAttempted = db.exam.paperAttempted || {};
+            db.exam.paperAttempted[sel.dataset.subScore] = true;
+          }
           save();
           const pending = a.filter((t) => db.exam.marks[t.id] == null).length;
           const pEl = root.querySelector('#pendingCnt');
@@ -388,9 +420,11 @@ export function createExamHandlers(ctx) {
       root.querySelector('#finishBtn')?.addEventListener('click', () => {
         if (a.some((t) => db.exam.marks[t.id] == null)) return;
         db.exam.end = Date.now();
-        // Defect #9 Fix: Distribute real elapsed exam time across genuinely answered questions;
-        // blank unanswered questions NEVER inflate effectiveSec or answered counts!
-        const answeredQs = a.filter((t) => isAnswered(t, db.exam.a[t.id]) || (isSubjective(t) && (db.exam.marks[t.id] || 0) > 0));
+        // Defect #9 + T07 Fix: Separate unanswered blanks from paper-attempted 0-score subjective answers!
+        const didAnswerExamItem = (t) =>
+          isAnswered(t, db.exam.a[t.id]) ||
+          (isSubjective(t) && (Boolean(db.exam.paperAttempted?.[t.id]) || (db.exam.marks[t.id] || 0) > 0));
+        const answeredQs = a.filter(didAnswerExamItem);
         const realElapsedSec = Math.max(0, Math.min(7200, Math.round((db.exam.end - (db.exam.time || db.exam.end)) / 1000)));
         const perAnsweredSec = answeredQs.length ? Math.max(0, Math.min(300, Math.round(realElapsedSec / answeredQs.length))) : 0;
 
@@ -398,7 +432,7 @@ export function createExamHandlers(ctx) {
           const w = examWeight(db.exam, t);
           const got = db.exam.marks[t.id] || 0;
           const passed = got >= w * (isSubjective(t) ? 0.7 : 1);
-          const didAnswer = isAnswered(t, db.exam.a[t.id]) || (isSubjective(t) && got > 0);
+          const didAnswer = didAnswerExamItem(t);
           if (!didAnswer) {
             logAttempt(t, OUTCOMES.SKIPPED, { mode: 'exam', taskId: null, detachSession: true, durationSec: 0 });
           } else {

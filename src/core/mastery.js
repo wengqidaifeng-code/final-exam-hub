@@ -11,7 +11,7 @@
  * - subjective_correct / subjective_wrong: subjective question or flashcard self-graded
  * - skipped: skipped without attempting (NEVER counts as completed or correct)
  */
-import { DAY_MS } from './dateUtils.js';
+import { DAY_MS, getLocalDateKey, diffDateKeys } from './dateUtils.js';
 
 export const STREAK_COOLDOWN_MS = 4 * 3600 * 1000; // 4 hours cross-session verification
 
@@ -102,11 +102,42 @@ export function applyOutcomeToStat(prevStat = {}, outcome, examDaysLeft = null, 
     revealed: Number(prevStat.revealed) || 0,
     paperCorrect: Number(prevStat.paperCorrect) || 0,
     subCorrect: Number(prevStat.subCorrect) || 0,
+    remediated: Number(prevStat.remediated) || 0,
+    lastRemediatedAt: Number(prevStat.lastRemediatedAt) || 0,
+    firstStudyDateKey: prevStat.firstStudyDateKey || (prevStat.lastAt ? getLocalDateKey(prevStat.lastAt) : null),
+    lastStudyDateKey: prevStat.lastStudyDateKey || (prevStat.lastAt ? getLocalDateKey(prevStat.lastAt) : null),
+    verifiedDateKey: prevStat.verifiedDateKey || null,
+    crossDayVerifiedCount: Number(prevStat.crossDayVerifiedCount) || 0,
     masteryScore: Number(prevStat.masteryScore) || 0
   };
 
+  const todayKey = opts.dateKey || getLocalDateKey(now);
+  const prevStudyDay = s.lastStudyDateKey || s.firstStudyDateKey;
+
+  // Same-day instant remediation: record correction separately without faking independent first-attempt
+  // or erasing next-day closed-book verification eligibility!
+  if (opts.isRemediation) {
+    s.lastAt = now;
+    if (!s.firstStudyDateKey) s.firstStudyDateKey = todayKey;
+    s.lastStudyDateKey = todayKey;
+    if (isCorrectOutcome(outcome)) {
+      s.remediated++;
+      s.lastRemediatedAt = now;
+      // Keep item due for next-day verification (12h cap) so instant correction never erases tomorrow's check
+      const nextDayCap = now + 12 * 3600 * 1000;
+      s.due = prevDue > 0 ? Math.min(prevDue, nextDayCap) : nextDayCap;
+    } else if (isWrongOutcome(outcome)) {
+      s.lastWrongAt = now;
+      s.due = now + 10 * 60 * 1000;
+    }
+    s.masteryScore = computeMasteryScore(s);
+    return { stat: s, cooledDown: false, changed: true };
+  }
+
   s.lastAt = now;
   s.lastOutcome = outcome;
+  if (!s.firstStudyDateKey) s.firstStudyDateKey = todayKey;
+  s.lastStudyDateKey = todayKey;
 
   if (outcome === OUTCOMES.REVEALED_ONLY) {
     // Viewing answer before attempting does NOT count as independent attempt or correct
@@ -159,6 +190,13 @@ export function applyOutcomeToStat(prevStat = {}, outcome, examDaysLeft = null, 
     s.paperCorrect++;
   } else if (outcome === OUTCOMES.SUBJECTIVE_CORRECT) {
     s.subCorrect++;
+  }
+
+  // Authentic cross-day verification: strictly requires a genuine independent correct answer on a
+  // later local calendar day than a prior study day (separate from 4h streak cooldown!).
+  if (prevStudyDay && diffDateKeys(prevStudyDay, todayKey) >= 1) {
+    s.verifiedDateKey = todayKey;
+    s.crossDayVerifiedCount = (Number(s.crossDayVerifiedCount) || 0) + 1;
   }
 
   let cooledDown = false;
@@ -240,6 +278,24 @@ export function isMasteredStat(st = {}) {
     return false;
   }
   return true;
+}
+
+/**
+ * Distinct from 4h-cooldown `isMasteredStat`:
+ * True ONLY when an item has authentic independent correct evidence across distinct local calendar days.
+ * Legacy records lacking `verifiedDateKey` return false ("待隔日验证") while preserving their full history.
+ */
+export function isNextDayVerifiedStat(st = {}) {
+  if (!st || !st.verifiedDateKey) return false;
+  if (
+    st.lastOutcome === OUTCOMES.REVEALED_ONLY ||
+    st.lastOutcome === OUTCOMES.GUESSED_CORRECT ||
+    st.lastOutcome === OUTCOMES.HINT_CORRECT ||
+    isWrongOutcome(st.lastOutcome)
+  ) {
+    return false;
+  }
+  return (Number(st.crossDayVerifiedCount) || 0) >= 1;
 }
 
 export function isWeakStat(st = {}) {
