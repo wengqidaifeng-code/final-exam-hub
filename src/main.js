@@ -51,6 +51,15 @@ import {
   generateSyncPassphrase,
   bindSyncPassphrase
 } from './core/cloudSync.js';
+import {
+  detectDomainMode,
+  shouldAutoOpenNoticeModal,
+  markNoticeModalAcked
+} from './core/domainNotice.js';
+import {
+  renderDomainNoticeBanner,
+  openDomainNoticeModal
+} from './views/domainNoticeUI.js';
 
 // Clean one-time cache-bust query param after chunk recovery reload & guard Vite preload errors
 stripCacheBustParam();
@@ -92,6 +101,7 @@ const themeToggleBtn = document.getElementById('themeToggleBtn');
 const identityBtn = document.getElementById('identityBtn');
 const onlineBadge = document.getElementById('onlineBadge');
 const netStatus = document.getElementById('netStatus');
+const domainNoticeHost = document.getElementById('domainNoticeHost');
 const backupNudgeHost = document.getElementById('backupNudgeHost');
 const noticeEl = document.getElementById('notice');
 
@@ -185,9 +195,36 @@ syncStatusBtn?.addEventListener('click', () => {
   openSync(activeSubjectId);
 });
 
+function refreshDomainNoticeBanner(routeView = parseRoute().view) {
+  if (!domainNoticeHost) return false;
+  const { visible } = renderDomainNoticeBanner(domainNoticeHost, {
+    routeView,
+    onOpenSync: (opts = {}) => openSync(activeSubjectId, opts),
+    onNotify: notify,
+    onStateChanged: () => refreshBackupNudgeBanner()
+  });
+  return visible;
+}
+
+function openDomainNoticeCenter(opts = {}) {
+  openDomainNoticeModal({
+    onOpenSync: (syncOpts = {}) => openSync(activeSubjectId, syncOpts),
+    onNotify: notify,
+    onStateChanged: () => {
+      refreshDomainNoticeBanner();
+      refreshBackupNudgeBanner();
+    },
+    ...opts
+  });
+}
+
 let oneClickBackupBusy = false;
 function refreshBackupNudgeBanner() {
   if (!backupNudgeHost) return;
+  if (domainNoticeHost && !domainNoticeHost.hidden) {
+    backupNudgeHost.hidden = true;
+    return;
+  }
   const route = parseRoute();
   if (route.view === 'admin' || route.view === 'sync') {
     backupNudgeHost.hidden = true;
@@ -389,6 +426,10 @@ function openWorkspaceMenuModal() {
           <span class="row" style="gap:10px">${svgIcon('sync')}<span><strong>跨设备进度同步</strong><small class="muted">云端自动同步 · 6 位短码 · 离线备份</small></span></span>
           ${svgIcon('next')}
         </button>
+        <button type="button" class="wmRowBtn" id="wmDomainNoticeBtn">
+          <span class="row" style="gap:10px">${svgIcon('flag')}<span><strong>域名升级公告与记录迁移</strong><small class="muted">查看 20268686.xyz 新域名说明、复制群通知或迁回旧站记录</small></span></span>
+          ${svgIcon('next')}
+        </button>
         ${
           currentCol
             ? `<button type="button" class="wmRowBtn" id="wmSettingsBtn">
@@ -424,6 +465,10 @@ function openWorkspaceMenuModal() {
   dlg.querySelector('#wmSyncBtn')?.addEventListener('click', () => {
     dlg.close();
     openSync(activeSubjectId);
+  });
+  dlg.querySelector('#wmDomainNoticeBtn')?.addEventListener('click', () => {
+    dlg.close();
+    openDomainNoticeCenter();
   });
   dlg.querySelector('#wmSettingsBtn')?.addEventListener('click', () => {
     dlg.close();
@@ -470,6 +515,10 @@ function openMobileMoreSheet(collegeId, activeTabId) {
         <span class="row" style="gap:10px">${svgIcon('sync')}<span><strong>跨设备进度同步</strong><small class="muted">云端自动同步 · 6 位短码 · 离线备份</small></span></span>
         ${svgIcon('next')}
       </button>
+      <button type="button" class="wmRowBtn" id="mmDomainNoticeBtn">
+        <span class="row" style="gap:10px">${svgIcon('flag')}<span><strong>域名升级公告与迁移</strong><small class="muted">查看 20268686.xyz 公告与旧站记录迁回</small></span></span>
+        ${svgIcon('next')}
+      </button>
       <button type="button" class="wmRowBtn" id="mmWorkspaceBtn">
         <span class="row" style="gap:10px">${svgIcon('hat')}<span><strong>切换学院与学生身份</strong><small class="muted">调整年级、学院与专业</small></span></span>
         ${svgIcon('next')}
@@ -488,6 +537,10 @@ function openMobileMoreSheet(collegeId, activeTabId) {
   dlg.querySelector('#mmSyncBtn')?.addEventListener('click', () => {
     dlg.close();
     openSync(null);
+  });
+  dlg.querySelector('#mmDomainNoticeBtn')?.addEventListener('click', () => {
+    dlg.close();
+    openDomainNoticeCenter();
   });
   dlg.querySelector('#mmWorkspaceBtn')?.addEventListener('click', () => {
     dlg.close();
@@ -882,6 +935,7 @@ async function renderRoute() {
   const route = parseRoute();
   document.body.classList.toggle('isGroupsView', route.view === 'groups');
   if (groupsNavBtn) groupsNavBtn.hidden = route.view === 'groups';
+  refreshDomainNoticeBanner(route.view);
   refreshBackupNudgeBanner();
 
   // Reuse active subject controller on in-subject tab/practice/back navigation so
@@ -960,6 +1014,11 @@ async function renderRoute() {
   if (route.view === 'sync') {
     const initialRelay = route.params.get('relay') || '';
     const initialKey = route.params.get('key') || '';
+    const fromLegacy = route.params.get('from') === 'legacy';
+    initialDomainNoticeChecked = true;
+    if (fromLegacy && detectDomainMode() === 'new') {
+      markNoticeModalAcked('new');
+    }
     const fallbackCollege = loadLastCollegeId();
     const targetHash = fallbackCollege ? `#/college/${fallbackCollege}/today` : '#/';
     try {
@@ -969,7 +1028,7 @@ async function renderRoute() {
       location.hash = targetHash;
     }
     await renderRoute();
-    openSync(null, { initialRelay, initialKey });
+    openSync(null, { initialRelay, initialKey, fromLegacy });
     return;
   }
 
@@ -1076,6 +1135,7 @@ async function renderRoute() {
           onOpenIdentity: triggerIdentityModal,
           onApplyThemeMode: applyColorMode,
           onOpenSync: () => openSync(null),
+          onOpenDomainNotice: () => openDomainNoticeCenter(),
           onNotify: notify
         });
       } catch (err) {
@@ -1450,12 +1510,32 @@ function initOfflineIndicator() {
   }
 }
 
+const bootRoute = parseRoute();
+const hasIncomingSyncParam = Boolean(
+  bootRoute.view === 'sync' ||
+    bootRoute.params?.get('relay') ||
+    bootRoute.params?.get('key') ||
+    bootRoute.params?.get('from') === 'legacy'
+);
+let initialDomainNoticeChecked = hasIncomingSyncParam;
+
+function maybeShowInitialDomainNoticeModal() {
+  if (initialDomainNoticeChecked) return;
+  initialDomainNoticeChecked = true;
+  const mode = detectDomainMode();
+  const route = parseRoute();
+  if (!shouldAutoOpenNoticeModal({ mode, routeView: route.view, hasIncomingSyncParam })) return;
+  if (document.querySelector('dialog[open]')) return;
+  openDomainNoticeCenter({ mode });
+}
+
 requestPersistentStorage();
 startAutoIdbMirror({
   onRestored: (res) => {
     migrateAllStorageIfNeeded();
     refreshIdentityBtn();
     refreshSyncStatusBtn();
+    refreshDomainNoticeBanner();
     refreshBackupNudgeBanner();
     notify(`已从本机安全镜像自动恢复 ${res.count} 项学习记录`);
     if (activeController) {
@@ -1467,4 +1547,6 @@ startAutoIdbMirror({
 });
 initImageLightbox();
 initOfflineIndicator();
-renderRoute();
+renderRoute().finally(() => {
+  setTimeout(maybeShowInitialDomainNoticeModal, 180);
+});

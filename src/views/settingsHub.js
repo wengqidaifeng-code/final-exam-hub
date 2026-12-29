@@ -15,8 +15,12 @@ import { reconcileExamDateAcrossSavedPlans } from '../core/studyPlanner.js';
 import { getStorageHealth } from '../core/dataMigration.js';
 import { formatExamCountdown } from '../core/dateUtils.js';
 import { precacheAllResources, getOfflineCacheStatus } from '../core/offlineCache.js';
+import { detectDomainMode, NEW_DOMAIN_URL, LEGACY_DOMAIN_URL } from '../core/domainNotice.js';
 
-export function renderSettingsHubView(root, { college = null, profile = loadUserProfile(), onOpenIdentity, onApplyThemeMode, onOpenSync, onNotify }) {
+export function renderSettingsHubView(
+  root,
+  { college = null, profile = loadUserProfile(), onOpenIdentity, onApplyThemeMode, onOpenSync, onOpenDomainNotice, onNotify }
+) {
   const visibleColleges = college ? [college] : COLLEGES;
   const scopedSubjects = college ? getScopedSubjectsForCollege(college.id, profile) : SUBJECTS;
   function draw() {
@@ -139,6 +143,25 @@ export function renderSettingsHubView(root, { college = null, profile = loadUser
       <section>
         <div class="between" style="flex-wrap:wrap;gap:10px">
           <div>
+            <h2 style="margin:0 0 4px">📢 域名升级公告与旧站记录迁移</h2>
+            <small class="muted">${(() => {
+              const dm = detectDomainMode();
+              if (dm === 'legacy') {
+                return `当前正在访问旧地址（保留过渡），新主域名为 ${esc(NEW_DOMAIN_URL)}。可随时一键把旧站刷题进度与学习群迁移至新域名。`;
+              }
+              if (dm === 'new') {
+                return `当前正在访问新主域名 ${esc(NEW_DOMAIN_URL)}；原旧地址 ${esc(LEGACY_DOMAIN_URL)} 仍保留可用，方便随时迁回旧记录。`;
+              }
+              return `主域名：${esc(NEW_DOMAIN_URL)} · 旧过渡地址：${esc(LEGACY_DOMAIN_URL)}（双站并行，随时可查看迁移公告与转发文案）。`;
+            })()}</small>
+          </div>
+          <button type="button" class="miniBtn primary" id="btnSettingsDomainNotice">查看公告 / 迁移旧记录</button>
+        </div>
+      </section>
+
+      <section>
+        <div class="between" style="flex-wrap:wrap;gap:10px">
+          <div>
             <h2 style="margin:0 0 4px">🛡️ 管理员审查后台</h2>
             <small class="muted">供站点管理员凭口令进入，查看实时在线人数、审核百科投稿、管理评论与处理刷题勘误。</small>
           </div>
@@ -148,6 +171,7 @@ export function renderSettingsHubView(root, { college = null, profile = loadUser
     `;
 
     root.querySelector('#btnSettingsIdentity')?.addEventListener('click', () => onOpenIdentity?.());
+    root.querySelector('#btnSettingsDomainNotice')?.addEventListener('click', () => onOpenDomainNotice?.());
     root.querySelectorAll('[data-set-theme]').forEach((b) => {
       b.addEventListener('click', () => {
         const next = setColorMode(b.dataset.setTheme);

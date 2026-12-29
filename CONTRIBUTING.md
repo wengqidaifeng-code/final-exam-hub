@@ -201,5 +201,6 @@ npm run preview
 
 ### 6.3 线上部署
 
-- PR 通过校验并合并至 `main` 分支后，GitHub Actions（`.github/workflows/deploy.yml`）会自动执行 `npm ci && npm run build` 并部署到 GitHub Pages：
-  - 线上地址：https://20268686.xyz/
+- PR 通过校验并合并至 `main` 分支后，GitHub Actions（`.github/workflows/deploy.yml`）会自动执行 `npm ci && npm run build` 并部署到 GitHub Pages（过渡保留旧站）；新主域名由 Cloudflare Workers 静态资源托管（`wrangler.jsonc`）：
+  - 全新主域名（Cloudflare）：https://20268686.xyz/
+  - 旧地址（GitHub Pages 保留过渡）：https://wengqidaifeng-code.github.io/final-exam-hub/

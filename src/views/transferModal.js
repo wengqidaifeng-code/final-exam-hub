@@ -40,7 +40,8 @@ export function openTransferModal({
   onMerged = null,
   initialTab = null,
   initialRelay = '',
-  initialKey = ''
+  initialKey = '',
+  fromLegacy = false
 } = {}) {
   const old = document.getElementById('transferDialog');
   if (old) old.remove();
@@ -50,6 +51,10 @@ export function openTransferModal({
   const cloudAvailable = hasCloudApi();
   const cleanRelay = String(initialRelay || '').replace(/\D/g, '').slice(0, 6);
   const cleanKey = normalizeSyncPassphrase(initialKey || '');
+  const currentSyncCfg = loadSyncConfig();
+  const sameVaultAlreadyBound = Boolean(
+    cleanKey && currentSyncCfg.enabled && currentSyncCfg.passphrase === cleanKey
+  );
 
   let activeTab = initialTab;
   if (!activeTab) {
@@ -71,6 +76,22 @@ export function openTransferModal({
       <button type="button" id="closeTransferBtn">关闭</button>
     </div>
     <p class="muted" style="margin-top:4px">无需注册账号，支持云端自动同步、6 位短码/扫码快传，以及离线进度码与 JSON 文件兜底。</p>
+    ${
+      fromLegacy
+        ? `<div class="domainLegacyArrivalBanner" role="status">
+            <strong>🎉 欢迎来到新域名 20268686.xyz！</strong>
+            <span>${
+              cleanRelay
+                ? `已自动填入来自旧站的 6 位迁移短码 <b>${esc(formatRelayCode(cleanRelay))}</b>，点击下方「拉取并合并」即可完整恢复各科进度、错题本、考试计划与私密学习群（含群主身份）。`
+                : sameVaultAlreadyBound
+                  ? '本机已绑定同一云同步口令，点击下方「立即双向同步」即可拉取旧站最新进度与私密学习群。'
+                  : cleanKey
+                    ? '已自动带回来自旧站的云同步口令，点击下方「绑定并同步」即可完整恢复全部记录并开启自动同步。'
+                    : '在下方输入同步口令、6 位短码，或导入离线进度码 / JSON 文件，即可恢复旧站全部学习记录与私密学习群。'
+            }</span>
+          </div>`
+        : ''
+    }
 
     <div class="syncTabBar" role="tablist" aria-label="同步方式">
       <button type="button" role="tab" class="syncTabBtn" data-sync-tab="cloud" aria-selected="${activeTab === 'cloud'}">☁️ 云端自动同步</button>
