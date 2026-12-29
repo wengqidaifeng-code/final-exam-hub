@@ -7,11 +7,17 @@
  * - Safe one-click import of shared mistakes into local subject DB (star + append note, never overwrite stats)
  */
 import { getApiBase, hasCloudApi } from './cloudApi.js';
+import { safeGetItem, safeSetItem, safeParseJson } from './dataMigration.js';
 import { loadSubjectDB, saveSubjectDB } from './storage.js';
 import { formatProfileShort, loadUserProfile } from './userProfile.js';
 
 export const GROUPS_STORAGE_KEY = 'feh-study-groups-v1';
+export const GROUPS_LEFT_STORAGE_KEY = 'feh-study-groups-left-v1';
 const NICK_STORAGE_KEY = 'feh-comment-nickname';
+const GROUP_ROOM_CACHE_PREFIX = 'feh-group-cache-v1:';
+const GROUP_ROOM_CACHE_INDEX_KEY = 'feh-group-cache-idx-v1';
+const MAX_CACHED_GROUPS = 6;
+const MAX_CACHED_MESSAGES = 60;
 
 export const GROUP_REACTION_EMOJIS = ['👍', '🔥', '💡', '❓'];
 
@@ -21,7 +27,7 @@ export function isGroupCloudReady() {
 
 export function getPreferredGroupNickname() {
   try {
-    return String(localStorage.getItem(NICK_STORAGE_KEY) || '').trim().slice(0, 20);
+    return String(safeGetItem(NICK_STORAGE_KEY) || '').trim().slice(0, 20);
   } catch {
     return '';
   }
@@ -30,10 +36,43 @@ export function getPreferredGroupNickname() {
 export function setPreferredGroupNickname(nick) {
   try {
     const clean = String(nick || '').trim().slice(0, 20);
-    if (clean) localStorage.setItem(NICK_STORAGE_KEY, clean);
+    if (clean && safeGetItem(NICK_STORAGE_KEY) !== clean) {
+      safeSetItem(NICK_STORAGE_KEY, clean);
+    }
   } catch {
     // ignore
   }
+}
+
+export function loadLeftGroups() {
+  const parsed = safeParseJson(safeGetItem(GROUPS_LEFT_STORAGE_KEY), null);
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
+  const out = {};
+  for (const [roomId, ts] of Object.entries(parsed)) {
+    const n = Number(ts) || 0;
+    if (roomId && n > 0) out[String(roomId)] = n;
+  }
+  return out;
+}
+
+export function recordLeftGroup(roomId, leftAt = Date.now()) {
+  if (!roomId) return {};
+  const map = loadLeftGroups();
+  map[String(roomId)] = Math.max(Number(map[String(roomId)] || 0), Number(leftAt) || Date.now());
+  const entries = Object.entries(map)
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 200);
+  const pruned = Object.fromEntries(entries);
+  safeSetItem(GROUPS_LEFT_STORAGE_KEY, pruned);
+  return pruned;
+}
+
+export function clearLeftGroup(roomId) {
+  if (!roomId) return;
+  const map = loadLeftGroups();
+  if (!Object.prototype.hasOwnProperty.call(map, String(roomId))) return;
+  delete map[String(roomId)];
+  safeSetItem(GROUPS_LEFT_STORAGE_KEY, map);
 }
 
 export function getDefaultProfileTag() {
@@ -73,9 +112,14 @@ export function loadJoinedGroups() {
   }
 }
 
-export function saveJoinedGroups(list) {
+export function saveJoinedGroups(list, { notifySync = true } = {}) {
+  const clean = Array.isArray(list) ? list : [];
+  if (notifySync) {
+    safeSetItem(GROUPS_STORAGE_KEY, clean);
+    return;
+  }
   try {
-    localStorage.setItem(GROUPS_STORAGE_KEY, JSON.stringify(Array.isArray(list) ? list : []));
+    localStorage.setItem(GROUPS_STORAGE_KEY, JSON.stringify(clean));
   } catch {
     // ignore storage quota errors
   }
@@ -91,7 +135,22 @@ export function findJoinedGroupByInvite(inviteCode) {
   return loadJoinedGroups().find((g) => g.inviteCode === clean) || null;
 }
 
-export function upsertJoinedGroup(entry) {
+function hasMaterialGroupChange(prev, next) {
+  if (!prev || !prev.roomId) return true;
+  return (
+    prev.inviteCode !== next.inviteCode ||
+    prev.name !== next.name ||
+    prev.description !== next.description ||
+    prev.subjectId !== next.subjectId ||
+    Boolean(prev.hasPasscode) !== Boolean(next.hasPasscode) ||
+    prev.memberId !== next.memberId ||
+    prev.memberToken !== next.memberToken ||
+    prev.role !== next.role ||
+    prev.nickname !== next.nickname
+  );
+}
+
+export function upsertJoinedGroup(entry, { notifySync = true, clearTombstone = false } = {}) {
   const list = loadJoinedGroups();
   const idx = list.findIndex((g) => g.roomId === entry.roomId);
   const now = Date.now();
@@ -101,17 +160,23 @@ export function upsertJoinedGroup(entry) {
     ...entry,
     lastReadMsgId: Math.max(Number(prev.lastReadMsgId || 0), Number(entry.lastReadMsgId || 0)),
     lastKnownMsgId: Math.max(Number(prev.lastKnownMsgId || 0), Number(entry.lastKnownMsgId || 0)),
-    updatedAt: now
+    updatedAt: idx >= 0 && !hasMaterialGroupChange(prev, { ...prev, ...entry }) ? Number(prev.updatedAt || now) : now
   };
+  const shouldNotify = notifySync && hasMaterialGroupChange(prev, merged);
   if (idx >= 0) list[idx] = merged;
   else list.unshift(merged);
-  saveJoinedGroups(list);
+  if (clearTombstone || idx < 0) {
+    clearLeftGroup(entry.roomId);
+  }
+  saveJoinedGroups(list, { notifySync: shouldNotify });
   return merged;
 }
 
 export function removeJoinedGroup(roomId) {
   const next = loadJoinedGroups().filter((g) => g.roomId !== roomId);
-  saveJoinedGroups(next);
+  saveJoinedGroups(next, { notifySync: true });
+  recordLeftGroup(roomId);
+  clearGroupRoomCache(roomId);
   return next;
 }
 
@@ -121,9 +186,81 @@ export function markGroupRead(roomId, msgId) {
   const list = loadJoinedGroups();
   const item = list.find((g) => g.roomId === roomId);
   if (!item) return;
-  item.lastReadMsgId = Math.max(item.lastReadMsgId || 0, target);
-  item.lastKnownMsgId = Math.max(item.lastKnownMsgId || 0, target);
-  saveJoinedGroups(list);
+  const nextRead = Math.max(item.lastReadMsgId || 0, target);
+  const nextKnown = Math.max(item.lastKnownMsgId || 0, target);
+  if (nextRead === item.lastReadMsgId && nextKnown === item.lastKnownMsgId) return;
+  item.lastReadMsgId = nextRead;
+  item.lastKnownMsgId = nextKnown;
+  saveJoinedGroups(list, { notifySync: false });
+}
+
+// ==================== Local SWR Cache for Instant Group Room Rendering ====================
+export function loadGroupRoomCache(roomId) {
+  if (!roomId) return null;
+  try {
+    const raw = localStorage.getItem(GROUP_ROOM_CACHE_PREFIX + roomId);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object' || !parsed.room || !Array.isArray(parsed.messages)) {
+      return null;
+    }
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+export function saveGroupRoomCache(roomId, snapshot) {
+  if (!roomId || !snapshot || !snapshot.room) return;
+  try {
+    const trimmedMessages = Array.isArray(snapshot.messages)
+      ? snapshot.messages.slice(-MAX_CACHED_MESSAGES)
+      : [];
+    const payload = {
+      room: snapshot.room,
+      me: snapshot.me || null,
+      members: Array.isArray(snapshot.members) ? snapshot.members.slice(0, 60) : [],
+      onlineCount: Number(snapshot.onlineCount || 0),
+      messages: trimmedMessages,
+      pinnedMessages: Array.isArray(snapshot.pinnedMessages) ? snapshot.pinnedMessages.slice(0, 10) : [],
+      activeFocus: Array.isArray(snapshot.activeFocus) ? snapshot.activeFocus.slice(0, 30) : [],
+      activePks: Array.isArray(snapshot.activePks) ? snapshot.activePks.slice(0, 5) : [],
+      latestId: Number(snapshot.latestId || 0),
+      cachedAt: Date.now()
+    };
+    localStorage.setItem(GROUP_ROOM_CACHE_PREFIX + roomId, JSON.stringify(payload));
+
+    const idxRaw = safeParseJson(safeGetItem(GROUP_ROOM_CACHE_INDEX_KEY), []);
+    const idx = Array.isArray(idxRaw) ? idxRaw.filter((id) => id && id !== roomId) : [];
+    idx.unshift(roomId);
+    while (idx.length > MAX_CACHED_GROUPS) {
+      const evicted = idx.pop();
+      if (evicted) {
+        try {
+          localStorage.removeItem(GROUP_ROOM_CACHE_PREFIX + evicted);
+        } catch {
+          // ignore
+        }
+      }
+    }
+    localStorage.setItem(GROUP_ROOM_CACHE_INDEX_KEY, JSON.stringify(idx));
+  } catch {
+    // Ignore storage quota errors for ephemeral SWR cache
+  }
+}
+
+export function clearGroupRoomCache(roomId) {
+  if (!roomId) return;
+  try {
+    localStorage.removeItem(GROUP_ROOM_CACHE_PREFIX + roomId);
+    const idxRaw = safeParseJson(safeGetItem(GROUP_ROOM_CACHE_INDEX_KEY), []);
+    if (Array.isArray(idxRaw)) {
+      const next = idxRaw.filter((id) => id !== roomId);
+      localStorage.setItem(GROUP_ROOM_CACHE_INDEX_KEY, JSON.stringify(next));
+    }
+  } catch {
+    // ignore
+  }
 }
 
 export function normalizeInviteCodeInput(raw) {
@@ -225,19 +362,22 @@ export async function createStudyGroup({
   if (!res.ok) return res;
   setPreferredGroupNickname(cleanNick);
   const { room, member, member_token: memberToken } = res.data;
-  const saved = upsertJoinedGroup({
-    roomId: room.id,
-    inviteCode: room.invite_code,
-    name: room.name,
-    description: room.description,
-    subjectId: room.subject_id,
-    hasPasscode: room.has_passcode,
-    memberId: member.id,
-    memberToken,
-    role: member.role,
-    nickname: member.nickname,
-    joinedAt: Date.now()
-  });
+  const saved = upsertJoinedGroup(
+    {
+      roomId: room.id,
+      inviteCode: room.invite_code,
+      name: room.name,
+      description: room.description,
+      subjectId: room.subject_id,
+      hasPasscode: room.has_passcode,
+      memberId: member.id,
+      memberToken,
+      role: member.role,
+      nickname: member.nickname,
+      joinedAt: Date.now()
+    },
+    { notifySync: true, clearTombstone: true }
+  );
   return { ok: true, room, member, localGroup: saved };
 }
 
@@ -265,19 +405,22 @@ export async function joinStudyGroup({
   if (!res.ok) return res;
   setPreferredGroupNickname(cleanNick);
   const { room, member, member_token: finalToken, rejoined } = res.data;
-  const saved = upsertJoinedGroup({
-    roomId: room.id,
-    inviteCode: room.invite_code,
-    name: room.name,
-    description: room.description,
-    subjectId: room.subject_id,
-    hasPasscode: room.has_passcode,
-    memberId: member.id,
-    memberToken: finalToken,
-    role: member.role,
-    nickname: member.nickname,
-    joinedAt: existing?.joinedAt || Date.now()
-  });
+  const saved = upsertJoinedGroup(
+    {
+      roomId: room.id,
+      inviteCode: room.invite_code,
+      name: room.name,
+      description: room.description,
+      subjectId: room.subject_id,
+      hasPasscode: room.has_passcode,
+      memberId: member.id,
+      memberToken: finalToken,
+      role: member.role,
+      nickname: member.nickname,
+      joinedAt: Date.now()
+    },
+    { notifySync: true, clearTombstone: true }
+  );
   return { ok: true, room, member, rejoined: Boolean(rejoined), localGroup: saved };
 }
 

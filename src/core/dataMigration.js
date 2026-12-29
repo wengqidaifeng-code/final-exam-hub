@@ -56,6 +56,13 @@ export function safeSetItem(key, value) {
 export function safeRemoveItem(key) {
   try {
     localStorage.removeItem(key);
+    if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function' && typeof CustomEvent === 'function') {
+      try {
+        window.dispatchEvent(new CustomEvent('feh-storage-mutated', { detail: { key, removed: true } }));
+      } catch {
+        // ignore event dispatch errors
+      }
+    }
     return true;
   } catch {
     return false;

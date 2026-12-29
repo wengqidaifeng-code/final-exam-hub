@@ -23,7 +23,7 @@ function isImagePath(pathname) {
 }
 
 function isSubjectDataPath(pathname) {
-  return /\/data\/subjects\/.+\.json$/i.test(pathname);
+  return /\/data\/(?:subjects\/.+|subjects-meta)\.json$/i.test(pathname);
 }
 
 function isEssentialManifestAsset(asset) {
@@ -229,18 +229,32 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // 2. Navigation requests (HTML): Network-First with `no-cache` (bypassing 10m HTTP cache) & atomic shell sync
+  // 2. Navigation requests (HTML): Stale-While-Revalidate for instant cold start even on slow campus networks
+  //    (Falls back to Network-First when cache-busting `?_v=` is present so chunk recovery always gets latest HTML)
   if (req.mode === 'navigate' || url.pathname.endsWith('/index.html')) {
     event.respondWith(
       caches.open(CACHE_NAME).then(async (cache) => {
+        const forceNetwork = url.searchParams.has('_v');
         const cached = await matchNavigateFallback(cache, req);
-        try {
+
+        const revalidate = async () => {
           const res = await fetchWithTimeout(req, cached ? NETWORK_TIMEOUT_MS : 0, { cache: 'no-cache' });
           if (isCacheableResponse(url, res)) {
             const copy = res.clone();
             event.waitUntil(syncAppShellFromManifest(cache, copy));
             return res;
           }
+          return res;
+        };
+
+        if (cached && !forceNetwork) {
+          event.waitUntil(revalidate().catch(() => {}));
+          return cached;
+        }
+
+        try {
+          const res = await revalidate();
+          if (isCacheableResponse(url, res)) return res;
           if (cached) return cached;
           return res;
         } catch {

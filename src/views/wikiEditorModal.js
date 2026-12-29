@@ -1,26 +1,18 @@
 import { esc } from '../core/escape.js';
 import { REPO_CONFIG } from '../subjects/registry.js';
 import { submitWikiProposal, hasCloudApi } from '../core/cloudApi.js';
+import { safeGetItem, safeSetItem, safeRemoveItem, safeParseJson } from '../core/dataMigration.js';
 
 const WIKI_DRAFT_PREFIX = 'feh-wiki-draft-v1:';
 
 export function loadWikiDraft(subjectId) {
-  try {
-    const raw = JSON.parse(localStorage.getItem(WIKI_DRAFT_PREFIX + subjectId));
-    return raw && typeof raw === 'object' ? raw : null;
-  } catch {
-    return null;
-  }
+  const raw = safeParseJson(safeGetItem(WIKI_DRAFT_PREFIX + subjectId), null);
+  return raw && typeof raw === 'object' ? raw : null;
 }
 
 export function saveWikiDraft(subjectId, wikiObj) {
-  try {
-    if (!wikiObj) localStorage.removeItem(WIKI_DRAFT_PREFIX + subjectId);
-    else localStorage.setItem(WIKI_DRAFT_PREFIX + subjectId, JSON.stringify(wikiObj));
-    return true;
-  } catch {
-    return false;
-  }
+  if (!wikiObj) return safeRemoveItem(WIKI_DRAFT_PREFIX + subjectId);
+  return safeSetItem(WIKI_DRAFT_PREFIX + subjectId, wikiObj).ok;
 }
 
 export function mergeWikiWithDraft(officialWiki = {}, subjectId) {

@@ -4,6 +4,7 @@
  */
 import { esc } from './escape.js';
 import { getColorMode, setColorMode } from './storage.js';
+import { safeGetItem, safeSetItem } from './dataMigration.js';
 
 export const READ_FONT_SIZE_KEY = 'feh-read-size-v1';
 export const READ_FONT_SIZES = [16, 18, 20, 22];
@@ -133,7 +134,7 @@ export function renderBookCover(subjectOrId, sizeClass = '') {
 
 export function getReadFontSize() {
   try {
-    const v = Number(localStorage.getItem(READ_FONT_SIZE_KEY));
+    const v = Number(safeGetItem(READ_FONT_SIZE_KEY));
     if (READ_FONT_SIZES.includes(v)) return v;
   } catch {
     // ignore
@@ -143,11 +144,7 @@ export function getReadFontSize() {
 
 export function setReadFontSize(px) {
   const safe = READ_FONT_SIZES.includes(Number(px)) ? Number(px) : 18;
-  try {
-    localStorage.setItem(READ_FONT_SIZE_KEY, String(safe));
-  } catch {
-    // ignore
-  }
+  safeSetItem(READ_FONT_SIZE_KEY, String(safe));
   applyReadFontSize(safe);
   return safe;
 }

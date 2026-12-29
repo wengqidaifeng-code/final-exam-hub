@@ -194,7 +194,7 @@ async function runOfflineSync({
     }
   }
 
-  const urls = new Set(['./', './index.html', './manifest.webmanifest', './icon.svg']);
+  const urls = new Set(['./', './index.html', './manifest.webmanifest', './icon.svg', './data/subjects-meta.json']);
   for (const asset of targetAssets) {
     urls.add(asset);
   }
@@ -209,22 +209,39 @@ async function runOfflineSync({
   let criticalFailures = 0;
   const imageUrls = new Set();
 
+  const harvestSubjectImages = (json) => {
+    for (const q of json?.questions || []) {
+      for (const img of q.img || []) {
+        if (typeof img === 'string' && img.startsWith('./')) {
+          urls.add(img);
+          imageUrls.add(img);
+        }
+      }
+    }
+  };
+
   for (const dataUrl of subjectUrls) {
     try {
+      // Skip re-downloading already-cached subject JSON during automatic background sync when build version hasn't changed
+      if (!force && !versionChanged && typeof cache.match === 'function') {
+        const cachedRes = await cache.match(dataUrl).catch(() => null);
+        if (cachedRes) {
+          if (includeImages) {
+            try {
+              harvestSubjectImages(await cachedRes.clone().json());
+            } catch {
+              // ignore malformed cache entry
+            }
+          }
+          continue;
+        }
+      }
       const res = await fetch(dataUrl, { cache: 'no-cache' });
       if (res.ok) {
         const clone = res.clone();
         await cache.put(dataUrl, clone);
         if (includeImages) {
-          const json = await res.json();
-          for (const q of json.questions || []) {
-            for (const img of q.img || []) {
-              if (typeof img === 'string' && img.startsWith('./')) {
-                urls.add(img);
-                imageUrls.add(img);
-              }
-            }
-          }
+          harvestSubjectImages(await res.json());
         }
       } else {
         failed++;
@@ -242,9 +259,10 @@ async function runOfflineSync({
   let done = subjectUrls.length;
   onProgress({ done, total: list.length, failed });
 
-  // 2. Cache bundle assets & images FIRST (skipping already-cached immutable hashed assets)
-  for (let i = 0; i < remaining.length; i += 6) {
-    const batch = remaining.slice(i, i + 6);
+  // 2. Cache bundle assets & images FIRST (lower concurrency in background auto-sync so active views never starve)
+  const batchSize = fullSite ? 6 : 2;
+  for (let i = 0; i < remaining.length; i += batchSize) {
+    const batch = remaining.slice(i, i + batchSize);
     await Promise.all(
       batch.map(async (u) => {
         try {

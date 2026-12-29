@@ -222,6 +222,7 @@ export function renderDashboardView(
     onOpenSubject,
     onOpenCourses,
     onOpenReview,
+    ensureFullSubjectData = null,
     onNotify
   }
 ) {
@@ -829,9 +830,24 @@ export function renderDashboardView(
 
       const launchDiagForChapter = async (chapter) => {
         if (!chapter) return;
-        const chQs = (sData.questions || []).filter((q) => q.ch === chapter.ch);
+        let fullData = sData;
+        if (fullData._isMetaOnly && typeof ensureFullSubjectData === 'function') {
+          onNotify?.(`正在加载 ${subMeta.shortName} 完整题库用于闭卷诊断…`);
+          try {
+            const loaded = await ensureFullSubjectData(sid);
+            if (loaded && Array.isArray(loaded.questions)) {
+              fullData = loaded;
+              subjectDataMap[sid] = loaded;
+            }
+          } catch {
+            onNotify?.(`加载 ${subMeta.shortName} 题库失败，请检查网络后重试`);
+            return;
+          }
+        }
+        const resolvedChapter = (fullData.chapters || []).find((c) => c.ch === chapter.ch) || chapter;
+        const chQs = (fullData.questions || []).filter((q) => q.ch === resolvedChapter.ch);
         if (!chQs.length) {
-          onNotify?.(`${chapter.code || '当前章节'}暂无可用于闭卷诊断的题目`);
+          onNotify?.(`${resolvedChapter.code || '当前章节'}暂无可用于闭卷诊断的题目`);
           return;
         }
         let openChapterDiagnosticModal;
@@ -845,8 +861,8 @@ export function renderDashboardView(
         onNotify?.('声称会了需通过短闭卷验证，不能直接加掌握分');
         openChapterDiagnosticModal({
           subjectMeta: subMeta,
-          chapter,
-          allQuestions: sData.questions || [],
+          chapter: resolvedChapter,
+          allQuestions: fullData.questions || [],
           db,
           onCompleted: () => draw(),
           onStartDrill: (qIds, title) => {
@@ -855,9 +871,9 @@ export function renderDashboardView(
               onNotify?.('当前没有可补弱的题目');
               return;
             }
-            const drillTitle = title || `${chapter.code} 闭卷诊断补弱`;
+            const drillTitle = title || `${resolvedChapter.code} 闭卷诊断补弱`;
             if (onLaunchDrill) {
-              onLaunchDrill(sid, dedupIds, drillTitle, { chapter });
+              onLaunchDrill(sid, dedupIds, drillTitle, { chapter: resolvedChapter });
             } else {
               onOpenSubject?.(sid, 'home', {
                 queueIds: dedupIds,

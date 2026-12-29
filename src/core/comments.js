@@ -1,12 +1,95 @@
 import { COMMENTS_CONFIG } from '../subjects/registry.js';
 import { esc } from './escape.js';
+import { safeSetItem } from './dataMigration.js';
 import { connectRealtimeSocket } from './realtimeClient.js';
 
 let activeQuestionWs = null;
 
 const STORAGE_PREFIX = 'feh-comments-v1:';
 const NICK_KEY = 'feh-comment-nickname';
+const COMMENTS_PERSIST_CACHE_KEY = 'feh-comments-cache-v1';
+const COUNTS_PERSIST_CACHE_KEY = 'feh-comments-counts-v1';
 const CACHE_TTL_MS = 180_000;
+const FETCH_TIMEOUT_MS = 8_000;
+const MAX_PERSIST_COMMENT_ENTRIES = 28;
+const MAX_PERSIST_ITEMS_PER_ENTRY = 40;
+
+function readPersistMap(storageKey) {
+  try {
+    const raw = localStorage.getItem(storageKey);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+function writePersistMap(storageKey, map, maxEntries) {
+  try {
+    const entries = Object.entries(map)
+      .sort((a, b) => Number(b[1]?.at || 0) - Number(a[1]?.at || 0))
+      .slice(0, maxEntries);
+    localStorage.setItem(storageKey, JSON.stringify(Object.fromEntries(entries)));
+  } catch {
+    // ignore quota errors for ephemeral SWR cache
+  }
+}
+
+function getPersistedComments(cacheKey) {
+  const map = readPersistMap(COMMENTS_PERSIST_CACHE_KEY);
+  const entry = map[cacheKey];
+  if (!entry || !Array.isArray(entry.items)) return null;
+  return { items: entry.items, status: 'cloud', at: Number(entry.at || 0) };
+}
+
+function savePersistedComments(cacheKey, items) {
+  if (!cacheKey || !Array.isArray(items)) return;
+  const map = readPersistMap(COMMENTS_PERSIST_CACHE_KEY);
+  map[cacheKey] = { items: items.slice(0, MAX_PERSIST_ITEMS_PER_ENTRY), at: Date.now() };
+  writePersistMap(COMMENTS_PERSIST_CACHE_KEY, map, MAX_PERSIST_COMMENT_ENTRIES);
+}
+
+function getPersistedCounts(subjectId) {
+  const map = readPersistMap(COUNTS_PERSIST_CACHE_KEY);
+  const entry = map[subjectId];
+  if (!entry || !entry.byQuestion || typeof entry.byQuestion !== 'object') return null;
+  return {
+    byQuestion: entry.byQuestion,
+    total: Number(entry.total || 0),
+    courseCount: Number(entry.courseCount || 0),
+    questionTotal: Number(entry.questionTotal || 0),
+    status: 'cloud',
+    at: Number(entry.at || 0),
+    promise: null
+  };
+}
+
+function savePersistedCounts(subjectId, entry) {
+  if (!subjectId || !entry || !entry.byQuestion) return;
+  const map = readPersistMap(COUNTS_PERSIST_CACHE_KEY);
+  map[subjectId] = {
+    byQuestion: entry.byQuestion,
+    total: entry.total,
+    courseCount: entry.courseCount || 0,
+    questionTotal: entry.questionTotal || 0,
+    at: Date.now()
+  };
+  writePersistMap(COUNTS_PERSIST_CACHE_KEY, map, 20);
+}
+
+async function fetchWithTimeout(url, options = {}, timeoutMs = FETCH_TIMEOUT_MS) {
+  if (typeof AbortController === 'undefined' || !timeoutMs) {
+    return fetch(url, options);
+  }
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(url, { ...options, signal: controller.signal });
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
 const COURSE_TAGS = [
   { id: '经验分享', label: '经验分享', cls: 'tagExp' },
@@ -26,6 +109,7 @@ const ALL_TAGS = [...QUESTION_TAGS, ...COURSE_TAGS];
 
 // In-memory caches to keep practice re-renders instant and avoid duplicate requests
 const questionCommentsCache = new Map(); // key: `${subjectId}::${questionId}` -> { items, status, at }
+const courseCommentsCache = new Map(); // key: subjectId -> { items, status, at }
 const subjectCountsCache = new Map(); // key: subjectId -> { byQuestion, total, status, at, promise }
 let mountSeq = 0;
 
@@ -56,19 +140,12 @@ function loadLocalStore(subjectId) {
 }
 
 function saveLocalStore(subjectId, store) {
-  try {
-    localStorage.setItem(
-      STORAGE_PREFIX + subjectId,
-      JSON.stringify({
-        posts: [],
-        outbox: Array.isArray(store.outbox) ? store.outbox : [],
-        likes: store.likes || {},
-        tokens: store.tokens || {}
-      })
-    );
-  } catch {
-    // ignore storage quota errors
-  }
+  safeSetItem(STORAGE_PREFIX + subjectId, {
+    posts: [],
+    outbox: Array.isArray(store.outbox) ? store.outbox : [],
+    likes: store.likes || {},
+    tokens: store.tokens || {}
+  });
 }
 
 function hasCloudBackend() {
@@ -107,7 +184,7 @@ function normalizeCloudRow(r) {
   };
 }
 
-async function fetchCloudComments(subjectId, { questionId = '', scope = 'all' } = {}) {
+async function fetchCloudComments(subjectId, { questionId = '', scope = 'all', bypassHttpCache = false } = {}) {
   if (!hasCloudBackend()) return { items: [], status: 'local' };
   const base = COMMENTS_CONFIG.endpoint.replace(/\/+$/, '');
   try {
@@ -118,7 +195,10 @@ async function fetchCloudComments(subjectId, { questionId = '', scope = 'all' } 
       if (questionId) url += `&question_id=${encodeURIComponent(questionId)}`;
       else if (scope && scope !== 'all') url += `&scope=${encodeURIComponent(scope)}`;
     }
-    const res = await fetch(url, { headers: buildCloudHeaders() });
+    const res = await fetchWithTimeout(url, {
+      headers: buildCloudHeaders(),
+      ...(bypassHttpCache ? { cache: 'no-cache' } : {})
+    });
     if (!res.ok) return { items: [], status: 'offline' };
     const rows = await res.json();
     const items = (Array.isArray(rows) ? rows : []).map(normalizeCloudRow);
@@ -132,7 +212,14 @@ export async function prefetchSubjectQuestionCounts(subjectId, { force = false }
   if (!subjectId || !hasCloudBackend()) {
     return { byQuestion: {}, total: 0, status: 'local' };
   }
-  const cached = subjectCountsCache.get(subjectId);
+  let cached = subjectCountsCache.get(subjectId);
+  if (!cached) {
+    const persisted = getPersistedCounts(subjectId);
+    if (persisted) {
+      subjectCountsCache.set(subjectId, persisted);
+      cached = persisted;
+    }
+  }
   const now = Date.now();
   if (!force && cached && !cached.promise && now - cached.at < CACHE_TTL_MS) {
     return cached;
@@ -144,11 +231,17 @@ export async function prefetchSubjectQuestionCounts(subjectId, { force = false }
   const base = COMMENTS_CONFIG.endpoint.replace(/\/+$/, '');
   const promise = (async () => {
     try {
-      const res = await fetch(`${base}/comments/counts?subject_id=${encodeURIComponent(subjectId)}`, {
-        headers: buildCloudHeaders()
-      });
+      const res = await fetchWithTimeout(
+        `${base}/comments/counts?subject_id=${encodeURIComponent(subjectId)}`,
+        {
+          headers: buildCloudHeaders(),
+          ...(force ? { cache: 'no-cache' } : {})
+        }
+      );
       if (!res.ok) {
-        const fail = { byQuestion: {}, total: 0, status: 'offline', at: Date.now(), promise: null };
+        const fail = cached?.status === 'cloud'
+          ? { ...cached, promise: null }
+          : { byQuestion: {}, total: 0, status: 'offline', at: Date.now(), promise: null };
         subjectCountsCache.set(subjectId, fail);
         return fail;
       }
@@ -163,9 +256,12 @@ export async function prefetchSubjectQuestionCounts(subjectId, { force = false }
         promise: null
       };
       subjectCountsCache.set(subjectId, entry);
+      savePersistedCounts(subjectId, entry);
       return entry;
     } catch {
-      const fail = { byQuestion: {}, total: 0, status: 'offline', at: Date.now(), promise: null };
+      const fail = cached?.status === 'cloud'
+        ? { ...cached, promise: null }
+        : { byQuestion: {}, total: 0, status: 'offline', at: Date.now(), promise: null };
       subjectCountsCache.set(subjectId, fail);
       return fail;
     }
@@ -184,7 +280,14 @@ export function getCachedQuestionCount(subjectId, questionId) {
   if (qEntry && qEntry.status === 'cloud') {
     return qEntry.items.length;
   }
-  const sEntry = subjectCountsCache.get(subjectId);
+  let sEntry = subjectCountsCache.get(subjectId);
+  if (!sEntry) {
+    const persisted = getPersistedCounts(subjectId);
+    if (persisted) {
+      subjectCountsCache.set(subjectId, persisted);
+      sEntry = persisted;
+    }
+  }
   if (sEntry && sEntry.status === 'cloud') {
     return Number(sEntry.byQuestion?.[questionId] || 0);
   }
@@ -441,14 +544,17 @@ export function mountQuestionDiscussion(container, { subjectId, questionId, ques
   const isStale = () => !container.isConnected || container.dataset.cmtMountId !== mountId;
 
   const cacheKey = `${subjectId}::${questionId}`;
-  const cached = questionCommentsCache.get(cacheKey);
+  const memCached = questionCommentsCache.get(cacheKey);
+  const persistedCached = !memCached ? getPersistedComments(cacheKey) : null;
+  const cached = memCached || persistedCached;
   const now = Date.now();
-  const hasFreshCache = Boolean(cached && now - cached.at < CACHE_TTL_MS);
+  const hasFreshCache = Boolean(memCached && now - memCached.at < CACHE_TTL_MS);
+  const hasAnyCache = Boolean(cached && Array.isArray(cached.items));
 
-  let cloudItems = hasFreshCache ? [...cached.items] : [];
-  let backendStatus = !hasCloudBackend() ? 'local' : hasFreshCache ? cached.status : 'loading';
+  let cloudItems = hasAnyCache ? [...cached.items] : [];
+  let backendStatus = !hasCloudBackend() ? 'local' : hasAnyCache ? cached.status : 'loading';
   let knownCount = getCachedQuestionCount(subjectId, questionId);
-  let expanded = hasFreshCache ? cached.items.length > 0 : Boolean(knownCount && knownCount > 0);
+  let expanded = hasAnyCache ? cached.items.length > 0 : Boolean(knownCount && knownCount > 0);
   let composerOpen = false;
   let showAll = false;
   let selectedTag = QUESTION_TAGS[0].id;
@@ -457,10 +563,13 @@ export function mountQuestionDiscussion(container, { subjectId, questionId, ques
 
   function syncCache() {
     if (backendStatus === 'cloud') {
-      questionCommentsCache.set(cacheKey, { items: [...cloudItems], status: 'cloud', at: Date.now() });
+      const snapshot = [...cloudItems];
+      questionCommentsCache.set(cacheKey, { items: snapshot, status: 'cloud', at: Date.now() });
+      savePersistedComments(cacheKey, snapshot);
       const sEntry = subjectCountsCache.get(subjectId);
       if (sEntry && sEntry.byQuestion) {
         sEntry.byQuestion[questionId] = cloudItems.length;
+        savePersistedCounts(subjectId, sEntry);
       }
     }
   }
@@ -640,7 +749,7 @@ export function mountQuestionDiscussion(container, { subjectId, questionId, ques
       backendStatus = 'loading';
       render();
       const flushed = await flushOutbox(subjectId, { questionId });
-      const res = await fetchCloudComments(subjectId, { questionId });
+      const res = await fetchCloudComments(subjectId, { questionId, bypassHttpCache: true });
       if (isStale()) return;
       cloudItems = res.items;
       backendStatus = res.status;
@@ -669,7 +778,7 @@ export function mountQuestionDiscussion(container, { subjectId, questionId, ques
         return;
       }
       const author = (nickInput?.value || '').trim() || '匿名同学';
-      if (nickInput?.value?.trim()) localStorage.setItem(NICK_KEY, author);
+      if (nickInput?.value?.trim()) safeSetItem(NICK_KEY, author);
 
       const draft = {
         id: `loc-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
@@ -943,8 +1052,10 @@ export function mountQuestionDiscussion(container, { subjectId, questionId, ques
   if (hasCloudBackend() && !hasFreshCache) {
     fetchCloudComments(subjectId, { questionId }).then(async (res) => {
       if (isStale()) return;
-      cloudItems = res.items;
-      backendStatus = res.status;
+      if (res.status === 'cloud' || !hasAnyCache) {
+        cloudItems = res.items;
+        backendStatus = res.status;
+      }
       if (res.status === 'cloud') {
         const flushed = await flushOutbox(subjectId, { questionId });
         if (isStale()) return;
@@ -972,15 +1083,29 @@ export function mountCourseComments(container, { meta, onNotify, onJumpQuestion 
   container.dataset.cmtMountId = mountId;
   const isStale = () => !container.isConnected || container.dataset.cmtMountId !== mountId;
 
+  const courseCacheKey = `course::${subjectId}`;
+  const memCourseCached = courseCommentsCache.get(subjectId);
+  const persistCourseCached = !memCourseCached ? getPersistedComments(courseCacheKey) : null;
+  const initialCourseCache = memCourseCached || persistCourseCached;
+  const hasCourseCache = Boolean(initialCourseCache && Array.isArray(initialCourseCache.items));
+
   let scopeFilter = 'all'; // 'all' | 'questions' | 'course'
   let sortBy = 'latest'; // 'latest' | 'hot'
   let activeTag = 'all';
   let selectedPostTag = '经验分享';
   let composerOpen = false;
   let replyingTarget = null;
-  let cloudItems = [];
-  let backendStatus = hasCloudBackend() ? 'loading' : 'local';
+  let cloudItems = hasCourseCache ? [...initialCourseCache.items] : [];
+  let backendStatus = !hasCloudBackend() ? 'local' : hasCourseCache ? 'cloud' : 'loading';
   let submitting = false;
+
+  function syncCourseCache() {
+    if (backendStatus === 'cloud') {
+      const snap = [...cloudItems];
+      courseCommentsCache.set(subjectId, { items: snap, status: 'cloud', at: Date.now() });
+      savePersistedComments(courseCacheKey, snap);
+    }
+  }
 
   function render() {
     if (isStale()) return;
@@ -1227,10 +1352,13 @@ export function mountCourseComments(container, { meta, onNotify, onJumpQuestion 
       backendStatus = 'loading';
       render();
       const flushed = await flushOutbox(subjectId);
-      const res = await fetchCloudComments(subjectId);
+      const res = await fetchCloudComments(subjectId, { bypassHttpCache: true });
       if (isStale()) return;
       cloudItems = res.items;
       backendStatus = res.status;
+      if (res.status === 'cloud') {
+        syncCourseCache();
+      }
       if (showToast) {
         if (res.status === 'cloud') {
           onNotify?.(
@@ -1259,7 +1387,7 @@ export function mountCourseComments(container, { meta, onNotify, onJumpQuestion 
         return;
       }
       const author = (nickInput?.value || '').trim() || '匿名同学';
-      if (nickInput?.value?.trim()) localStorage.setItem(NICK_KEY, author);
+      if (nickInput?.value?.trim()) safeSetItem(NICK_KEY, author);
 
       const draftPost = {
         id: `loc-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
@@ -1300,6 +1428,7 @@ export function mountCourseComments(container, { meta, onNotify, onJumpQuestion 
             store.tokens[res.item.id] = res.deleteToken;
             saveLocalStore(subjectId, store);
           }
+          syncCourseCache();
           onNotify?.('✓ 讨论已发布到全站！');
           render();
           return;
@@ -1483,6 +1612,7 @@ export function mountCourseComments(container, { meta, onNotify, onJumpQuestion 
           delete store.tokens[id];
           delete store.likes[id];
           saveLocalStore(subjectId, store);
+          syncCourseCache();
           onNotify?.('已从全站删除该条讨论');
           render();
           return;
@@ -1502,8 +1632,10 @@ export function mountCourseComments(container, { meta, onNotify, onJumpQuestion 
   if (hasCloudBackend()) {
     fetchCloudComments(subjectId).then(async (res) => {
       if (isStale()) return;
-      cloudItems = res.items;
-      backendStatus = res.status;
+      if (res.status === 'cloud' || !hasCourseCache) {
+        cloudItems = res.items;
+        backendStatus = res.status;
+      }
       if (res.status === 'cloud') {
         const flushed = await flushOutbox(subjectId);
         if (isStale()) return;
@@ -1511,6 +1643,7 @@ export function mountCourseComments(container, { meta, onNotify, onJumpQuestion 
           cloudItems = [...flushed.uploaded, ...cloudItems];
           onNotify?.(`✓ 已自动将 ${flushed.uploaded.length} 条离线留言同步到全站`);
         }
+        syncCourseCache();
       }
       render();
     });

@@ -265,7 +265,9 @@ nav[hidden],
 #netStatus[hidden],
 .hubBackBtn[hidden],
 .netPill[hidden],
-.onlineBadge[hidden] {
+.onlineBadge[hidden],
+.syncStatusBtn[hidden],
+.backupNudgeHost[hidden] {
   display: none;
 }
 
@@ -461,6 +463,103 @@ body:not(.focus-mode-strict) .focusActiveBar {
   color: var(--warn);
 }
 .netPill[hidden] { display: none; }
+
+.syncStatusBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 0 10px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  font-weight: 600;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  color: var(--muted);
+  white-space: nowrap;
+}
+.syncStatusBtn:hover:enabled {
+  background: var(--tint);
+  color: var(--brand);
+  border-color: var(--brand-border);
+}
+.syncStatusDot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--muted);
+  flex: none;
+}
+.syncStatusBtn.isSynced .syncStatusDot {
+  background: var(--ok);
+}
+.syncStatusBtn.isSyncing {
+  color: var(--brand);
+  border-color: var(--brand-border);
+  background: var(--tint);
+}
+.syncStatusBtn.isSyncing .syncStatusDot {
+  background: var(--brand);
+  animation: syncPulse 1.1s ease-in-out infinite;
+}
+.syncStatusBtn.isDirty,
+.syncStatusBtn.isUnbound {
+  color: var(--warn);
+  border-color: color-mix(in srgb, var(--warn) 38%, var(--line));
+  background: var(--warn-soft);
+}
+.syncStatusBtn.isDirty .syncStatusDot,
+.syncStatusBtn.isUnbound .syncStatusDot {
+  background: var(--warn);
+}
+.syncStatusBtn.isError {
+  color: var(--bad);
+  border-color: color-mix(in srgb, var(--bad) 38%, var(--line));
+  background: var(--bad-soft);
+}
+.syncStatusBtn.isError .syncStatusDot {
+  background: var(--bad);
+}
+@keyframes syncPulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.35; transform: scale(0.75); }
+}
+
+.backupNudgeHost {
+  width: min(var(--page-max), 100% - 48px);
+  max-width: var(--page-max);
+  margin: 12px auto 0;
+}
+.backupNudgeBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--brand-border);
+  background: var(--tint);
+  color: var(--ink);
+  font-size: 13.5px;
+  line-height: 1.45;
+}
+.backupNudgeText {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.backupNudgeActions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+}
+.backupNudgeBar .miniBtn {
+  min-height: 32px;
+  padding: 0 11px;
+  font-size: 13px;
+}
 
 /* ---- Subject Sub-Navigation ---- */
 .subNav {
