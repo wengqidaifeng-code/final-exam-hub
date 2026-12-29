@@ -200,7 +200,7 @@ export function buildSyncShareUrl({ key = '', relay = '' } = {}) {
   const base =
     typeof location !== 'undefined' && location.origin && location.origin !== 'null'
       ? `${location.origin}${location.pathname}`
-      : 'https://wengqidaifeng-code.github.io/final-exam-hub/';
+      : 'https://20268686.xyz/';
   if (relay) return `${base}#/sync?relay=${encodeURIComponent(String(relay).replace(/\D/g, ''))}`;
   if (key) return `${base}#/sync?key=${encodeURIComponent(normalizeSyncPassphrase(key))}`;
   return `${base}#/sync`;
