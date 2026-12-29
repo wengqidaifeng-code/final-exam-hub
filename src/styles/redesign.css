@@ -2109,6 +2109,314 @@ dialog.cleanDialog::backdrop {
   .errItemBadges { flex-direction: column; align-items: flex-end; gap: 4px; }
 }
 
+/* ---- v5.0 Personal Final-Exam Learning Coach Components ---- */
+.coachHero .topicline {
+  flex-wrap: wrap;
+  row-gap: 4px;
+}
+
+.coachHero .topicline > span:first-of-type,
+.coachHero .topicline > span:last-of-type {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.coachHero .heroActions .flatBtn {
+  background: rgba(248, 249, 255, 0.9);
+  border: 1px solid rgba(197, 199, 247, 0.75);
+  color: #303468;
+  backdrop-filter: blur(4px);
+}
+
+.coachHero .heroActions .flatBtn:hover:enabled {
+  background: #ffffff;
+  color: var(--brand);
+  border-color: var(--brand-border);
+}
+
+:root[data-color-mode="dark"] .coachHero .heroActions .flatBtn {
+  background: rgba(28, 33, 62, 0.9);
+  border-color: rgba(114, 120, 198, 0.45);
+  color: #eef0ff;
+}
+
+.coachHeroReason {
+  margin: 0 0 14px;
+  font-size: 14.5px;
+  line-height: 1.65;
+  color: var(--ink);
+  max-width: 620px;
+}
+
+.coachExpandRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 10px;
+  margin-top: 12px;
+}
+
+.coachDetails {
+  font-size: 13.5px;
+  color: var(--muted);
+  max-width: 100%;
+}
+
+.coachDetails summary {
+  cursor: pointer;
+  color: var(--brand);
+  font-weight: 550;
+  list-style: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  background: rgba(248, 249, 255, 0.92);
+  border: 1px solid rgba(197, 199, 247, 0.8);
+  backdrop-filter: blur(4px);
+}
+
+:root[data-color-mode="dark"] .coachDetails summary {
+  background: rgba(26, 31, 58, 0.92);
+  border-color: rgba(124, 130, 210, 0.45);
+  color: #c9ccff;
+}
+
+.coachDetails summary::-webkit-details-marker {
+  display: none;
+}
+
+.coachDetails summary::before {
+  content: '▸';
+  font-size: 12px;
+  transition: transform var(--ease);
+}
+
+.coachDetails[open] summary::before {
+  transform: rotate(90deg);
+}
+
+.coachDetailList {
+  margin: 8px 0 0;
+  padding: 10px 14px 10px 28px;
+  background: rgba(255, 255, 255, 0.88);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  color: var(--ink);
+  line-height: 1.65;
+}
+
+:root[data-color-mode="dark"] .coachDetailList,
+:root[data-color-mode="dark"] .coachBudgetPanel {
+  background: rgba(26, 31, 56, 0.92);
+}
+
+.coachBudgetPanel {
+  margin-top: 8px;
+  padding: 12px 14px;
+  background: rgba(255, 255, 255, 0.9);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  color: var(--ink);
+}
+
+.coachBudgetNums {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  font-size: 13.5px;
+  margin-bottom: 10px;
+}
+
+.coachQuickBudgetRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.coachStateStrip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.coachGuideCard {
+  margin: 12px 0 16px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: var(--tint);
+  border: 1px solid var(--brand-border);
+  border-left: 4px solid var(--brand);
+}
+
+.coachGuidePrompt {
+  margin: 4px 0 10px;
+  font-size: 15px;
+  line-height: 1.7;
+  color: var(--ink);
+}
+
+.coachMinimalHint {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--paper);
+  border: 1px dashed var(--brand-border);
+  font-size: 14px;
+  line-height: 1.65;
+}
+
+.coachRemEscalate {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px dashed var(--brand-border);
+  font-size: 14px;
+  color: var(--ink);
+}
+
+.coachThreeSentences {
+  font-size: 15px;
+  line-height: 1.75;
+  color: var(--ink);
+  max-width: 720px;
+}
+
+.retentionGroupGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.retentionGroupDetail {
+  padding: 12px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--paper);
+}
+
+.retentionGroupDetail summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 14.5px;
+}
+
+.retentionGroupDetail.ok { border-left: 3px solid var(--ok); }
+.retentionGroupDetail.bad { border-left: 3px solid var(--bad); }
+.retentionGroupDetail.warn { border-left: 3px solid var(--accent); }
+.retentionGroupDetail.neutral { border-left: 3px solid var(--brand); }
+
+.paperCoverageList {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 8px 0;
+}
+
+.onboardQuickCard {
+  padding: 20px 22px;
+  margin-bottom: 18px;
+  background: var(--hero-grad);
+  border: 1px solid var(--brand-border);
+}
+
+.onboardGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  margin: 12px 0 14px;
+}
+
+.onboardField {
+  min-width: 0;
+}
+
+.onboardActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+}
+
+.coachWeeklyTriad {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin: 12px 0 14px;
+}
+
+.coachTriadItem {
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+}
+
+.coachTriadItem small {
+  display: block;
+  color: var(--brand);
+  font-weight: 600;
+  margin-bottom: 4px;
+}
+
+.coachTriadItem p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.65;
+}
+
+/* KaTeX & narrow-screen overflow protection (320px / 22px large font) */
+.katex-display {
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding-bottom: 2px;
+}
+
+.qtext,
+.ansText,
+.choice,
+.coachHeroReason,
+.coachGuidePrompt {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.onboardSubjectRow {
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 6px;
+}
+
+.onboardSubjectRow select {
+  flex: 1 1 200px;
+  min-width: 0;
+}
+
+.onboardSubjectRow input[type="date"] {
+  flex: 0 0 156px;
+}
+
+@media (max-width: 760px) {
+  .onboardGrid,
+  .retentionGroupGrid,
+  .coachWeeklyTriad {
+    grid-template-columns: 1fr;
+  }
+  .onboardQuickCard {
+    padding: 16px 14px;
+  }
+  .onboardSubjectRow select,
+  .onboardSubjectRow input[type="date"] {
+    flex: 1 1 100%;
+    width: 100%;
+  }
+}
+
 @media (max-width: 380px) {
   .todayHeroBanner .campus { width: 112%; right: -18%; }
   .heroLead { padding: 16px 14px 18px; }
@@ -2120,6 +2428,9 @@ dialog.cleanDialog::backdrop {
   .taskRowMain { gap: 8px; }
   .taskRowTime { font-size: 12.5px; }
   .mainpaper, .readerPaper { padding: 16px 14px; }
+  .coachStateStrip .miniBtn { font-size: 12.5px; padding: 0 9px; min-height: 34px; }
+  .onboardActions { flex-direction: column; align-items: stretch; }
+  .onboardActions button { width: 100%; }
 }
 
 @media (prefers-reduced-motion: reduce) {

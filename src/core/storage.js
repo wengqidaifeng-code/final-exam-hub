@@ -36,6 +36,40 @@ import {
 } from './studyEvents.js';
 import { DISCIPLINE_KEY, mergeDisciplineState } from './disciplineChallenge.js';
 
+const COACH_STATE_STORAGE_KEY = 'feh-coach-state-v5';
+
+function mergeCoachStatePayload(localRaw, remoteRaw) {
+  const local = localRaw && typeof localRaw === 'object' ? localRaw : {};
+  if (!remoteRaw || typeof remoteRaw !== 'object') return localRaw || null;
+  const mergeByTs = (a = {}, b = {}, key) => {
+    const out = { ...a };
+    for (const [k, v] of Object.entries(b)) {
+      if (!out[k] || (v?.[key] || 0) > (out[k]?.[key] || 0)) out[k] = v;
+    }
+    return out;
+  };
+  const retentionSnapshots = { ...(local.retentionSnapshots || {}) };
+  for (const [sk, byDate] of Object.entries(remoteRaw.retentionSnapshots || {})) {
+    retentionSnapshots[sk] = { ...(retentionSnapshots[sk] || {}) };
+    for (const [dk, snap] of Object.entries(byDate || {})) {
+      const cur = retentionSnapshots[sk][dk];
+      if (!cur || (snap?.expectedItems?.length || 0) > (cur?.expectedItems?.length || 0)) {
+        retentionSnapshots[sk][dk] = snap;
+      }
+    }
+  }
+  return {
+    version: 1,
+    dismissedOffers: mergeByTs(local.dismissedOffers, remoteRaw.dismissedOffers, 'dismissedAt'),
+    remediatedOffers: mergeByTs(local.remediatedOffers, remoteRaw.remediatedOffers, 'completedAt'),
+    voluntaryStops: mergeByTs(local.voluntaryStops, remoteRaw.voluntaryStops, 'stoppedAt'),
+    skippedTasks: (remoteRaw.updatedAt || 0) > (local.updatedAt || 0) ? remoteRaw.skippedTasks || {} : local.skippedTasks || {},
+    retentionSnapshots,
+    budgetAdjustmentUndo: local.budgetAdjustmentUndo || remoteRaw.budgetAdjustmentUndo || null,
+    updatedAt: Math.max(Number(local.updatedAt) || 0, Number(remoteRaw.updatedAt) || 0)
+  };
+}
+
 export const daysUntil = calendarDaysUntil;
 
 export function defaultSubjectDB() {
@@ -615,7 +649,8 @@ export function buildTransferBundle(scopeSubjectId = null) {
       dailyPlan: scopeSubjectId ? null : allPlans[DEFAULT_PLAN_SCOPE_TOKEN] || null,
       dailyPlans: scopedDailyPlans,
       achievements: scopeSubjectId ? null : safeParseJson(safeGetItem('feh-achievements-v3'), null),
-      discipline: scopeSubjectId ? null : safeParseJson(safeGetItem(DISCIPLINE_KEY), null)
+      discipline: scopeSubjectId ? null : safeParseJson(safeGetItem(DISCIPLINE_KEY), null),
+      coachState: scopeSubjectId ? null : safeParseJson(safeGetItem(COACH_STATE_STORAGE_KEY), null)
     }
   };
 }
@@ -725,11 +760,16 @@ export function previewAndMergeBundle(bundle) {
     const disciplineChanged =
       Boolean(mergedDiscipline) && JSON.stringify(localDiscipline) !== JSON.stringify(mergedDiscipline);
 
+    const localCoach = safeParseJson(safeGetItem(COACH_STATE_STORAGE_KEY), null);
+    const mergedCoach = bundle.v3.coachState ? mergeCoachStatePayload(localCoach, bundle.v3.coachState) : null;
+    const coachChanged = Boolean(mergedCoach) && JSON.stringify(localCoach) !== JSON.stringify(mergedCoach);
+
     eventsChanged =
       mergedES.events.length !== localEvents.length ||
       JSON.stringify(mergedES.summaries) !== JSON.stringify(localSummaries) ||
       plansChanged ||
-      disciplineChanged;
+      disciplineChanged ||
+      coachChanged;
 
     mergedV3 = {
       events: mergedES.events,
@@ -738,7 +778,8 @@ export function previewAndMergeBundle(bundle) {
       dailyPlan: mergedPlans[DEFAULT_PLAN_SCOPE_TOKEN] || bundle.v3.dailyPlan || null,
       dailyPlans: mergedPlans,
       achievements: bundle.v3.achievements || null,
-      discipline: mergedDiscipline
+      discipline: mergedDiscipline,
+      coachState: mergedCoach
     };
   }
 
@@ -848,6 +889,13 @@ export function commitMergedBundle(bundle, mergedMap, mergedV3 = null) {
       if (!r5.ok) {
         failedKeys.push('discipline');
         lastError = r5.error;
+      }
+    }
+    if (mergedV3.coachState) {
+      const r6 = safeSetItem(COACH_STATE_STORAGE_KEY, mergedV3.coachState);
+      if (!r6.ok) {
+        failedKeys.push('coachState');
+        lastError = r6.error;
       }
     }
   }

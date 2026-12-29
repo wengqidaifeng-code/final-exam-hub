@@ -15,7 +15,15 @@ const ALLOWED_COMMENT_STATUS = new Set(['approved', 'pending', 'hidden']);
 const ALLOWED_REPORT_STATUS = new Set(['open', 'resolved', 'ignored']);
 const SUBJECT_ID_RE = /^[a-z0-9-]{1,48}$/;
 const CLIENT_ID_RE = /^[a-zA-Z0-9_-]{8,64}$/;
+const VAULT_ID_RE = /^[a-f0-9]{64}$/;
+const RELAY_CODE_RE = /^\d{6}$/;
 const MAX_BODY_BYTES = 24 * 1024;
+const MAX_SYNC_BODY_BYTES = 512 * 1024;
+const MAX_SYNC_PAYLOAD_CHARS = 500 * 1024;
+const RELAY_TTL_MS = 10 * 60 * 1000;
+const SYNC_VAULT_RATE_MAX = 120;
+const SYNC_RELAY_CREATE_RATE_MAX = 20;
+const SYNC_RELAY_CLAIM_RATE_MAX = 15;
 const RATE_WINDOW_MS = 10 * 60 * 1000;
 const RATE_MAX_POSTS = 25;
 const ONLINE_WINDOW_MS = 3 * 60 * 1000; // Active within last 3 minutes = online
@@ -51,17 +59,30 @@ function jsonResponse(request, data, status = 200) {
   });
 }
 
-async function readJsonLimited(request) {
+async function readJsonLimited(request, maxBytes = MAX_BODY_BYTES) {
   const len = Number(request.headers.get('Content-Length') || 0);
-  if (len > MAX_BODY_BYTES) return { error: 'Payload too large', status: 413 };
+  if (len > maxBytes) return { error: 'Payload too large', status: 413 };
   const buf = await request.arrayBuffer();
-  if (buf.byteLength > MAX_BODY_BYTES) return { error: 'Payload too large', status: 413 };
+  if (buf.byteLength > maxBytes) return { error: 'Payload too large', status: 413 };
   try {
     const text = new TextDecoder().decode(buf);
     return { data: JSON.parse(text || '{}') };
   } catch {
     return { error: 'Invalid JSON body', status: 400 };
   }
+}
+
+function generateSixDigitCode() {
+  const arr = new Uint32Array(1);
+  crypto.getRandomValues(arr);
+  return String(arr[0] % 1_000_000).padStart(6, '0');
+}
+
+function isValidSyncPayload(str) {
+  if (typeof str !== 'string') return false;
+  const s = str.trim();
+  if (!s || s.length > MAX_SYNC_PAYLOAD_CHARS) return false;
+  return /^(ENC1\.|FEZ\.|FE1\.)/.test(s);
 }
 
 async function sha256Hex(input) {
@@ -261,7 +282,210 @@ export default {
 
     try {
       if (request.method === 'GET' && path === '/health') {
-        return jsonResponse(request, { ok: true, service: 'final-exam-hub-comments', version: 2 });
+        return jsonResponse(request, { ok: true, service: 'final-exam-hub-comments', version: 3 });
+      }
+
+      // ==================== Cloud Sync Vault (Long-Term Passphrase Sync) ====================
+      if (request.method === 'POST' && path === '/sync/vault/pull') {
+        const allowed = await checkRateLimit(env, request, 'sync_vault_pull', SYNC_VAULT_RATE_MAX);
+        if (!allowed) {
+          return jsonResponse(request, { error: '同步请求过于频繁，请稍后再试' }, 429);
+        }
+        const parsed = await readJsonLimited(request, 8 * 1024);
+        if (parsed.error) return jsonResponse(request, { error: parsed.error }, parsed.status);
+        const vaultId = String(parsed.data?.vault_id || '').trim().toLowerCase();
+        if (!VAULT_ID_RE.test(vaultId)) {
+          return jsonResponse(request, { error: '无效的同步空间标识' }, 400);
+        }
+        const row = await env.DB.prepare(
+          'SELECT payload, revision, updated_at, byte_size FROM sync_vaults WHERE vault_hash = ?'
+        )
+          .bind(vaultId)
+          .first();
+        if (!row) {
+          return jsonResponse(request, { exists: false, revision: 0, payload: null, updated_at: 0 });
+        }
+        return jsonResponse(request, {
+          exists: true,
+          revision: Number(row.revision || 1),
+          payload: row.payload,
+          updated_at: Number(row.updated_at || 0),
+          byte_size: Number(row.byte_size || 0)
+        });
+      }
+
+      if (request.method === 'POST' && path === '/sync/vault/push') {
+        const allowed = await checkRateLimit(env, request, 'sync_vault_push', SYNC_VAULT_RATE_MAX);
+        if (!allowed) {
+          return jsonResponse(request, { error: '同步上传过于频繁，请稍后再试' }, 429);
+        }
+        const parsed = await readJsonLimited(request, MAX_SYNC_BODY_BYTES);
+        if (parsed.error) return jsonResponse(request, { error: parsed.error }, parsed.status);
+        const data = parsed.data || {};
+        const vaultId = String(data.vault_id || '').trim().toLowerCase();
+        if (!VAULT_ID_RE.test(vaultId)) {
+          return jsonResponse(request, { error: '无效的同步空间标识' }, 400);
+        }
+        const payload = typeof data.payload === 'string' ? data.payload.trim() : '';
+        if (!isValidSyncPayload(payload)) {
+          return jsonResponse(request, { error: '同步数据格式无效或超出大小限制（500 KB）' }, 400);
+        }
+        const hasBaseRev = data.base_revision !== undefined && data.base_revision !== null;
+        const baseRevision = hasBaseRev ? Number(data.base_revision) : null;
+        const existing = await env.DB.prepare(
+          'SELECT payload, revision, updated_at FROM sync_vaults WHERE vault_hash = ?'
+        )
+          .bind(vaultId)
+          .first();
+
+        if (existing && hasBaseRev && Number(existing.revision) !== baseRevision) {
+          return jsonResponse(
+            request,
+            {
+              error: '云端存在更新版本，需先拉取合并',
+              conflict: true,
+              revision: Number(existing.revision),
+              payload: existing.payload,
+              updated_at: Number(existing.updated_at || 0)
+            },
+            409
+          );
+        }
+
+        const now = Date.now();
+        const nextRevision = existing ? Number(existing.revision || 0) + 1 : 1;
+        await env.DB.prepare(
+          `INSERT INTO sync_vaults (vault_hash, payload, revision, byte_size, updated_at, created_at)
+           VALUES (?, ?, ?, ?, ?, ?)
+           ON CONFLICT(vault_hash) DO UPDATE SET
+             payload = excluded.payload,
+             revision = excluded.revision,
+             byte_size = excluded.byte_size,
+             updated_at = excluded.updated_at`
+        )
+          .bind(vaultId, payload, nextRevision, payload.length, now, now)
+          .run();
+
+        return jsonResponse(request, {
+          ok: true,
+          revision: nextRevision,
+          updated_at: now,
+          byte_size: payload.length
+        });
+      }
+
+      if (request.method === 'POST' && path === '/sync/vault/delete') {
+        const allowed = await checkRateLimit(env, request, 'sync_vault_del', 30);
+        if (!allowed) {
+          return jsonResponse(request, { error: '操作过于频繁，请稍后再试' }, 429);
+        }
+        const parsed = await readJsonLimited(request, 8 * 1024);
+        if (parsed.error) return jsonResponse(request, { error: parsed.error }, parsed.status);
+        const vaultId = String(parsed.data?.vault_id || '').trim().toLowerCase();
+        if (!VAULT_ID_RE.test(vaultId)) {
+          return jsonResponse(request, { error: '无效的同步空间标识' }, 400);
+        }
+        await env.DB.prepare('DELETE FROM sync_vaults WHERE vault_hash = ?').bind(vaultId).run();
+        return jsonResponse(request, { ok: true });
+      }
+
+      // ==================== One-Time 6-Digit Sync Relay ====================
+      if (request.method === 'POST' && path === '/sync/relay') {
+        const allowed = await checkRateLimit(env, request, 'sync_relay_create', SYNC_RELAY_CREATE_RATE_MAX);
+        if (!allowed) {
+          return jsonResponse(request, { error: '生成短码过于频繁，请稍后再试' }, 429);
+        }
+        const parsed = await readJsonLimited(request, MAX_SYNC_BODY_BYTES);
+        if (parsed.error) return jsonResponse(request, { error: parsed.error }, parsed.status);
+        const data = parsed.data || {};
+        const payload = typeof data.payload === 'string' ? data.payload.trim() : '';
+        if (!isValidSyncPayload(payload)) {
+          return jsonResponse(request, { error: '同步数据格式无效或超出大小限制（500 KB）' }, 400);
+        }
+        const maxUses = Math.min(5, Math.max(1, Number(data.max_uses) || 1));
+        const now = Date.now();
+        const expiresAt = now + RELAY_TTL_MS;
+
+        // Clean up expired relays opportunistically
+        await env.DB.prepare('DELETE FROM sync_relays WHERE expires_at <= ?').bind(now).run();
+
+        let code = '';
+        for (let attempt = 0; attempt < 6; attempt++) {
+          const candidate = generateSixDigitCode();
+          const clash = await env.DB.prepare('SELECT code FROM sync_relays WHERE code = ? AND expires_at > ?')
+            .bind(candidate, now)
+            .first();
+          if (!clash) {
+            code = candidate;
+            break;
+          }
+        }
+        if (!code) {
+          return jsonResponse(request, { error: '暂时无法分配短码，请重试' }, 503);
+        }
+
+        await env.DB.prepare(
+          `INSERT INTO sync_relays (code, payload, byte_size, created_at, expires_at, remaining_uses)
+           VALUES (?, ?, ?, ?, ?, ?)
+           ON CONFLICT(code) DO UPDATE SET
+             payload = excluded.payload,
+             byte_size = excluded.byte_size,
+             created_at = excluded.created_at,
+             expires_at = excluded.expires_at,
+             remaining_uses = excluded.remaining_uses`
+        )
+          .bind(code, payload, payload.length, now, expiresAt, maxUses)
+          .run();
+
+        return jsonResponse(request, {
+          ok: true,
+          code,
+          expires_at: expiresAt,
+          ttl_sec: Math.round(RELAY_TTL_MS / 1000),
+          max_uses: maxUses
+        });
+      }
+
+      if (request.method === 'POST' && path === '/sync/relay/claim') {
+        const allowed = await checkRateLimit(env, request, 'sync_relay_claim', SYNC_RELAY_CLAIM_RATE_MAX);
+        if (!allowed) {
+          return jsonResponse(request, { error: '尝试次数过多，请 10 分钟后再试' }, 429);
+        }
+        const parsed = await readJsonLimited(request, 4 * 1024);
+        if (parsed.error) return jsonResponse(request, { error: parsed.error }, parsed.status);
+        const code = String(parsed.data?.code || '').replace(/\s+/g, '');
+        if (!RELAY_CODE_RE.test(code)) {
+          return jsonResponse(request, { error: '请输入 6 位数字同步短码' }, 400);
+        }
+        const now = Date.now();
+        const row = await env.DB.prepare(
+          'SELECT code, payload, created_at, expires_at, remaining_uses FROM sync_relays WHERE code = ?'
+        )
+          .bind(code)
+          .first();
+
+        if (!row || Number(row.expires_at) <= now || Number(row.remaining_uses) <= 0) {
+          if (row) {
+            await env.DB.prepare('DELETE FROM sync_relays WHERE code = ?').bind(code).run();
+          }
+          return jsonResponse(request, { error: '短码不存在或已过期（有效期 10 分钟，用完即失效）' }, 404);
+        }
+
+        const nextUses = Math.max(0, Number(row.remaining_uses) - 1);
+        if (nextUses === 0) {
+          await env.DB.prepare('DELETE FROM sync_relays WHERE code = ?').bind(code).run();
+        } else {
+          await env.DB.prepare('UPDATE sync_relays SET remaining_uses = ? WHERE code = ?')
+            .bind(nextUses, code)
+            .run();
+        }
+
+        return jsonResponse(request, {
+          ok: true,
+          payload: row.payload,
+          created_at: Number(row.created_at || 0),
+          remaining_uses: nextUses
+        });
       }
 
       // ==================== Presence (Online Heartbeat) ====================
