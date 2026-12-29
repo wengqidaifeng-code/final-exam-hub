@@ -8,7 +8,7 @@
  * - For Next-Day Retention, displays the 4 real groups (独立首答对 / 仍错 / 借助提示或看答案 / 待验证)
  *   with expandable per-question drilldown & next destination.
  */
-import { esc } from '../core/render.js';
+import { esc } from '../core/escape.js';
 import { SUBJECTS, getSubjectMeta } from '../subjects/registry.js';
 import { loadUserProfile, getPlanScopeId } from '../core/userProfile.js';
 import { loadSubjectDB } from '../core/storage.js';

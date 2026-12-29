@@ -1,7 +1,7 @@
 /**
  * Review Center View (P1 Next-Day Retention Review + P2 Mistake-Driven Drills & Weak Knowledge Map).
  */
-import { esc } from '../core/render.js';
+import { esc } from '../core/escape.js';
 import { SUBJECTS, getSubjectMeta } from '../subjects/registry.js';
 import { loadUserProfile, getScopedSubjectsForCollege } from '../core/userProfile.js';
 import { loadSubjectDB } from '../core/storage.js';

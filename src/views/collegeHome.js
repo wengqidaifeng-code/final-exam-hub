@@ -11,7 +11,7 @@ import {
   reconcileExamDateAcrossSavedPlans
 } from '../core/studyPlanner.js';
 import { formatExamCountdown } from '../core/dateUtils.js';
-import { esc } from '../core/render.js';
+import { esc } from '../core/escape.js';
 
 export function renderCollegeHome(root, { profile = null, onOpenCollege, onOpenSubject, onOpenIdentity, onOpenSync }) {
   const collegeStats = COLLEGES.map((college) => {

@@ -5,7 +5,7 @@
  * - Click any day cell to inspect full daily study breakdown.
  * - 12 authentic non-cheatable achievements with real progress & unlock dates.
  */
-import { esc } from '../core/render.js';
+import { esc } from '../core/escape.js';
 import { getSubjectMeta } from '../subjects/registry.js';
 import { loadUserProfile, getScopedSubjectsForCollege, getPlanScopeId } from '../core/userProfile.js';
 import { buildHeatmapCalendar } from '../core/learningAnalytics.js';

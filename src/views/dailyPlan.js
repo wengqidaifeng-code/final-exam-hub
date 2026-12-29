@@ -1,7 +1,7 @@
 /**
  * Smart Study Plan Configuration & Tomorrow Plan Preview (P1 #1 & #3).
  */
-import { esc } from '../core/render.js';
+import { esc } from '../core/escape.js';
 import { COLLEGES, SUBJECTS, getSubjectsByCollege } from '../subjects/registry.js';
 import { loadUserProfile, getScopedSubjectsForCollege, getPlanScopeId } from '../core/userProfile.js';
 import { getExamDate, setExamDate, daysUntil } from '../core/storage.js';

@@ -1,5 +1,5 @@
 import { COMMENTS_CONFIG } from '../subjects/registry.js';
-import { esc } from './render.js';
+import { esc } from './escape.js';
 
 const STORAGE_PREFIX = 'feh-comments-v1:';
 const NICK_KEY = 'feh-comment-nickname';

@@ -9,7 +9,7 @@
  * - Unified interrupt-resume across top button, task row, resume card, and subject page
  * - Strictly scoped discipline & budget tracking per college/major (`scopeId`)
  */
-import { esc } from '../core/render.js';
+import { esc } from '../core/escape.js';
 import {
   SUBJECTS,
   getMajorMeta,

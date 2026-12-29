@@ -264,6 +264,7 @@ export function applyTodayBudgetOverride({
     }
   };
 
+  // First pass: preserve done, deferred, locked, and active-draft tasks untouched
   const flexibleTasks = [];
   let fixedRemainingMin = 0;
 
@@ -291,6 +292,7 @@ export function applyTodayBudgetOverride({
     flexibleTasks.push(t);
   }
 
+  // Merge flexible tasks with previously stashed tasks (so 45 -> 5 -> 20 can recover removed items!)
   const poolTasks = [];
   const mergedByKey = new Map();
 

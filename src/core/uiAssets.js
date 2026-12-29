@@ -2,7 +2,7 @@
  * Unified UI Visual Assets, Stroke Icons, Course Book Covers & Reading Preferences.
  * Zero external network font/icon dependencies; offline-safe inline SVG primitives.
  */
-import { esc } from './render.js';
+import { esc } from './escape.js';
 import { getColorMode, setColorMode } from './storage.js';
 
 export const READ_FONT_SIZE_KEY = 'feh-read-size-v1';

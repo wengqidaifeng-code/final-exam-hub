@@ -3,7 +3,7 @@
  * Strictly reports real independent accuracy, effective vs stay time, subject comparison,
  * mistake distribution, and automated weekly report.
  */
-import { esc } from '../core/render.js';
+import { esc } from '../core/escape.js';
 import { SUBJECTS } from '../subjects/registry.js';
 import { loadUserProfile, getScopedSubjectsForCollege, getPlanScopeId } from '../core/userProfile.js';
 import { getSubjectProgressSummary } from '../core/storage.js';

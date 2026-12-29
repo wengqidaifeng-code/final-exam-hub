@@ -1,4 +1,4 @@
-import { esc } from '../core/render.js';
+import { esc } from '../core/escape.js';
 import { REPO_CONFIG } from '../subjects/registry.js';
 import { submitWikiProposal, hasCloudApi } from '../core/cloudApi.js';
 

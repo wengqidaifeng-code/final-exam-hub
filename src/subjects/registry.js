@@ -210,11 +210,12 @@ export const SUBJECTS = [
     collegeId: 'ai-low-altitude',
     gradeId: 'sophomore-fall',
     majorId: 'general',
+    excludeMajors: ['optoelectronic-info'],
     majorLabel: '通用课',
     name: '概率论',
     shortName: '概率',
     badge: 'P(A)',
-    tagline: '2026 课件、历年真题与作业共 309 题（电信科 / 光信 / 人工智能 / 集成电路通用）· 6 套原卷模考与 40 张公式速记卡',
+    tagline: '2026 课件、历年真题与作业共 309 题（电信科 / 人工智能 / 集成电路通用，光信主考 48 学时概统）· 6 套原卷模考与 40 张公式速记卡',
     status: 'ready',
     statusLabel: '完整题库已上线',
     hasSpecial: true,
@@ -225,7 +226,7 @@ export const SUBJECTS = [
     statsHint: { questions: 309, chapters: 5, cards: 40 },
     wikiPreview: {
       teacher: '',
-      major: '大二上 · 通用课（电信科 / 光电信息 / 人工智能 / 集成电路）',
+      major: '大二上 · 通用课（电信科 / 人工智能 / 集成电路；光信考 48 学时概统）',
       studyDuration: '',
       examTag: '闭卷 120 分钟 · 6 套历年原卷模考'
     },
@@ -647,6 +648,21 @@ export function getSubjectsByCollege(collegeId) {
 
 export function getSubjectMeta(id) {
   return SUBJECTS.find((s) => s.id === id) || null;
+}
+
+/**
+ * Check whether a subject belongs to a concrete student major's exam curriculum.
+ * General subjects (`majorId === 'general'`) apply to all majors EXCEPT those listed
+ * in `subjectMeta.excludeMajors` (e.g., Optoelectronic Info takes 48h `probability-statistics`
+ * instead of general `probability`).
+ */
+export function isSubjectApplicableToMajor(subjectMeta, majorId) {
+  if (!subjectMeta) return false;
+  if (!majorId) return true;
+  if (Array.isArray(subjectMeta.excludeMajors) && subjectMeta.excludeMajors.includes(majorId)) {
+    return false;
+  }
+  return subjectMeta.majorId === majorId || subjectMeta.majorId === 'general';
 }
 
 /**

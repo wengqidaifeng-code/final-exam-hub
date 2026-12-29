@@ -111,6 +111,21 @@ for (const meta of SUBJECTS) {
       fail(scope, `科目 majorId ("${meta.majorId}") 未在所属学院 (${meta.collegeId}) 的 majors 中注册`);
     }
   }
+  if (meta.excludeMajors != null) {
+    if (!Array.isArray(meta.excludeMajors)) {
+      fail(scope, '科目 excludeMajors 必须为专业 ID 数组');
+    } else {
+      const allowedMajors = collegeMajorsMap.get(meta.collegeId);
+      for (const exMajor of meta.excludeMajors) {
+        if (!allowedMajors || !allowedMajors.has(exMajor)) {
+          fail(scope, `科目 excludeMajors 中的 "${exMajor}" 未在所属学院 (${meta.collegeId}) 的 majors 中注册`);
+        }
+        if (exMajor === meta.majorId) {
+          fail(scope, `科目 excludeMajors 不能包含自身 majorId ("${exMajor}")`);
+        }
+      }
+    }
+  }
 
   if (!meta.storageKey) {
     fail(scope, 'registry.js 缺少 storageKey');

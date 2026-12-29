@@ -21,9 +21,11 @@ import {
 } from './storage.js';
 
 export const CLOUD_SYNC_CONFIG_KEY = 'feh-cloud-sync-v1';
+export const PBKDF2_ITERATIONS = 100_000;
 const PASSPHRASE_ALPHABET = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
 const utf8Enc = new TextEncoder();
 const utf8Dec = new TextDecoder();
+const derivedSecretsCache = new Map();
 
 function bytesToBase64(bytes) {
   let s = '';
@@ -84,23 +86,45 @@ async function computeBundleDigest(bundle) {
 export async function deriveVaultSecrets(passphrase) {
   const normalized = normalizeSyncPassphrase(passphrase);
   if (!normalized) throw new Error('同步口令至少需要 8 位字母或数字');
+  const cached = derivedSecretsCache.get(normalized);
+  if (cached) return cached;
+
   const vaultId = await sha256Hex(`feh-vault-id:v1:${normalized}`);
   const rawKey = await sha256Bytes(`feh-vault-key:v1:${normalized}`);
   const aesKey = await crypto.subtle.importKey('raw', rawKey, { name: 'AES-GCM' }, false, ['encrypt', 'decrypt']);
-  return { normalized, vaultId, aesKey };
+
+  // Hardened v2 key derived via 100,000-iteration PBKDF2-HMAC-SHA256 (defends user-chosen passphrases)
+  const baseKey = await crypto.subtle.importKey('raw', utf8Enc.encode(normalized), 'PBKDF2', false, ['deriveKey']);
+  const salt = utf8Enc.encode(`feh-vault-pbkdf2:v2:${vaultId}`);
+  const aesKeyV2 = await crypto.subtle.deriveKey(
+    { name: 'PBKDF2', salt, iterations: PBKDF2_ITERATIONS, hash: 'SHA-256' },
+    baseKey,
+    { name: 'AES-GCM', length: 256 },
+    false,
+    ['encrypt', 'decrypt']
+  );
+
+  const entry = { normalized, vaultId, aesKey, aesKeyV2 };
+  if (derivedSecretsCache.size >= 16) {
+    const oldest = derivedSecretsCache.keys().next().value;
+    derivedSecretsCache.delete(oldest);
+  }
+  derivedSecretsCache.set(normalized, entry);
+  return entry;
 }
 
 export async function encryptBundlePayload(bundle, passphrase) {
-  const { aesKey } = await deriveVaultSecrets(passphrase);
+  const { aesKeyV2 } = await deriveVaultSecrets(passphrase);
   const compressedCode = await encodeProgressCode(bundle);
   const iv = new Uint8Array(12);
   crypto.getRandomValues(iv);
   const cipherBuf = await crypto.subtle.encrypt(
     { name: 'AES-GCM', iv },
-    aesKey,
+    aesKeyV2,
     utf8Enc.encode(compressedCode)
   );
-  return `ENC1.${bytesToBase64(iv)}.${bytesToBase64(new Uint8Array(cipherBuf))}`;
+  // Uses `ENC1.v2.<iv>.<cipher>` envelope so pre-existing Worker deployments (`/^ENC1\./`) accept it seamlessly
+  return `ENC1.v2.${bytesToBase64(iv)}.${bytesToBase64(new Uint8Array(cipherBuf))}`;
 }
 
 export async function decryptBundlePayload(payload, passphrase) {
@@ -109,16 +133,27 @@ export async function decryptBundlePayload(payload, passphrase) {
   if (s.startsWith('FEZ.') || s.startsWith('FE1.')) {
     return decodeProgressCode(s);
   }
-  if (!s.startsWith('ENC1.')) {
+  if (!s.startsWith('ENC1.') && !s.startsWith('ENC2.')) {
     throw new Error('无法识别的云端同步数据格式');
   }
   const parts = s.split('.');
-  if (parts.length !== 3) throw new Error('加密同步数据已损坏');
-  const { aesKey } = await deriveVaultSecrets(passphrase);
+  const isV2 =
+    (s.startsWith('ENC1.') && parts.length === 4 && parts[1] === 'v2') ||
+    (s.startsWith('ENC2.') && parts.length === 3);
+  const isLegacyV1 = s.startsWith('ENC1.') && parts.length === 3;
+  if (!isV2 && !isLegacyV1) throw new Error('加密同步数据已损坏');
+
+  const { aesKey, aesKeyV2 } = await deriveVaultSecrets(passphrase);
   try {
-    const iv = base64ToBytes(parts[1]);
-    const cipher = base64ToBytes(parts[2]);
-    const plainBuf = await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, aesKey, cipher);
+    const ivB64 = isV2 && s.startsWith('ENC1.') ? parts[2] : parts[1];
+    const cipherB64 = isV2 && s.startsWith('ENC1.') ? parts[3] : parts[2];
+    const iv = base64ToBytes(ivB64);
+    const cipher = base64ToBytes(cipherB64);
+    const plainBuf = await crypto.subtle.decrypt(
+      { name: 'AES-GCM', iv },
+      isV2 ? aesKeyV2 : aesKey,
+      cipher
+    );
     const plainCode = utf8Dec.decode(plainBuf);
     return decodeProgressCode(plainCode);
   } catch {

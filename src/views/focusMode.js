@@ -7,7 +7,7 @@
  * - Paper-and-Pen mode toggle (protects long calculation/reading from idle pause).
  * - Clean idle/sleep/multi-tab notification handling.
  */
-import { esc } from '../core/render.js';
+import { esc } from '../core/escape.js';
 import { createFocusTimer, TIMER_PRESETS } from '../core/focusTimer.js';
 import { formatDurationCompact } from '../core/dateUtils.js';
 

@@ -100,17 +100,21 @@ export async function sendPresencePing({ subjectId = '', page = '' } = {}) {
   };
 }
 
-export function startPresenceHeartbeat({ getContext, onUpdate, intervalMs = 75_000 }) {
+export function startPresenceHeartbeat({ getContext, onUpdate, intervalMs = 120_000 }) {
   if (!hasCloudApi()) return { pingNow: () => {}, stop: () => {} };
   let lastPingAt = 0;
+  let lastCtxKey = '';
 
   const pingNow = async (force = false) => {
     if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
     if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
     const now = Date.now();
-    if (!force && now - lastPingAt < 8000) return;
-    lastPingAt = now;
     const ctx = getContext ? getContext() : {};
+    const ctxKey = `${ctx.subjectId || ''}:${ctx.page || ''}`;
+    const minGapMs = ctxKey !== lastCtxKey ? 5000 : 30_000;
+    if (!force && now - lastPingAt < minGapMs) return;
+    lastPingAt = now;
+    lastCtxKey = ctxKey;
     const status = await sendPresencePing(ctx);
     if (status.ok && onUpdate) onUpdate(status);
   };

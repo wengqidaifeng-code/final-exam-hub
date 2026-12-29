@@ -12,7 +12,7 @@ import {
   getSelectableMajors,
   getScopedSubjectsForCollege
 } from '../core/userProfile.js';
-import { esc } from '../core/render.js';
+import { esc } from '../core/escape.js';
 
 export function openIdentityModal({ onSaved, onCleared, onNotify } = {}) {
   const existing = document.getElementById('identityDialog');

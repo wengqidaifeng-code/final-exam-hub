@@ -7,7 +7,7 @@
  * 3. 一个可执行调整 (with live preview, apply, and undo!)
  * Strictly local analytics — zero external APIs or fabricated numbers.
  */
-import { esc } from '../core/render.js';
+import { esc } from '../core/escape.js';
 import { buildWeeklyReport } from '../core/learningAnalytics.js';
 import { formatDurationCompact, getLocalDateKey } from '../core/dateUtils.js';
 import { loadPlannerConfig } from '../core/studyPlanner.js';

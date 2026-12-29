@@ -1,7 +1,7 @@
 /**
  * Self-Discipline Challenge Mode Configuration & Deferral Reason Modals.
  */
-import { esc } from '../core/render.js';
+import { esc } from '../core/escape.js';
 import {
   DEFER_REASONS,
   loadDisciplineState,
