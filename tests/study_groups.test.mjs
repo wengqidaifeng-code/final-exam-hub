@@ -928,3 +928,48 @@ test('RealtimeHub Durable Object: WebSocket broadcasts, question scoping, typing
   );
   assert.equal(unauthWs.status, 403);
 });
+
+test('Cloud Sync Transfer Bundle preserves and merges joined private study groups across origins/devices', async () => {
+  globalThis.localStorage = createLocalStorageMock();
+  const { upsertJoinedGroup, loadJoinedGroups } = await import('../src/core/studyGroups.js');
+  const { buildTransferBundle, previewAndMergeBundle, commitMergedBundle } = await import(
+    '../src/core/storage/transferBundle.js'
+  );
+
+  // Device A has group 1
+  upsertJoinedGroup({
+    roomId: 'room-1',
+    inviteCode: 'AAAA1111',
+    name: '高数冲刺群',
+    memberId: 'm1',
+    memberToken: 'tok-room-1-secret-123456',
+    role: 'owner',
+    nickname: '小张',
+    lastReadMsgId: 12
+  });
+  const bundleFromA = buildTransferBundle(null);
+  assert.equal(bundleFromA.v3.studyGroups.length, 1);
+
+  // Simulate fresh Device B / new domain with group 2
+  globalThis.localStorage.clear();
+  upsertJoinedGroup({
+    roomId: 'room-2',
+    inviteCode: 'BBBB2222',
+    name: '模电互助群',
+    memberId: 'm2',
+    memberToken: 'tok-room-2-secret-654321',
+    role: 'member',
+    nickname: '小张',
+    lastReadMsgId: 5
+  });
+
+  const preview = previewAndMergeBundle(bundleFromA);
+  assert.equal(preview.eventsChanged, true);
+  const res = commitMergedBundle(bundleFromA, preview.mergedMap, preview.mergedV3);
+  assert.equal(res.ok, true);
+
+  const merged = loadJoinedGroups();
+  assert.equal(merged.length, 2);
+  assert.ok(merged.some((g) => g.roomId === 'room-1' && g.role === 'owner' && g.memberToken === 'tok-room-1-secret-123456'));
+  assert.ok(merged.some((g) => g.roomId === 'room-2'));
+});
