@@ -26,20 +26,74 @@ export function buildVideoUrl(video) {
   return `https://www.bilibili.com/video/${video.bvid}/${video.p ? `?p=${video.p}` : ''}`;
 }
 
-export function renderVideoBannerHtml(video) {
-  if (!video?.bvid) return '';
-  const url = buildVideoUrl(video);
+export function renderJiNotesHtml(notes, { open = true, compact = false } = {}) {
+  if (!notes) return '';
+  const steps = Array.isArray(notes.steps) ? notes.steps : [];
+  const pitfalls = Array.isArray(notes.pitfalls) ? notes.pitfalls : [];
+  const summaryLabel = compact
+    ? '📖 展开本地精讲笔记（原理 · 步骤 · 避坑 · 变式，免跳 B 站）'
+    : '📖 姬清影本地精讲笔记（免跳 B 站自学 · 原理 / 步骤 / 避坑 / 变式）';
   return `
-    <div class="videoRefBox noPrint">
+    <details class="jiNoteFold${compact ? ' isCompact' : ''}" ${open ? 'open' : ''}>
+      <summary class="jiNoteSummary">${summaryLabel}</summary>
+      <div class="jiNoteBody">
+        ${
+          notes.concept
+            ? `<div class="jiNoteSec">
+                <div class="jiNoteLabel">🧠 底层原理与前置知识</div>
+                <div class="jiNoteText">${renderRich(notes.concept)}</div>
+              </div>`
+            : ''
+        }
+        ${
+          steps.length
+            ? `<div class="jiNoteSec">
+                <div class="jiNoteLabel">🧭 姬氏分步破题法</div>
+                <ol class="jiNoteSteps">${steps.map((s) => `<li>${renderRich(s)}</li>`).join('')}</ol>
+              </div>`
+            : ''
+        }
+        ${
+          pitfalls.length
+            ? `<div class="jiNoteSec jiNoteWarn">
+                <div class="jiNoteLabel">⚠️ 姬老师高频避坑</div>
+                <ul class="jiNoteList">${pitfalls.map((p) => `<li>${renderRich(p)}</li>`).join('')}</ul>
+              </div>`
+            : ''
+        }
+        ${
+          notes.takeaway
+            ? `<div class="jiNoteSec jiNoteTakeaway">
+                <div class="jiNoteLabel">🔁 考场变式迁移</div>
+                <div class="jiNoteText">${renderRich(notes.takeaway)}</div>
+              </div>`
+            : ''
+        }
+      </div>
+    </details>
+  `;
+}
+
+export function renderVideoBannerHtml(video) {
+  if (!video?.bvid && !video?.notes) return '';
+  const url = buildVideoUrl(video);
+  const hasNotes = Boolean(video.notes);
+  return `
+    <div class="videoRefBox${hasNotes ? ' hasLocalNotes' : ''}">
       <div class="between">
         <div>
-          <span class="pill blue">📺 B 站姬清影精讲</span>
+          <span class="pill blue">${hasNotes ? '📖 姬清影精讲 · 本地笔记' : '📺 B 站姬清影精讲'}</span>
           <b>${esc(video.title || '对应课后习题讲解')}</b>
           ${video.duration ? `<small>（${esc(video.duration)}）</small>` : ''}
         </div>
-        <a class="extLinkBtn" href="${esc(url)}" target="_blank" rel="noopener noreferrer">直达 P${esc(video.p || 1)} 观看 ↗</a>
+        ${
+          url
+            ? `<a class="extLinkBtn noPrint" href="${esc(url)}" target="_blank" rel="noopener noreferrer">${hasNotes ? `原视频 P${esc(video.p || 1)} ↗` : `直达 P${esc(video.p || 1)} 观看 ↗`}</a>`
+            : ''
+        }
       </div>
       ${video.tip ? `<div class="videoTipText">💡 <b>姬氏破题抓手：</b>${renderRich(video.tip)}</div>` : ''}
+      ${hasNotes ? renderJiNotesHtml(video.notes, { open: true }) : ''}
     </div>
   `;
 }
@@ -250,7 +304,7 @@ export function renderAnalogSpecialView(ctx) {
     <div class="bookTop">
       <div class="between" style="width:100%">
         <div>
-          <span class="pill gold">蓝圈全覆盖 ${hwQs.length} 题 + 期末复习手册 11 轮路线 + 姬清影精准分 P</span>
+          <span class="pill gold">蓝圈全覆盖 ${hwQs.length} 题 + 姬清影本地精讲笔记 ${hwQs.filter((q) => q.video?.notes).length}/${hwQs.length}（免跳 B 站）</span>
           <h1>模电蓝圈必考作业 · 专项通关工作台</h1>
           <p>原题已掌握 <b>${hwMastered}/${hwQs.length}</b> · 手册路线打卡 <b>${routeDoneCnt}/${HANDBOOK_ROUTE.length}</b> · 改数变式独立掌握 <b>${varMastered}/${variantKeys.length}</b>（累计算对 ${varTotalCorrect} 次）</p>
         </div>
@@ -350,6 +404,7 @@ export function renderAnalogSpecialView(ctx) {
                             </div>
                             <div class="hwSnippet">${renderRich(snip.text)}${snip.truncated ? '…' : ''}</div>
                             ${q.video?.tip ? `<div class="videoTipText">💡 ${renderRich(q.video.tip)}</div>` : ''}
+                            ${q.video?.notes ? renderJiNotesHtml(q.video.notes, { open: false, compact: true }) : ''}
                           </article>`;
                       })
                       .join('')}
