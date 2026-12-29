@@ -22,7 +22,7 @@ export const REPO_CONFIG = {
  * Bind a Custom Domain (e.g. `https://api.your-domain.com`) to the Worker in Cloudflare
  * and either update `DEFAULT_COMMENTS_ENDPOINT` below or set `VITE_COMMENTS_ENDPOINT` at build time.
  */
-const DEFAULT_COMMENTS_ENDPOINT = 'https://final-exam-hub-comments.1563811800-d71.workers.dev';
+const DEFAULT_COMMENTS_ENDPOINT = 'https://api.20268686.xyz';
 const ENV_COMMENTS_ENDPOINT =
   typeof import.meta !== 'undefined' && import.meta.env && import.meta.env.VITE_COMMENTS_ENDPOINT
     ? String(import.meta.env.VITE_COMMENTS_ENDPOINT).trim()

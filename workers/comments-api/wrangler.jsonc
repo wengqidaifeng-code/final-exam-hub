@@ -4,6 +4,12 @@
   "main": "src/index.js",
   "compatibility_date": "2026-12-27",
   "workers_dev": true,
+  "routes": [
+    {
+      "pattern": "api.20268686.xyz",
+      "custom_domain": true
+    }
+  ],
   "observability": {
     "enabled": true,
     "logs": {
