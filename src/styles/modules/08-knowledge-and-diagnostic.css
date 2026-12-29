@@ -1,0 +1,756 @@
+/* ================= KNOWLEDGE STUDY WORKBENCH (INTEGRATED HANDBOOKS & ACTIVE RECALL) ================= */
+
+.sgLayout {
+  align-items: start;
+}
+
+.sgSidebar {
+  position: sticky;
+  top: 72px;
+}
+
+.sgChapterNav {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.sgChBtn {
+  display: flex !important;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  text-align: left;
+  width: 100%;
+  padding: 8px 10px !important;
+  font-size: 13.5px;
+}
+
+.sgChBtnName {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sgChBtnTag {
+  flex: none;
+  font-size: 11.5px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--bg);
+  color: var(--muted);
+  border: 1px solid var(--line);
+}
+
+.sgChBtn.selected .sgChBtnTag {
+  background: rgba(255, 255, 255, 0.22);
+  color: #fff;
+  border-color: rgba(255, 255, 255, 0.35);
+}
+
+.sgChBtn.chDone .sgChBtnTag {
+  background: #e6f4ea;
+  color: #166534;
+  border-color: #86efac;
+}
+
+.sgMainCol {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.sgChapterHeader {
+  margin-bottom: 0;
+}
+
+.sgSummary {
+  margin: 0 0 12px;
+  color: var(--muted);
+  line-height: 1.7;
+  font-size: 14.5px;
+}
+
+.sgProgressStrip {
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  margin-bottom: 12px;
+}
+
+.sgProgressStrip .warnTxt {
+  color: #b45309;
+  font-weight: 600;
+}
+
+.sgToolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.sgSearchBox {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1;
+  min-width: 220px;
+}
+
+.sgSearchBox input {
+  flex: 1;
+  min-width: 120px;
+}
+
+.sgSearchBox select {
+  flex: none;
+  width: auto;
+}
+
+.sgSubTabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+
+
+.sgSubTabs button.on {
+  background: var(--brand);
+  border-color: var(--brand);
+  color: #fff;
+  font-weight: 600;
+}
+
+/* Integrated study section accordion cards */
+.sgSectionsList {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.sgCard {
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  overflow: hidden;
+  transition: border-color 0.15s ease;
+}
+
+.sgCard.isDone {
+  border-color: #86efac;
+}
+
+.sgCard.isReview {
+  border-color: #f59e0b;
+}
+
+.sgCardHead {
+  list-style: none;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 13px 16px;
+  background: color-mix(in srgb, var(--brand-soft) 45%, var(--paper));
+  border-bottom: 1px solid transparent;
+  user-select: none;
+}
+
+.sgCard[open] > .sgCardHead {
+  border-bottom-color: var(--line);
+}
+
+.sgCardHead::-webkit-details-marker {
+  display: none;
+}
+
+.sgCardTitleRow {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+  flex: 1;
+}
+
+.sgCardIdx {
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+  background: var(--brand);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+}
+
+
+.sgCardTitle {
+  font-size: 15.5px;
+  font-weight: 700;
+  color: var(--ink);
+  line-height: 1.4;
+}
+
+.sgCardMarks {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+}
+
+.sgBody {
+  padding: 14px 18px 16px;
+  font-size: 14.5px;
+  line-height: 1.75;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.sgBody h3,
+.sgBody h4,
+.sgBody h5 {
+  margin: 14px 0 6px;
+  color: var(--brand-dark);
+  line-height: 1.45;
+}
+
+.sgBody h3:first-child,
+.sgBody h4:first-child,
+.sgBody p:first-child {
+  margin-top: 0;
+}
+
+.sgBody p {
+  margin: 7px 0;
+}
+
+.sgBody ul,
+.sgBody ol {
+  margin: 6px 0 10px;
+  padding-left: 22px;
+}
+
+.sgBody li {
+  margin: 4px 0;
+}
+
+.sgBody pre {
+  margin: 10px 0;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: #1e2430;
+  color: #e6edf3;
+  overflow-x: auto;
+  font-size: 13px;
+  line-height: 1.55;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+.sgBody pre code {
+  background: transparent;
+  color: inherit;
+  padding: 0;
+  border: 0;
+  font-size: inherit;
+}
+
+.sgBody code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.9em;
+  padding: 1px 5px;
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--brand-soft) 75%, var(--bg));
+  color: var(--brand-dark);
+  border: 1px solid color-mix(in srgb, var(--brand-border) 50%, transparent);
+}
+
+.sgTableWrap {
+  width: 100%;
+  overflow-x: auto;
+  margin: 10px 0;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+}
+
+.sgTableWrap table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13.5px;
+  min-width: 360px;
+}
+
+.sgTableWrap th,
+.sgTableWrap td {
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--line);
+  border-right: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+}
+
+.sgTableWrap th:last-child,
+.sgTableWrap td:last-child {
+  border-right: 0;
+}
+
+.sgTableWrap tr:last-child td {
+  border-bottom: 0;
+}
+
+.sgTableWrap th {
+  background: color-mix(in srgb, var(--brand-soft) 70%, var(--bg));
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.sgSyllabus,
+.sgCallout,
+.sgTip,
+.sgWarn,
+.sgFormula,
+.sgFlow,
+.sgMeta {
+  margin: 10px 0;
+  padding: 11px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--bg);
+}
+
+.sgSyllabus,
+.sgCallout {
+  border-left: 4px solid var(--brand);
+  background: color-mix(in srgb, var(--brand-soft) 55%, var(--paper));
+}
+
+
+.sgWarn {
+  border-left: 4px solid #d97706;
+  background: color-mix(in srgb, #fef3c7 55%, var(--paper));
+}
+
+.sgFormula {
+  border-left: 4px solid #2563eb;
+  background: color-mix(in srgb, #eff6ff 60%, var(--paper));
+}
+
+.sgBadge {
+  display: inline-block;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  background: var(--brand-soft);
+  color: var(--brand-dark);
+  border: 1px solid var(--brand-border);
+  margin: 0 3px;
+}
+
+.sgGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 10px;
+  margin: 10px 0;
+}
+
+/* Active-recall cloze masking inside Study Guide */
+.sgClozeTerm {
+  display: inline-block;
+  border-radius: 5px;
+  padding: 0 5px;
+  cursor: pointer;
+  background: color-mix(in srgb, var(--ink) 18%, var(--bg));
+  color: transparent;
+  border: 1px dashed var(--muted);
+  user-select: none;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.sgClozeTerm:hover {
+  background: color-mix(in srgb, var(--brand) 25%, var(--bg));
+}
+
+.sgClozeTerm.revealed {
+  background: color-mix(in srgb, var(--brand-soft) 90%, var(--paper));
+  color: var(--brand-dark);
+  border-style: solid;
+  border-color: var(--brand-border);
+  user-select: text;
+}
+
+/* Granular interactive checklist for focus/difficult points (all 10 subjects) */
+.kpCheckList {
+  list-style: none;
+  padding: 0;
+  margin: 8px 0 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.kpCheckItem {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  line-height: 1.65;
+}
+
+.kpCheckItem.isDone .kpItemText {
+  opacity: 0.72;
+}
+
+.kpTickBtn {
+  width: 24px;
+  height: 24px;
+  min-width: 24px;
+  padding: 0;
+  margin-top: 2px;
+  border-radius: 6px;
+  border: 1.5px solid var(--brand-border);
+  background: var(--paper);
+  color: var(--ok);
+  font-size: 13px;
+  font-weight: 800;
+  display: inline-grid;
+  place-items: center;
+}
+
+
+.kpItemText {
+  flex: 1;
+  min-width: 0;
+  font-size: 14px;
+}
+
+.sgLogicBox {
+  margin-top: 12px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  font-size: 14px;
+  line-height: 1.65;
+}
+
+/* Inline chapter flashcards */
+.sgMiniCardGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+  gap: 10px;
+}
+
+.sgFlipCard {
+  padding: 13px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  cursor: pointer;
+  transition: border-color 0.15s ease, transform 0.12s ease;
+}
+
+.sgFlipCard:hover {
+  border-color: var(--brand);
+}
+
+.sgFlipCard.isFlipped {
+  background: var(--paper);
+  border-color: var(--brand);
+}
+
+.sgFlipHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.sgFlipAsk {
+  font-weight: 700;
+  font-size: 14.5px;
+  line-height: 1.55;
+  color: var(--ink);
+}
+
+.sgFlipBack {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px dashed var(--line);
+  font-size: 13.8px;
+  line-height: 1.65;
+}
+
+.sgFlipTip {
+  margin-top: 6px;
+  font-size: 12.8px;
+  color: var(--muted);
+}
+
+.sgExStrip {
+  margin-top: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* Cross-book search hits */
+.sgHitList {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 280px;
+  overflow-y: auto;
+}
+
+.sgHitItem {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  text-align: left;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+}
+
+.sgHitTitle {
+  flex: 1;
+  min-width: 0;
+  font-size: 13.8px;
+  font-weight: 600;
+}
+
+.sgNoteSection textarea {
+  width: 100%;
+  resize: vertical;
+  min-height: 76px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  color: var(--ink);
+  font-family: inherit;
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.sgEmptyFilter {
+  padding: 16px;
+  border-radius: 12px;
+  border: 1px dashed var(--line);
+  text-align: center;
+  color: var(--muted);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+/* Dark theme harmonization for Study Guide */
+:root[data-color-mode="dark"] .sgCardHead {
+  background: rgba(255, 255, 255, 0.04);
+}
+
+:root[data-color-mode="dark"] .sgBody h3,
+:root[data-color-mode="dark"] .sgBody h4,
+:root[data-color-mode="dark"] .sgBody h5 {
+  color: #93c5fd;
+}
+
+:root[data-color-mode="dark"] .sgBody code {
+  background: rgba(56, 189, 248, 0.14);
+  color: #7dd3fc;
+  border-color: rgba(56, 189, 248, 0.3);
+}
+
+:root[data-color-mode="dark"] .sgSyllabus,
+:root[data-color-mode="dark"] .sgCallout {
+  background: rgba(56, 189, 248, 0.09);
+}
+
+:root[data-color-mode="dark"] .sgTip {
+  background: var(--ok-soft);
+}
+
+:root[data-color-mode="dark"] .sgWarn {
+  background: rgba(217, 119, 6, 0.13);
+}
+
+:root[data-color-mode="dark"] .sgFormula {
+  background: rgba(37, 99, 235, 0.12);
+}
+
+:root[data-color-mode="dark"] .sgTableWrap th {
+  background: rgba(255, 255, 255, 0.06);
+}
+
+:root[data-color-mode="dark"] .sgClozeTerm {
+  background: rgba(148, 163, 184, 0.25) !important;
+  border-color: #64748b !important;
+}
+
+:root[data-color-mode="dark"] .sgClozeTerm.revealed {
+  background: rgba(56, 189, 248, 0.16) !important;
+  color: #bae6fd !important;
+  border-color: rgba(56, 189, 248, 0.45) !important;
+}
+
+:root[data-color-mode="dark"] .sgChBtn.chDone .sgChBtnTag {
+  background: rgba(22, 163, 74, 0.2);
+  color: #86efac;
+  border-color: rgba(134, 239, 172, 0.4);
+}
+
+@media (max-width: 780px) {
+  .sgCardHead {
+    flex-direction: column;
+    align-items: flex-start;
+    padding: 12px 12px;
+  }
+  .sgBody {
+    padding: 12px 12px 14px;
+  }
+  .sgSearchBox {
+    width: 100%;
+  }
+  .sgMiniCardGrid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ================= CLOSED-BOOK CHAPTER DIAGNOSTIC & DISCIPLINE CHALLENGE (v3.2) ================= */
+.diagReadyBanner {
+  border: 1px solid rgba(217, 119, 6, 0.35);
+  background: rgba(254, 243, 199, 0.45);
+}
+
+.diagNavDots {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 8px 0 12px;
+}
+
+.diagRemList {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.diagRemItem {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--card);
+}
+
+.diagRemItem.tone-high {
+  border-color: rgba(220, 38, 38, 0.35);
+  background: rgba(254, 226, 226, 0.32);
+}
+
+.diagRemItem.tone-ok {
+  border-color: rgba(22, 163, 74, 0.35);
+  background: rgba(220, 252, 231, 0.35);
+}
+
+.discStrip {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 12px 16px;
+  margin-bottom: 14px;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: var(--card);
+}
+
+.discStrip.isEnabled {
+  border-color: rgba(37, 99, 235, 0.3);
+  background: rgba(239, 246, 255, 0.55);
+}
+
+.discTrendGrid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.discDayCard {
+  padding: 10px 8px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  align-items: center;
+}
+
+.discDayCard.isToday {
+  border-color: var(--brand);
+  box-shadow: inset 0 0 0 1px var(--brand);
+}
+
+.discDayCard.metMin {
+  background: rgba(220, 252, 231, 0.25);
+}
+
+.discDayCard.hasDefer {
+  border-color: rgba(217, 119, 6, 0.45);
+}
+
+.discDayMeta {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 3px;
+  font-size: 11px;
+}
+
+:root[data-color-mode="dark"] .diagReadyBanner {
+  background: rgba(217, 119, 6, 0.14);
+}
+
+:root[data-color-mode="dark"] .diagRemItem.tone-high {
+  background: rgba(220, 38, 38, 0.14);
+}
+
+:root[data-color-mode="dark"] .diagRemItem.tone-ok {
+  background: rgba(22, 163, 74, 0.14);
+}
+
+:root[data-color-mode="dark"] .discStrip.isEnabled {
+  background: rgba(37, 99, 235, 0.14);
+}
+
+:root[data-color-mode="dark"] .discDayCard.metMin {
+  background: rgba(22, 163, 74, 0.14);
+}
+
+@media (max-width: 780px) {
+  .discTrendGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
