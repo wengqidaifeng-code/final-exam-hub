@@ -858,3 +858,73 @@ test('Group Social Features: PK Room leaderboard + fatality rate, Cloud Focus De
   assert.equal(hot[0].questionId, 'p1');
   assert.ok(hot[0].heat > hot[1].heat);
 });
+
+test('RealtimeHub Durable Object: WebSocket broadcasts, question scoping, typing relay & auth guard', async () => {
+  const { RealtimeHub } = await import('../workers/comments-api/src/realtimeHub.js');
+  const { default: worker } = await import('../workers/comments-api/src/index.js');
+  const { buildRealtimeWsUrl } = await import('../src/core/realtimeClient.js');
+
+  assert.ok(buildRealtimeWsUrl('/ws/group/abc').startsWith('wss://'));
+
+  // Mock DO ctx with two connected WebSockets (one scoped to q1, one scoped to q2)
+  function createMockWs(attachment) {
+    const sent = [];
+    let att = attachment;
+    return {
+      sent,
+      send(msg) {
+        sent.push(JSON.parse(msg));
+      },
+      close() {},
+      serializeAttachment(v) {
+        att = v;
+      },
+      deserializeAttachment() {
+        return att;
+      }
+    };
+  }
+
+  const ws1 = createMockWs({ channelType: 'subject', questionId: 'q1' });
+  const ws2 = createMockWs({ channelType: 'subject', questionId: 'q2' });
+  const hub = new RealtimeHub({ getWebSockets: () => [ws1, ws2] }, {});
+
+  const bRes = await hub.fetch(
+    new Request('https://do.internal/broadcast', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        event: { type: 'comment:created', question_id: 'q1', comment: { id: 'c1', body: '口诀' } },
+        filterQuestionId: 'q1'
+      })
+    })
+  );
+  assert.equal(bRes.status, 200);
+  assert.equal(ws1.sent.length, 1);
+  assert.equal(ws1.sent[0].type, 'comment:created');
+  assert.equal(ws2.sent.length, 0); // strictly isolated to q1!
+
+  // Group typing relay excludes sender and delivers to peers
+  const g1 = createMockWs({ channelType: 'group', memberId: 'm1', nickname: '小张' });
+  const g2 = createMockWs({ channelType: 'group', memberId: 'm2', nickname: '小李' });
+  const groupHub = new RealtimeHub({ getWebSockets: () => [g1, g2] }, {});
+  await groupHub.webSocketMessage(g1, JSON.stringify({ type: 'typing' }));
+  assert.equal(g1.sent.length, 0);
+  assert.equal(g2.sent.length, 1);
+  assert.equal(g2.sent[0].type, 'group:typing');
+  assert.equal(g2.sent[0].nickname, '小张');
+
+  // Unauthenticated WS upgrade to /ws/group/:id must be rejected with 403
+  const db = createGroupsD1Mock();
+  const dummyHubBinding = {
+    idFromName: (k) => k,
+    get: () => ({ fetch: async () => new Response('ok') })
+  };
+  const unauthWs = await worker.fetch(
+    new Request('https://api.20268686.xyz/ws/group/12345678-1234-1234-1234-123456789012', {
+      headers: { Upgrade: 'websocket' }
+    }),
+    { DB: db, REALTIME_HUB: dummyHubBinding }
+  );
+  assert.equal(unauthWs.status, 403);
+});

@@ -5,6 +5,8 @@
  * - Group Image Sharing (/groups/:roomId/images & GET /groups/images/:imageId) with R2 or D1 fallback
  */
 
+import { broadcastToChannel } from './realtimeHub.js';
+
 const SUBJECT_ID_RE = /^[a-z0-9-]{1,48}$/;
 const UUID_RE = /^[a-f0-9-]{16,64}$/i;
 const ALLOWED_IMAGE_TYPES = new Set(['image/jpeg', 'image/webp', 'image/png']);
@@ -306,6 +308,11 @@ export async function handleGroupExtraRoutes(request, env, room, member, subPath
       .run();
 
     const summary = await fetchRoomSocialSummary(env, roomId, now);
+    await broadcastToChannel(env, `group:${roomId}`, {
+      type: 'group:focus_updated',
+      room_id: roomId,
+      active_focus: summary.activeFocus
+    });
     return jsonResponse(request, {
       ok: true,
       session: {
@@ -377,6 +384,12 @@ export async function handleGroupExtraRoutes(request, env, room, member, subPath
     }
 
     const summary = await fetchRoomSocialSummary(env, roomId, now);
+    await broadcastToChannel(env, `group:${roomId}`, {
+      type: 'group:focus_updated',
+      room_id: roomId,
+      active_focus: summary.activeFocus,
+      message: reportMessage ? { ...reportMessage, my_reactions: [] } : null
+    });
     return jsonResponse(request, {
       ok: true,
       message: reportMessage,
@@ -460,29 +473,38 @@ export async function handleGroupExtraRoutes(request, env, room, member, subPath
       )
       .run();
 
+    const pkReport = buildPkReport(
+      {
+        id: pkId,
+        room_id: roomId,
+        creator_member_id: member.id,
+        creator_name: member.nickname,
+        title,
+        subject_id: subjectId,
+        subject_name: subjectName,
+        question_ids_json: JSON.stringify(questionIds),
+        duration_sec: durationSec,
+        status: 'active',
+        started_at: now,
+        ends_at: endsAt
+      },
+      [],
+      now
+    );
+    const pkMsg = insertedMsg ? formatMessageRow(insertedMsg, member.id) : null;
+    await broadcastToChannel(env, `group:${roomId}`, {
+      type: 'group:pk_updated',
+      room_id: roomId,
+      pk: pkReport,
+      message: pkMsg ? { ...pkMsg, my_reactions: [] } : null
+    });
+
     return jsonResponse(
       request,
       {
         ok: true,
-        pk: buildPkReport(
-          {
-            id: pkId,
-            room_id: roomId,
-            creator_member_id: member.id,
-            creator_name: member.nickname,
-            title,
-            subject_id: subjectId,
-            subject_name: subjectName,
-            question_ids_json: JSON.stringify(questionIds),
-            duration_sec: durationSec,
-            status: 'active',
-            started_at: now,
-            ends_at: endsAt
-          },
-          [],
-          now
-        ),
-        message: insertedMsg ? formatMessageRow(insertedMsg, member.id) : null
+        pk: pkReport,
+        message: pkMsg
       },
       201
     );
@@ -581,9 +603,16 @@ export async function handleGroupExtraRoutes(request, env, room, member, subPath
       .bind(pkId)
       .all();
 
+    const updatedPk = buildPkReport(pkRow, subRows || [], now);
+    await broadcastToChannel(env, `group:${roomId}`, {
+      type: 'group:pk_updated',
+      room_id: roomId,
+      pk: updatedPk
+    });
+
     return jsonResponse(request, {
       ok: true,
-      pk: buildPkReport(pkRow, subRows || [], now)
+      pk: updatedPk
     });
   }
 

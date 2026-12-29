@@ -27,5 +27,19 @@
       "database_name": "final-exam-hub-comments-db",
       "database_id": "8f52c378-f65b-4446-99ea-7ceeab130f7c"
     }
+  ],
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "REALTIME_HUB",
+        "class_name": "RealtimeHub"
+      }
+    ]
+  },
+  "migrations": [
+    {
+      "tag": "v1",
+      "new_sqlite_classes": ["RealtimeHub"]
+    }
   ]
 }

@@ -15,6 +15,7 @@ import {
   cleanupRoomSocialData,
   handleGroupExtraRoutes
 } from './groupExtras.js';
+import { broadcastToChannel } from './realtimeHub.js';
 
 const INVITE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const INVITE_CODE_RE = /^[A-Z0-9]{6,12}$/;
@@ -449,6 +450,11 @@ export async function handleGroupRoutes(request, env, url, path, helpers) {
       .run();
 
     await insertSystemMessage(env, room.id, `${nickname} 加入了学习群`, now);
+    await broadcastToChannel(env, `group:${room.id}`, {
+      type: 'group:room_updated',
+      reason: 'member_joined',
+      room_id: room.id
+    });
 
     return jsonResponse(
       request,
@@ -642,11 +648,18 @@ export async function handleGroupRoutes(request, env, url, path, helpers) {
 
     await env.DB.prepare('UPDATE room_members SET last_seen_at = ? WHERE id = ?').bind(now, member.id).run();
 
+    const formattedMsg = formatMessageRow(inserted, member.id);
+    await broadcastToChannel(env, `group:${roomId}`, {
+      type: 'group:message',
+      room_id: roomId,
+      message: { ...formattedMsg, my_reactions: [] }
+    });
+
     return jsonResponse(
       request,
       {
         ok: true,
-        message: formatMessageRow(inserted, member.id)
+        message: formattedMsg
       },
       201
     );
@@ -686,9 +699,16 @@ export async function handleGroupRoutes(request, env, url, path, helpers) {
       .bind(nextJson, msgId, roomId)
       .run();
 
+    const updatedMsg = formatMessageRow({ ...row, reactions_json: nextJson }, member.id);
+    await broadcastToChannel(env, `group:${roomId}`, {
+      type: 'group:message_updated',
+      room_id: roomId,
+      message: { ...updatedMsg, my_reactions: [] }
+    });
+
     return jsonResponse(request, {
       ok: true,
-      message: formatMessageRow({ ...row, reactions_json: nextJson }, member.id)
+      message: updatedMsg
     });
   }
 
@@ -714,9 +734,16 @@ export async function handleGroupRoutes(request, env, url, path, helpers) {
       .bind(pinned, msgId, roomId)
       .run();
 
+    const pinnedMsg = formatMessageRow({ ...row, pinned }, member.id);
+    await broadcastToChannel(env, `group:${roomId}`, {
+      type: 'group:message_updated',
+      room_id: roomId,
+      message: { ...pinnedMsg, my_reactions: [] }
+    });
+
     return jsonResponse(request, {
       ok: true,
-      message: formatMessageRow({ ...row, pinned }, member.id)
+      message: pinnedMsg
     });
   }
 
@@ -739,6 +766,12 @@ export async function handleGroupRoutes(request, env, url, path, helpers) {
     )
       .bind(msgId, roomId)
       .run();
+
+    await broadcastToChannel(env, `group:${roomId}`, {
+      type: 'group:message_deleted',
+      room_id: roomId,
+      id: msgId
+    });
 
     return jsonResponse(request, { ok: true, id: msgId });
   }
@@ -850,6 +883,12 @@ export async function handleGroupRoutes(request, env, url, path, helpers) {
       roomId,
       isSelf ? `${target.nickname} 退出了学习群` : `${target.nickname} 已被群主移出学习群`
     );
+    await broadcastToChannel(env, `group:${roomId}`, {
+      type: 'group:room_updated',
+      reason: isSelf ? 'member_left' : 'member_kicked',
+      room_id: roomId,
+      member_id: targetId
+    });
 
     return jsonResponse(request, { ok: true, member_id: targetId });
   }
@@ -863,6 +902,11 @@ export async function handleGroupRoutes(request, env, url, path, helpers) {
     await env.DB.prepare('DELETE FROM room_messages WHERE room_id = ?').bind(roomId).run();
     await env.DB.prepare('DELETE FROM room_members WHERE room_id = ?').bind(roomId).run();
     await env.DB.prepare('DELETE FROM study_rooms WHERE id = ?').bind(roomId).run();
+    await broadcastToChannel(env, `group:${roomId}`, {
+      type: 'group:room_updated',
+      reason: 'dissolved',
+      room_id: roomId
+    });
     return jsonResponse(request, { ok: true, id: roomId });
   }
 
