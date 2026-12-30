@@ -17,6 +17,7 @@
   /* Indigo primary & apricot decorative accent */
   --brand: #514ed6;
   --btn: #504ed5;
+  --btn-ink: #ffffff;
   --brand-dark: #423cc3;
   --brand-soft: #eff0ff;
   --brand-border: #c5c7f7;
@@ -27,6 +28,14 @@
   --salmon: #bd4a36;
   --ring-bg: #ffffff;
   --shadow-badge: #c5c7f7;
+
+  /* Elevation, Specular & Hairline Border Tokens */
+  --border-subtle: color-mix(in srgb, var(--line) 82%, transparent);
+  --border-strong: color-mix(in srgb, var(--ink) 16%, var(--line));
+  --specular-top: inset 0 1px 0 rgba(255, 255, 255, 0.78);
+  --elev-1: 0 1px 2px rgba(18, 24, 48, 0.04), 0 3px 10px -2px rgba(18, 24, 48, 0.045);
+  --elev-2: 0 2px 6px rgba(18, 24, 48, 0.05), 0 12px 28px -8px rgba(18, 24, 48, 0.09);
+  --elev-3: 0 8px 20px rgba(18, 24, 48, 0.08), 0 24px 56px -12px rgba(18, 24, 48, 0.18);
 
   /* Scoped subject identity accents (only for badges/covers) */
   --ctx-brand: #514ed6;
@@ -62,8 +71,12 @@
   --radius-panel: 16px;
   --radius-banner: 20px;
   --radius-btn: 10px;
-  --shade: 0 5px 20px rgba(34, 42, 85, 0.06);
-  --ease: 0.16s ease;
+  --radius-card: 14px;
+  --radius-control: 9px;
+  --radius-pill: 999px;
+  --shade: var(--elev-2);
+  --ease: 0.16s cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-spring: cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
 body {

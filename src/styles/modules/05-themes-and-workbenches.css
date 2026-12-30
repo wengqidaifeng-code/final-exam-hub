@@ -426,6 +426,12 @@
   --sub: #625b70;
   --tint: #f0edfb;
   --brand-soft: #f0edfb;
+  --border-subtle: color-mix(in srgb, var(--line) 86%, transparent);
+  --border-strong: color-mix(in srgb, var(--ink) 16%, var(--line));
+  --specular-top: inset 0 1px 0 rgba(255, 253, 248, 0.85);
+  --elev-1: 0 1px 2px rgba(45, 34, 24, 0.04), 0 3px 10px -2px rgba(45, 34, 24, 0.05);
+  --elev-2: 0 2px 6px rgba(45, 34, 24, 0.05), 0 12px 26px -8px rgba(45, 34, 24, 0.09);
+  --elev-3: 0 8px 20px rgba(45, 34, 24, 0.09), 0 24px 56px -12px rgba(45, 34, 24, 0.18);
 }
 
 :root[data-color-mode="dark"] {
@@ -443,6 +449,7 @@
   --tint: #30335c;
   --brand: #b9b6ff;
   --btn: #615bec;
+  --btn-ink: #ffffff;
   --brand-dark: #d0ceff;
   --brand-soft: #2b2f56;
   --brand-border: #555999;
@@ -460,6 +467,12 @@
   --gold-soft: #332a1c;
   --blue: #9bd5ff;
   --blue-soft: #20354c;
+  --border-subtle: rgba(185, 191, 215, 0.14);
+  --border-strong: rgba(185, 191, 215, 0.24);
+  --specular-top: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  --elev-1: 0 1px 2px rgba(4, 6, 16, 0.32), 0 4px 12px -2px rgba(4, 6, 16, 0.28);
+  --elev-2: 0 4px 14px rgba(4, 6, 16, 0.36), 0 14px 32px -10px rgba(4, 6, 16, 0.44);
+  --elev-3: 0 12px 30px rgba(4, 6, 16, 0.48), 0 28px 64px -14px rgba(4, 6, 16, 0.62);
 }
 
 :root[data-color-mode="dark"] body {

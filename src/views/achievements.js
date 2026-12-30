@@ -22,6 +22,7 @@ import {
 import { openDisciplineConfigModal } from './disciplineModal.js';
 import { formatDurationCompact, getLocalDateKey } from '../core/dateUtils.js';
 import { renderWardrobeSectionsHtml, bindWardrobeSectionEvents } from './wardrobeSection.js';
+import { svgIcon } from '../core/uiAssets.js';
 
 export function renderAchievementsView(root, { college = null, profile = loadUserProfile(), subjectDataMap = {}, onNotify } = {}) {
   const cfg = loadPlannerConfig();
@@ -71,9 +72,9 @@ export function renderAchievementsView(root, { college = null, profile = loadUse
         <div class="between" style="margin-bottom:10px;flex-wrap:wrap;gap:8px">
           <div>
             <div class="row" style="margin-bottom:4px">
-              <span class="pill ${discState.config.enabled ? 'ok' : 'blue'}">${
-                discState.config.enabled ? '🛡️ 自律挑战模式已开启' : '🛡️ 自律挑战模式（自愿开启）'
-              }</span>
+              <span class="pill ${discState.config.enabled ? 'ok' : 'blue'}">${svgIcon('shield', false, 'ic-xs')}<span>${
+                discState.config.enabled ? '自律挑战模式已开启' : '自律挑战模式（自愿开启）'
+              }</span></span>
               <span class="pill ${esc(trend7.trendTone)}">${esc(trend7.trendLabel)}</span>
             </div>
             <h2 style="margin:0">计划执行率、近 7 天拖延趋势与每周复盘${college ? `（${esc(college.shortName)}）` : ''}</h2>
@@ -83,9 +84,9 @@ export function renderAchievementsView(root, { college = null, profile = loadUse
                 : ''
             }
           </div>
-          <button type="button" class="miniBtn primary" id="btnAchDiscConfig">⚙ ${
+          <button type="button" class="miniBtn primary" id="btnAchDiscConfig">${svgIcon('settings', false, 'ic-sm')}<span>${
             discState.config.enabled ? '调整自律规则' : '开启自律挑战模式'
-          }</button>
+          }</span></button>
         </div>
 
         <div class="summaryKpiGrid" style="margin-bottom:12px">
@@ -121,7 +122,7 @@ export function renderAchievementsView(root, { college = null, profile = loadUse
               <div class="discDayMeta">
                 ${d.metMinimum ? '<span class="pill ok">✓达标</span>' : '<span class="muted">未达标</span>'}
                 ${d.deferrals > 0 ? `<span class="pill warn">改期${d.deferrals}</span>` : ''}
-                ${d.isMinimal ? '<span class="pill blue">🌙最小日</span>' : ''}
+                ${d.isMinimal ? '<span class="pill blue">最小日</span>' : ''}
               </div>
             </div>`
             )
@@ -130,7 +131,7 @@ export function renderAchievementsView(root, { college = null, profile = loadUse
 
         <div class="dayDetailPanel" style="margin-top:12px">
           <div class="between" style="margin-bottom:6px;flex-wrap:wrap;gap:6px">
-            <b>📝 本周未完成原因复盘（${esc(weeklyRev.weekKey)}）</b>
+            <b class="row" style="gap:6px">${svgIcon('notes', false, 'ic-sm')}本周未完成原因复盘（${esc(weeklyRev.weekKey)}）</b>
             <span class="pill ${weeklyRev.weekDeferralsCount > 0 ? 'warn' : 'ok'}">本周改期 ${weeklyRev.weekDeferralsCount} 次 · 未达底线 ${weeklyRev.missedMinDaysCount} 天</span>
           </div>
           ${
@@ -141,7 +142,7 @@ export function renderAchievementsView(root, { college = null, profile = loadUse
                     .map((r) => `<span class="pill warn">${esc(r.label)} (${r.count}次)</span>`)
                     .join('')}
                 </div>
-                <p class="muted" style="margin:0 0 8px;font-size:13.5px">💡 针对最高频原因建议：${esc(weeklyRev.topReasons[0].suggestion)}</p>`
+                <p class="muted" style="margin:0 0 8px;font-size:13.5px">针对最高频原因建议：${esc(weeklyRev.topReasons[0].suggestion)}</p>`
               : '<p class="muted" style="margin:0 0 8px;font-size:13.5px">本周暂无改期记录，保持当前学习预算与节奏即可，也可以写下一条下周微调计划。</p>'
           }
           <div class="planCfgRow">
@@ -161,7 +162,7 @@ export function renderAchievementsView(root, { college = null, profile = loadUse
       <section>
         <div class="between" style="margin-bottom:10px">
           <div>
-            <h2 style="margin:0">📅 学习贡献热力图（近 16 周 · 点击日期查看当日详情）</h2>
+            <h2 class="row" style="margin:0;gap:8px">${svgIcon('calendar', false, 'ic-sm')}学习贡献热力图（近 16 周 · 点击日期查看当日详情）</h2>
             <small class="muted">颜色深浅代表当日有效学习时长与目标完成度（每日预算 ${cfg.dailyMinutes} 分钟）</small>
           </div>
           <div class="heatmapLegend">
@@ -194,7 +195,7 @@ export function renderAchievementsView(root, { college = null, profile = loadUse
           selectedCell
             ? `<div class="dayDetailPanel">
                 <div class="between" style="margin-bottom:8px">
-                  <b>📆 ${esc(selectedCell.dateKey)}${selectedCell.isToday ? '（今天）' : ''} 学习明细</b>
+                  <b class="row" style="gap:6px">${svgIcon('calendar', false, 'ic-sm')}${esc(selectedCell.dateKey)}${selectedCell.isToday ? '（今天）' : ''} 学习明细</b>
                   <span class="pill ${selectedCell.goalPct >= 100 ? 'ok' : selectedCell.answered > 0 ? 'blue' : ''}">目标完成率 ${selectedCell.goalPct}%</span>
                 </div>
                 <div class="kmMetaGrid">
@@ -222,7 +223,7 @@ export function renderAchievementsView(root, { college = null, profile = loadUse
 
       <section>
         <div class="between" style="margin-bottom:10px">
-          <h2 style="margin:0">🏆 成就墙（已解锁 ${ach.unlockedCount} / ${ach.totalCount}）</h2>
+          <h2 class="row" style="margin:0;gap:8px">${svgIcon('trophy', false, 'ic-sm')}成就墙（已解锁 ${ach.unlockedCount} / ${ach.totalCount}）</h2>
           <small class="muted">每项成就均绑定真实学习里程碑</small>
         </div>
         <div class="grid">

@@ -30,6 +30,7 @@ import { initImageLightbox } from './core/lightbox.js';
 import {
   BRAND_LOGO_SVG,
   svgIcon,
+  titleIconSvg,
   getReadFontSize,
   applyReadFontSize,
   openReadingSettingsModal
@@ -281,7 +282,7 @@ function refreshBackupNudgeBanner() {
   backupNudgeHost.innerHTML = `
     <div class="backupNudgeBar" role="region" aria-label="云同步防丢失提醒">
       <div class="backupNudgeText">
-        <span>☁️</span>
+        ${svgIcon('cloud')}
         <span>你${esc(parts.join('、'))}，当前仅存在本机浏览器。开启免费端到端加密云同步，换设备或清缓存永不丢失。</span>
       </div>
       <div class="backupNudgeActions">
@@ -377,9 +378,11 @@ function refreshBeaconBar(snap = getCachedMotivationSnapshot()) {
   if (!beaconBarHost) return;
   const route = parseRoute();
   const curSubjectId = route.view === 'subject' ? route.subjectId : '';
+  const curSubjectName = curSubjectId ? getSubjectMeta(curSubjectId)?.shortName || '' : '';
   renderBeaconBar(beaconBarHost, {
     snapshot: snap,
     subjectId: curSubjectId,
+    subjectName: curSubjectName,
     routeView: route.view,
     onOpenModal: (initialTab = 'board') => {
       openMotivationModal({
@@ -394,7 +397,7 @@ function refreshBeaconBar(snap = getCachedMotivationSnapshot()) {
     onOpenWardrobe: openWardrobeView,
     onSendCheer: async (kind = 'spark') => {
       const res = await sendStudyCheer({ subjectId: curSubjectId, kind });
-      notify(res.ok ? '✨ 已向正在自习的同学送出一束加油微光！' : res.error || '送出微光失败');
+      notify(res.ok ? '已向正在自习的同学送出一束加油微光' : res.error || '送出微光失败');
     }
   });
 }
@@ -406,7 +409,7 @@ function refreshIdentityBtn() {
   const cos = loadCosmeticsState();
   const titleMeta = getTitleMeta(cos.equippedTitle);
   const titleBadge = titleMeta
-    ? `<span class="headerTitleTag" title="佩戴称号：${esc(titleMeta.name)}">${esc(titleMeta.icon)}<span class="headerTitleText"> ${esc(titleMeta.name)}</span></span>`
+    ? `<span class="headerTitleTag" title="佩戴称号：${esc(titleMeta.name)}">${titleIconSvg(titleMeta.id, 'ic-xs')}<span class="headerTitleText">${esc(titleMeta.name)}</span></span>`
     : '';
   const label = hasId ? formatProfileShort(profile) : activeCollegeId ? getCollegeMeta(activeCollegeId)?.shortName || '选择身份' : '选择身份';
   identityBtn.innerHTML = `<span class="identityBubble">${svgIcon('hat')}</span>${titleBadge}<span class="identityText">${esc(label)}</span>${svgIcon('down')}`;
@@ -666,6 +669,7 @@ function notify(msg) {
 getFocusManager(notify);
 
 function cleanupController() {
+  document.body.classList.remove('in-practice-view');
   if (activeController) {
     activeController.destroy();
     activeController = null;
@@ -1386,7 +1390,9 @@ async function renderRoute() {
   hideGlobalCollegeNavs();
   document.title = `${meta.name} · 期末自习室`;
   const updateSubjectHeaderBack = (practiceState = {}) => {
-    if (practiceState.inPractice || practiceState.inSummary) {
+    const practicing = Boolean(practiceState.inPractice || practiceState.inSummary);
+    document.body.classList.toggle('in-practice-view', practicing);
+    if (practicing) {
       backHubBtn.hidden = false;
       backHubBtn.setAttribute('aria-label', '返回上一层');
       backHubBtn.innerHTML = `${svgIcon('back')}<span>${esc(practiceState.tabLabel || '返回')}</span>`;

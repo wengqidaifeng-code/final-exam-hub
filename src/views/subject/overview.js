@@ -4,6 +4,11 @@ import { getExamDate, daysUntil } from '../../core/storage.js';
 import { mountCourseComments } from '../../core/comments.js';
 import { fetchCloudWikiOverride, mergeOfficialAndCloudWiki } from '../../core/cloudApi.js';
 import { openWikiEditorModal, mergeWikiWithDraft, saveWikiDraft } from '../wikiEditorModal.js';
+import { svgIcon } from '../../core/uiAssets.js';
+
+function stripEmojiPrefix(text) {
+  return String(text || '').replace(/^[^\u4e00-\u9fa5A-Za-z0-9]+/, '').trim();
+}
 
 export function renderOverviewView(ctx, cloudWikiOverride = undefined) {
   const { root, meta, data, cfg, Q, CHAPTERS, CARDS, countDone, countMastered, view, go, onNotify } = ctx;
@@ -21,12 +26,12 @@ export function renderOverviewView(ctx, cloudWikiOverride = undefined) {
   const college = getCollegeMeta(meta.collegeId);
 
   const profileFields = [
-    { label: '授课教师', value: wiki.teacher, icon: '👨‍🏫', empty: '暂未填写，欢迎补充' },
-    { label: '适用专业 / 年级', value: wiki.major, icon: '🎓', empty: '暂未填写，欢迎补充' },
-    { label: '建议认真复习时长', value: wiki.studyDuration, icon: '⏱️', empty: '暂未填写，欢迎学长学姐估算' },
-    { label: '难度体感 / 挂科预警', value: wiki.difficulty, icon: '🧭', empty: '暂未填写，欢迎补充真实体感' },
-    { label: '考核方式与题库依赖', value: wiki.examFormat, icon: '📝', empty: '暂未填写（如是否只考题库、闭卷规则等）', wide: true },
-    { label: '考纲范围与重点提醒', value: wiki.scopeSummary, icon: '📚', empty: '暂未填写，欢迎补充考纲范围', wide: true }
+    { label: '授课教师', value: wiki.teacher, icon: 'user', empty: '暂未填写，欢迎补充' },
+    { label: '适用专业 / 年级', value: wiki.major, icon: 'hat', empty: '暂未填写，欢迎补充' },
+    { label: '建议认真复习时长', value: wiki.studyDuration, icon: 'clock', empty: '暂未填写，欢迎学长学姐估算' },
+    { label: '难度体感 / 挂科预警', value: wiki.difficulty, icon: 'compass', empty: '暂未填写，欢迎补充真实体感' },
+    { label: '考核方式与题库依赖', value: wiki.examFormat, icon: 'notes', empty: '暂未填写（如是否只考题库、闭卷规则等）', wide: true },
+    { label: '考纲范围与重点提醒', value: wiki.scopeSummary, icon: 'book', empty: '暂未填写，欢迎补充考纲范围', wide: true }
   ];
 
   const tips = Array.isArray(wiki.tips) ? wiki.tips : [];
@@ -49,25 +54,27 @@ export function renderOverviewView(ctx, cloudWikiOverride = undefined) {
           <span><b>${CARDS.length}</b> 速记闪卡</span>
           <span><b>${m}</b> 已掌握</span>
         </div>
-        <div class="row" style="margin-top:16px">
-          <button type="button" class="cta" id="btnPortalStudy">${n > 0 ? '继续刷题复习 →' : '进入刷题自习室 →'}</button>
-          <button type="button" class="ghost" id="btnPortalGuide">📚 知识精读手册</button>
-          <button type="button" class="ghost" id="btnPortalSprint">🚀 冲刺规划</button>
+        <div class="heroPrimaryActions">
+          <button type="button" class="cta" id="btnPortalStudy">${svgIcon('play')}<span>${n > 0 ? '继续刷题复习' : '进入刷题自习室'}</span>${svgIcon('next', false, 'ic-sm')}</button>
+          <button type="button" class="ghost" id="btnPortalGuide">${svgIcon('book')}<span>知识精读手册</span></button>
+          <button type="button" class="ghost" id="btnPortalSprint">${svgIcon('rocket')}<span>冲刺规划</span></button>
+          <button type="button" class="ghost" id="btnPortalExam">${svgIcon('clock')}<span>仿真模考</span></button>
+        </div>
+        <div class="heroToolRow" role="toolbar" aria-label="更多课程工具">
           ${
             ctx.specialMeta
-              ? `<button type="button" class="ghost" id="btnPortalSpecial">${esc(ctx.specialMeta.cta)}</button>`
+              ? `<button type="button" class="heroToolBtn" id="btnPortalSpecial">${svgIcon('target')}<span>${esc(ctx.specialMeta.cta)}</span></button>`
               : ''
           }
           ${
             ctx.hasHomework
-              ? `<button type="button" class="ghost" id="btnPortalHomework">${esc(
-                  cfg.tabLabels?.homework || '📝 课后作业'
-                )}（${ctx.homeworkCount}题）</button>`
+              ? `<button type="button" class="heroToolBtn" id="btnPortalHomework">${svgIcon('notes')}<span>${esc(
+                  stripEmojiPrefix(cfg.tabLabels?.homework || '课后作业')
+                )}（${ctx.homeworkCount}题）</span></button>`
               : ''
           }
-          <button type="button" class="ghost" id="btnPortalExam">进入仿真模考</button>
-          <button type="button" class="ghost" id="btnPortalCheat">📐 考场速查表</button>
-          <button type="button" class="ghost" id="btnPortalEditWiki">✏️ 编辑 / 补充课程百科</button>
+          <button type="button" class="heroToolBtn" id="btnPortalCheat">${svgIcon('ruler')}<span>考场速查表</span></button>
+          <button type="button" class="heroToolBtn" id="btnPortalEditWiki">${svgIcon('pencil')}<span>编辑 / 补充课程百科</span></button>
         </div>
       </div>
       <div class="ring" style="--p:${pct}%"><div>${pct}%<small>刷题进度</small></div></div>
@@ -93,7 +100,7 @@ export function renderOverviewView(ctx, cloudWikiOverride = undefined) {
           <h2>课程档案与考情百科</h2>
           <small>由同学们与学长学姐共同维护 · 未知信息默认留空 · 所有编辑经管理员审核通过后生效</small>
         </div>
-        <button type="button" class="primary miniBtn" id="btnEditWikiCard">✏️ 编辑 / 补充信息</button>
+        <button type="button" class="primary miniBtn" id="btnEditWikiCard">${svgIcon('pencil', false, 'ic-sm')}<span>编辑 / 补充信息</span></button>
       </div>
 
       <div class="wikiProfileGrid">
@@ -101,7 +108,7 @@ export function renderOverviewView(ctx, cloudWikiOverride = undefined) {
           .map(
             (f) => `
             <div class="wikiFieldCard ${f.wide ? 'wide' : ''} ${!f.value ? 'isEmpty' : ''}" data-open-wiki-editor="1" title="点击补充或修改该项">
-              <div class="wikiFieldLabel"><span>${f.icon}</span> ${esc(f.label)}</div>
+              <div class="wikiFieldLabel">${svgIcon(f.icon, false, 'ic-sm')}<span>${esc(f.label)}</span></div>
               <div class="wikiFieldVal">${f.value ? renderRich(f.value) : `<span class="emptyHint">${esc(f.empty)}</span>`}</div>
             </div>`
           )
@@ -131,7 +138,7 @@ export function renderOverviewView(ctx, cloudWikiOverride = undefined) {
             : `<div class="wikiEmptyBox">
                 <p><b>目前还没有学长学姐写下本科复习攻略</b></p>
                 <p class="muted">考完或复习完这门课的同学，欢迎点击下方按钮分享“只刷题库够不够”“大概需要认真学几天”“哪几章最容易挂科”等实用经验，管理员审核通过后将永久留在这里帮助下一届！</p>
-                <button type="button" id="btnWriteFirstTip">✏️ 我来写第一条百科经验（提交审核）</button>
+                <button type="button" id="btnWriteFirstTip">${svgIcon('pencil', false, 'ic-sm')}<span>我来写第一条百科经验（提交审核）</span></button>
               </div>`
         }
         ${
@@ -150,19 +157,19 @@ export function renderOverviewView(ctx, cloudWikiOverride = undefined) {
         <small>点击直达对应刷题或背诵工具</small>
       </div>
       <div class="portalModuleGrid">
-        <button type="button" class="portalModBtn" data-jump-tab="chapters"><strong>📚 知识精读</strong><small>全书 ${CHAPTERS.length} 章考点精讲、挖空背诵与打卡</small></button>
-        <button type="button" class="portalModBtn" data-jump-tab="home"><strong>📊 刷题总览</strong><small>今日配额、到期复习与薄弱章分析</small></button>
-        <button type="button" class="portalModBtn" data-jump-tab="sprint"><strong>🚀 冲刺规划</strong><small>自主定制冲刺清单、ROI排序与智能建议</small></button>
+        <button type="button" class="portalModBtn" data-jump-tab="chapters"><strong>${svgIcon('book', false, 'ic-sm')}知识精读</strong><small>全书 ${CHAPTERS.length} 章考点精讲、挖空背诵与打卡</small></button>
+        <button type="button" class="portalModBtn" data-jump-tab="home"><strong>${svgIcon('chart', false, 'ic-sm')}刷题总览</strong><small>今日配额、到期复习与薄弱章分析</small></button>
+        <button type="button" class="portalModBtn" data-jump-tab="sprint"><strong>${svgIcon('rocket', false, 'ic-sm')}冲刺规划</strong><small>自主定制冲刺清单、ROI排序与智能建议</small></button>
         ${
           ctx.hasHomework
-            ? `<button type="button" class="portalModBtn" data-jump-tab="homework"><strong>${esc(
-                cfg.tabLabels?.homework || '📝 课后作业'
+            ? `<button type="button" class="portalModBtn" data-jump-tab="homework"><strong>${svgIcon('notes', false, 'ic-sm')}${esc(
+                stripEmojiPrefix(cfg.tabLabels?.homework || '课后作业')
               )}</strong><small>按教材章节独立整理（共 ${ctx.homeworkCount} 题）</small></button>`
             : ''
         }
-        <button type="button" class="portalModBtn" data-jump-tab="types"><strong>📖 ${esc(cfg.tabLabels?.types || '分题型汇总')}</strong><small>全库 ${Q.length} 题 · 遮罩自测与笔记</small></button>
-        <button type="button" class="portalModBtn" data-jump-tab="cards"><strong>⚡ ${esc(cfg.tabLabels?.cards || '速记闪卡')}</strong><small>${CARDS.length} 张高频卡片考期感知记忆</small></button>
-        <button type="button" class="portalModBtn" data-jump-tab="exams"><strong>⏱️ 仿真模考</strong><small>按真实考卷结构限时自测</small></button>
+        <button type="button" class="portalModBtn" data-jump-tab="types"><strong>${svgIcon('layers', false, 'ic-sm')}${esc(stripEmojiPrefix(cfg.tabLabels?.types || '分题型汇总'))}</strong><small>全库 ${Q.length} 题 · 遮罩自测与笔记</small></button>
+        <button type="button" class="portalModBtn" data-jump-tab="cards"><strong>${svgIcon('bolt', false, 'ic-sm')}${esc(stripEmojiPrefix(cfg.tabLabels?.cards || '速记闪卡'))}</strong><small>${CARDS.length} 张高频卡片考期感知记忆</small></button>
+        <button type="button" class="portalModBtn" data-jump-tab="exams"><strong>${svgIcon('clock', false, 'ic-sm')}仿真模考</strong><small>按真实考卷结构限时自测</small></button>
       </div>
     </section>
 
