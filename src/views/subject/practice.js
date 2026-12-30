@@ -1,3 +1,4 @@
+import { questionStem } from '../studyPanels.js';
 import { esc, renderRich, renderImageGallery } from '../../core/render.js';
 import {
   getMode,
@@ -328,6 +329,7 @@ export function createPracticeHandlers(ctx) {
         ? '闭卷复测 · 隐藏章节与来源'
         : [qLabel(x), x.paperLabel, ...alsoFromList.map((s) => `另见 ${s}`)].filter(Boolean).join(' · ');
 
+      const stem = questionStem(x);
       const qmetaHtml = `
         <div class="qmeta">
           <span class="tag">${esc(x.t)}</span>
@@ -545,7 +547,7 @@ export function createPracticeHandlers(ctx) {
         ${qmetaHtml}
         ${remediationCardHtml}
         ${matHtml}
-        <div class="qtext">${renderRich(x.q, x.img)}</div>
+        <div class="qtext">${renderRich(stem, x.img)}</div>
         ${renderImageGallery(x.img, `${curMat} ${x.q || ''}`)}
         ${ctrl}
       `;

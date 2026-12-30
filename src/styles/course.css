@@ -1,0 +1,327 @@
+/* Shared course navigation and progress */
+.courseActions, .chapterProgress, .chapterMode, .resultTop, .resultLinks, .examTime,
+.examRecord, .examChapters button, .examNote, .resultPlan, .courseIdentity {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.courseActions, .resultTop, .resultLinks, .examTime { flex-wrap: wrap; }
+.studyPage button.studyLink {
+  padding: 4px 0;
+  color: var(--brand);
+  border: none;
+  background: none;
+  font-size: 14px;
+}
+.courseActions { margin-top: 20px; }
+.courseActions button { min-height: 44px; padding-inline: 16px; }
+.coursePage .courseBoard { padding: 0; overflow: hidden; border-radius: var(--radius-banner); }
+.courseLead h1 { max-width: 62%; }
+.courseLead .courseCampus {
+  aspect-ratio: 750 / 290;
+  background: url('../assets/campus.svg') right bottom / contain no-repeat;
+}
+.courseLead p { margin-top: 10px; }
+.courseProgress {
+  display: grid;
+  align-items: center;
+  grid-template-columns: auto minmax(0,1fr) auto auto;
+  gap: 14px 28px;
+  padding: 20px var(--panel-pad);
+  font-size: 15px;
+}
+.courseProgress .studyTrack, .courseIdentity .studyTrack { margin-top: 10px; }
+.courseProgress b { color: var(--ink); }
+.courseProgress .spread b:last-child { color: var(--brand); }
+.courseProgress > span { color: var(--muted); }
+.courseTools, .examChapters, .courseFacts {
+  display: grid;
+  gap: 0 28px;
+  grid-template-columns: repeat(2, minmax(0,1fr));
+}
+.courseTools { grid-template-columns: repeat(3, minmax(0,1fr)); }
+.courseTools button, .examChapters button, .examMenu .examRecord {
+  border-radius: 0;
+  border: none;
+  border-top: 1px solid var(--line);
+  text-align: left;
+  width: 100%;
+  padding: 16px 0;
+  background: transparent;
+  justify-content: space-between;
+  min-width: 0;
+  font-size: 15px;
+}
+.courseTools button span, .examChapters button span:first-child, .examRecord span:first-child {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 3px;
+}
+.courseTools small, .examChapters small, .examRecord small { font-size: 13px; color: var(--muted); }
+.courseTools button > .ic:first-child {
+  width: 40px;
+  height: 40px;
+  padding: 10px;
+  border-radius: 12px;
+  background: var(--tint);
+  color: var(--brand);
+}
+.courseTools button:hover:enabled b, .examMenu button:hover:enabled b { color: var(--brand); }
+.courseTools button > .ic:last-child { color: var(--muted); width: 16px; }
+.courseWiki .panelTop { margin-bottom: 4px; }
+.courseWiki .courseFacts { margin-top: 14px; }
+.courseFacts div { display: grid; grid-template-columns: 7em 1fr; gap: 12px; padding: 15px 0; border-top: 1px solid var(--line); }
+.courseFacts dt, .courseEmpty, .courseIdentity p { color: var(--muted); }
+.courseFacts dd { min-width: 0; }
+.courseFacts div:has(.katex), .courseFacts div:nth-last-child(-n+2) { grid-column: 1/-1; }
+.courseEmpty button { margin-top: 12px; }
+.practiceIntro { margin-bottom: 18px; }
+.courseIdentity { align-items: flex-start; gap: 22px; }
+.courseIdentity > div:last-child { flex: 1; min-width: 0; }
+.courseIdentity h1 { margin-block: 4px; }
+.practiceIntro .studyDetails { padding-top: 12px; }
+.practiceIntro .studyDetails .row { margin-top: 10px; }
+
+/* Chapter reading */
+.chapterReader .readerPaper { padding: clamp(24px, 3vw, 40px); }
+.chapterReader .readTitle { margin: 14px 0 10px; letter-spacing: .01em; }
+.chapterProgress {
+  color: var(--muted);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  flex-wrap: wrap;
+}
+.chapterProgress progress {
+  width: 100px;
+  height: 7px;
+  border: none;
+  border-radius: 8px;
+  overflow: hidden;
+  accent-color: var(--brand);
+  background: var(--line);
+}
+.chapterProgress progress::-webkit-progress-bar { background: var(--line); }
+.chapterProgress progress::-webkit-progress-value { background: var(--brand); }
+.chapterMode { justify-content: space-between; margin-top: 22px; flex-wrap: wrap; }
+.chapterReader .sgSubTabs { background: var(--bg); padding: 4px; border: 0; }
+.chapterReader .sgSubTabs button { font-size: 15px; min-height: 38px; }
+.chapterReader .sgSubTabs button.on { background: var(--paper); box-shadow: 0 1px 3px #1c215615; }
+.chapterTools {
+  padding: 6px 0;
+  margin: 10px 0 20px;
+  background: none;
+  border: none;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+}
+.chapterTools summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  min-height: 40px;
+  font-size: 15px;
+  list-style: none;
+  border: none;
+  padding: 0;
+  background: none;
+  color: var(--ink);
+}
+.chapterTools .ic { color: var(--brand); }
+.chapterTools summary small { margin-left: auto; font-weight: 400; font-size: 13px; text-align: end; }
+.chapterTools summary::-webkit-details-marker { display: none; }
+.chapterTools[open] summary > .ic:last-child { transform: rotate(180deg); }
+.chapterTools .unifiedReadToolbar { margin: 10px 0; }
+.chapterTools .sgSearchBox, .chapterTools .sgSearchBox input { min-width: 0; }
+.chapterTools .sgSearchBox select { flex: none; width: auto; }
+.chapterReader .readLead { line-height: 1.85; color: var(--ink); }
+.chapterReader .conceptBox { font-size: .93em; line-height: 1.8; }
+.chapterReader [data-ch-mark][aria-pressed=true] { color: var(--brand); background: var(--tint); border-color: var(--brand); }
+
+/* Test selection */
+.examModes {
+  display: inline-flex;
+  gap: 4px;
+  padding: 4px;
+  background: var(--bg);
+  border-radius: 12px;
+  margin-bottom: 12px;
+}
+.examModes button {
+  background: none;
+  border: 1px solid transparent;
+  padding: 6px 20px;
+  min-height: 40px;
+  font-size: 15px;
+  color: var(--muted);
+}
+.examModes button[aria-pressed=true] {
+  color: var(--brand);
+  border-color: var(--line);
+  font-weight: 650;
+  background: var(--paper);
+}
+.examMenu [hidden] { display: none; }
+.paperChoice {
+  display: grid;
+  grid-template-columns: 90px minmax(0,1fr) auto;
+  gap: 20px;
+  padding: 24px 0;
+  align-items: center;
+}
+.paperChoice + .paperChoice { border-top: 1px solid var(--line); }
+.paperChoice small { font-size: 13px; color: var(--brand); font-weight: 600; }
+.paperChoice h2 { margin: 3px 0; }
+.paperChoice p, .examNote, .examHint { color: var(--muted); font-size: 15px; }
+.paperChoice button { min-height: 44px; }
+.paperDuration {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 2px;
+  color: var(--muted);
+  background: var(--bg);
+  border-top: 4px solid var(--line);
+  border-radius: 6px 6px 14px 14px;
+  min-height: 108px;
+  font-size: 13px;
+}
+.paperChoice:first-child .paperDuration { border-color: var(--warm-accent); background: var(--tint); color: var(--brand); }
+.paperDuration b { font-size: 26px; line-height: 1.25; }
+.examMenu .studyCue { font-size: 14px; }
+.examPage .examHint { padding: 12px 0 18px; }
+.examNote { justify-content: center; font-size: 14px; }
+.examChapters button span:last-child, .examRecord span:last-child { font-size: 14px; color: var(--brand); display: flex; align-items: center; gap: 4px; }
+.examMenu .examRecord { flex-wrap: wrap; }
+.examRecord span:first-child { flex-basis: 240px; }
+
+/* Active paper and answer sheet */
+.examDesk {
+  --panel-pad: clamp(20px, 2.5vw, 32px);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 310px;
+  align-items: start;
+  gap: 20px;
+  font-variant-numeric: tabular-nums;
+}
+.examTime, .resultTop { justify-content: space-between; }
+.examTime { padding-bottom: 16px; border-bottom: 1px solid var(--line); margin-bottom: 16px; }
+.examTime h2, .examSheet h2 { font-size: 20px; margin: 0; }
+.examTime .timerBox { font-size: 14px; line-height: 1.55; letter-spacing: 0; padding: 6px 10px; border-radius: 8px; }
+.examTime .timerBox:not(.urgent) { color: var(--brand); background: var(--tint); border: 0; }
+.examPaper .examStem { font-size: var(--read); line-height: 1.8; margin: 22px 0; font-weight: 600; }
+.examPaper .opt { background: var(--paper); padding: 14px; min-height: 54px; border-radius: 12px; }
+.examPaper .opt .oTxt { min-width: 0; }
+.examPaper .practiceActions { border-top: 1px solid var(--line); margin-top: 24px; padding-top: 18px; display: flex; gap: 10px; flex-wrap: wrap; }
+.examPaper .practiceActions button { min-height: 44px; }
+.examPaper #exSubmit { margin-left: auto; color: var(--brand); }
+.examSheet { position: sticky; top: 92px; padding: 20px; }
+.examSheet small { display: block; color: var(--muted); font-size: 13px; line-height: 1.6; margin: 10px 0; }
+#examAnswered { color: var(--brand); font-size: 14px; font-weight: 600; }
+.examNumbers {
+  display: grid;
+  grid-template-columns: repeat(6,minmax(0,1fr));
+  gap: 6px;
+  overflow-y: auto;
+  max-height: min(52vh, 500px);
+  padding: 3px;
+  margin: 12px -3px;
+}
+.examNumbers button.num { border: 1px solid var(--line); min-width: 0; width: 100%; min-height: 36px; padding: 0; font-size: 14px; border-radius: 8px; }
+.examNumbers button.num.good { background: var(--tint); border-color: transparent; color: var(--brand); }
+.examNumbers button.num.on { background: var(--btn); color: white; border-color: transparent; }
+.examSheet #exFirstBlank { width: 100%; font-size: 14px; min-height: 42px; }
+.examSheet #exDiscard { background: transparent; padding: 0; border: 0; color: var(--bad); font-size: 14px; }
+.examReview { margin-bottom: 16px; padding: clamp(18px, 2.2vw, 30px); }
+.examReview .hint { background: var(--tint); color: var(--ink); padding: 14px; border: 0; }
+.examReview select { min-height: 40px; }
+.examReport .measureStrip, .resultsPage .measureStrip { margin: 20px 0; }
+.scoreByType { display: grid; grid-template-columns: 1fr minmax(60px,2fr) 1fr; align-items: center; gap: 16px; padding-top: 18px; font-size: 15px; }
+.scoreByType > span:last-child { text-align: right; }
+
+/* Session and exam results */
+.resultsPage .summaryHero { border: 1px solid var(--line); }
+.resultPlan { color: var(--muted); font-size: 14px; }
+.resultPlan .studyTrack { width: 104px; }
+.resultsPage h1, .examReport h1 { margin-top: 8px; font: 700 clamp(25px,2.4vw,34px)/1.4 var(--font-serif); }
+.resultsPage .measureStrip { padding-block: 20px; border-block: 1px solid var(--line); }
+.resultsPage .coachThreeSentences { background: var(--bg); padding: 16px 20px; border-radius: 12px; margin-top: 18px; }
+.resultsPage .coachThreeSentences p { margin: 0; line-height: 1.75; color: var(--ink); font-size: 15px; }
+.resultsPage .coachThreeSentences p + p { margin-top: 6px; color: var(--muted); }
+.resultLinks { gap: 4px 22px; margin-top: 8px; }
+.resultsPage .summaryBreakdownStrip { display: grid; grid-template-columns: repeat(6,auto); padding: 0; background: none; color: var(--muted); font-size: 15px; }
+.summaryBreakdownStrip b { color: var(--ink); }
+.resultsPage .studyColumns { grid-template-columns: repeat(2,minmax(0,1fr)); }
+.resultsPage .studyColumns h2 { margin-bottom: 10px; }
+.examDesk button:focus-visible, .chapterReader :is(button,summary,input,select):focus-visible { outline: 3px solid var(--brand); outline-offset: 2px; }
+
+@media (max-width: 960px) {
+  .courseTools { grid-template-columns: repeat(2, minmax(0,1fr)); }
+  .examDesk { grid-template-columns: minmax(0,1fr); }
+  .examSheet { position: static; }
+  .examNumbers { grid-template-columns: repeat(auto-fill,minmax(38px,1fr)); }
+  .resultsPage .summaryBreakdownStrip { grid-template-columns: repeat(3,auto); }
+}
+@media (max-width: 760px) {
+  .courseLead h1 { max-width: 100%; font-size: 25px; }
+  .coursePage .courseLead p { max-width: 100%; font-size: 14px; }
+  .coursePage .courseLead .campus { opacity: .34; width: 62%; }
+  .courseActions { gap: 8px; margin-top: 15px; }
+  .courseActions button, .courseActions button.primary { font-size: 14px; padding-inline: 10px; min-height: 43px; }
+  .courseLead .courseActions { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); }
+  .courseLead .courseActions button { padding: 0 4px; }
+  .courseLead .courseActions .ic { display: none; }
+  .courseProgress { grid-template-columns: auto minmax(0,1fr) auto; gap: 8px 14px; padding: 16px 18px; font-size: 14px; }
+  .courseProgress > :first-child { grid-row: 1/3; }
+  .courseProgress > :nth-child(2) { grid-column: 2/4; }
+  .courseProgress > span:last-child { justify-self: end; }
+  .courseTools, .courseFacts, .examChapters, .resultsPage .studyColumns { grid-template-columns: minmax(0,1fr); }
+  .courseTools button { padding: 12px 0; }
+  .courseTools button span { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+  .courseIdentity { gap: 14px; }
+  .courseIdentity h1 { font-size: 21px; }
+  .courseIdentity p, .courseIdentity small { font-size: 13px; }
+  .readerTopBar { flex-wrap: wrap; }
+  .chapterReader .readerPaper, .examDesk .studyPanel { padding: 18px; }
+  .chapterReader .readTitle { font-size: 23px; }
+  .chapterProgress { gap: 8px; font-size: 13px; }
+  .chapterProgress progress { flex: 1; width: auto; min-width: 30px; }
+  .chapterMode { gap: 6px; margin-top: 14px; }
+  .chapterReader .sgSubTabs { display: flex; flex: 1; gap: 2px; }
+  .chapterReader .sgSubTabs button { font-size: 13px; padding: 4px 5px; flex: auto; white-space: nowrap; }
+  .chapterMode #btnHeaderPractice { font-size: 14px; min-height: 42px; }
+  .chapterMode #btnHeaderPractice .ic { display: none; }
+  .chapterTools .unifiedReadToolbar { padding: 10px; }
+  .chapterTools .urtSeg { gap: 5px; }
+  .chapterReader .readerFootActions .row { flex-wrap: wrap; }
+  .examModes { display: grid; grid-template-columns: 1fr 1fr 1.15fr; gap: 2px; }
+  .examModes button { padding-inline: 2px; font-size: 14px; }
+  .paperChoice { grid-template-columns: 62px minmax(0,1fr); gap: 12px 14px; padding: 18px 0; align-items: start; }
+  .paperChoice h2 { font-size: 17px; }
+  .paperChoice p { font-size: 14px; }
+  .paperChoice button { grid-column: 2; justify-self: start; }
+  .paperDuration { min-height: 92px; font-size: 12px; }
+  .paperDuration b { font-size: 22px; }
+  .examPaper .practiceActions { gap: 6px; }
+  .examPaper .examStem { margin-block: 16px; }
+  .examPaper .opt { padding: 10px 12px; min-height: 48px; }
+  .examPaper .practiceActions button { padding: 6px; font-size: 14px; flex: auto; }
+  .examTime h2 { font-size: 18px; }
+  .scoreByType { grid-template-columns: 1fr auto; font-size: 14px; gap: 8px; }
+  .scoreByType .studyTrack { grid-column: 1/-1; grid-row: 2; }
+  .resultsPage h1, .examReport h1 { font-size: 23px; }
+  .resultPlan { font-size: 13px; }
+  .resultsPage .measureStrip { margin: 14px 0; padding: 16px 0; }
+  .resultsPage .coachThreeSentences { padding: 12px 14px; }
+  .resultsPage .summaryBreakdownStrip { grid-template-columns: 1fr 1.35fr; font-size: 14px; }
+  .resultLinks { gap: 2px 12px; }
+}
+@media (max-width: 380px) {
+  .chapterMode #btnHeaderPractice { flex: auto; }
+  .chapterReader .sgSubTabs { min-width: 100%; }
+  .examModes button, .courseActions button.primary, .courseActions button { font-size: 13px; }
+  .courseIdentity > :first-child { display: none; }
+  .chapterTools .sgSearchBox { flex-wrap: wrap; }
+  .chapterTools .sgSearchBox input { flex-basis: 100%; }
+}

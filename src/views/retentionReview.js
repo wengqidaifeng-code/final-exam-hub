@@ -1,13 +1,17 @@
 /**
  * Review Center View (P1 Next-Day Retention Review + P2 Mistake-Driven Drills & Weak Knowledge Map).
  */
+import { pageHeading, measure, studyLink, progressTrack, panelSummaries } from './studyPanels.js';
+import { CAMPUS_SVG } from '../core/campusIllustration.js';
+import { svgIcon } from '../core/uiAssets.js';
+import { isWeakStat } from '../core/mastery.js';
 import { esc } from '../core/escape.js';
 import { SUBJECTS, getSubjectMeta } from '../subjects/registry.js';
 import { loadUserProfile, getScopedSubjectsForCollege } from '../core/userProfile.js';
 import { loadSubjectDB } from '../core/storage.js';
-import { loadStudyEvents, loadDailySummaries } from '../core/studyEvents.js';
+import { loadStudyEvents } from '../core/studyEvents.js';
 import { buildRetentionQueue, computeRetentionStats } from '../core/reviewScheduler.js';
-import { buildKnowledgeMap, MISTAKE_REASONS, getMistakeReasonMeta } from '../core/mistakeAnalysis.js';
+import { buildKnowledgeMap, getMistakeReasonMeta } from '../core/mistakeAnalysis.js';
 import { getLocalDateKey, daysUntil } from '../core/dateUtils.js';
 import { getExamDate } from '../core/storage.js';
 import { loadPlannerConfig } from '../core/studyPlanner.js';
@@ -24,6 +28,9 @@ export function renderReviewCenterView(
   const scopedSubjects = college ? getScopedSubjectsForCollege(college.id, profile) : SUBJECTS;
   const scopedIdSet = new Set(scopedSubjects.map((s) => s.id));
 
+  const displayCount = 8;
+  const scopedData = Object.fromEntries(Object.entries(subjectDataMap).filter(([id]) => scopedIdSet.has(id)));
+
   function draw() {
     const todayKey = getLocalDateKey();
     const events = loadStudyEvents();
@@ -38,7 +45,7 @@ export function renderReviewCenterView(
     }
 
     const retQueue = buildRetentionQueue({ events, subjectDBs, todayKey, excludeSubjectIds, maxItems: 12 });
-    const retStats = computeRetentionStats(events, todayKey, { subjectDBs, excludeSubjectIds });
+    const retStats = computeRetentionStats(events.filter((e) => scopedIdSet.has(e.subjectId)), todayKey, { subjectDBs, excludeSubjectIds });
 
     // Group pending retention items by subject for seamless launching
     const pendingBySub = new Map();
@@ -47,119 +54,110 @@ export function renderReviewCenterView(
       pendingBySub.get(item.subjectId).push(item);
     }
 
-    // Aggregate mistake reasons across all daily summaries
+    // Use the same subject scope for the label, count and drill.
     const mistakeCounts = {};
-    for (const sum of Object.values(loadDailySummaries())) {
+    const summaries = panelSummaries(college ? [...scopedIdSet] : null, { events });
+    for (const sum of Object.values(summaries)) {
       for (const [rid, cnt] of Object.entries(sum.mistakes || {})) {
         mistakeCounts[rid] = (mistakeCounts[rid] || 0) + cnt;
       }
     }
-    const topMistakes = Object.entries(mistakeCounts)
+    const topMistakes = Object.entries(mistakeCounts).filter(([, count]) => count > 0)
       .sort((a, b) => b[1] - a[1])
       .slice(0, 4)
       .map(([id, count]) => ({ id, count, meta: getMistakeReasonMeta(id) }));
 
     // Collect available question types for filter
     const allTypes = new Set();
-    for (const data of Object.values(subjectDataMap)) {
+    for (const data of Object.values(scopedData)) {
       for (const q of data?.questions || []) allTypes.add(q.t);
     }
 
-    const knowledgeNodes = buildKnowledgeMap(subjectDataMap, {
+    const knowledgeNodes = buildKnowledgeMap(scopedData, {
       subjectId: subFilter,
       masteryFilter,
       questionType: typeFilter
     });
 
-    const fmtRate = (r, n) => (r !== null ? `${r}% <small class="muted">(${n}题)</small>` : '<span class="muted">暂无数据</span>');
+    const firstBatch = pendingBySub.entries().next().value;
+    const retrySubjects = scopedSubjects.map((s) => ({
+      id: s.id,
+      name: s.shortName,
+      count: (subjectDataMap[s.id]?.questions || []).filter((q) => isWeakStat(subjectDBs[s.id]?.stats?.[q.id])).length
+    })).filter((s) => s.count).sort((a, b) => b.count - a.count);
+    const rates = [
+      ['隔天', retStats.day1Rate, retStats.day1Sample],
+      ['三天后', retStats.day3Rate, retStats.day3Sample],
+      ['七天后', retStats.day7Rate, retStats.day7Sample],
+      ['独立复测', retStats.independentRetentionRate, retStats.independentRetentionSample],
+      ['变式题', retStats.variantAccuracyRate, retStats.variantSample]
+    ];
+    const primary = retrySubjects[0];
+    const hasSamples = rates.some(([, , count]) => count > 0);
+    let title = '今天暂无待复测题';
+    let prompt = '先完成一组练习，再回来检验记忆。';
+    let action = studyLink(college, 'today', '去今日学习', 'play');
+    if (firstBatch) {
+      const [sid, items] = firstBatch;
+      title = `先测${getSubjectMeta(sid)?.shortName || sid} ${items.length} 题`;
+      prompt = `今日已测 ${retStats.todayCompleted} / ${retStats.todayExpected} 题。先独立作答，再看解析。`;
+      action = `<button type="button" class="primary" id="btnStartTopRetention">${svgIcon('play', true)}开始闭卷复测</button>`;
+    } else if (primary) {
+      title = `回看${primary.name}错题`;
+      prompt = `这门课有 ${primary.count} 道题待巩固。可按题型或章节重练。`;
+      action = `<button type="button" class="primary" data-review-errors="${esc(primary.id)}">${svgIcon('mark')}打开错题本</button>`;
+    } else if (retQueue.totalDue > 0) {
+      title = '今天的复测已完成';
+      prompt = '可以选一组薄弱知识点练习，也可以回到今日安排。';
+    }
 
     root.innerHTML = `
-      <section class="bookTop">
-        <div>
-          <span class="pill gold">长期记忆验证 + 错因驱动补弱 + 交互式知识点图谱</span>
-          <h1>复习中心 · 闭卷隔日复测与薄弱诊断</h1>
-          <p>隔日复测默认隐藏答案、关键词与所属母题标签，真正检验离开提示后是否学会；并与 SRS 到期队列统一去重调度。</p>
-        </div>
-      </section>
-
-      <section>
-        <div class="between" style="margin-bottom:10px">
-          <div>
-            <h2 style="margin:0">🔒 隔日闭卷复测（今日 ${retStats.todayCompleted} / ${retStats.todayExpected} 题）</h2>
-            <small class="muted">优先抽取：昨日答错 → 昨日蒙对 → 昨日看答案/提示 → 昨日新学 → 历史反复出错</small>
+      <div class="studyPage reviewPage">
+        ${pageHeading('复习中心', college?.name, studyLink(college, 'stats', '学习统计', 'chart'))}
+        <section class="studyPanel reviewBoard">
+          <div class="reviewLead campusScene">
+            ${CAMPUS_SVG}
+            <div class="topicline">${svgIcon(firstBatch ? 'eyeOff' : 'book')}${firstBatch ? '隔日复测' : '今日复习'}</div>
+            <h2>${esc(title)}</h2>
+            <p>${esc(prompt)}</p>
+            ${action}
           </div>
-          ${
-            retQueue.pending.length
-              ? `<button type="button" class="primary" id="btnStartTopRetention">开始闭卷复测（5~10 分钟）→</button>`
-              : `<span class="pill ok">${retQueue.totalDue > 0 ? '✓ 今日闭卷复测已全部完成' : '暂无昨日学习记录待复测'}</span>`
-          }
-        </div>
-
-        <div class="summaryKpiGrid">
-          <div class="summaryKpi"><small>昨日知识保留率</small><strong>${fmtRate(retStats.day1Rate, retStats.day1Sample)}</strong></div>
-          <div class="summaryKpi"><small>三日知识保留率</small><strong>${fmtRate(retStats.day3Rate, retStats.day3Sample)}</strong></div>
-          <div class="summaryKpi"><small>七日知识保留率</small><strong>${fmtRate(retStats.day7Rate, retStats.day7Sample)}</strong></div>
-          <div class="summaryKpi"><small>独立复测正确率</small><strong>${fmtRate(retStats.independentRetentionRate, retStats.independentRetentionSample)}</strong></div>
-          <div class="summaryKpi"><small>变式题独立正确率</small><strong>${fmtRate(retStats.variantAccuracyRate, retStats.variantSample)}</strong></div>
-        </div>
-
-        ${
-          retQueue.pending.length
-            ? `<div class="row" style="margin-top:12px">
-                ${[...pendingBySub.entries()]
-                  .map(([sid, list]) => {
-                    const m = getSubjectMeta(sid);
-                    return `<button type="button" class="miniBtn" data-ret-sub="${esc(sid)}">🔒 ${esc(
-                      m?.shortName || sid
-                    )} 闭卷复测（${list.length} 题：${esc(list[0].reason)}等）→</button>`;
-                  })
-                  .join('')}
-              </div>`
-            : `<p class="muted" style="margin-top:10px">${
-                retQueue.totalDue === 0
-                  ? '完成今天的有效练习后，明天首次进入系统将自动生成 5~10 分钟闭卷复测队列。'
-                  : '今日所有待复测题目均已验证完成！'
-              }</p>`
-        }
-      </section>
-
-      ${
-        topMistakes.length
-          ? `<section>
-              <h2>🏷️ 错因驱动专项补救</h2>
-              <div class="grid">
-                ${topMistakes
-                  .map(
-                    (m) => `
-                    <div class="mistakeDriveCard">
-                      <div class="between">
-                        <b>${esc(m.meta?.label || m.id)}</b>
-                        <span class="pill warn">累计 ${m.count} 次</span>
-                      </div>
-                      <p class="muted" style="margin:6px 0 8px;font-size:14px">${esc(m.meta?.tip || '')}</p>
-                      <button type="button" class="miniBtn primary" data-drive-mistake="${esc(m.id)}">${esc(m.meta?.actionLabel || '去补救')} →</button>
-                    </div>`
-                  )
-                  .join('')}
-              </div>
-            </section>`
-          : ''
-      }
-
-      <section>
-        <div class="between" style="margin-bottom:10px">
-          <div>
-            <h2 style="margin:0">🗺️ 薄弱知识点图谱（共 ${knowledgeNodes.length} 个真实知识节点）</h2>
-            <small class="muted">严格基于真实章节与实证母题统计；点击任意节点即可直接生成专项刷题任务</small>
+          ${pendingBySub.size > 1 ? `<div class="reviewLine"><b>分科复测</b>${[...pendingBySub.entries()].map(([sid, list]) =>
+            `<button class="miniBtn" type="button" data-ret-sub="${esc(sid)}" title="${esc(list[0].reason)}">${esc(getSubjectMeta(sid)?.shortName || sid)} · ${list.length} 题</button>`
+          ).join('')}</div>` : ''}
+          <div class="reviewLine">
+            <b>错题复盘</b>
+            ${retrySubjects.map((s) => `<button class="miniBtn" type="button" data-review-errors="${esc(s.id)}">${esc(s.name)} · ${s.count} 题</button>`).join('')}
+            <select id="reviewSubject" aria-label="按课程打开错题与收藏">
+              <option value="">${retrySubjects.length ? '其他课程与收藏' : '打开课程错题本'}</option>
+              ${scopedSubjects.map((s) => `<option value="${esc(s.id)}">${esc(s.shortName)}</option>`).join('')}
+            </select>
           </div>
-          <div class="row">
+          ${hasSamples ? `<dl class="measureStrip retentionStrip">${rates.map(([name, rate, count]) =>
+            measure(name + '正确率', count && rate !== null ? rate + '%' : '—', count ? count + ' 题' : '暂无样本')
+          ).join('')}</dl>` : '<p class="studyCaption">完成隔日复测后，这里会显示不同间隔的正确率。</p>'}
+        </section>
+        ${topMistakes.length ? `<section class="studyPanel">
+          <div class="panelTop"><h2>按错因练习</h2><span>按累计标注排序</span></div>
+          <div class="practiceReasons">
+            ${topMistakes.map((m) => `<article>
+              <b>${esc(m.meta?.label || m.id)} · ${m.count} 次</b>
+              <p>${esc(m.meta?.tip || '')}</p>
+              <button type="button" class="miniBtn" data-drive-mistake="${esc(m.id)}">${esc(m.meta?.actionLabel || '开始练习')}</button>
+            </article>`).join('')}
+          </div>
+        </section>` : ''}
+
+        <section class="studyPanel">
+          <div class="panelTop"><h2>知识点专项</h2><span>共 ${knowledgeNodes.length} 项</span></div>
+          <div class="studyFilters">
             <select id="kmSubFilter" aria-label="按科目筛选">
               <option value="all" ${subFilter === 'all' ? 'selected' : ''}>本院全部科目</option>
               ${scopedSubjects.map((s) => `<option value="${esc(s.id)}" ${subFilter === s.id ? 'selected' : ''}>${esc(s.shortName)}</option>`).join('')}
             </select>
             <select id="kmMasteryFilter" aria-label="按掌握程度筛选">
               <option value="all" ${masteryFilter === 'all' ? 'selected' : ''}>全部掌握度</option>
-              <option value="weak" ${masteryFilter === 'weak' ? 'selected' : ''}>薄弱优先</option>
+              <option value="weak" ${masteryFilter === 'weak' ? 'selected' : ''}>薄弱知识点</option>
               <option value="learning" ${masteryFilter === 'learning' ? 'selected' : ''}>学习中</option>
               <option value="mastered" ${masteryFilter === 'mastered' ? 'selected' : ''}>已掌握</option>
               <option value="unseen" ${masteryFilter === 'unseen' ? 'selected' : ''}>未学习</option>
@@ -169,49 +167,51 @@ export function renderReviewCenterView(
               ${[...allTypes].map((t) => `<option value="${esc(t)}" ${typeFilter === t ? 'selected' : ''}>${esc(t)}</option>`).join('')}
             </select>
           </div>
-        </div>
-
-        <div class="grid">
-          ${
-            knowledgeNodes.length
-              ? knowledgeNodes
-                  .map((n) => {
-                    const statusCls = n.status === 'weak' ? 'warn' : n.status === 'mastered' ? 'ok' : n.status === 'learning' ? 'blue' : '';
-                    const statusLabel = { weak: '薄弱', mastered: '已掌握', learning: '巩固中', unseen: '未学习' }[n.status];
-                    const nextDueText = n.nextDue ? getLocalDateKey(n.nextDue) : '暂未排期';
-                    const lastText = n.lastAt ? getLocalDateKey(n.lastAt) : '尚未练习';
-                    return `
-                      <article class="kmCard ${n.status === 'weak' ? 'weakHighlight' : ''}">
-                        <div class="between">
-                          <div class="row">
-                            <span class="pill">${esc(n.subjectName)}</span>
-                            <span class="pill ${statusCls}">${statusLabel} · ${n.masteryPct}%</span>
-                            ${n.kind === 'motif' ? '<span class="pill gold">母题</span>' : ''}
-                            ${n.kind === 'untagged' ? '<span class="pill warn">未精确归类</span>' : ''}
-                          </div>
-                          <small>${n.questionCount} 题</small>
-                        </div>
-                        <h3 style="margin:6px 0 4px">${esc(n.code)} · ${esc(n.title)}</h3>
-                        <div class="bar" style="margin:4px 0 8px"><div style="width:${n.masteryPct}%"></div></div>
-                        <div class="kmMetaGrid">
-                          <span>独立正确率：<b>${n.accuracy !== null ? `${n.accuracy}%` : '—'}</b></span>
-                          <span>错误次数：<b>${n.errorCount}</b></span>
-                          <span>常见错因：<b>${esc(n.topReason?.label || '暂无')}</b></span>
-                          <span>最近练习：<b>${esc(lastText)}</b></span>
-                          <span>预计复习：<b>${n.estReviewMinutes ? `${n.estReviewMinutes}分` : '—'}</b></span>
-                          <span>推荐复测：<b>${esc(nextDueText)}</b></span>
-                        </div>
-                        <div class="row" style="margin-top:8px">
-                          <button type="button" class="primary miniBtn" data-km-drill="${esc(n.id)}">生成专项训练 (${n.drillQueueIds.length} 题) →</button>
-                        </div>
-                      </article>`;
-                  })
-                  .join('')
-              : '<p class="muted">当前筛选条件下暂无知识点记录。</p>'
-          }
-        </div>
-      </section>
+          <div class="drillList">
+            ${knowledgeNodes.map((n, index) => {
+              const stateLabel = { weak: '薄弱', mastered: '已掌握', learning: '巩固中', unseen: '未学习' }[n.status];
+              const kind = { motif: '母题', untagged: '未精确归类' }[n.kind];
+              return `<article class="drill" ${index >= displayCount ? 'hidden' : ''}>
+                <details>
+                  <summary>
+                    <span class="drillInfo">
+                      <span>${esc(n.subjectName)}　${esc(n.code)}${kind ? ' · ' + kind : ''}</span>
+                      <strong>${esc(n.title)}</strong>
+                    </span>
+                    <span class="drillScore" data-state="${esc(n.status)}">${esc(stateLabel)} ${n.masteryPct}%${progressTrack(n.masteryPct)}</span>
+                    ${svgIcon('down')}
+                  </summary>
+                  <div class="studyFacts">
+                    <span>共 ${n.questionCount} 题</span>
+                    <span>独立正确率 ${n.accuracy === null ? '—' : n.accuracy + '%'}</span>
+                    <span>答错 ${n.errorCount} 次</span>
+                    <span>常见错因 ${esc(n.topReason?.label || '暂无')}</span>
+                    <span>上次练习 ${n.lastAt ? getLocalDateKey(n.lastAt) : '暂无'}</span>
+                    <span>预计用时 ${n.estReviewMinutes ? n.estReviewMinutes + ' 分钟' : '—'}</span>
+                    <span>下次复习 ${n.nextDue ? getLocalDateKey(n.nextDue) : '暂未排期'}</span>
+                  </div>
+                </details>
+                <button type="button" class="miniBtn" data-km-drill="${esc(n.id)}" ${!n.drillQueueIds.length ? 'disabled' : ''}>练 ${n.drillQueueIds.length} 题</button>
+              </article>`;
+            }).join('') || '<p class="studyCaption">没有符合条件的知识点，试试切换科目或题型。</p>'}
+          </div>
+          ${knowledgeNodes.length > displayCount ? '<button type="button" id="moreDrills" class="flatBtn">显示更多知识点</button>' : ''}
+        </section>
+      </div>
     `;
+
+    root.querySelectorAll('[data-review-errors]').forEach((button) => {
+      button.addEventListener('click', () => onOpenSubject?.(button.dataset.reviewErrors, 'errors'));
+    });
+    root.querySelector('#reviewSubject').addEventListener('change', (event) => {
+      if (event.target.value) onOpenSubject?.(event.target.value, 'errors');
+    });
+    root.querySelector('#moreDrills')?.addEventListener('click', (event) => {
+      const hidden = [...root.querySelectorAll('.drill[hidden]')];
+      hidden.slice(0, displayCount).forEach((row) => { row.hidden = false; });
+      hidden[0]?.querySelector('summary')?.focus();
+      if (hidden.length <= displayCount) event.currentTarget.remove();
+    });
 
     root.querySelector('#btnStartTopRetention')?.addEventListener('click', () => {
       const first = [...pendingBySub.entries()][0];
@@ -228,10 +228,10 @@ export function renderReviewCenterView(
         const rid = b.dataset.driveMistake;
         const meta = getMistakeReasonMeta(rid);
         // Defect #11 Fix: Launch targeted remediation directly for the exact mistake reason & items!
-        let targetSid = SUBJECTS[0].id;
+        let targetSid = '';
         let matchedIds = [];
-        for (const s of SUBJECTS) {
-          const db = loadSubjectDB(s.id);
+        for (const s of scopedSubjects) {
+          const db = subjectDBs[s.id];
           const idsForReason = Object.entries(db.mistakes || {})
             .filter(([, m]) => m?.reason === rid)
             .map(([id]) => id);
@@ -239,6 +239,10 @@ export function renderReviewCenterView(
             matchedIds = idsForReason;
             targetSid = s.id;
           }
+        }
+        if (!targetSid) {
+          onNotify?.('这类错因暂时没有可练习的原题，请从知识点专项中选择。');
+          return;
         }
         const sData = subjectDataMap[targetSid];
         if (rid === 'calculation') {
@@ -270,17 +274,21 @@ export function renderReviewCenterView(
     root.querySelector('#kmSubFilter')?.addEventListener('change', (e) => {
       subFilter = e.target.value;
       draw();
+      root.querySelector('#' + e.target.id)?.focus({ preventScroll: true });
     });
     root.querySelector('#kmMasteryFilter')?.addEventListener('change', (e) => {
       masteryFilter = e.target.value;
       draw();
+      root.querySelector('#' + e.target.id)?.focus({ preventScroll: true });
     });
     root.querySelector('#kmTypeFilter')?.addEventListener('change', (e) => {
       typeFilter = e.target.value;
       draw();
+      root.querySelector('#' + e.target.id)?.focus({ preventScroll: true });
     });
+    const byNodeId = new Map(knowledgeNodes.map((n) => [n.id, n]));
     root.querySelectorAll('[data-km-drill]').forEach((b) => {
-      const node = knowledgeNodes.find((x) => x.id === b.dataset.kmDrill);
+      const node = byNodeId.get(b.dataset.kmDrill);
       b.addEventListener('click', () => {
         if (node) onStartKnowledgeDrill?.(node);
       });

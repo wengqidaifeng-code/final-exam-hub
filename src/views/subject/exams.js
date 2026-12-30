@@ -1,3 +1,5 @@
+import { svgIcon } from '../../core/uiAssets.js';
+import { pageHeading, progressTrack, measure, questionStem } from '../studyPanels.js';
 import { esc, renderRich, renderImageGallery } from '../../core/render.js';
 import {
   getMode,
@@ -128,10 +130,10 @@ export function createExamHandlers(ctx) {
         onNotify('⏰ 提醒：距离时限仅剩 10 分钟，请注意核对答题卡与未作答题！');
       }
       el.className = `timerBox${rem <= 600 ? ' urgent' : ''}`;
-      el.textContent = `⏱ 倒计时剩余 ${fmt(rem)}（已用 ${fmt(elapsed)}）`;
+      el.textContent = `剩余 ${fmt(rem)}（已用 ${fmt(elapsed)}）`;
     } else {
       el.className = 'timerBox urgent';
-      el.textContent = `⚠ 已达时限（超时 ${fmt(rem)}）· 总用时 ${fmt(elapsed)}`;
+      el.textContent = `已超时 ${fmt(rem)} · 总用时 ${fmt(elapsed)}`;
     }
   }
 
@@ -158,27 +160,34 @@ export function createExamHandlers(ctx) {
       const max = g.reduce((s, x) => s + examWeight(e, x), 0);
       const got = g.reduce((s, x) => s + (e.marks[x.id] || 0), 0);
       const rate = max ? Math.round((got / max) * 100) : 0;
-      return `<div class="between" style="padding:6px 0;border-bottom:1px dashed var(--line)"><b>${esc(t)}（${
-        g.length
-      }题）</b><span>${got} / ${max} 分（得分率 ${rate}%）</span></div>`;
+      return `<div class="scoreByType">
+        <b>${esc(t)}（${g.length} 题）</b>${progressTrack(rate)}
+        <span>${got} / ${max} 分 · ${rate}%</span>
+      </div>`;
     }).join('');
 
     view(`
-      <section>
-        <small>${esc(e.title)}　·　${new Date(e.end).toLocaleString()}</small>
+      <div class="studyPage examReport">
+      <section class="studyPanel">
+        <div class="topicline">${svgIcon('chart')}模考成绩</div>
         <h1>${examSummary(e)}</h1>
-        <p>共 ${all.length} 题：已作答 <b>${answeredList.length}/${all.length}</b> 题，漏答 <b>${omittedCount}</b> 题（满分 ${fullScoreCount} · 部分得分 ${partialScoreCount} · 已作答 0 分 ${zeroAnsweredCount}），总失分 ${lost.length} 题。</p>
+        <p class="muted">${esc(e.title)}　${new Date(e.end).toLocaleString()}</p>
+        <dl class="measureStrip">
+          ${measure('已作答', answeredList.length + ' / ' + all.length)}
+          ${measure('满分题', fullScoreCount + ' 题')}
+          ${measure('部分得分', partialScoreCount + ' 题')}
+          ${measure('漏答', omittedCount + ' 题', '已答零分 ' + zeroAnsweredCount + ' 题')}
+        </dl>
         <div class="row">
           <button type="button" id="btnBackExams">返回模考首页</button>
-          <button type="button" class="primary" id="btnRetryLost" ${!lost.length ? 'disabled' : ''}>立即重练本场失分题 (${
+          <button type="button" class="primary" id="btnRetryLost" ${!lost.length ? 'disabled' : ''}>重练失分题 (${
             lost.length
           })</button>
-          <button type="button" id="btnStarLost" ${!lost.length ? 'disabled' : ''}>★ 将失分题全部加入收藏</button>
+          <button type="button" id="btnStarLost" ${!lost.length ? 'disabled' : ''}>收藏失分题</button>
         </div>
       </section>
-      <section><h2>分题型得分统计</h2>${byT}</section>
-      <section>
-        <h2>逐题解析复盘（失分题置顶）</h2>
+      <section class="studyPanel"><h2>各题型得分</h2>${byT}</section>
+      <section class="studyPanel"><h2>逐题解析</h2><p class="muted">失分题排在前面</p>
         ${[...lost, ...all.filter((x) => !lost.includes(x))]
           .map((x) => {
             const w = examWeight(e, x);
@@ -188,7 +197,7 @@ export function createExamHandlers(ctx) {
               `${g < w ? '✕ ' : '✓ '}${x.t} · ${qLabel(x)} · ${g}/${w} 分`,
               `
                 ${x.mat ? `<div class="matBox">${renderRich(x.mat, x.img)}</div>` : ''}
-                <div class="qStem">${renderRich(x.q, x.img)}</div>
+                <div class="qStem">${renderRich(questionStem(x), x.img)}</div>
                 ${
                   x.o?.length
                     ? `<div class="optList singleCol">${x.o
@@ -211,6 +220,7 @@ export function createExamHandlers(ctx) {
           })
           .join('')}
       </section>
+      </div>
     `);
 
     root.querySelector('#btnBackExams')?.addEventListener('click', () => go('exams'));
@@ -233,7 +243,10 @@ export function createExamHandlers(ctx) {
     const db = getDb();
     const e = db.exam;
     if (!e) {
-      const templates = cfg.examTemplates || [];
+      const templates = cfg.examTemplates?.length ? cfg.examTemplates : [{
+        id: '__random__', title: '全库随机综合模拟', badge: '随机模拟', cardMin: 40,
+        desc: `从当前题库随机抽取 ${Math.min(20, Q.length)} 题。`
+      }];
       const trendItems = db.history.slice(0, 8).reverse();
       const trendHtml =
         trendItems.length >= 2
@@ -255,66 +268,58 @@ export function createExamHandlers(ctx) {
           : '';
 
       view(`
-        <div class="bookTop">
-          <div>
-            <small>贴合真实考卷结构 · 客观题自动判分 + 主观题自评复盘 + 剩余 10 分钟提醒</small>
-            <h1>仿真模拟考试</h1>
-            <p>${esc(cfg.examSummaryLine || `全库共 ${Q.length} 题，支持标准组卷、随机模拟与按章测验`)}</p>
-          </div>
+        <div class="studyPage examPage">
+          ${pageHeading('模拟考试', ctx.meta.shortName)}
+          <section class="studyPanel examMenu">
+            <div class="examModes" role="group" aria-label="模拟考试内容">
+              <button type="button" data-exam-mode="papers" aria-pressed="true">整卷模拟</button>
+              <button type="button" data-exam-mode="chapters" aria-pressed="false">章节测验</button>
+              <button type="button" data-exam-mode="history" aria-pressed="false">历史成绩 ${db.history.length}</button>
+            </div>
+            <div data-exam-panel="papers">
+              ${templates.map((tpl, i) => `<article class="paperChoice">
+                <div class="paperDuration">${svgIcon('clock')}<b>${esc(String(tpl.cardMin || 50))}</b>分钟</div>
+                <div>
+                  ${tpl.badge ? `<small>${esc(tpl.badge)}</small>` : ''}
+                  <h2>${esc(tpl.title)}</h2>
+                  <p>${esc(tpl.desc || '')}</p>
+                </div>
+                <button type="button" class="${i === 0 ? 'primary' : 'secondaryBtn'}" data-tpl="${esc(tpl.id)}">${svgIcon('play', true)}开始模考</button>
+              </article>`).join('')}
+              ${cfg.examSummaryLine ? `<p class="studyCue">${esc(cfg.examSummaryLine)}</p>` : ''}
+            </div>
+            <div data-exam-panel="chapters" hidden>
+              <p class="examHint">每章限时 30 分钟，选择章节即可开始。</p>
+              <div class="examChapters">
+                ${CHAPTERS.map((c, index) => {
+                  const count = byCh(c.ch).length;
+                  return `<button type="button" data-ch-exam="${index}" ${count ? '' : 'disabled'}>
+                    <span><small>${esc(c.code)}</small><b>${esc(c.title)}</b></span><span>${count} 题 ${svgIcon('next')}</span>
+                  </button>`;
+                }).join('') || '<p>暂无可测章节。</p>'}
+              </div>
+            </div>
+            <div data-exam-panel="history" hidden>
+              ${trendHtml}
+              ${db.history.map((r, i) => `<button type="button" class="examRecord" data-report="${i}">
+                <span><b>${esc(r.title)}</b><small>${new Date(r.end).toLocaleString()}</small></span>
+                <span>${examSummary(r)} ${svgIcon('next')}</span>
+              </button>`).join('') || '<p class="examHint">还没有成绩。交卷并完成自评后，可在这里查看得分和失分题。</p>'}
+            </div>
+          </section>
+          <div class="examNote">${svgIcon('shield')}<span>草稿自动保存在本机。交卷后，客观题自动判分，主观题对照答案自评。</span></div>
         </div>
-        <div class="grid">
-          ${
-            templates.length
-              ? templates
-                  .map(
-                    (tpl, i) => `
-                  <section>
-                    ${tpl.badge ? `<span class="pill ${i === 0 ? 'gold' : ''}">${esc(tpl.badge)}</span>` : ''}
-                    <h2>${esc(tpl.title)}</h2>
-                    <p>${esc(tpl.desc)}</p>
-                    <button type="button" class="${i === 0 ? 'primary' : ''}" data-tpl="${esc(
-                      tpl.id
-                    )}">开始本场模考 →</button>
-                  </section>`
-                  )
-                  .join('')
-              : `<section>
-                  <span class="pill gold">随机模拟</span>
-                  <h2>全库随机综合模拟</h2>
-                  <p>从当前题库随机抽取最多 20 题进行限时自测。</p>
-                  <button type="button" class="primary" data-tpl="__random__">开始随机模拟 →</button>
-                </section>`
-          }
-        </div>
-        <section>
-          <h2>按章专项测验</h2>
-          <div class="row">
-            ${CHAPTERS.map(
-              (c) =>
-                `<button type="button" data-ch-exam="${c.ch}" ${!byCh(c.ch).length ? 'disabled' : ''}>${esc(
-                  c.code
-                )} (${byCh(c.ch).length}题)</button>`
-            ).join('')}
-          </div>
-        </section>
-        <section>
-          <h2>历史模考成绩（${db.history.length} 场）</h2>
-          ${trendHtml}
-          ${
-            db.history.length
-              ? db.history
-                  .map(
-                    (r, i) =>
-                      `<button type="button" class="list" data-report="${i}">${esc(
-                        `${r.title} · ${examSummary(r)} · ${new Date(r.end).toLocaleString()}`
-                      )}</button>`
-                  )
-                  .join('')
-              : '<p class="muted">暂无历史成绩，现在就开始第一场仿真模考吧！</p>'
-          }
-        </section>
       `);
 
+      const modes = root.querySelectorAll('[data-exam-mode]');
+      for (const mode of modes) {
+        mode.addEventListener('click', () => {
+          for (const button of modes) button.setAttribute('aria-pressed', String(button === mode));
+          for (const panel of root.querySelectorAll('[data-exam-panel]')) {
+            panel.hidden = panel.dataset.examPanel !== mode.dataset.examMode;
+          }
+        });
+      }
       root.querySelectorAll('[data-tpl]').forEach((b) => {
         b.addEventListener('click', () => beginExamTemplate(b.dataset.tpl));
       });
@@ -344,13 +349,14 @@ export function createExamHandlers(ctx) {
       const left = a.filter((t) => e.marks[t.id] == null).length;
 
       view(`
-        <section>
-          <h2>${esc(e.title)} · 交卷复核</h2>
+        <section class="studyPanel examReview">
+          <div class="topicline">${svgIcon('check')}交卷复核</div>
+          <h2>${esc(e.title)}</h2>
           <div class="hint">
             客观题已自动判分：<b>${objGot} / ${objMax} 分</b>（共 ${objQs.length} 题）。${
               subQs.length
                 ? `请对照下方参考答案为主观题自评打分，待评分 <b id="pendingCnt">${left}</b> 题。`
-                : '全部题目已自动判分，点击下方保存成绩查看失分报告！'
+                : '全部题目已判分。保存后可查看失分题。'
             }
           </div>
         </section>
@@ -361,10 +367,10 @@ export function createExamHandlers(ctx) {
             const hasTyped = isAnswered(t, e.a[t.id]);
             const paperDone = Boolean(e.paperAttempted?.[t.id] || hasTyped);
             return `
-              <section>
+              <section class="studyPanel examReview">
                 <div class="between"><span class="pill">${esc(t.t)} · ${w} 分</span><small>${esc(qLabel(t))}</small></div>
                 ${t.mat ? `<div class="matBox">${renderRich(t.mat, t.img)}</div>` : ''}
-                <div class="qStem">${renderRich(t.q, t.img)}</div>
+                <div class="qStem">${renderRich(questionStem(t), t.img)}</div>
                 <div class="txt"><b>你的作答：</b>\n${esc((e.a[t.id] || [''])[0] || (paperDone ? '（已确认纸笔作答）' : '（未作答 / 空白）'))}</div>
                 <div class="ansPanel"><b>参考答案</b><div class="ansText">${renderRich(t.ans, t.img)}</div></div>
                 <hr>
@@ -386,9 +392,9 @@ export function createExamHandlers(ctx) {
               </section>`;
           })
           .join('')}
-        <section>
+        <section class="studyPanel examReview">
           <div class="row">
-            <button type="button" class="primary" id="finishBtn" ${left ? 'disabled' : ''}>保存并查看成绩报告 →</button>
+            <button type="button" class="primary" id="finishBtn" ${left ? 'disabled' : ''}>保存并查看成绩</button>
             <button type="button" id="discardBtn">放弃本场</button>
           </div>
         </section>
@@ -468,7 +474,7 @@ export function createExamHandlers(ctx) {
           .map((o, j) => {
             const k = 'ABCDEFGH'[j];
             const sel = ua.includes(k);
-            return `<button type="button" class="opt ${sel ? 'on' : ''}" data-ex-opt="${k}"><span class="k">${k}</span><div class="oTxt">${renderRich(
+            return `<button type="button" class="opt ${sel ? 'on' : ''}" aria-pressed="${sel}" data-ex-opt="${k}"><span class="k">${k}</span><div class="oTxt">${renderRich(
               o,
               x.img
             )}</div></button>`;
@@ -478,7 +484,7 @@ export function createExamHandlers(ctx) {
       ctrl = `<div class="judgeRow">${['对', '错']
         .map(
           (v) =>
-            `<button type="button" class="opt ${ua[0] === v ? 'on' : ''}" data-ex-opt="${v}">${
+            `<button type="button" class="opt ${ua[0] === v ? 'on' : ''}" aria-pressed="${ua[0] === v}" data-ex-opt="${v}">${
               v === '对' ? '✓ 正确（对）' : '✕ 错误（错）'
             }</button>`
         )
@@ -500,40 +506,66 @@ export function createExamHandlers(ctx) {
 
     view(
       `
-      <section>
-        <div class="between"><h2>${esc(e.title)}</h2><div id="examClock" class="timerBox"></div></div>
+      <div class="examDesk">
+      <section class="studyPanel examPaper">
+        <div class="examTime"><h2>${esc(e.title)}</h2><div id="examClock" role="timer" class="timerBox"></div></div>
         <div class="between"><small>第 ${e.pos + 1} / ${a.length} 题 · 本题 ${examWeight(e, x)} 分</small><span class="pill">${esc(
           `${x.t} · ${x.chCode}`
         )}</span></div>
         ${bar(e.pos + 1, a.length)}
         ${x.mat ? `<div class="matBox"><b>【材料 / 原文】</b>\n${renderRich(x.mat, x.img)}</div>` : ''}
-        <div class="large">${renderRich(x.q, x.img)}</div>
+        <div class="examStem">${renderRich(questionStem(x), x.img)}</div>
         ${renderImageGallery(x.img, `${x.mat || ''} ${x.q || ''}`)}
         ${ctrl}
         <div class="practiceActions">
           <button type="button" id="exPrev" ${e.pos === 0 ? 'disabled' : ''}>← 上一题</button>
           <button type="button" class="primary" id="exNext" ${e.pos >= a.length - 1 ? 'disabled' : ''}>下一题 →</button>
-          <button type="button" class="good" id="exSubmit">交卷判分</button>
+          <button type="button" id="exSubmit">交卷判分</button>
         </div>
       </section>
-      <section>
-        <div class="between"><h2>答题卡</h2><small>主题色=当前题 · 浅绿=已作答 · 草稿自动保存</small></div>
-        <div class="row">
+      <aside class="studyPanel examSheet">
+        <div class="between"><h2>答题卡</h2><span id="examAnswered" aria-live="polite"></span></div>
+        <small>深色为当前题，浅色为已答题。* 表示主观题。</small>
+        <div class="examNumbers">
           ${a
             .map(
               (t, i) =>
                 `<button type="button" class="num ${
                   e.pos === i ? 'on' : isAnswered(t, e.a[t.id]) ? 'good' : ''
-                }" data-ex-jump="${i}">${i + 1}${isSubjective(t) ? '*' : ''}</button>`
+                }" data-ex-jump="${i}" ${e.pos === i ? 'aria-current="step"' : ''}>${i + 1}${isSubjective(t) ? '*' : ''}</button>`
             )
             .join('')}
         </div>
-        <div style="margin-top:12px"><button type="button" id="exDiscard">放弃本场模考</button></div>
-      </section>
+        <button type="button" id="exFirstBlank">跳到首道未答题</button>
+        <small>草稿已自动保存在本机</small>
+        <button type="button" id="exDiscard">放弃本场模考</button>
+      </aside>
+      </div>
     `,
       top
     );
 
+    // Scroll only the answer grid. Scrolling the page would hide the question on mobile.
+    const grid = root.querySelector('.examNumbers');
+    const current = grid.querySelector('[aria-current="step"]');
+    if (current) {
+      const offset = current.getBoundingClientRect().top - grid.getBoundingClientRect().top;
+      grid.scrollTop = Math.max(0, offset + current.offsetHeight - grid.clientHeight + 4);
+    }
+    const jumpBlank = root.querySelector('#exFirstBlank');
+    function updateCount() {
+      const count = a.filter((t) => isAnswered(t, e.a[t.id])).length;
+      root.querySelector('#examAnswered').textContent = `已答 ${count} / ${a.length}`;
+      jumpBlank.disabled = count === a.length;
+    }
+    updateCount();
+    jumpBlank.addEventListener('click', () => {
+      const index = a.findIndex((t) => !isAnswered(t, e.a[t.id]));
+      if (index < 0) return;
+      e.pos = index;
+      save();
+      renderExamsView(true);
+    });
     root.querySelectorAll('[data-ex-opt]').forEach((b) => {
       b.addEventListener('click', () => {
         const k = b.dataset.exOpt;
@@ -549,6 +581,9 @@ export function createExamHandlers(ctx) {
         }
         save();
         renderExamsView(false);
+        root.querySelectorAll('[data-ex-opt]').forEach((option) => {
+          if (option.dataset.exOpt === k) option.focus({ preventScroll: true });
+        });
       });
     });
     root.querySelectorAll('[data-ex-fill]').forEach((inp) => {
@@ -556,11 +591,13 @@ export function createExamHandlers(ctx) {
         const arr = [...(db.exam.a[x.id] || [])];
         arr[Number(inp.dataset.exFill)] = inp.value;
         db.exam.a[x.id] = arr;
+        updateCount();
         save();
       });
     });
     root.querySelector('#exSubInput')?.addEventListener('input', (ev) => {
       db.exam.a[x.id] = [ev.target.value];
+      updateCount();
       save();
     });
     root.querySelector('#exPrev')?.addEventListener('click', () => {

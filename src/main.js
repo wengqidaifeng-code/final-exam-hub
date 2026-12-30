@@ -3,6 +3,8 @@ import './styles/main.css';
 import './styles/redesign.css';
 import './styles/studyGroups.css';
 import './styles/motivationSkins.css';
+import './styles/studyPanels.css';
+import './styles/course.css';
 import {
   COLLEGES,
   SUBJECTS,

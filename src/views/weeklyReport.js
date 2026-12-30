@@ -95,31 +95,31 @@ export function renderWeeklyReportHtml(subjectDataMap = {}, { summaries, scopedS
       : '建议每天先完成闭卷隔日复测，再针对最薄弱章节集中练 1 组同知识点新题。';
 
   return `
-    <section class="weeklyReportCard">
+    <section class="weeklyReportCard studyPanel">
       <div class="between" style="flex-wrap:wrap;gap:8px">
         <div>
-          <span class="pill gold">每周复盘 · ${esc(rep.rangeLabel)}（样本 ${cur.answered} 题）</span>
-          <h2 style="margin:6px 0 4px">本周学习复盘与下周微调</h2>
+          <span class="pill gold">${esc(rep.rangeLabel)}（样本 ${cur.answered} 题）</span>
+          <h2 style="margin:6px 0 4px">每周复盘</h2>
         </div>
         <span class="pill blue">有效学习 ${cur.studyDays} / 7 天</span>
       </div>
 
       <div class="coachWeeklyTriad">
         <div class="coachTriadItem">
-          <small>① 一个真实进步</small>
+          <small>本周进展</small>
           <p>${esc(progressText)}</p>
         </div>
         <div class="coachTriadItem">
-          <small>② 一个反复卡住的问题</small>
+          <small>需要巩固</small>
           <p>${esc(bottleneckText)}</p>
         </div>
         <div class="coachTriadItem">
-          <small>③ 一个可执行调整</small>
+          <small>下一步</small>
           <p><b>${esc(adjustmentTitle)}</b> — ${esc(adjustmentBasis)}</p>
           <div class="row" style="margin-top:8px;gap:8px;flex-wrap:wrap">
             ${
               suggestLowerBudget
-                ? `<button type="button" class="miniBtn primary" id="btnApplyWeeklyBudget" data-next-min="${suggestedNextMin}">预览并应用：改为 ${suggestedNextMin} 分钟/天</button>`
+                ? `<button type="button" class="miniBtn primary" id="btnApplyWeeklyBudget" data-next-min="${suggestedNextMin}">调整为 ${suggestedNextMin} 分钟/天</button>`
                 : ''
             }
             ${
@@ -157,7 +157,7 @@ export function renderWeeklyReportHtml(subjectDataMap = {}, { summaries, scopedS
         <div class="summaryKpi">
           <small>隔日复测覆盖率</small>
           <strong>${todayCohort.hasSnapshot ? esc(todayCohort.coverageDisplay) : '暂无样本'}</strong>
-          <span>${todayCohort.hasSnapshot ? `待验证 ${todayCohort.pendingVerifyCount} 题` : '缺今日分母快照（不替代）'}</span>
+          <span>${todayCohort.hasSnapshot ? `待验证 ${todayCohort.pendingVerifyCount} 题` : '今天暂无复测记录'}</span>
         </div>
         <div class="summaryKpi">
           <small>本周时间成本</small>
@@ -167,7 +167,7 @@ export function renderWeeklyReportHtml(subjectDataMap = {}, { summaries, scopedS
       </div>
 
       <div style="margin-top:14px">
-        <h3>各科目本周时间分配</h3>
+        <h3>本周时间分配</h3>
         ${rep.subjectDistribution
           .map((s) => {
             const w = Math.round((s.minutes / maxSubMin) * 100);

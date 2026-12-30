@@ -1,3 +1,5 @@
+import { svgIcon, renderBookCover } from '../../core/uiAssets.js';
+import { progressTrack } from '../studyPanels.js';
 import { esc, renderRichHtml } from '../../core/render.js';
 import { getGradeMeta, getCollegeMeta } from '../../subjects/registry.js';
 import { isSubjective } from '../../core/judge.js';
@@ -77,7 +79,7 @@ export function renderHomeView(ctx) {
     days === null
       ? ''
       : days > 0
-        ? ` · 距考试${formatExamCountdown(days)}（考期感知复习已开启）`
+        ? ` · 距考试${formatExamCountdown(days)}`
         : days === 0
           ? ' · 今日考试！已暂停新题，专注错题与收藏速览'
           : ' · 考试已结束（已退出自动冲刺，可手动继续复习）';
@@ -120,31 +122,39 @@ export function renderHomeView(ctx) {
   const scopeTag = [grade?.name, college?.shortName, meta.majorLabel].filter(Boolean).join(' · ');
 
   view(`
-    <div class="hero">
-      <div>
-        <small>${scopeTag ? `【${esc(scopeTag)}】 ` : ''}${esc(cfg.subtitle || meta.tagline)}${esc(dayInfo)}</small>
-        <h1>${esc(cfg.heroTitle || meta.name)}</h1>
-        <p>收录 <b>${CHAPTERS.length}</b> 章共 <b>${Q.length}</b> 道题${
-          hasKaoyan ? `（含 ${Q.filter((x) => x.ky).length} 道考研真题）` : ''
-        } · 已练 ${n} 题 · 稳定掌握 ${m} 题${starredQs.length ? ` · 收藏 ${starredQs.length} 题` : ''}</p>
-        <div class="row">
-          <button type="button" class="cta" id="btnGoGuide">📚 知识精读手册 →</button>
+    <div class="studyPage practiceIntro">
+      <section class="studyPanel">
+        <div class="courseIdentity">
+          ${renderBookCover(meta.id)}
+          <div>
+            <small>${esc(scopeTag)}${esc(dayInfo)}</small>
+            <h1>${esc(cfg.heroTitle || meta.name)}</h1>
+            <p>已练 ${n} / ${Q.length} 题 · 已掌握 ${m} 题 · ${CHAPTERS.length} 章${hasKaoyan ? ` · 含 ${Q.filter((x) => x.ky).length} 道考研题` : ''}${starredQs.length ? ` · 收藏 ${starredQs.length} 题` : ''}</p>
+            ${progressTrack(pct)}
+          </div>
+        </div>
+        <div class="courseActions">
+          ${next ? `<button type="button" class="primary" id="btnContinueNext" title="${esc(next.chCode)} ${esc(next.t)}">${svgIcon('play',true)}${n ? '继续顺序练习' : '开始顺序练习'}</button>` : ''}
+          <button type="button" id="btnGoGuide">${svgIcon('book')}章节精读</button>
+        </div>
+        <details class="studyDetails"><summary>更多复习工具</summary>
+          <div class="row">
           ${
             ctx.specialMeta
-              ? `<button type="button" class="ghost" id="btnGoSpecial">${esc(ctx.specialMeta.cta)} →</button>`
+              ? `<button type="button" class="ghost" id="btnGoSpecial">${esc(ctx.specialMeta.cta)}</button>`
               : ''
           }
           ${
             ctx.hasHomework
               ? `<button type="button" class="ghost" id="btnGoHomework">${esc(
-                  cfg.tabLabels?.homework || '📝 课后作业'
+                  cfg.tabLabels?.homework || '课后作业'
                 )}（${ctx.homeworkCount}）</button>`
               : ''
           }
-          <button type="button" class="ghost" id="btnGoTypes">按题型浏览汇总 →</button>
-          <button type="button" class="ghost" id="btnGoSprint">🚀 冲刺规划</button>
-          <button type="button" class="ghost" id="btnOpenCheat" title="快捷键 Shift+C">📐 考场速查表</button>
-          <button type="button" class="ghost" id="btnOpenCram">🖨️ 考前急救打印</button>
+          <button type="button" class="ghost" id="btnGoTypes">按题型浏览汇总</button>
+          <button type="button" class="ghost" id="btnGoSprint">冲刺规划</button>
+          <button type="button" class="ghost" id="btnOpenCheat" title="快捷键 Shift+C">考场速查表</button>
+          <button type="button" class="ghost" id="btnOpenCram">考前急救打印</button>
           ${
             EXAMPLES.length
               ? `<button type="button" class="ghost" id="btnGoExamples">${esc(
@@ -152,20 +162,12 @@ export function renderHomeView(ctx) {
                 )}（${EXAMPLES.length}）</button>`
               : ''
           }
-          ${
-            next
-              ? `<button type="button" class="ghost" id="btnContinueNext">顺序刷题：${esc(next.chCode)} ${esc(
-                  next.t
-                )}</button>`
-              : ''
-          }
-        </div>
-      </div>
-      <div class="ring" style="--p:${pct}%"><div>${pct}%<small>总进度</small></div></div>
+
+          </div>
+        </details>
+      </section>
     </div>
-
     <div id="subjectBeaconHost"></div>
-
     ${
       resumable
         ? `<section class="resumeBanner">

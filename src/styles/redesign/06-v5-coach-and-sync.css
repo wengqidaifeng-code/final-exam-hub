@@ -1,114 +1,4 @@
 /* ---- v5.0 Personal Final-Exam Learning Coach Components ---- */
-.coachHero .topicline {
-  flex-wrap: wrap;
-  row-gap: 4px;
-}
-
-.coachHero .topicline > span:first-of-type,
-.coachHero .topicline > span:last-of-type {
-  white-space: nowrap;
-  flex-shrink: 0;
-}
-
-.coachHero .heroActions .flatBtn {
-  background: rgba(248, 249, 255, 0.9);
-  border: 1px solid rgba(197, 199, 247, 0.75);
-  color: #303468;
-  backdrop-filter: blur(4px);
-}
-
-.coachHero .heroActions .flatBtn:hover:enabled {
-  background: #ffffff;
-  color: var(--brand);
-  border-color: var(--brand-border);
-}
-
-:root[data-color-mode="dark"] .coachHero .heroActions .flatBtn {
-  background: rgba(28, 33, 62, 0.9);
-  border-color: rgba(114, 120, 198, 0.45);
-  color: #eef0ff;
-}
-
-.coachHeroReason {
-  margin: 0 0 14px;
-  font-size: 14.5px;
-  line-height: 1.65;
-  color: var(--ink);
-  max-width: 620px;
-}
-
-.coachExpandRow {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 10px;
-  margin-top: 12px;
-}
-
-.coachDetails {
-  font-size: 13.5px;
-  color: var(--muted);
-  max-width: 100%;
-}
-
-.coachDetails summary {
-  cursor: pointer;
-  color: var(--brand);
-  font-weight: 550;
-  list-style: none;
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 5px 11px;
-  border-radius: 999px;
-  background: rgba(248, 249, 255, 0.92);
-  border: 1px solid rgba(197, 199, 247, 0.8);
-  backdrop-filter: blur(4px);
-}
-
-:root[data-color-mode="dark"] .coachDetails summary {
-  background: rgba(26, 31, 58, 0.92);
-  border-color: rgba(124, 130, 210, 0.45);
-  color: #c9ccff;
-}
-
-.coachDetails summary::-webkit-details-marker {
-  display: none;
-}
-
-.coachDetails summary::before {
-  content: '▸';
-  font-size: 12px;
-  transition: transform var(--ease);
-}
-
-.coachDetails[open] summary::before {
-  transform: rotate(90deg);
-}
-
-.coachDetailList {
-  margin: 8px 0 0;
-  padding: 10px 14px 10px 28px;
-  background: rgba(255, 255, 255, 0.88);
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  color: var(--ink);
-  line-height: 1.65;
-}
-
-:root[data-color-mode="dark"] .coachDetailList,
-:root[data-color-mode="dark"] .coachBudgetPanel {
-  background: rgba(26, 31, 56, 0.92);
-}
-
-.coachBudgetPanel {
-  margin-top: 8px;
-  padding: 12px 14px;
-  background: rgba(255, 255, 255, 0.9);
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  color: var(--ink);
-}
-
 .coachBudgetNums {
   display: flex;
   flex-wrap: wrap;
@@ -124,44 +14,13 @@
   gap: 8px;
 }
 
+.coachQuickBudgetRow .inlineLabel { font-size: 13px; }
+.coachQuickBudgetRow input { width: 74px; min-height: 40px; }
+
 .coachStateStrip {
   display: flex;
   flex-wrap: wrap;
   align-items: flex-start;
-  gap: 8px;
-  margin-top: 12px;
-}
-
-.coachAdjustDetails {
-  display: inline-flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  max-width: 100%;
-}
-
-.coachAdjustDetails summary {
-  list-style: none;
-  cursor: pointer;
-}
-
-.coachAdjustDetails summary::-webkit-details-marker {
-  display: none;
-}
-
-.coachAdjustDetails summary::after {
-  content: ' ▾';
-  font-size: 11px;
-  opacity: 0.75;
-}
-
-.coachAdjustDetails[open] summary::after {
-  content: ' ▴';
-}
-
-.coachAdjustActions {
-  display: inline-flex;
-  flex-wrap: wrap;
   gap: 8px;
 }
 
@@ -240,30 +99,132 @@
   margin: 8px 0;
 }
 
+/* First visit */
 .onboardQuickCard {
-  padding: 20px 22px;
-  margin-bottom: 18px;
-  background: var(--hero-grad);
-  border: 1px solid var(--brand-border);
-}
-
-.onboardGrid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 14px;
-  margin: 12px 0 14px;
+  grid-template-columns: 44% minmax(0, 1fr);
+  border: 1px solid var(--line);
+  background: var(--paper);
+  border-radius: var(--radius-banner);
+  padding: 0;
+  margin: 0 0 34px;
+  overflow: hidden;
 }
-
-.onboardField {
+.onboardScene {
+  padding: 36px 8% 180px;
+}
+.onboardScene .campus {
+  width: 114%;
+  height: auto;
+  mask-image: linear-gradient(transparent, black 34%);
+}
+.onboardScene p {
+  margin: 10px 0 0;
+  color: var(--sky-caption);
+  font-size: 16px;
+  line-height: 1.7;
+}
+.onboardForm {
+  display: grid;
+  align-content: center;
+  gap: 22px;
+  min-width: 0;
+  padding: 34px clamp(24px, 3.2vw, 44px) 22px;
+  color: var(--ink);
+}
+.onboardFields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(162px, 34%);
+  gap: 16px;
+}
+.onboardFields label, #timeChoicesTitle {
+  display: grid;
+  gap: 9px;
+  margin: 0;
+  font-size: 15px;
+  color: var(--ink);
+  font-weight: 600;
   min-width: 0;
 }
-
-.onboardActions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-  align-items: center;
+#timeChoicesTitle { display: block; margin-bottom: 9px; }
+.onboardForm small { font-size: 13px; color: var(--muted); font-weight: 400; }
+.onboardFields :is(select,input) {
+  display: block;
+  min-height: 46px;
+  margin: 0;
+  font-size: 16px;
+  font-weight: 400;
+  padding-inline: 12px;
+  color: var(--ink);
+  background-color: var(--paper);
+  width: 100%;
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-btn);
 }
+.onboardMinutes, .onboardActions {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 10px;
+}
+.onboardMinutes button {
+  font-size: 16px;
+  font-weight: 600;
+  padding: 0;
+  color: var(--ink);
+  border: 1px solid var(--line);
+  background: var(--paper);
+}
+.onboardMinutes button:is(:hover:enabled,[aria-pressed="true"]) {
+  background: var(--tint);
+  color: var(--brand);
+  border-color: var(--brand);
+}
+.onboardMinutes button[aria-pressed="true"] {
+  box-shadow: inset 0 0 0 1px var(--brand);
+}
+.onboardActions { grid-template-columns: minmax(0, 1fr) auto; }
+.onboardActions button { min-height: 48px; }
+.onboardActions .primary { font-size: 16px; }
+.onboardLinks {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+}
+.onboardLinks .flatBtn {
+  font-size: 14px;
+  gap: 6px;
+  padding-inline: 4px;
+  min-height: 40px;
+  white-space: normal;
+}
+#collegePortalSection { scroll-margin-top: 88px; }
+#collegePortalSection h2 { margin: 0; font-size: 22px; }
+#collegePortalSection small { color: var(--muted); font-size: 14px; }
+.collegeGrid .collegeCard { box-shadow: none; }
+.collegeGrid .collegeBadge { box-shadow: none; border-radius: 14px; }
+.collegeGrid .collegeCourseChips { margin-block: 0; }
+.collegeGrid .collegePortalMajorRow { margin: 0; align-items: baseline; }
+.collegeGrid .collegePortalMajorRow + .collegePortalMajorRow { margin-top: 12px; }
+.collegeGrid .courseMajorPill {
+  padding: 0;
+  border: none;
+  background: none;
+  font-size: 13px;
+  color: var(--muted);
+  min-width: 4em;
+}
+.collegeGrid .collegeCourseChip {
+  min-height: 36px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  font-size: 14px;
+}
+.collegeGrid .collegeCourseChip span { font-size: 13px; }
 
 .coachWeeklyTriad {
   display: grid;
@@ -309,39 +270,47 @@
   word-break: break-word;
 }
 
-.onboardSubjectRow {
-  gap: 8px;
-  flex-wrap: wrap;
-  margin-top: 6px;
-}
-
-.onboardSubjectRow select {
-  flex: 1 1 200px;
-  min-width: 0;
-}
-
-.onboardSubjectRow input[type="date"] {
-  flex: 0 0 156px;
-}
-
 @media (max-width: 760px) {
-  .onboardGrid,
   .retentionGroupGrid,
   .coachWeeklyTriad {
     grid-template-columns: 1fr;
   }
-  .onboardQuickCard {
-    padding: 16px 14px;
-  }
-  .onboardSubjectRow select,
-  .onboardSubjectRow input[type="date"] {
-    flex: 1 1 100%;
-    width: 100%;
-  }
 }
 
-@media (max-width: 380px) {
-  .coachStateStrip .miniBtn { font-size: 12.5px; padding: 0 9px; min-height: 34px; }
-  .onboardActions { flex-direction: column; align-items: stretch; }
-  .onboardActions button { width: 100%; }
+@media (min-width: 761px) and (max-width: 1000px) {
+  .onboardQuickCard { grid-template-columns: 39% minmax(0, 1fr); }
+  .onboardFields { grid-template-columns: minmax(0,1fr); }
+  .onboardScene .campus { width: 165%; }
+}
+@media (max-width: 760px) {
+  .onboardQuickCard { grid-template-columns: minmax(0, 1fr); margin-bottom: 24px; }
+  .onboardScene { padding: 20px 18px 108px; }
+  .onboardScene h1 { font-size: 26px; }
+  .onboardScene p { margin-top: 4px; font-size: 14px; }
+  .onboardScene .campus { width: min(100%, 400px); mask-image: linear-gradient(transparent 22%, black 51%); }
+  .onboardForm { padding: 18px 16px 10px; gap: 16px; }
+  .onboardFields { gap: 14px; }
+  .onboardFields label { gap: 6px; }
+  .onboardActions, .onboardMinutes { gap: 7px; }
+  .onboardActions button { font-size: 15px; padding-inline: 10px; }
+  .onboardLinks { padding-top: 5px; }
+  .onboardLinks .flatBtn { font-size: 13px; padding-inline: 0; min-height: 44px; }
+  .onboardLinks .ic { display: none; }
+  .collegeGrid .collegeTitleWrap h3 { font-size: 17px; }
+  .collegeGrid .collegeBadge { width: 42px; height: 42px; font-size: 15px; }
+  .collegeGrid .collegeCardHead { gap: 6px; padding: 16px; }
+  #collegePortalSection { flex-wrap: wrap; gap: 4px 10px; }
+  #collegePortalSection h2 { font-size: 19px; }
+  #collegePortalSection small { font-size: 13px; }
+}
+@media (max-width: 540px) {
+  .onboardFields { grid-template-columns: minmax(0,1fr); }
+}
+@media (max-width: 365px) {
+  .coachTools { display: grid; grid-template-columns: 1fr 1fr; }
+  .coachTools #btnQuickSetExam { margin-left: 0; }
+  .onboardScene h1 { font-size: 23px; }
+  .onboardScene p { font-size: 13px; }
+  .onboardScene { padding-bottom: 92px; }
+  .onboardForm { padding-inline: 12px; }
 }

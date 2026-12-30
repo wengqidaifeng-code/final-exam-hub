@@ -272,9 +272,14 @@ async function launchBrowser() {
 
 async function resetBrowserState(client, baseUrl, isoDate = '2026-12-28T10:00:00+08:00') {
   await client.installFakeClock(isoDate);
+  // Leave the app first so its backup worker cannot restore the previous test's mirror.
+  await client.goto('about:blank');
+  await client.send('Storage.clearDataForOrigin', {
+    origin: new URL(baseUrl).origin,
+    storageTypes: 'local_storage,indexeddb'
+  });
   await client.goto(`${baseUrl}/#/`);
-  await client.evalJs(`(() => { localStorage.clear(); sessionStorage.clear(); return true; })()`);
-  await client.reload();
+  await client.evalJs('sessionStorage.clear()');
   await client.waitFor(`document.querySelector('#root') && document.querySelector('#root').innerHTML.length > 50`);
 }
 
@@ -311,7 +316,7 @@ async function runAll() {
     await client.goto(`${baseUrl}/#/college/ai-low-altitude`);
     await client.reload();
     await client.waitFor(`document.querySelector('[data-coach-kind="retention"]')`);
-    const day2Headline = await client.evalJs(`document.querySelector('.coachHero h2')?.innerText || ''`);
+    const day2Headline = await client.evalJs(`document.querySelector('.coachContext')?.innerText || ''`);
     assert.equal(day2Headline.includes('错题'), false, `R2-E2E-A Day 2 must NOT say 错题: ${day2Headline}`);
     screenshots.push(await client.screenshot('r2_a_day2_all_correct.png'));
 
@@ -320,7 +325,7 @@ async function runAll() {
     await client.goto(`${baseUrl}/#/college/ai-low-altitude`);
     await client.reload();
     await client.waitFor(`document.querySelector('[data-coach-kind="retention"]')`);
-    const day3Headline = await client.evalJs(`document.querySelector('.coachHero h2')?.innerText || ''`);
+    const day3Headline = await client.evalJs(`document.querySelector('.coachContext')?.innerText || ''`);
     assert.equal(day3Headline.includes('昨天') || day3Headline.includes('昨日'), false, `R2-E2E-A Day 3 must NOT say 昨天: ${day3Headline}`);
     assert.ok(day3Headline.includes('2026-12-28'), `R2-E2E-A Day 3 must show 2026-12-28: ${day3Headline}`);
     screenshots.push(await client.screenshot('r2_a_day3_date_exact.png'));
@@ -458,7 +463,8 @@ async function runAll() {
     })()`);
     await client.reload();
     await client.waitFor(`document.querySelector('#btnClaimMastered')`);
-    await client.click(`#btnClaimMastered`);
+    await client.click('[aria-controls="coachAdjust"]');
+    await client.click('#btnClaimMastered');
     await client.waitFor(`document.querySelector('#btnDiagSubmit')`);
 
     // Submit diagnostic immediately (all skipped/unanswered -> weakQuestionIds populated)
@@ -487,9 +493,9 @@ async function runAll() {
     await client.goto(`${baseUrl}/#/college/ai-low-altitude`);
     await client.waitFor(`document.querySelector('#btnApplyTodayBudget')`);
 
+    await client.click('[aria-controls="coachTime"]');
     // Open budget details, set "从现在起还有" = 5 min, click apply
     await client.evalJs(`(() => {
-      document.querySelectorAll('.coachDetails').forEach(d => d.open = true);
       document.querySelector('#selTodayBudgetMode').value = 'remaining';
       document.querySelector('#inpTodayBudgetMin').value = '5';
       document.querySelector('#btnApplyTodayBudget').click();
@@ -527,7 +533,7 @@ async function runAll() {
     })()`);
     await client.reload();
     await client.waitFor(`document.querySelector('.coachBudgetNums')`);
-    await client.evalJs(`document.querySelectorAll('.coachDetails').forEach(d => d.open = true)`);
+    await client.click('[aria-controls="coachTime"]');
     const budgetText = await client.evalJs(`document.querySelector('.coachBudgetNums').innerText`);
     assert.ok(budgetText.includes('3 / '), `After 120s, remainingAvailableMin must show 3 / ..., got: ${budgetText}`);
     screenshots.push(await client.screenshot('r2_f_budget_decremented_3min.png'));
@@ -536,9 +542,9 @@ async function runAll() {
     /* ==================== R2-E2E-Mobile: 390x844 folded "调整今天" & zero overflow ==================== */
     await client.setViewport(390, 844, true);
     await client.reload();
-    await client.waitFor(`document.querySelector('#coachAdjustDetails')`);
+    await client.waitFor(`document.querySelector('#coachAdjust')`);
     const mobCheck = await client.evalJs(`({
-      adjustOpen: document.querySelector('#coachAdjustDetails').open,
+      adjustOpen: document.querySelector('#coachAdjust').getClientRects().length > 0,
       overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth
     })`);
     assert.equal(mobCheck.adjustOpen, false, 'On mobile 390px, 调整今天 should start collapsed');
