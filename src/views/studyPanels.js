@@ -30,3 +30,12 @@ export function progressTrack(percent) {
   const safe = Math.min(100, Math.max(0, Number(percent) || 0));
   return `<span class="studyTrack" aria-hidden="true"><i style="width:${safe}%"></i></span>`;
 }
+
+// Some question banks include the type already shown by the surrounding view.
+export function questionStem(question) {
+  const text = question.q;
+  const prefix = '[' + question.t + ']';
+  return typeof text === 'string' && text.startsWith(prefix)
+    ? text.slice(prefix.length).trimStart() || text
+    : text;
+}

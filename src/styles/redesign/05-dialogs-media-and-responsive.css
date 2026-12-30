@@ -150,7 +150,20 @@ dialog.cleanDialog::backdrop {
   display: none;
 }
 
-/* Reserve space for the study group shortcut and keep all six destinations visible. */
+/* Keep the sync status and study group controls reachable beside all six destinations. */
+@media (min-width: 1201px) {
+  .headerInner:has(.syncStatusBtn:not([hidden])) { gap: 14px; }
+  .headerInner:has(.syncStatusBtn:not([hidden])) .globalNav { gap: 12px; }
+  .headerTools:has(.syncStatusBtn:not([hidden])) .identityText {
+    max-width: 7em;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+@media (min-width: 761px) and (max-width: 1050px) {
+  .headerTools .syncStatusBtn { padding-inline: 10px; }
+  .headerTools .syncStatusLabel { display: none; }
+}
 @media (min-width: 761px) and (max-width: 1200px) {
   .headerInner { gap: 14px; }
   .headerInner .globalNav { gap: 12px; }
@@ -213,7 +226,7 @@ dialog.cleanDialog::backdrop {
     padding-right: 0;
   }
   .headerInner { height: 56px; gap: 6px; justify-content: space-between; }
-  .headerLeft { min-width: 0; gap: 6px; }
+  .headerLeft { flex: 0 1 auto; min-width: 0; gap: 6px; }
   .globalNav { display: none; }
 
   .mobileBottomNav {
@@ -439,6 +452,7 @@ dialog.cleanDialog::backdrop {
   .headerTools #groupsNavBtn { padding-inline: 6px; }
   .headerTools { gap: 0; }
   .headerInner .brandLink { gap: 4px; }
+  .headerLeft .brandLogoWrap { display: none; }
 }
 @media (max-width: 380px) {
   .headerLeft .hubBackBtn { padding-inline: 4px; gap: 3px; }

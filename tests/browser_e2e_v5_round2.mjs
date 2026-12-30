@@ -272,9 +272,14 @@ async function launchBrowser() {
 
 async function resetBrowserState(client, baseUrl, isoDate = '2026-12-28T10:00:00+08:00') {
   await client.installFakeClock(isoDate);
+  // Leave the app first so its backup worker cannot restore the previous test's mirror.
+  await client.goto('about:blank');
+  await client.send('Storage.clearDataForOrigin', {
+    origin: new URL(baseUrl).origin,
+    storageTypes: 'local_storage,indexeddb'
+  });
   await client.goto(`${baseUrl}/#/`);
-  await client.evalJs(`(() => { localStorage.clear(); sessionStorage.clear(); return true; })()`);
-  await client.reload();
+  await client.evalJs('sessionStorage.clear()');
   await client.waitFor(`document.querySelector('#root') && document.querySelector('#root').innerHTML.length > 50`);
 }
 

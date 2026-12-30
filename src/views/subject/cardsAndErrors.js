@@ -1,6 +1,6 @@
 import { esc, renderRich } from '../../core/render.js';
 import { svgIcon, renderBookCover } from '../../core/uiAssets.js';
-import { pageHeading } from '../studyPanels.js';
+import { pageHeading, questionStem } from '../studyPanels.js';
 import { openShareToGroupModal } from '../shareToGroupModal.js';
 
 export function renderCardsView(ctx) {
@@ -135,11 +135,6 @@ export function renderErrorsView(ctx) {
     .filter((type) => type.count);
   const inType = errorTypes.some((type) => type.name === errState.filter);
   const listLabel = filters.find(([id]) => errState.filter === id)?.[1] || errState.filter;
-  const stripType = (q) => {
-    const source = String(q.q || '').replace(/\s+/g, ' ').trim();
-    const prefix = '[' + q.t + ']';
-    return source.startsWith(prefix) ? source.slice(prefix.length).trim() || source : source;
-  };
   const emptyMessage = {
     all: '答错的题会自动收进这里，连续独立答对后可以在历史中回看。',
     repeat: '同一道题累计答错两次后，会出现在这里。',
@@ -213,7 +208,7 @@ export function renderErrorsView(ctx) {
                   if (wrong(x)) badges.push(`<span class="statusPill isWrong">答错${st.errors > 1 ? ` ${st.errors} 次` : ''}</span>`);
                   if (isStarred(x.id)) badges.push('<span class="statusPill isStar">已收藏</span>');
                   if (due(x)) badges.push('<span class="statusPill isDue">待复习</span>');
-                  const rawQ = stripType(x);
+                  const rawQ = String(questionStem(x) || '').replace(/\s+/g, ' ').trim();
                   return `<button type="button" class="errItemRow" data-err-idx="${i}">
                     ${renderBookCover(meta.id, 'sm')}
                     <span class="errItemText">
@@ -246,7 +241,7 @@ export function renderErrorsView(ctx) {
                     `<button type="button" class="errItemRow" data-old-idx="${i}">
                       ${renderBookCover(meta.id, 'sm')}
                       <span class="errItemText">
-                        <span class="errPreview">${renderRich(stripType(x), [])}</span>
+                        <span class="errPreview">${renderRich(questionStem(x), [])}</span>
                         <small>${esc(`${x.t} · ${qLabel(x)}`)}</small>
                       </span>
                       <span class="statusPill isOk">已掌握</span>

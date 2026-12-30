@@ -286,9 +286,14 @@ async function launchBrowser() {
 
 async function resetBrowserState(client, baseUrl, isoDate = '2026-12-28T10:00:00+08:00') {
   await client.installFakeClock(isoDate);
+  // Leave the app first so its backup worker cannot restore the previous test's mirror.
+  await client.goto('about:blank');
+  await client.send('Storage.clearDataForOrigin', {
+    origin: new URL(baseUrl).origin,
+    storageTypes: 'local_storage,indexeddb'
+  });
   await client.goto(`${baseUrl}/#/`);
-  await client.evalJs(`(() => { localStorage.clear(); sessionStorage.clear(); return true; })()`);
-  await client.reload();
+  await client.evalJs('sessionStorage.clear()');
   await client.waitFor(`document.querySelector('#root') && document.querySelector('#root').innerHTML.length > 50`);
 }
 
@@ -769,6 +774,53 @@ async function runAll() {
       assert.equal(await client.evalJs(`document.querySelector('#weeklyDiscReflect').value`), '这段尚未保存');
       assert.deepEqual(client.pageErrors, []);
       return 'Trend selection, scoped notebook and calendar draft passed';
+    });
+
+    await recordCase('T12', '课程精读、限时模考、草稿恢复与纸笔自评', async () => {
+      await resetBrowserState(client, baseUrl);
+      await client.setViewport(390, 844, true);
+      const subject = `${baseUrl}/#/subject/maogai`;
+      await client.goto(`${subject}/overview`);
+      await client.click('#btnPortalGuide');
+      await client.click('.chapterTools summary');
+      await client.click('#btnSgCloze');
+      assert.ok(await client.evalJs(`document.querySelector('.chapterTools').open`));
+      await client.click('[data-sg-sub="questions"]');
+      await client.waitFor(`document.querySelector('#chQuestionsBox')`);
+
+      await client.goto(`${subject}/exams`);
+      await client.click('[data-exam-mode="chapters"]');
+      await client.click('[data-ch-exam]');
+      await client.waitFor(`document.querySelector('#examClock')`);
+      assert.match(await client.evalJs(`document.querySelector('.examTime').innerText`), /导论/);
+      await client.click('#exDiscard');
+      await client.click('[data-tpl]');
+      await client.click('[data-ex-opt="A"]');
+      const count = await client.evalJs(`document.querySelectorAll('[data-ex-jump]').length`);
+      await client.click('#exFirstBlank');
+      await client.reload();
+      await client.waitFor(`document.querySelector('#examAnswered')`);
+      assert.equal(await client.evalJs(`document.querySelector('[data-ex-jump].on').dataset.exJump`), '1');
+      assert.equal(await client.evalJs(`document.querySelector('#examAnswered').textContent`), '已答 1 / ' + count);
+      await client.click('#exSubmit');
+      await client.waitFor(`document.querySelector('#finishBtn')`);
+      assert.ok(await client.evalJs(`document.querySelector('#finishBtn').disabled`));
+      await client.click('[data-sub-paper]');
+      await client.evalJs(`document.querySelectorAll('[data-sub-score]').forEach(input => {
+        input.value = '0';
+        input.dispatchEvent(new Event('change'));
+      })`);
+      await client.click('#finishBtn');
+      await client.waitFor(`document.querySelector('.examReport')`);
+      const reported = await client.evalJs(`Array.from(document.querySelectorAll('.examReport .studyMeasure dd:first-of-type'), el => el.textContent)`);
+      assert.equal(reported[0], '2 / ' + count);
+      assert.equal(reported[3], (count - 2) + ' 题');
+      await client.click('#btnBackExams');
+      await client.click('[data-exam-mode="history"]');
+      await client.click('[data-report]');
+      await client.waitFor(`document.querySelector('#btnRetryLost')`);
+      assert.deepEqual(client.pageErrors, []);
+      return 'Answer sheet restored, paper-scored zero distinguished from omissions';
     });
 
     console.log(`\nALL BROWSER E2E CASES PASSED (${results.length}/${results.length})`);

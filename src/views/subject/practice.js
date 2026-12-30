@@ -1,3 +1,4 @@
+import { questionStem } from '../studyPanels.js';
 import { esc, renderRich, renderImageGallery } from '../../core/render.js';
 import {
   getMode,
@@ -328,11 +329,7 @@ export function createPracticeHandlers(ctx) {
         ? '闭卷复测 · 隐藏章节与来源'
         : [qLabel(x), x.paperLabel, ...alsoFromList.map((s) => `另见 ${s}`)].filter(Boolean).join(' · ');
 
-      // Some banks repeat the exact question type already shown in the badge.
-      const typePrefix = '[' + x.t + ']';
-      const stem = typeof x.q === 'string' && x.q.startsWith(typePrefix)
-        ? x.q.slice(typePrefix.length).trimStart() || x.q
-        : x.q;
+      const stem = questionStem(x);
       const qmetaHtml = `
         <div class="qmeta">
           <span class="tag">${esc(x.t)}</span>
