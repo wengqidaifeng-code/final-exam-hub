@@ -11,8 +11,10 @@ import { loadUserProfile, getPlanScopeId } from '../../core/userProfile.js';
 import { loadActiveSession, findResumableSessionForTask } from '../../core/studySession.js';
 import { isChapterReadyForDiagnostic } from '../../core/chapterDiagnostic.js';
 import { mountCourseReview } from './courseProbability.js';
-import { getCachedMotivationSnapshot, onMotivationSnapshot, sendStudyCheer } from '../../core/motivationApi.js';
-import { renderSubjectBeaconBar, openMotivationModal } from '../motivationBeacon.js';
+
+function stripEmojiPrefix(text) {
+  return String(text || '').replace(/^[^\u4e00-\u9fa5A-Za-z0-9]+/, '').trim();
+}
 
 export function renderHomeView(ctx) {
   const {
@@ -134,40 +136,32 @@ export function renderHomeView(ctx) {
           </div>
         </div>
         <div class="courseActions">
-          ${next ? `<button type="button" class="primary" id="btnContinueNext" title="${esc(next.chCode)} ${esc(next.t)}">${svgIcon('play',true)}${n ? '继续顺序练习' : '开始顺序练习'}</button>` : ''}
-          <button type="button" id="btnGoGuide">${svgIcon('book')}章节精读</button>
+          ${next ? `<button type="button" class="primary" id="btnContinueNext" title="${esc(next.chCode)} ${esc(next.t)}">${svgIcon('play', true)}<span>${n ? '继续顺序练习' : '开始顺序练习'}</span></button>` : ''}
+          <button type="button" id="btnGoGuide">${svgIcon('book')}<span>章节精读</span></button>
+          ${ctx.specialMeta ? `<button type="button" id="btnGoSpecial">${svgIcon('target')}<span>${esc(ctx.specialMeta.cta)}</span></button>` : ''}
+          <button type="button" id="btnGoSprint">${svgIcon('rocket')}<span>冲刺规划</span></button>
         </div>
-        <details class="studyDetails"><summary>更多复习工具</summary>
-          <div class="row">
-          ${
-            ctx.specialMeta
-              ? `<button type="button" class="ghost" id="btnGoSpecial">${esc(ctx.specialMeta.cta)}</button>`
-              : ''
-          }
+        <div class="heroToolRow" role="toolbar" aria-label="快捷工具">
           ${
             ctx.hasHomework
-              ? `<button type="button" class="ghost" id="btnGoHomework">${esc(
-                  cfg.tabLabels?.homework || '课后作业'
-                )}（${ctx.homeworkCount}）</button>`
+              ? `<button type="button" class="heroToolBtn" id="btnGoHomework">${svgIcon('notes')}<span>${esc(
+                  stripEmojiPrefix(cfg.tabLabels?.homework || '课后作业')
+                )}（${ctx.homeworkCount}）</span></button>`
               : ''
           }
-          <button type="button" class="ghost" id="btnGoTypes">按题型浏览汇总</button>
-          <button type="button" class="ghost" id="btnGoSprint">冲刺规划</button>
-          <button type="button" class="ghost" id="btnOpenCheat" title="快捷键 Shift+C">考场速查表</button>
-          <button type="button" class="ghost" id="btnOpenCram">考前急救打印</button>
+          <button type="button" class="heroToolBtn" id="btnGoTypes">${svgIcon('layers')}<span>按题型汇总</span></button>
+          <button type="button" class="heroToolBtn" id="btnOpenCheat" title="快捷键 Shift+C">${svgIcon('ruler')}<span>考场速查表</span></button>
+          <button type="button" class="heroToolBtn" id="btnOpenCram">${svgIcon('printer')}<span>考前急救打印</span></button>
           ${
             EXAMPLES.length
-              ? `<button type="button" class="ghost" id="btnGoExamples">${esc(
-                  cfg.tabLabels?.examples || '重点例题'
-                )}（${EXAMPLES.length}）</button>`
+              ? `<button type="button" class="heroToolBtn" id="btnGoExamples">${svgIcon('star')}<span>${esc(
+                  stripEmojiPrefix(cfg.tabLabels?.examples || '重点例题')
+                )}（${EXAMPLES.length}）</span></button>`
               : ''
           }
-
-          </div>
-        </details>
+        </div>
       </section>
     </div>
-    <div id="subjectBeaconHost"></div>
     ${
       resumable
         ? `<section class="resumeBanner">
@@ -246,27 +240,27 @@ export function renderHomeView(ctx) {
     <section class="quickDockSection">
       <div class="quickPracticeDock">
         <button type="button" class="quickDockTile" id="dockStarred">
-          <span class="qdIcon star">★</span>
+          <span class="qdIcon star">${svgIcon('star')}</span>
           <strong>收藏的题</strong>
           <small>${starredQs.length} 题</small>
         </button>
         <button type="button" class="quickDockTile" id="dockAllWrong">
-          <span class="qdIcon bad">✕</span>
+          <span class="qdIcon bad">${svgIcon('close')}</span>
           <strong>所有错题</strong>
           <small>${wrongQs.length} 题</small>
         </button>
         <button type="button" class="quickDockTile" id="dockRepeatWrong">
-          <span class="qdIcon repeat">🔁</span>
+          <span class="qdIcon repeat">${svgIcon('repeat')}</span>
           <strong>反复错题</strong>
           <small>${repeatWrongQs.length} 题 (错≥2次)</small>
         </button>
         <button type="button" class="quickDockTile ${homeUi.showRandPicker ? 'on' : ''}" id="dockRandPick">
-          <span class="qdIcon rand">🔀</span>
+          <span class="qdIcon rand">${svgIcon('shuffle')}</span>
           <strong>随机几题</strong>
           <small>自选 5–30 题</small>
         </button>
         <button type="button" class="quickDockTile" id="dockNotes">
-          <span class="qdIcon note">📒</span>
+          <span class="qdIcon note">${svgIcon('notes')}</span>
           <strong>笔记 / 词条</strong>
           <small>${totalNotesCount} 条</small>
         </button>
@@ -276,7 +270,7 @@ export function renderHomeView(ctx) {
           ? `<div class="quickRandDrawer">
               <div class="between" style="flex-wrap:wrap;gap:8px">
                 <div class="row">
-                  <b>🔀 随机抽题速练：</b>
+                  <b class="row" style="gap:6px">${svgIcon('shuffle', false, 'ic-sm')}随机抽题速练：</b>
                   ${[5, 10, 15, 20, 30]
                     .map((cnt) => `<button type="button" class="miniBtn primary" data-rand-cnt="${cnt}">${cnt} 题</button>`)
                     .join('')}
@@ -335,8 +329,8 @@ export function renderHomeView(ctx) {
           }</small>
         </div>
         <div class="segTabs">
-          <button type="button" class="${homeUi.mode === 'practice' ? 'on' : ''}" data-home-chmode="practice">📝 基础知识（刷题）</button>
-          <button type="button" class="${homeUi.mode === 'knowledge' ? 'on' : ''}" data-home-chmode="knowledge">📚 知识点（背诵精读）</button>
+          <button type="button" class="${homeUi.mode === 'practice' ? 'on' : ''}" data-home-chmode="practice">${svgIcon('notes', false, 'ic-sm')}基础知识（刷题）</button>
+          <button type="button" class="${homeUi.mode === 'knowledge' ? 'on' : ''}" data-home-chmode="knowledge">${svgIcon('book', false, 'ic-sm')}知识点（背诵精读）</button>
         </div>
       </div>
 
@@ -380,8 +374,8 @@ export function renderHomeView(ctx) {
                     }
                     ${bar(kpDone, Math.max(1, kpTotal))}
                     <div class="row">
-                      <button type="button" class="primary" data-ch-view="${idx}">📖 进入本章精读 →</button>
-                      <button type="button" data-ch-cloze="${idx}">🙈 直接挖空背诵</button>
+                      <button type="button" class="primary" data-ch-view="${idx}">${svgIcon('book', false, 'ic-sm')}进入本章精读</button>
+                      <button type="button" data-ch-cloze="${idx}">${svgIcon('eyeOff', false, 'ic-sm')}直接挖空背诵</button>
                     </div>
                   </section>`;
               }).join('')}
@@ -426,8 +420,8 @@ export function renderHomeView(ctx) {
                     <div class="row">
                       <button type="button" class="primary" data-ch-start="${c.ch}" ${!a.length ? 'disabled' : ''}>刷本章题</button>
                       ${wCnt ? `<button type="button" data-ch-wrong="${c.ch}">攻本章错题 (${wCnt})</button>` : ''}
-                      <button type="button" data-ch-diag="${idx}" ${!a.length ? 'disabled' : ''}>🔒 闭卷诊断</button>
-                      <button type="button" data-ch-view="${idx}">📖 精读本章</button>
+                      <button type="button" data-ch-diag="${idx}" ${!a.length ? 'disabled' : ''}>${svgIcon('lock', false, 'ic-sm')}闭卷诊断</button>
+                      <button type="button" data-ch-view="${idx}">${svgIcon('book', false, 'ic-sm')}精读本章</button>
                     </div>
                   </section>`;
               }).join('')}
@@ -557,36 +551,6 @@ export function renderHomeView(ctx) {
       start(pick, 0, { taskTitle: `${meta.shortName} · 随机 ${pick.length} 题速练` });
     });
   });
-  const subBeaconHost = root.querySelector('#subjectBeaconHost');
-  if (subBeaconHost) {
-    const paintSubBeacon = (snap) => {
-      if (!subBeaconHost.isConnected) return false;
-      renderSubjectBeaconBar(subBeaconHost, {
-        subjectId: meta.id,
-        subjectName: meta.shortName,
-        snapshot: snap,
-        onOpenModal: (tab) =>
-          openMotivationModal({
-            initialTab: tab,
-            snapshot: getCachedMotivationSnapshot(),
-            subjectId: meta.id,
-            onOpenWardrobe: ctx.onOpenWardrobe,
-            onNotify,
-            onSnapshotUpdated: (nextSnap) => paintSubBeacon(nextSnap)
-          }),
-        onSendCheer: async (kind) => {
-          const res = await sendStudyCheer({ subjectId: meta.id, kind });
-          onNotify?.(res.ok ? `✨ 已向同在复习《${meta.shortName}》的同学送出微光！` : res.error || '发送失败');
-        }
-      });
-      return true;
-    };
-    paintSubBeacon(getCachedMotivationSnapshot());
-    const unsubSubBeacon = onMotivationSnapshot((snap) => {
-      if (!paintSubBeacon(snap)) unsubSubBeacon();
-    });
-  }
-
   root.querySelector('#dockNotes')?.addEventListener('click', () => {
     errState.filter = 'noted';
     go('errors');

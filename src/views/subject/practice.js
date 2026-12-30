@@ -333,7 +333,7 @@ export function createPracticeHandlers(ctx) {
       const qmetaHtml = `
         <div class="qmeta">
           <span class="tag">${esc(x.t)}</span>
-          <b>第 ${pState.idx + 1} 题</b>
+          <b class="qIdxNum">第 ${pState.idx + 1} 题 <span class="qIdxTotal">/ ${pState.queue.length}</span></b>
           <span class="subtle qSourceMeta" title="${esc(sourceText)}">${esc(sourceText)}</span>
           ${!hideClues && x.warn ? '<span class="pill warn">勘误提示</span>' : ''}
           ${!hideClues && x.ex ? `<span class="pill gold">${esc(x.ex)}</span>` : ''}
@@ -352,7 +352,9 @@ export function createPracticeHandlers(ctx) {
       if (mode === 'single' || mode === 'multi') {
         const isMulti = mode === 'multi';
         ctrl =
-          (isMulti && !pState.shown ? '<div class="multiHint">多选题：可选择多个选项，全部选对得分</div>' : '') +
+          (isMulti && !pState.shown
+            ? `<div class="multiHint">${svgIcon('layers', false, 'ic-xs')}<span>多选题 · 可选择多个选项，全部选对得分</span></div>`
+            : '') +
           `<div class="optionsStack">${x.o
             .map((o, j) => {
               const k = 'ABCDEFGH'[j];
@@ -363,19 +365,32 @@ export function createPracticeHandlers(ctx) {
               if (pState.shown) {
                 if (isRight && sel) {
                   cls = 'pass';
-                  statusBadge = `<span class="optStatus pass">${svgIcon('check')}正确</span>`;
+                  statusBadge = `<span class="optStatus pass">${svgIcon('checkCircle', false, 'ic-sm')}<span>正确答案</span></span>`;
                 } else if (isRight && !sel) {
                   cls = isMulti ? 'missed' : 'pass';
-                  statusBadge = `<span class="optStatus ${isMulti ? 'missed' : 'pass'}">${svgIcon('check')}${
+                  statusBadge = `<span class="optStatus ${isMulti ? 'missed' : 'pass'}">${svgIcon('checkCircle', false, 'ic-sm')}<span>${
                     isMulti ? '漏选' : '正确答案'
-                  }</span>`;
+                  }</span></span>`;
                 } else if (!isRight && sel) {
                   cls = 'miss';
-                  statusBadge = `<span class="optStatus miss">${svgIcon('close')}你的选择</span>`;
+                  statusBadge = `<span class="optStatus miss">${svgIcon('xCircle', false, 'ic-sm')}<span>你的选择</span></span>`;
+                } else {
+                  cls = 'isOther';
                 }
+              } else if (sel) {
+                statusBadge = `<span class="optStatus selCue">${svgIcon('check', false, 'ic-sm')}<span>已选</span></span>`;
+              } else {
+                statusBadge = `<span class="optHoverCue" aria-hidden="true">${isMulti ? '多选' : '选择'}</span>`;
               }
-              return `<button type="button" class="pick ${cls}" ${pState.shown ? 'aria-disabled="true"' : ''} aria-pressed="${sel}" data-opt="${k}">
+              const checkboxHtml = isMulti
+                ? `<span class="pickCheckbox" aria-hidden="true">${
+                    sel || (pState.shown && isRight) ? svgIcon('check', false, 'ic-xs') : ''
+                  }</span>`
+                : '';
+              const className = ['pick', cls, isMulti ? 'isMulti' : ''].filter(Boolean).join(' ');
+              return `<button type="button" class="${className}" ${pState.shown ? 'aria-disabled="true"' : ''} aria-pressed="${sel}" data-opt="${k}">
                 <span class="letter">${k}</span>
+                ${checkboxHtml}
                 <span class="choice">${renderRich(o, x.img)}</span>
                 ${statusBadge}
               </button>`;
@@ -391,14 +406,18 @@ export function createPracticeHandlers(ctx) {
             if (pState.shown) {
               if (isRight) {
                 cls = 'pass';
-                statusBadge = `<span class="optStatus pass">${svgIcon('check')}正确</span>`;
+                statusBadge = `<span class="optStatus pass">${svgIcon('checkCircle', false, 'ic-sm')}<span>正确答案</span></span>`;
               } else if (sel) {
                 cls = 'miss';
-                statusBadge = `<span class="optStatus miss">${svgIcon('close')}你的选择</span>`;
+                statusBadge = `<span class="optStatus miss">${svgIcon('xCircle', false, 'ic-sm')}<span>你的选择</span></span>`;
+              } else {
+                cls = 'isOther';
               }
+            } else if (sel) {
+              statusBadge = `<span class="optStatus selCue">${svgIcon('check', false, 'ic-sm')}<span>已选</span></span>`;
             }
-            return `<button type="button" class="pick ${cls}" ${pState.shown ? 'aria-disabled="true"' : ''} aria-pressed="${sel}" data-opt="${v}">
-              <span class="letter">${v === '对' ? '✓' : '✕'}</span>
+            return `<button type="button" class="pick isJudge ${cls}" ${pState.shown ? 'aria-disabled="true"' : ''} aria-pressed="${sel}" data-opt="${v}">
+              <span class="letter">${v === '对' ? svgIcon('check', false, 'ic-sm') : svgIcon('close', false, 'ic-sm')}</span>
               <span class="choice">${v === '对' ? '正确（对）' : '错误（错）'}</span>
               ${statusBadge}
             </button>`;
@@ -778,6 +797,9 @@ export function createPracticeHandlers(ctx) {
 
       <div class="practiceWorkarea">
         <section class="sheet mainpaper">
+          <div class="paperProgressTrack" aria-hidden="true">
+            <div class="paperProgressFill" style="width:${pState.queue.length ? Math.round(((pState.idx + 1) / pState.queue.length) * 100) : 0}%"></div>
+          </div>
           ${body}
           ${explainHtml}
           ${mistakeHtml}
@@ -808,7 +830,7 @@ export function createPracticeHandlers(ctx) {
             <hr class="sideHr">
             <button type="button" class="miniLinkBtn" id="btnSideSummary">查看本轮小结 ${svgIcon('next')}</button>
           </div>
-          <p class="hotkeyHint">A–D / 1–4 选答案 · Enter 确认 · S 收藏 · Shift+C 速查表</p>
+          <p class="hotkeyHint"><kbd>A–D</kbd> 选答案 · <kbd>Enter</kbd> 提交<br><kbd>S</kbd> 收藏 · <kbd>Shift+C</kbd> 速查表</p>
         </aside>
       </div>
     `,

@@ -41,8 +41,90 @@ const ICON_PATHS = {
   flag: 'M5 21V4m0 0h11l-2 4 2 4H5',
   bolt: 'M13 2L4 14h7l-1 8 9-12h-7l1-8z',
   more: 'M5 12h.01M12 12h.01M19 12h.01',
-  file: 'M6 3h8l5 5v13H6zM14 3v5h5'
+  file: 'M6 3h8l5 5v13H6zM14 3v5h5',
+  crown: 'M3 18h18M4.5 14.5L3 7.5l5 3.5L12 5l4 6 5-3.5-1.5 7z',
+  sparkles: 'M12 3l1.6 4.4L18 9l-4.4 1.6L12 15l-1.6-4.4L6 9l4.4-1.6zM18.5 15l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8zM5.5 15.5l.6 1.5 1.5.6-1.5.6-.6 1.5-.6-1.5-1.5-.6 1.5-.6z',
+  palette: 'M12 3a9 9 0 1 0 0 18h1.2a2.3 2.3 0 0 0 2.3-2.3c0-.6-.2-1.1-.6-1.5-.4-.4-.6-.9-.6-1.5A2.2 2.2 0 0 1 16.5 13.5h1.7A3.8 3.8 0 0 0 22 9.7C22 6 17.5 3 12 3zM7.5 10.5h.01M10.5 7.5h.01M14.5 7.5h.01M17.5 10.5h.01',
+  compass: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM15.5 8.5l-2.2 5.2-5.2 2.2 2.2-5.2z',
+  orbit: 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM4.6 16.4c-1.8-1.8.2-6 4.4-10.2s8.4-6.2 10.2-4.4-.2 6-4.4 10.2-8.4 6.2-10.2 4.4zM19.4 16.4c-1.8 1.8-6-.2-10.2-4.4S3 3.6 4.6 1.8s6 .2 10.2 4.4 6.2 8.4 4.6 10.2z',
+  camera: 'M4 8h3l1.6-2.2A1.5 1.5 0 0 1 9.8 5h4.4a1.5 1.5 0 0 1 1.2.8L17 8h3a1.5 1.5 0 0 1 1.5 1.5v9A1.5 1.5 0 0 1 20 20H4a1.5 1.5 0 0 1-1.5-1.5v-9A1.5 1.5 0 0 1 4 8zM12 16.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z',
+  printer: 'M6 9V4h12v5M6 17H4.5A1.5 1.5 0 0 1 3 15.5v-5A1.5 1.5 0 0 1 4.5 9h15A1.5 1.5 0 0 1 21 10.5v5a1.5 1.5 0 0 1-1.5 1.5H18M6 14h12v6H6z',
+  ruler: 'M4 16L16 4l4 4L8 20zM12.5 7.5l1.8 1.8M9.5 10.5l1.8 1.8M6.5 13.5l1.8 1.8',
+  rocket: 'M5 15l-1 5 5-1 8.8-8.8a6 6 0 0 0 1.7-5.7 6 6 0 0 0-5.7 1.7zM9 11l4 4M4.5 12.5L7 10M11.5 19.5L14 17',
+  repeat: 'M17 2l3 3-3 3M20 5H8a4 4 0 0 0-4 4v2M7 22l-3-3 3-3M4 19h12a4 4 0 0 0 4-4v-2',
+  shuffle: 'M16 3h5v5M4 20L21 3M21 16v5h-5M15 15l6 6M4 4l5 5',
+  lock: 'M6 11h12a1.5 1.5 0 0 1 1.5 1.5v7A1.5 1.5 0 0 1 18 21H6a1.5 1.5 0 0 1-1.5-1.5v-7A1.5 1.5 0 0 1 6 11zM8 11V7.5a4 4 0 0 1 8 0V11',
+  award: 'M12 14a5.5 5.5 0 1 0 0-11 5.5 5.5 0 0 0 0 11zM8.5 13l-1.5 8 5-2.8 5 2.8-1.5-8',
+  trophy: 'M7 4h10v5a5 5 0 0 1-10 0zM7 6H4v2a3 3 0 0 0 3 3M17 6h3v2a3 3 0 0 1-3 3M12 14v5M8 20h8',
+  seal: 'M12 3l2.1 1.6 2.6-.3 1.1 2.4 2.4 1.1-.3 2.6L21.5 12l-1.6 2.1.3 2.6-2.4 1.1-1.1 2.4-2.6-.3L12 21.5l-2.1-1.6-2.6.3-1.1-2.4-2.4-1.1.3-2.6L2.5 12l1.6-2.1-.3-2.6 2.4-1.1 1.1-2.4 2.6.3zM9 12.2l2 2 4-4.2',
+  flame: 'M12 21a6.5 6.5 0 0 0 6.5-6.5c0-4-3.3-6.4-4.8-9.8-1.2 1.8-1.7 3.6-1.5 5.3-1.7-1.1-2.8-2.8-3.1-4.8C6.8 7.5 5.5 10.6 5.5 14.5A6.5 6.5 0 0 0 12 21z',
+  search: 'M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM21 21l-4.35-4.35',
+  lightbulb: 'M9 18h6M10 21h4M12 3a6.5 6.5 0 0 0-4 11.6c.7.6 1 1.3 1 2.4h6c0-1.1.3-1.8 1-2.4A6.5 6.5 0 0 0 12 3z',
+  user: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4.5 20a7.5 7.5 0 0 1 15 0',
+  users: 'M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 19.5a6.5 6.5 0 0 1 13 0M16.5 11a3 3 0 1 0 0-6M18 14.5a5 5 0 0 1 3.5 5',
+  badge: 'M4 6h16a1.5 1.5 0 0 1 1.5 1.5v9A1.5 1.5 0 0 1 20 18H4a1.5 1.5 0 0 1-1.5-1.5v-9A1.5 1.5 0 0 1 4 6zM8.5 12a1.8 1.8 0 1 0 0-3.6 1.8 1.8 0 0 0 0 3.6zM6 15.5c.6-1.2 1.5-1.8 2.5-1.8s1.9.6 2.5 1.8M13.5 10.5h4.5M13.5 13.5h3.5',
+  cloud: 'M7 18h10.5a4 4 0 0 0 .8-7.9A5.5 5.5 0 0 0 7.6 8.3 4.2 4.2 0 0 0 7 18z',
+  download: 'M12 4v11m0 0l-4-4m4 4l4-4M4 19h16',
+  target: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 16.5a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9zM12 13a1 1 0 1 0 0-2 1 1 0 0 0 0 2z',
+  lamp: 'M8 14h8l-1.8-7.5A1.5 1.5 0 0 0 12.7 5.5h-1.4a1.5 1.5 0 0 0-1.5 1zM12 14v6M8.5 20h7',
+  sunrise: 'M12 4v3M5.6 8.6l2.1 2.1M18.4 8.6l-2.1 2.1M3 16h18M7 16a5 5 0 0 1 10 0M6 20h12',
+  layers: 'M12 3l9 4.5-9 4.5-9-4.5zM3 12l9 4.5 9-4.5M3 16.5L12 21l9-4.5',
+  checkCircle: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM8.5 12.3l2.3 2.3 4.7-5',
+  xCircle: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM9.2 9.2l5.6 5.6M14.8 9.2l-5.6 5.6',
+  brain: 'M9.5 4a3 3 0 0 0-3 3 3 3 0 0 0-2 5.2A3.2 3.2 0 0 0 6.5 18a2.5 2.5 0 0 0 3 2V4zM14.5 4a3 3 0 0 1 3 3 3 3 0 0 1 2 5.2 3.2 3.2 0 0 1-2 5.8 2.5 2.5 0 0 1-3 2V4z',
+  wrench: 'M14.7 6.3a4.5 4.5 0 0 0-5.4 6.2L4 17.8a1.6 1.6 0 0 0 2.2 2.2l5.3-5.3a4.5 4.5 0 0 0 6.2-5.4l-2.6 2.6-2.8-2.8z',
+  pin: 'M15 4.5l4.5 4.5-2.5 2.5 1 4-3.5-1-3.5 3.5-1.5-1.5-5 5 5-5-1.5-1.5 3.5-3.5-1-3.5 4 1z',
+  brush: 'M18.5 3.5a2.1 2.1 0 0 1 3 3L11 17l-4 1 1-4zM6 17c-1.7 0-3 1.3-3 3 2.5 0 4.5-.5 5.5-2.2',
+  hands: 'M7 11.5V6.5a1.5 1.5 0 0 1 3 0V11M10 10V5.5a1.5 1.5 0 0 1 3 0V10M13 10.5V6.5a1.5 1.5 0 0 1 3 0v5.5M16 11v-2a1.5 1.5 0 0 1 3 0v5a6 6 0 0 1-6 6h-1.5a5.5 5.5 0 0 1-4.8-2.8l-2-3.5a1.5 1.5 0 0 1 2.3-1.9z',
+  swords: 'M4 20l5-5m-2-2l9-9h4v4l-9 9m-4-4l4 4M20 20l-5-5m2-2l-3-3'
 };
+
+export const TITLE_ICON_MAP = {
+  beacon_crown: 'crown',
+  crown_legend: 'trophy',
+  subject_pilot: 'compass',
+  dawn_reader: 'sunrise',
+  error_reaper: 'swords',
+  variant_breaker: 'brain',
+  chapter_healer: 'wrench',
+  pool_luminary: 'orbit',
+  warm_lantern: 'lamp',
+  errata_detective: 'search',
+  mnemonic_master: 'lightbulb',
+  wiki_editor: 'book',
+  steady_streak: 'flame',
+  contract_keeper: 'seal',
+  true_master: 'hat'
+};
+
+export const CHEER_ICON_MAP = {
+  spark: 'sparkles',
+  clap: 'hands',
+  pomodoro: 'clock',
+  exam_pass: 'target'
+};
+
+export const SKIN_BADGE_ICON_MAP = {
+  default: 'layers',
+  'gilded-library': 'crown',
+  'song-celadon': 'brush',
+  oscilloscope: 'bolt',
+  'gauss-blueprint': 'ruler',
+  'aurora-observatory': 'orbit',
+  'warm-lamp-study': 'lamp'
+};
+
+export function titleIconSvg(titleId, extraClass = '') {
+  return svgIcon(TITLE_ICON_MAP[titleId] || 'award', false, extraClass);
+}
+
+export function cheerIconSvg(kindId, extraClass = '') {
+  return svgIcon(CHEER_ICON_MAP[kindId] || 'sparkles', false, extraClass);
+}
+
+export function skinBadgeIconSvg(skinId, extraClass = '') {
+  return svgIcon(SKIN_BADGE_ICON_MAP[skinId] || 'palette', false, extraClass);
+}
 
 export function svgIcon(name, fill = false, extraClass = '') {
   const d = ICON_PATHS[name] || ICON_PATHS.book;

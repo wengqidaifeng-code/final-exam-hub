@@ -16,14 +16,27 @@ h3 { font-size: 18px; }
 strong, b { font-weight: 600; }
 
 svg.ic {
-  width: 1.2em;
-  height: 1.2em;
+  width: 1.15em;
+  height: 1.15em;
   flex: none;
   stroke: currentColor;
   fill: none;
-  stroke-width: 1.75;
+  stroke-width: 1.68;
   stroke-linecap: round;
   stroke-linejoin: round;
+}
+svg.ic.ic-xs {
+  width: 13px;
+  height: 13px;
+  stroke-width: 1.75;
+}
+svg.ic.ic-sm {
+  width: 15px;
+  height: 15px;
+}
+svg.ic.ic-lg {
+  width: 22px;
+  height: 22px;
 }
 
 .spread {
@@ -44,20 +57,22 @@ svg.ic {
 
 .sheet {
   background: var(--paper);
-  border: 1px solid var(--line);
+  border: 1px solid var(--border-subtle);
   border-radius: var(--radius-panel);
-  box-shadow: none;
+  box-shadow: var(--specular-top), var(--elev-1);
 }
 
 .tag {
   display: inline-flex;
   align-items: center;
-  font-size: 13.5px;
-  font-weight: 550;
+  gap: 5px;
+  font-size: 13px;
+  font-weight: 560;
   padding: 4px 10px;
   color: var(--brand);
   background: var(--tint);
-  border-radius: 6px;
+  border: 1px solid color-mix(in srgb, var(--brand) 16%, transparent);
+  border-radius: 7px;
   line-height: 1.3;
   white-space: nowrap;
 }
@@ -65,12 +80,13 @@ svg.ic {
 .subtleTag {
   display: inline-flex;
   align-items: center;
+  gap: 4px;
   font-size: 12.5px;
   padding: 2px 8px;
   border-radius: 6px;
   background: var(--bg);
   color: var(--muted);
-  border: 1px solid var(--line);
+  border: 1px solid var(--border-subtle);
 }
 
 /* ---- Buttons & Focus States ---- */
@@ -78,49 +94,61 @@ button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
-  min-height: 44px;
+  gap: 7px;
+  min-height: 42px;
   border-radius: var(--radius-btn);
   font-weight: 500;
-  transition: background var(--ease), color var(--ease), border-color var(--ease), box-shadow var(--ease);
+  transition: background var(--ease), color var(--ease), border-color var(--ease), box-shadow var(--ease), transform 0.14s var(--ease-spring);
+}
+button:active:enabled {
+  transform: scale(0.986);
 }
 
 button:focus-visible,
 select:focus-visible,
 input:focus-visible,
 textarea:focus-visible,
-summary:focus-visible {
-  outline: 3px solid #9396ff;
-  outline-offset: 3px;
+summary:focus-visible,
+a:focus-visible {
+  outline: 2.5px solid color-mix(in srgb, var(--brand) 78%, transparent);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--brand) 16%, transparent);
 }
 
 .primary {
   background: var(--btn);
-  color: #fff;
-  border-color: var(--btn);
+  color: var(--btn-ink, #fff);
+  border: 1px solid color-mix(in srgb, var(--btn) 84%, var(--ink));
   font-weight: 600;
   padding: 0 20px;
-  box-shadow: 0 3px 8px rgba(70, 69, 194, 0.14);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.22),
+    0 2px 6px color-mix(in srgb, var(--brand) 22%, transparent),
+    0 6px 16px -6px color-mix(in srgb, var(--brand) 30%, transparent);
 }
 .primary:hover:enabled {
   background: var(--brand-dark);
   border-color: var(--brand-dark);
-  color: #fff;
-  box-shadow: 0 6px 14px rgba(70, 69, 194, 0.22);
+  color: var(--btn-ink, #fff);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.26),
+    0 4px 12px color-mix(in srgb, var(--brand) 28%, transparent),
+    0 10px 22px -8px color-mix(in srgb, var(--brand) 34%, transparent);
 }
 
 .secondaryBtn {
   background: var(--paper);
   color: var(--ink);
-  border: 1px solid var(--line);
+  border: 1px solid var(--border-subtle);
   padding: 0 16px;
-  font-size: 15px;
+  font-size: 14.5px;
   white-space: nowrap;
+  box-shadow: var(--specular-top), 0 1px 2px rgba(0, 0, 0, 0.03);
 }
 .secondaryBtn:hover:enabled {
   background: var(--tint);
   color: var(--brand);
-  border-color: var(--brand-border);
+  border-color: color-mix(in srgb, var(--brand) 36%, var(--border-subtle));
 }
 
 .flatBtn {
@@ -128,7 +156,7 @@ summary:focus-visible {
   border: 1px solid transparent;
   color: var(--muted);
   padding: 0 12px;
-  font-size: 15px;
+  font-size: 14.5px;
   white-space: nowrap;
 }
 .flatBtn:hover:enabled {
@@ -137,58 +165,62 @@ summary:focus-visible {
 }
 .flatBtn.compact {
   min-height: 36px;
-  padding: 0 8px;
-  font-size: 14.5px;
+  padding: 0 9px;
+  font-size: 14px;
 }
 
 .iconBtn {
-  min-width: 44px;
-  min-height: 44px;
+  min-width: 40px;
+  min-height: 40px;
   padding: 0;
   border: 1px solid transparent;
   background: transparent;
   color: var(--muted);
-  border-radius: 10px;
+  border-radius: var(--radius-control);
 }
 .iconBtn:hover:enabled,
 .iconBtn.chosen,
 .iconBtn.isActive {
   background: var(--tint);
   color: var(--brand);
-  border-color: transparent;
+  border-color: color-mix(in srgb, var(--brand) 22%, transparent);
 }
 
 .miniBtn {
-  min-height: 36px;
+  min-height: 34px;
   padding: 0 12px;
   font-size: 13.5px;
-  border-radius: 8px;
-  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  border: 1px solid var(--border-subtle);
   background: var(--paper);
   color: var(--ink);
-  font-weight: 500;
+  font-weight: 520;
+  box-shadow: var(--specular-top), 0 1px 2px rgba(0, 0, 0, 0.025);
 }
 .miniBtn:hover:enabled {
   background: var(--tint);
   color: var(--brand);
-  border-color: var(--brand-border);
+  border-color: color-mix(in srgb, var(--brand) 36%, var(--border-subtle));
 }
 .miniBtn.on,
 .miniBtn.primary {
   background: var(--btn);
-  color: #fff;
+  color: var(--btn-ink, #fff);
   border-color: var(--btn);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.18),
+    0 2px 6px color-mix(in srgb, var(--brand) 20%, transparent);
 }
 .miniBtn.primary:hover:enabled,
 .miniBtn.on:hover:enabled {
   background: var(--brand-dark);
   border-color: var(--brand-dark);
-  color: #fff;
+  color: var(--btn-ink, #fff);
 }
 .miniBtn.isActive {
   background: var(--tint);
   color: var(--brand);
-  border-color: var(--brand-border);
+  border-color: color-mix(in srgb, var(--brand) 38%, var(--border-subtle));
 }
 
 .miniLinkBtn {
@@ -251,11 +283,19 @@ summary:focus-visible {
   max-width: none;
   width: 100%;
   padding: 0;
-  background: var(--paper);
-  border-bottom: 1px solid var(--line);
+  background: color-mix(in srgb, var(--paper) 90%, transparent);
+  backdrop-filter: blur(14px) saturate(130%);
+  -webkit-backdrop-filter: blur(14px) saturate(130%);
+  border-bottom: 1px solid var(--border-subtle);
+  box-shadow: 0 1px 0 color-mix(in srgb, var(--ink) 4%, transparent);
   position: sticky;
   top: 0;
   z-index: 30;
+}
+
+/* Hide top beacon strip during active practice for calm distraction-free focus */
+body.in-practice-view .beaconHost {
+  display: none;
 }
 
 /* Respect HTML hidden attribute cleanly over flex button defaults */
@@ -274,16 +314,16 @@ nav[hidden],
 
 /* Prevent sticky focus timer bar from sliding under fixed header */
 body:not(.focus-mode-strict) .focusActiveBar {
-  top: 80px;
+  top: 74px;
 }
 
 .headerInner {
-  width: min(var(--page-max), 100% - 48px);
+  width: min(var(--page-max), 100% - 40px);
   margin: auto;
-  height: 72px;
+  height: 64px;
   display: flex;
   align-items: center;
-  gap: 22px;
+  gap: 16px;
 }
 
 .headerLeft {
@@ -296,12 +336,13 @@ body:not(.focus-mode-strict) .focusActiveBar {
 .brandLink {
   display: inline-flex;
   align-items: center;
-  gap: 10px;
+  gap: 9px;
   text-decoration: none;
   color: var(--ink);
-  font-size: 20px;
+  font-size: 18.5px;
   font-weight: 700;
-  letter-spacing: 0.03em;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
 }
 .brandLink:hover { color: var(--ink); }
 
@@ -309,35 +350,35 @@ body:not(.focus-mode-strict) .focusActiveBar {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 34px;
-  height: 34px;
+  width: 31px;
+  height: 31px;
   flex: none;
 }
 .brandMark {
-  width: 34px;
-  height: 34px;
+  width: 31px;
+  height: 31px;
   display: block;
 }
 
 .hubBackBtn {
-  min-height: 38px;
-  padding: 0 10px 0 6px;
-  font-size: 14px;
+  min-height: 34px;
+  padding: 0 10px 0 7px;
+  font-size: 13.5px;
   background: var(--bg);
   color: var(--muted);
-  border: 1px solid var(--line);
-  border-radius: 9px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-control);
 }
 .hubBackBtn:hover:enabled {
   background: var(--tint);
   color: var(--brand);
-  border-color: var(--brand-border);
+  border-color: color-mix(in srgb, var(--brand) 32%, var(--border-subtle));
 }
 
 .globalNav {
   display: flex;
   align-items: stretch;
-  gap: 18px;
+  gap: 12px;
   height: 100%;
   margin: 0;
   padding: 0;
@@ -366,7 +407,7 @@ body:not(.focus-mode-strict) .focusActiveBar {
   border-radius: 0;
   background: transparent;
   color: var(--muted);
-  font-size: 15px;
+  font-size: 14.5px;
   font-weight: 500;
   white-space: nowrap;
 }
@@ -388,11 +429,11 @@ body:not(.focus-mode-strict) .focusActiveBar {
 .globalNav button.on::after {
   content: "";
   position: absolute;
-  left: 2px;
-  right: 2px;
+  left: 0;
+  right: 0;
   bottom: 0;
-  height: 3px;
-  border-radius: 3px 3px 0 0;
+  height: 2.5px;
+  border-radius: 2px 2px 0 0;
   background: var(--brand);
 }
 
@@ -400,7 +441,7 @@ body:not(.focus-mode-strict) .focusActiveBar {
   margin-left: auto;
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
   flex: none;
 }
 
@@ -798,27 +839,27 @@ dialog.domainNoticeDialog {
 
 /* ---- Subject Sub-Navigation ---- */
 .subNav {
-  width: min(var(--page-max), 100% - 48px);
+  width: min(var(--page-max), 100% - 40px);
   max-width: var(--page-max);
-  margin: 16px auto 0;
-  padding: 6px;
+  margin: 12px auto 0;
+  padding: 5px;
   background: var(--paper);
-  border: 1px solid var(--line);
-  border-radius: 14px;
-  box-shadow: none;
+  border: 1px solid var(--border-subtle);
+  border-radius: 13px;
+  box-shadow: var(--specular-top), var(--elev-1);
   position: static;
-  gap: 4px;
+  gap: 3px;
   scrollbar-width: none;
 }
 .subNav::-webkit-scrollbar { display: none; }
 .subNav button,
 :root[data-color-mode="dark"] .subNav button {
   flex: 0 0 auto;
-  min-height: 38px;
-  padding: 6px 13px;
-  font-size: 14.5px;
-  border: 0;
-  border-radius: 9px;
+  min-height: 34px;
+  padding: 5px 12px;
+  font-size: 13.5px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-control);
   background: transparent;
   color: var(--muted);
 }
@@ -833,32 +874,92 @@ dialog.domainNoticeDialog {
 :root[data-color-mode="dark"] .subNav button.on:hover:enabled {
   background: var(--tint);
   color: var(--brand);
-  border-color: transparent;
-  font-weight: 600;
-  box-shadow: none;
+  border-color: color-mix(in srgb, var(--brand) 22%, transparent);
+  font-weight: 620;
+  box-shadow: var(--specular-top);
 }
 
-/* Unified Toast Surface (no dark-green bleed, safe above mobile bottom nav) */
+/* ---- Structured Subject Hero Action Hierarchy ---- */
+.heroPrimaryActions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 16px;
+}
+.heroPrimaryActions .cta,
+.heroPrimaryActions .ghost {
+  margin-top: 0;
+}
+.heroPrimaryActions .cta {
+  padding: 0 20px;
+  min-height: 42px;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.22),
+    0 2px 6px color-mix(in srgb, var(--brand) 22%, transparent),
+    0 6px 16px -6px color-mix(in srgb, var(--brand) 30%, transparent);
+}
+.heroPrimaryActions .ghost {
+  min-height: 42px;
+  padding: 0 15px;
+  font-size: 14.5px;
+  border-color: var(--border-subtle);
+  box-shadow: var(--specular-top), 0 1px 2px rgba(0, 0, 0, 0.025);
+}
+.heroToolRow {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border-subtle);
+}
+.heroToolBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 0 11px;
+  font-size: 13px;
+  font-weight: 520;
+  border-radius: var(--radius-control);
+  border: 1px solid transparent;
+  background: color-mix(in srgb, var(--bg) 72%, transparent);
+  color: var(--muted);
+}
+.heroToolBtn:hover:enabled {
+  background: var(--tint);
+  color: var(--brand);
+  border-color: color-mix(in srgb, var(--brand) 24%, transparent);
+}
+.heroToolBtn .ic {
+  width: 14px;
+  height: 14px;
+  opacity: 0.85;
+}
+
+/* Unified Toast Surface (semantic ink-inverted toast with specular top edge) */
 #notice {
-  background: #232846;
-  color: #eff1ff;
-  border: 1px solid rgba(185, 182, 255, 0.24);
+  background: color-mix(in srgb, var(--ink) 92%, var(--brand));
+  color: var(--paper);
+  border: 1px solid color-mix(in srgb, var(--brand) 30%, transparent);
   border-radius: 12px;
-  box-shadow: 0 8px 24px rgba(17, 22, 49, 0.24);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), var(--elev-3);
   z-index: 60;
 }
 :root[data-color-mode="dark"] #notice {
-  background: #2d3257;
-  color: #eff1ff;
-  border-color: rgba(185, 182, 255, 0.35);
+  background: color-mix(in srgb, var(--paper) 94%, var(--brand));
+  color: var(--ink);
+  border-color: color-mix(in srgb, var(--brand) 40%, var(--line));
 }
 
 /* ---- Main Content Shell ---- */
 main#root {
-  width: min(var(--page-max), 100% - 48px);
+  width: min(var(--page-max), 100% - 40px);
   max-width: var(--page-max);
   margin: 0 auto;
-  padding: 28px 0 56px;
+  padding: 22px 0 56px;
 }
 
 /* ---- Mobile Bottom Navigation ---- */

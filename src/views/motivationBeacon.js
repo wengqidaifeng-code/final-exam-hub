@@ -1,11 +1,9 @@
 /**
- * Global Study Beacon Bar, Leaderboard & Compliance Modal, Per-Subject Leader Bar & Ambient Cheer Toast.
+ * Global & Subject-Unified Study Beacon Bar, Leaderboard & Compliance Modal,
+ * and Zero-Text Ambient Cheer Toast.
  *
- * Covers Mechanisms 1, 2, 3, and 4 in a calm, distraction-free UI:
- * - Compact global beacon strip showing current #1 verified learner, duration & collective pool progress
- * - Rich modal for Top 5 leaderboard, personal rank/gap, anon vs moderated custom nickname, preset mottos
- * - Per-subject micro-track leader bar on subject home
- * - Zero-text ambient cheer ("送微光") floating toast
+ * Calm, editorial, zero-emoji-noise UI with unified linear SVG iconography,
+ * commercial segmented controls, crafted empty states, and clean vertical forms.
  */
 import { esc } from '../core/escape.js';
 import { getSubjectMeta } from '../subjects/registry.js';
@@ -24,7 +22,7 @@ import {
   reportLeaderboardNickname,
   fetchMotivationSnapshot
 } from '../core/motivationApi.js';
-import { svgIcon } from '../core/uiAssets.js';
+import { svgIcon, titleIconSvg, cheerIconSvg } from '../core/uiAssets.js';
 
 function subjectShort(sid) {
   if (!sid) return '';
@@ -42,11 +40,13 @@ function fmtHoursMin(sec) {
 }
 
 /**
- * Render the compact, unobtrusive Global Beacon Strip under the header.
+ * Render the single unified Beacon Strip under the header.
+ * On subject pages, merges subject pilot & global beacon into one compact bar
+ * so top chrome never stacks multiple redundant banners.
  */
 export function renderBeaconBar(
   hostEl,
-  { snapshot = null, subjectId = '', routeView = '', onOpenModal, onOpenWardrobe, onSendCheer } = {}
+  { snapshot = null, subjectId = '', subjectName = '', routeView = '', onOpenModal, onOpenWardrobe, onSendCheer } = {}
 ) {
   if (!hostEl) return;
   if (routeView === 'admin' || (snapshot && snapshot.enabled === false)) {
@@ -57,27 +57,49 @@ export function renderBeaconBar(
 
   const beacon = snapshot?.beacon || null;
   const pool = snapshot?.pool || null;
-  const subLeader = subjectId ? snapshot?.subjectLeader || null : null;
+  const subLeader = subjectId && snapshot?.subjectLeader?.subjectId === subjectId ? snapshot.subjectLeader : null;
   const me = snapshot?.me || null;
   const localCos = loadCosmeticsState();
   const activeTitle = getTitleMeta(localCos.equippedTitle);
+  const isSubjectPage = routeView === 'subject' && Boolean(subjectId);
+  const subLabel = subjectName || subjectShort(subjectId);
 
   let leadHtml = '';
-  if (beacon) {
+  if (isSubjectPage) {
+    if (subLeader) {
+      leadHtml = `
+        <span class="beaconCrownBadge isSubject">${svgIcon('compass', false, 'ic-xs')}<span>${esc(subLabel)}领航</span></span>
+        <span class="beaconLeaderName">${esc(subLeader.displayName)}</span>
+        <span class="beaconTimeChip">${esc(fmtHoursMin(subLeader.subjectEffectiveSec))}</span>
+        ${beacon ? `<span class="beaconSubChip">全站榜首 ${esc(beacon.displayName)} · ${esc(fmtHoursMin(beacon.effectiveSec))}</span>` : ''}
+      `;
+    } else if (beacon) {
+      leadHtml = `
+        <span class="beaconCrownBadge isSubject">${svgIcon('compass', false, 'ic-xs')}<span>${esc(subLabel)}领航待定</span></span>
+        <span class="beaconSubChip">全站灯塔 ${esc(beacon.displayName)} · ${esc(fmtHoursMin(beacon.effectiveSec))}</span>
+      `;
+    } else {
+      leadHtml = `
+        <span class="beaconCrownBadge isSubject">${svgIcon('compass', false, 'ic-xs')}<span>${esc(subLabel)}今日领航</span></span>
+        <span class="beaconLeaderName">虚位以待</span>
+        <span class="beaconSubChip">专注刷题即可率先登顶本科领航，解锁「示波器绿磷」皮肤</span>
+      `;
+    }
+  } else if (beacon) {
     const bSub = subjectShort(beacon.subjectId);
     const bTitle = getTitleMeta(beacon.titleId);
     leadHtml = `
-      <span class="beaconCrownBadge">👑 ${beacon.isSelf ? '你正领跑今日灯塔' : '今日自习灯塔'}</span>
+      <span class="beaconCrownBadge">${svgIcon('crown', false, 'ic-xs')}<span>${beacon.isSelf ? '你正领跑今日灯塔' : '今日自习灯塔'}</span></span>
       <span class="beaconLeaderName">${esc(beacon.displayName)}</span>
-      ${bTitle && !beacon.isSelf ? `<span class="subtleTag">${esc(bTitle.icon)} ${esc(bTitle.name)}</span>` : ''}
+      ${bTitle && !beacon.isSelf ? `<span class="subtleTag">${titleIconSvg(bTitle.id, 'ic-xs')}<span>${esc(bTitle.name)}</span></span>` : ''}
       <span class="beaconTimeChip">${esc(fmtHoursMin(beacon.effectiveSec))}</span>
-      ${bSub ? `<span class="beaconSubChip">· ${esc(bSub)}</span>` : ''}
+      ${bSub ? `<span class="beaconSubChip">主攻 ${esc(bSub)}</span>` : ''}
     `;
   } else {
     leadHtml = `
-      <span class="beaconCrownBadge">👑 今日自习灯塔</span>
+      <span class="beaconCrownBadge">${svgIcon('crown', false, 'ic-xs')}<span>今日自习灯塔</span></span>
       <span class="beaconLeaderName">虚位以待</span>
-      <span class="beaconSubChip">开始有效专注即可点亮今日榜首，解锁「鎏金书斋」限定皮肤</span>
+      <span class="beaconSubChip">开始有效专注即可点亮今日榜首，收藏「鎏金书斋」限定皮肤</span>
     `;
   }
 
@@ -87,27 +109,24 @@ export function renderBeaconBar(
 
   hostEl.hidden = false;
   hostEl.innerHTML = `
-    <div class="beaconStrip">
-      <button type="button" class="beaconMainBtn" data-beacon-open="board" title="点击查看今日光荣榜、设置昵称/匿名与共学能量池">
+    <div class="beaconStrip ${isSubjectPage ? 'isCompactSubject' : ''}">
+      <button type="button" class="beaconMainBtn" data-beacon-open="board" title="查看今日灯塔榜、身份展示设置与共学能量池">
         ${leadHtml}
       </button>
       <div class="beaconActions">
-        ${
-          subLeader && subjectId
-            ? `<button type="button" class="beaconPoolPill" data-beacon-open="board" title="本科今日有效专注第一名">
-                 🧭 本科领航：<b>${esc(subLeader.displayName)}</b> · ${esc(fmtHoursMin(subLeader.subjectEffectiveSec))}
-               </button>`
-            : ''
-        }
-        <button type="button" class="beaconPoolPill" data-beacon-open="board" title="全站共学能量池：当日贡献满15分钟即可共享里程碑奖励">
-          <span>🌌 共学池 ${esc(poolHours)}/${targetHours}h</span>
+        <button type="button" class="beaconPoolPill" data-beacon-open="board" title="全站共学能量池：当日贡献满 15 分钟即可共享里程碑奖励">
+          ${svgIcon('orbit', false, 'ic-xs')}
+          <span>共学池 ${esc(poolHours)}/${targetHours}h</span>
           <span class="beaconPoolMiniBar"><i style="width:${poolPct}%"></i></span>
         </button>
-        <button type="button" class="beaconCheerBtn" data-beacon-cheer="1" title="向正在学习的同学送出一束无打扰加油微光">
-          ✨ 送微光
+        <button type="button" class="beaconCheerBtn" data-beacon-cheer="1" title="向正在自习的同窗送出一束无打扰加油微光">
+          ${svgIcon('sparkles', false, 'ic-xs')}
+          <span>送微光</span>
         </button>
         <button type="button" class="beaconPoolPill" data-beacon-wardrobe="1" title="更换限定皮肤与佩戴称号">
-          🎨 ${activeTitle ? `${esc(activeTitle.icon)} 装扮` : '皮肤与称号'}${me?.isCrown ? ' · 👑' : ''}
+          ${activeTitle ? titleIconSvg(activeTitle.id, 'ic-xs') : svgIcon('palette', false, 'ic-xs')}
+          <span>${activeTitle ? '装扮' : '皮肤与称号'}</span>
+          ${me?.isCrown ? svgIcon('crown', false, 'ic-xs') : ''}
         </button>
       </div>
     </div>
@@ -121,7 +140,7 @@ export function renderBeaconBar(
 }
 
 /**
- * Render subtle per-subject micro-track leader bar inside Subject Home.
+ * Retained compatibility helper for per-subject beacon bar rendering.
  */
 export function renderSubjectBeaconBar(
   containerEl,
@@ -132,20 +151,20 @@ export function renderSubjectBeaconBar(
   const pool = snapshot?.pool || null;
   containerEl.innerHTML = `
     <div class="subjectBeaconBar">
-      <div class="row" style="gap:8px">
-        <span class="pill blue">🧭 ${esc(subjectName)} · 今日领航</span>
+      <div class="lbRowLeft">
+        <span class="pill blue">${svgIcon('compass', false, 'ic-xs')}<span>${esc(subjectName)} · 今日领航</span></span>
         ${
           subLeader
             ? `<span><b>${esc(subLeader.displayName)}</b> 已专注 <b>${esc(fmtHoursMin(subLeader.subjectEffectiveSec))}</b>${
-                subLeader.isSelf ? '（就是你！已解锁单科领航荣誉）' : ''
+                subLeader.isSelf ? '（已解锁单科领航荣誉）' : ''
               }</span>`
             : `<span class="muted">今日尚未产生本科领航员，专注刷题即可率先登顶并解锁「示波器绿磷」皮肤</span>`
         }
       </div>
-      <div class="row" style="gap:6px">
-        ${pool?.participantsCount ? `<small class="muted">今日全站 ${pool.participantsCount} 人同窗共学</small>` : ''}
-        <button type="button" class="miniBtn" data-sub-cheer="1">✨ 同科送微光</button>
-        <button type="button" class="miniBtn" data-sub-board="1">查看灯塔榜</button>
+      <div class="lbRowRight">
+        ${pool?.participantsCount ? `<small class="muted">全站 ${pool.participantsCount} 人同窗共学</small>` : ''}
+        <button type="button" class="miniBtn" data-sub-cheer="1">${svgIcon('sparkles', false, 'ic-xs')}<span>送微光</span></button>
+        <button type="button" class="miniBtn" data-sub-board="1">灯塔榜</button>
       </div>
     </div>
   `;
@@ -154,7 +173,7 @@ export function renderSubjectBeaconBar(
 }
 
 /**
- * Show gentle 4.5s ambient cheer toast when receiving a peer's cheer via WebSocket.
+ * Show gentle 4.8s ambient cheer toast when receiving a peer's cheer via WebSocket.
  */
 export function showAmbientCheerToast(evt, { onCheerBack } = {}) {
   if (typeof document === 'undefined' || !evt) return;
@@ -166,14 +185,14 @@ export function showAmbientCheerToast(evt, { onCheerBack } = {}) {
   el.className = 'cheerToast';
   el.setAttribute('role', 'status');
   el.innerHTML = `
-    <span style="font-size:20px;line-height:1">${kindMeta.icon}</span>
-    <div style="flex:1;min-width:0">
-      <div style="font-weight:600;font-size:13px">${esc(evt.sender_name || '一位自习室同学')}${
+    <span class="cheerToastIcon">${cheerIconSvg(kindMeta.id, 'ic-sm')}</span>
+    <div class="cheerToastBody">
+      <div class="cheerToastSender">${esc(evt.sender_name || '一位自习室同学')}${
         subName ? ` <small class="muted">· ${esc(subName)}</small>` : ''
       }</div>
-      <div class="muted" style="font-size:12.5px">${esc(kindMeta.toast)}</div>
+      <div class="cheerToastMsg">${esc(kindMeta.toast)}</div>
     </div>
-    <button type="button" class="miniBtn" data-cheer-back="1" style="min-height:30px;padding:0 9px;font-size:12px">回敬👏</button>
+    <button type="button" class="miniBtn cheerBackBtn" data-cheer-back="1">${svgIcon('hands', false, 'ic-xs')}<span>回敬</span></button>
   `;
   el.querySelector('[data-cheer-back]')?.addEventListener('click', () => {
     el.remove();
@@ -233,81 +252,79 @@ export function openMotivationModal({
     if (activeTab === 'board') {
       tabHtml = `
         <div class="crownSpotlightCard">
-          <div class="between" style="flex-wrap:wrap;gap:8px;margin-bottom:8px">
-            <span class="beaconCrownBadge">👑 今日全站学习时长最长 · 防挂机认证</span>
+          <div class="crownSpotlightTop">
+            <span class="beaconCrownBadge">${svgIcon('crown', false, 'ic-xs')}<span>今日有效专注榜首 · 防挂机认证</span></span>
             ${
               beacon && !beacon.isAnon && !beacon.isSelf
-                ? `<button type="button" class="miniBtn" data-report-ref="${esc(beacon.publicRef)}" data-report-name="${esc(
+                ? `<button type="button" class="miniBtn lbReportBtn" data-report-ref="${esc(beacon.publicRef)}" data-report-name="${esc(
                     beacon.displayName
-                  )}" style="min-height:28px;font-size:12px">🚩 举报违规昵称</button>`
+                  )}">${svgIcon('flag', false, 'ic-xs')}<span>举报违规昵称</span></button>`
                 : ''
             }
           </div>
           ${
             beacon
-              ? `<div class="between" style="flex-wrap:wrap;gap:12px">
+              ? `<div class="crownSpotlightBody">
                    <div>
-                     <div class="row" style="gap:8px">
-                       <h3 style="margin:0;font-size:21px">${esc(beacon.displayName)}</h3>
+                     <div class="crownLeaderIdentity">
+                       <h3 class="crownLeaderName">${esc(beacon.displayName)}</h3>
                        <span class="pill ${beacon.isAnon ? '' : 'blue'}">${beacon.isAnon ? '安全匿名' : '认证昵称'}</span>
                        ${
                          getTitleMeta(beacon.titleId)
-                           ? `<span class="pill gold">${esc(getTitleMeta(beacon.titleId).icon)} ${esc(
+                           ? `<span class="pill gold">${titleIconSvg(beacon.titleId, 'ic-xs')}<span>${esc(
                                getTitleMeta(beacon.titleId).name
-                             )}</span>`
+                             )}</span></span>`
                            : ''
                        }
                      </div>
-                     <p class="muted" style="margin:6px 0 0;font-size:13.5px">
+                     <p class="crownLeaderMotto">
                        ${beacon.mottoText ? `“${esc(beacon.mottoText)}”` : '正在沉心复习中'}
                        ${beacon.subjectId ? ` · 主攻 ${esc(subjectShort(beacon.subjectId))}` : ''}
                      </p>
                    </div>
-                   <div style="text-align:right">
-                     <div style="font-size:26px;font-weight:800;color:var(--brand);line-height:1.1">${esc(
-                       fmtHoursMin(beacon.effectiveSec)
-                     )}</div>
+                   <div class="crownMetricCol">
+                     <div class="crownMetricVal">${esc(fmtHoursMin(beacon.effectiveSec))}</div>
                      <small class="muted">有效作答 ${beacon.answeredCount} 题 · 攻克错题 ${beacon.conqueredCount} 道</small>
                    </div>
                  </div>`
-              : `<p class="muted" style="margin:4px 0 0">今日尚未有人上榜！开启番茄钟或刷题累计真实有效时长，即可成为今日第一位全站自习灯塔，解锁「鎏金书斋」皮肤与王冠称号。</p>`
+              : `<p class="crownEmptyLead">今日尚未产生榜首。开启番茄钟或专注刷题累计真实有效时长，即可点亮今日自习灯塔，永久收藏「鎏金书斋」皮肤与灯塔称号。</p>`
           }
         </div>
 
         <div class="poolProgressCard">
-          <div class="between" style="flex-wrap:wrap;gap:6px">
-            <b>🌌 全站共学能量池（机制 3 · 协作解锁）</b>
+          <div class="poolHeadRow">
+            <span class="poolTitle">${svgIcon('orbit', false, 'ic-sm')}<span>全站共学能量池</span></span>
             <span class="pill ${pool.milestoneReached ? 'ok' : 'blue'}">${
-              pool.milestoneReached ? '✓ 今日目标已达成！' : `已完成 ${pool.pct}%`
+              pool.milestoneReached ? `${svgIcon('check', false, 'ic-xs')}<span>今日协作目标已达成</span>` : `已完成 ${pool.pct}%`
             }</span>
           </div>
           <div class="poolTrack"><div class="poolFill" style="width:${pool.pct}%"></div></div>
-          <div class="between muted" style="font-size:12.5px;flex-wrap:wrap;gap:6px">
-            <span>全站已共同专注 <b>${(pool.totalEffectiveSec / 3600).toFixed(1)}</b> / ${Math.round(
+          <div class="poolMetaRow">
+            <span>全站同窗已共同专注 <b>${(pool.totalEffectiveSec / 3600).toFixed(1)}</b> / ${Math.round(
         pool.targetEffectiveSec / 3600
-      )} 小时 · 消灭错题 <b>${pool.totalConquered}</b> 道（${pool.participantsCount} 人参与）</span>
-            <span>当日贡献 ≥ 15 分钟即可共享「极光星台」共学解锁资格</span>
+      )} 小时 · 攻克错题 <b>${pool.totalConquered}</b> 道（${pool.participantsCount} 人参与）</span>
+            <span>当日贡献 ≥ 15 分钟即可共享「极光星台」皮肤解锁</span>
           </div>
         </div>
 
         ${
           me
-            ? `<div class="lbRow isSelf" style="margin-bottom:12px">
-                 <div>
-                   <b>我的今日状态：${esc(prof.displayName)}</b>
-                   <div class="muted" style="font-size:12.5px">${
+            ? `<div class="lbRow isSelf isSpaced">
+                 <div class="lbRowInfo">
+                   <b>我的今日进度：${esc(prof.displayName)}</b>
+                   <div class="lbRowSub">${
                      me.rank
                        ? me.isCrown
-                         ? '👑 你正是当前全站第 1 名！已自动解锁「鎏金书斋」皮肤与灯塔称号'
+                         ? '你正是当前全站第 1 名，已解锁「鎏金书斋」限定皮肤与灯塔称号'
                          : `当前全站第 ${me.rank} / ${me.totalRanked} 名 · 距上一名仅差 ${esc(
                              formatDurationCompact(me.gapToPrevSec)
                            )}`
                        : '今日有效专注满 1 分钟即可登上榜单'
                    }</div>
                  </div>
-                 <div style="text-align:right">
-                   <b style="color:var(--brand)">${esc(fmtHoursMin(me.effectiveSec))}</b>
-                   <div><small class="muted">${me.answeredCount} 题</small></div>
+                 <div class="lbTimeCol">
+                   <div class="lbTimeVal">${esc(fmtHoursMin(me.effectiveSec))}</div>
+                   <small class="muted">${me.answeredCount} 题</small>
                  </div>
                </div>`
             : ''
@@ -315,18 +332,18 @@ export function openMotivationModal({
 
         ${
           subLeader
-            ? `<div class="lbRow" style="margin-bottom:12px">
-                 <div>
-                   <span class="pill blue">🧭 本科今日领航 · ${esc(subjectShort(subLeader.subjectId))}</span>
-                   <b style="margin-left:6px">${esc(subLeader.displayName)}</b>
+            ? `<div class="lbRow isSpaced">
+                 <div class="lbRowLeft">
+                   <span class="pill blue">${svgIcon('compass', false, 'ic-xs')}<span>本科领航 · ${esc(subjectShort(subLeader.subjectId))}</span></span>
+                   <b>${esc(subLeader.displayName)}</b>
                  </div>
-                 <div class="row" style="gap:8px">
-                   <b>${esc(fmtHoursMin(subLeader.subjectEffectiveSec))}</b>
+                 <div class="lbRowRight">
+                   <b class="lbTimeVal">${esc(fmtHoursMin(subLeader.subjectEffectiveSec))}</b>
                    ${
                      !subLeader.isAnon && !subLeader.isSelf && subLeader.publicRef
-                       ? `<button type="button" class="miniBtn" data-report-ref="${esc(subLeader.publicRef)}" data-report-name="${esc(
+                       ? `<button type="button" class="miniBtn lbReportBtn" data-report-ref="${esc(subLeader.publicRef)}" data-report-name="${esc(
                            subLeader.displayName
-                         )}" title="举报违规昵称" style="min-height:28px;padding:0 8px">🚩</button>`
+                         )}" title="举报违规昵称">${svgIcon('flag', false, 'ic-xs')}</button>`
                        : ''
                    }
                  </div>
@@ -334,106 +351,128 @@ export function openMotivationModal({
             : ''
         }
 
-        <div class="between" style="margin:10px 0 8px">
-          <h3 style="margin:0;font-size:16px">今日有效专注 Top 5</h3>
-          <small class="muted">仅计真实专注与刷题，切后台/休眠/挂机不计分，单日上限 14h</small>
+        <div class="lbSectionHead">
+          <h3>今日有效专注 Top 5</h3>
+          <small class="muted">仅计真实专注与有效作答，切后台与挂机不计分，单日上限 14h</small>
         </div>
-        <div class="lbList">
-          ${
-            topList.length
-              ? topList
-                  .map(
-                    (row) => `
-                  <div class="lbRow ${row.rank === 1 ? 'isTop1' : ''} ${row.isSelf ? 'isSelf' : ''}">
-                    <div class="row" style="gap:10px;min-width:0">
-                      <span class="lbRankNum">${row.rank === 1 ? '👑' : row.rank}</span>
-                      <div style="min-width:0">
-                        <div class="row" style="gap:6px">
-                          <b>${esc(row.displayName)}</b>
-                          ${row.isSelf ? '<span class="pill ok">我</span>' : ''}
-                          ${row.isActiveNow ? '<span class="liveDot ready" title="正在自习中"></span>' : ''}
-                        </div>
-                        <small class="muted">${row.subjectId ? esc(subjectShort(row.subjectId)) : '综合复习'}${
-                          row.mottoText ? ` · ${esc(row.mottoText)}` : ''
-                        }</small>
+        ${
+          topList.length
+            ? `<div class="lbList">${topList
+                .map(
+                  (row) => `
+                <div class="lbRow ${row.rank === 1 ? 'isTop1' : ''} ${row.isSelf ? 'isSelf' : ''}">
+                  <div class="lbRowLeft">
+                    <span class="lbRankNum">${row.rank === 1 ? svgIcon('crown', false, 'ic-xs') : row.rank}</span>
+                    <div class="lbRowInfo">
+                      <div class="lbRowNameLine">
+                        <b>${esc(row.displayName)}</b>
+                        ${row.isSelf ? '<span class="pill ok">我</span>' : ''}
+                        ${row.isActiveNow ? '<span class="liveDot ready" title="正在自习中"></span>' : ''}
                       </div>
+                      <div class="lbRowSub">${row.subjectId ? esc(subjectShort(row.subjectId)) : '综合复习'}${
+                        row.mottoText ? ` · ${esc(row.mottoText)}` : ''
+                      }</div>
                     </div>
-                    <div class="row" style="gap:8px">
-                      <div style="text-align:right">
-                        <b style="color:var(--brand)">${esc(fmtHoursMin(row.effectiveSec))}</b>
-                        <div><small class="muted">${row.answeredCount} 题</small></div>
-                      </div>
-                      ${
-                        !row.isAnon && !row.isSelf
-                          ? `<button type="button" class="miniBtn" data-report-ref="${esc(row.publicRef)}" data-report-name="${esc(
-                              row.displayName
-                            )}" title="举报违规昵称" style="min-height:28px;padding:0 8px">🚩</button>`
-                          : ''
-                      }
+                  </div>
+                  <div class="lbRowRight">
+                    <div class="lbTimeCol">
+                      <div class="lbTimeVal">${esc(fmtHoursMin(row.effectiveSec))}</div>
+                      <small class="muted">${row.answeredCount} 题</small>
                     </div>
-                  </div>`
-                  )
-                  .join('')
-              : '<p class="muted" style="text-align:center;padding:18px 0">今日榜单正在等待第一位专注学习的同学…</p>'
-          }
-        </div>
+                    ${
+                      !row.isAnon && !row.isSelf
+                        ? `<button type="button" class="miniBtn lbReportBtn" data-report-ref="${esc(row.publicRef)}" data-report-name="${esc(
+                            row.displayName
+                          )}" title="举报违规昵称">${svgIcon('flag', false, 'ic-xs')}</button>`
+                        : ''
+                    }
+                  </div>
+                </div>`
+                )
+                .join('')}</div>`
+            : `<div class="motEmptyState">
+                 <div class="motEmptyIcon">${svgIcon('lamp', false, 'ic-lg')}</div>
+                 <p class="motEmptyTitle">自习室灯塔虚位以待</p>
+                 <p class="motEmptyDesc">开始一轮番茄专注或完成今日题库任务，成为今日第一位点亮全站灯塔的同学。</p>
+                 <button type="button" class="primary" id="motEmptyStartBtn">${svgIcon('play', false, 'ic-sm')}<span>立即回到自习室开始专注</span></button>
+               </div>`
+        }
       `;
     } else if (activeTab === 'profile') {
       tabHtml = `
-        <form id="motProfileForm" class="dayDetailPanel" style="margin:0">
-          <h3 style="margin:0 0 6px">榜单展示方式（匿名 / 合规自定义昵称）</h3>
-          <p class="muted" style="margin:0 0 12px;font-size:13.5px">
-            成为今日灯塔或登上榜单时，你可自由选择保持安全匿名代号，或展示自定义昵称。
-            <b>严禁脏话辱骂、广告引流、微信号/QQ/网址、代考作弊或冒充官方/管理员词汇</b>，系统会在前端与服务端双重实时拦截。
-          </p>
+        <form id="motProfileForm" class="motPanel">
+          <h3 class="motPanelTitle">榜单展示身份</h3>
+          <p class="motPanelDesc">登上今日灯塔或专注榜单时，可随时切换安全匿名代号或合规自定义昵称，不泄露任何个人隐私。</p>
+
+          <div class="motRuleCallout">
+            ${svgIcon('shield', false, 'ic-sm')}
+            <span>为维护安静纯粹的自习氛围，前端与服务端会实时拦截不文明用语、广告引流、微信号/QQ/网址、代考信息及冒充管理员词汇。</span>
+          </div>
 
           ${
             prof.nicknameBanned
-              ? `<div class="warn" style="margin-bottom:12px">当前设备因违规昵称已被管理员限制自定义昵称，已自动切换为安全匿名代号展示。</div>`
+              ? `<div class="warn">当前设备因违规昵称已被限制自定义昵称，已自动切换为安全匿名代号展示。</div>`
               : ''
           }
 
-          <div class="row" style="gap:10px;margin-bottom:12px">
-            <label class="cramCheck" style="flex:1">
+          <div class="motRadioGroup">
+            <label class="motRadioCard">
               <input type="radio" name="display_mode" value="anon" ${prof.displayMode !== 'nickname' ? 'checked' : ''}>
-              <span><b>保持匿名代号</b>（隐私安全）</span>
+              <span class="motRadioMeta">
+                <strong>保持匿名代号</strong>
+                <small>使用精选学术趣味代号，安心专注</small>
+              </span>
             </label>
-            <label class="cramCheck" style="flex:1">
+            <label class="motRadioCard">
               <input type="radio" name="display_mode" value="nickname" ${
                 prof.displayMode === 'nickname' && !prof.nicknameBanned ? 'checked' : ''
               } ${prof.nicknameBanned ? 'disabled' : ''}>
-              <span><b>展示自定义昵称</b>（每日限改 2 次）</span>
+              <span class="motRadioMeta">
+                <strong>展示自定义昵称</strong>
+                <small>今日剩余可修改 ${prof.remainingNicknameChanges ?? 2} 次</small>
+              </span>
             </label>
           </div>
 
-          <label class="dialogField" style="margin-bottom:12px">
-            <span>安全匿名代号（匿名模式下显示）</span>
-            <select name="anon_alias" id="motAnonSelect">
-              ${PRESET_ANON_ALIASES.map(
-                (a) => `<option value="${esc(a)}" ${prof.anonAlias?.startsWith(a) ? 'selected' : ''}>${esc(a)}</option>`
-              ).join('')}
-            </select>
-          </label>
+          <div class="motFormStack">
+            <label class="motField">
+              <span class="motFieldHead">
+                <span class="motFieldLabel">安全匿名代号</span>
+                <span class="motFieldMeta">匿名模式下在榜单展示</span>
+              </span>
+              <select name="anon_alias" id="motAnonSelect">
+                ${PRESET_ANON_ALIASES.map(
+                  (a) => `<option value="${esc(a)}" ${prof.anonAlias?.startsWith(a) ? 'selected' : ''}>${esc(a)}</option>`
+                ).join('')}
+              </select>
+            </label>
 
-          <label class="dialogField" style="margin-bottom:12px">
-            <span>自定义昵称（2–12 字，仅中英文/数字/·_-，今日剩余修改 ${prof.remainingNicknameChanges ?? 2} 次）</span>
-            <input type="text" name="nickname" id="motNickInput" maxlength="12" value="${esc(
-              prof.nickname || ''
-            )}" placeholder="如：概率论稳赢、模电小能手" ${prof.nicknameBanned ? 'disabled' : ''}>
-            <small id="motNickHint" class="muted" style="margin-top:4px;display:block">支持中文、英文字母、数字；自动拦截违规词与联系方式</small>
-          </label>
+            <label class="motField">
+              <span class="motFieldHead">
+                <span class="motFieldLabel">自定义昵称</span>
+                <span class="motFieldMeta">2–12 字，仅中英文、数字或 ·_-</span>
+              </span>
+              <input type="text" name="nickname" id="motNickInput" maxlength="12" value="${esc(
+                prof.nickname || ''
+              )}" placeholder="例如：概率论稳赢、模电小能手" ${prof.nicknameBanned ? 'disabled' : ''}>
+              <span id="motNickHint" class="motFieldHint">自动校验合规性并拦截联系方式与违规词</span>
+            </label>
 
-          <label class="dialogField" style="margin-bottom:14px">
-            <span>灯塔宣言（从精选学习语录中选择，登上榜首时展示）</span>
-            <select name="motto_id" id="motMottoSelect">
-              ${PRESET_MOTTOS.map(
-                (m) => `<option value="${esc(m.id)}" ${prof.mottoId === m.id ? 'selected' : ''}>${esc(m.text)}</option>`
-              ).join('')}
-            </select>
-          </label>
+            <label class="motField">
+              <span class="motFieldHead">
+                <span class="motFieldLabel">灯塔宣言</span>
+                <span class="motFieldMeta">登上榜首时展示的精选语录</span>
+              </span>
+              <select name="motto_id" id="motMottoSelect">
+                ${PRESET_MOTTOS.map(
+                  (m) => `<option value="${esc(m.id)}" ${prof.mottoId === m.id ? 'selected' : ''}>${esc(m.text)}</option>`
+                ).join('')}
+              </select>
+            </label>
+          </div>
 
-          <div class="between" style="flex-wrap:wrap;gap:8px">
-            <button type="button" class="secondaryBtn" id="motGoWardrobeBtn">🎨 前往皮肤与称号衣柜</button>
+          <div class="motFormFoot">
+            <button type="button" class="secondaryBtn" id="motGoWardrobeBtn">${svgIcon('palette', false, 'ic-sm')}<span>前往皮肤与称号衣柜</span></button>
             <button type="submit" class="primary" id="motSaveProfileBtn" ${busy ? 'disabled' : ''}>${
               busy ? '校验保存中…' : '保存展示设置'
             }</button>
@@ -442,23 +481,21 @@ export function openMotivationModal({
       `;
     } else {
       tabHtml = `
-        <div class="dayDetailPanel" style="margin:0">
-          <h3 style="margin:0 0 6px">✨ 同频自习微光 · 无声击掌加油</h3>
-          <p class="muted" style="margin:0 0 12px;font-size:13.5px">
-            纯预设鼓励、零自由文本打扰，向正在刷题的同科或全站伙伴送出一束安静的加油微光（每 3 分钟可送一次）。累计送出 3 次即可解锁「自习室暖灯」称号！
+        <div class="motPanel">
+          <h3 class="motPanelTitle">同频自习微光 · 无声击掌鼓励</h3>
+          <p class="motPanelDesc">
+            纯预设鼓励、零自由文本干扰，向正在复习的同科或全站伙伴送出一束安静的加油微光（每 3 分钟可送一次）。累计送出 3 次即可解锁「自习室暖灯」称号。
           </p>
-          <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px">
+          <div class="cheerKindGrid">
             ${CHEER_KINDS.map(
               (ck) => `
-              <button type="button" class="secondaryBtn" data-send-cheer-kind="${esc(
-                ck.id
-              )}" style="flex-direction:column;align-items:flex-start;padding:12px 14px;min-height:72px;text-align:left">
-                <b>${ck.icon} ${esc(ck.label)}</b>
-                <small class="muted" style="white-space:normal">${esc(ck.toast)}</small>
+              <button type="button" class="cheerKindBtn" data-send-cheer-kind="${esc(ck.id)}">
+                <span class="cheerKindHead">${cheerIconSvg(ck.id, 'ic-sm')}<span>${esc(ck.label)}</span></span>
+                <span class="cheerKindDesc">${esc(ck.toast)}</span>
               </button>`
             ).join('')}
           </div>
-          <div class="between muted" style="margin-top:12px;font-size:13px">
+          <div class="cheerStatsFoot">
             <span>累计送出微光：<b>${prof.cheersSent || 0}</b> 次</span>
             <span>当前范围：${subjectId ? esc(subjectShort(subjectId)) : '全站自习室'}</span>
           </div>
@@ -467,24 +504,28 @@ export function openMotivationModal({
     }
 
     dlg.innerHTML = `
-      <div class="between" style="margin-bottom:12px;flex-wrap:wrap;gap:8px">
-        <div class="row" style="gap:8px">
-          <h2 style="margin:0;font-size:20px">👑 全站自习灯塔 & 共学激励</h2>
-        </div>
+      <div class="motDlgHead">
+        <h2 class="motDlgTitle">
+          <span class="motDlgTitleIcon">${svgIcon('crown', false, 'ic-sm')}</span>
+          <span>自习灯塔与共学广场</span>
+        </h2>
         <button type="button" class="iconBtn" id="motCloseBtn" aria-label="关闭">${svgIcon('close')}</button>
       </div>
 
-      <div class="row" style="gap:8px;margin-bottom:14px;flex-wrap:wrap">
-        <button type="button" class="miniBtn ${activeTab === 'board' ? 'primary' : ''}" data-mot-tab="board">🏆 今日灯塔榜</button>
-        <button type="button" class="miniBtn ${activeTab === 'profile' ? 'primary' : ''}" data-mot-tab="profile">🪪 匿名与昵称设置</button>
-        <button type="button" class="miniBtn ${activeTab === 'cheer' ? 'primary' : ''}" data-mot-tab="cheer">✨ 同频送微光</button>
-        <button type="button" class="miniBtn" id="motHeaderWardrobeBtn" style="margin-left:auto">🎨 皮肤与称号衣柜 →</button>
+      <div class="motNavRow">
+        <div class="motSegTrack" role="tablist" aria-label="自习灯塔导航">
+          <button type="button" role="tab" aria-selected="${activeTab === 'board'}" class="motSegBtn ${activeTab === 'board' ? 'isActive' : ''}" data-mot-tab="board">${svgIcon('trophy', false, 'ic-xs')}<span>今日灯塔榜</span></button>
+          <button type="button" role="tab" aria-selected="${activeTab === 'profile'}" class="motSegBtn ${activeTab === 'profile' ? 'isActive' : ''}" data-mot-tab="profile">${svgIcon('badge', false, 'ic-xs')}<span>匿名与昵称</span></button>
+          <button type="button" role="tab" aria-selected="${activeTab === 'cheer'}" class="motSegBtn ${activeTab === 'cheer' ? 'isActive' : ''}" data-mot-tab="cheer">${svgIcon('sparkles', false, 'ic-xs')}<span>同频送微光</span></button>
+        </div>
+        <button type="button" class="miniBtn motWardrobeLink" id="motHeaderWardrobeBtn">${svgIcon('palette', false, 'ic-xs')}<span>皮肤与称号衣柜</span>${svgIcon('next', false, 'ic-xs')}</button>
       </div>
 
       ${tabHtml}
     `;
 
     dlg.querySelector('#motCloseBtn')?.addEventListener('click', () => dlg.close());
+    dlg.querySelector('#motEmptyStartBtn')?.addEventListener('click', () => dlg.close());
     dlg.querySelectorAll('[data-mot-tab]').forEach((b) => {
       b.addEventListener('click', () => {
         activeTab = b.dataset.motTab;
@@ -504,18 +545,18 @@ export function openMotivationModal({
     const nickHint = dlg.querySelector('#motNickHint');
     nickInp?.addEventListener('input', () => {
       const val = nickInp.value.trim();
+      nickHint.classList.remove('isOk', 'isErr');
       if (!val) {
-        nickHint.textContent = '支持中文、英文字母、数字；自动拦截违规词与联系方式';
-        nickHint.style.color = '';
+        nickHint.textContent = '自动校验合规性并拦截联系方式与违规词';
         return;
       }
       const chk = validateNicknameLocal(val);
       if (chk.ok) {
-        nickHint.textContent = `✓ 昵称合规：${chk.nickname}`;
-        nickHint.style.color = 'var(--ok)';
+        nickHint.textContent = `昵称合规：${chk.nickname}`;
+        nickHint.classList.add('isOk');
       } else {
-        nickHint.textContent = `✗ ${chk.error}`;
-        nickHint.style.color = 'var(--bad)';
+        nickHint.textContent = chk.error;
+        nickHint.classList.add('isErr');
       }
     });
 
@@ -562,8 +603,9 @@ export function openMotivationModal({
         }
         const hintEl = dlg.querySelector('#motNickHint');
         if (hintEl) {
-          hintEl.textContent = `✗ ${res.error || '保存失败'}`;
-          hintEl.style.color = 'var(--bad)';
+          hintEl.textContent = res.error || '保存失败';
+          hintEl.classList.remove('isOk');
+          hintEl.classList.add('isErr');
         }
         onNotify?.(res.error || '保存失败');
         return;
@@ -572,7 +614,7 @@ export function openMotivationModal({
         currentSnap = res.data;
         onSnapshotUpdated?.(res.data);
       }
-      onNotify?.(displayMode === 'nickname' ? '✓ 已保存并启用自定义昵称' : '✓ 已保存匿名展示设置');
+      onNotify?.(displayMode === 'nickname' ? '已保存并启用自定义昵称' : '已保存匿名展示设置');
       activeTab = 'board';
       draw();
     });
@@ -587,7 +629,7 @@ export function openMotivationModal({
           onNotify?.(res.error || '发送失败');
           return;
         }
-        onNotify?.('✨ 已向正在自习的伙伴送出一束加油微光！');
+        onNotify?.('已向正在自习的伙伴送出一束加油微光');
         fetchMotivationSnapshot({ subjectId }).then((r) => {
           if (r.ok && r.data) {
             currentSnap = r.data;
@@ -606,7 +648,7 @@ export function openMotivationModal({
           publicRef: ref,
           reason: `用户举报榜单昵称「${name}」疑似违规`
         });
-        onNotify?.(res.ok ? '✓ 已提交管理员核查，感谢维护自习室环境' : res.error || '举报失败');
+        onNotify?.(res.ok ? '已提交管理员核查，感谢维护自习室环境' : res.error || '举报失败');
         if (res.ok) btn.disabled = true;
       });
     });

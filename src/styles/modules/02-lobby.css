@@ -182,25 +182,29 @@
 
 .segTabs {
   display: inline-flex;
-  background: #eaedf2;
-  border-radius: 11px;
+  align-items: center;
+  background: color-mix(in srgb, var(--ink) 5.5%, var(--bg));
+  border: 1px solid var(--border-subtle);
+  border-radius: calc(var(--radius-control) + 3px);
   padding: 3px;
   gap: 3px;
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.04);
 }
 
 .segTabs.compact {
-  border-radius: 9px;
+  border-radius: calc(var(--radius-control) + 1px);
 }
 
 .segTabs button {
   min-height: 34px;
   padding: 4px 13px;
-  border: 0;
-  border-radius: 8px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-control);
   background: transparent;
-  color: #4b5563;
+  color: var(--muted);
   font-size: 13.5px;
-  font-weight: 600;
+  font-weight: 550;
+  transition: background var(--ease), color var(--ease), box-shadow var(--ease), border-color var(--ease), transform 0.12s var(--ease-spring);
 }
 
 .segTabs.compact button {
@@ -210,14 +214,17 @@
 }
 
 .segTabs button:hover:enabled {
-  background: rgba(255, 255, 255, 0.55);
-  color: #111827;
+  background: color-mix(in srgb, var(--paper) 65%, transparent);
+  color: var(--ink);
+  border-color: transparent;
 }
 
 .segTabs button.on, .segTabs button.on:hover:enabled {
-  background: #fff;
-  color: #111827;
-  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.09);
+  background: var(--paper);
+  color: var(--ink);
+  font-weight: 650;
+  border-color: var(--border-subtle);
+  box-shadow: var(--specular-top), var(--elev-1);
 }
 
 .lobbySearchBox {

@@ -24,7 +24,7 @@ import {
   updateMotivationProfile
 } from '../core/motivationApi.js';
 import { generateStudyReportCardDataUrl } from '../core/reportCardGenerator.js';
-import { svgIcon } from '../core/uiAssets.js';
+import { svgIcon, titleIconSvg, skinBadgeIconSvg } from '../core/uiAssets.js';
 
 function safeWardrobeRefresh(onRefresh) {
   if (typeof document !== 'undefined' && !document.getElementById('wardrobeSkinsSection')?.isConnected) {
@@ -39,8 +39,8 @@ function showSkinPreviewFloatingBar(skinMeta, onRestore) {
   bar.id = 'fehSkinPreviewBar';
   bar.className = 'skinPreviewBanner';
   bar.innerHTML = `
-    <span>👁 正在实时试穿：<b>${esc(skinMeta.name)}</b>（15 秒后自动还原）</span>
-    <button type="button" class="miniBtn primary" id="btnCancelSkinPreview" style="min-height:30px">立即结束预览</button>
+    <span class="skinPreviewLabel">${svgIcon('eye', false, 'ic-sm')}<span>正在试穿：<b>${esc(skinMeta.name)}</b>（15 秒后自动还原）</span></span>
+    <button type="button" class="miniBtn primary skinPreviewEndBtn" id="btnCancelSkinPreview">结束预览</button>
   `;
   bar.querySelector('#btnCancelSkinPreview')?.addEventListener('click', () => {
     cancelSkinPreview({ restore: true });
@@ -56,15 +56,15 @@ function openReportCardModal({ evalRes, cloudSnapshot, onNotify }) {
   dlg.id = 'studyReportCardDialog';
   dlg.className = 'motivationDialog';
   dlg.innerHTML = `
-    <div class="between" style="margin-bottom:10px">
-      <h2 style="margin:0;font-size:20px">📸 我的今日自习战报卡片</h2>
+    <div class="motDlgHead">
+      <h2 class="motDlgTitle"><span class="motDlgTitleIcon">${svgIcon('camera', false, 'ic-sm')}</span><span>今日自习战报卡片</span></h2>
       <button type="button" class="iconBtn" id="rcCloseBtn" aria-label="关闭">${svgIcon('close')}</button>
     </div>
-    <p class="muted" style="margin:0 0 8px;font-size:13.5px">已自动匹配你当前穿戴的皮肤主题与称号，纯本地高清渲染，可保存分享给学习群或朋友圈。</p>
-    <div id="rcBody" style="text-align:center;padding:24px 0">正在渲染高清战报卡片…</div>
-    <div class="row" style="justify-content:flex-end;gap:8px;margin-top:8px">
+    <p class="motPanelDesc">自动匹配当前穿戴皮肤与荣誉称号，本地高清渲染，可保存分享给学习群或留存复盘。</p>
+    <div id="rcBody" class="reportModalBody">正在渲染高清战报卡片…</div>
+    <div class="reportModalFoot">
       <button type="button" class="secondaryBtn" id="rcCloseBtn2">关闭</button>
-      <a class="primary" id="rcDownloadLink" download="期末自习室-今日战报.png" style="display:none;align-items:center;text-decoration:none;min-height:44px;border-radius:10px;padding:0 20px">⬇ 保存高清战报图片</a>
+      <a class="primary reportDownloadLink" id="rcDownloadLink" download="期末自习室-今日战报.png">${svgIcon('download', false, 'ic-sm')}<span>保存高清战报</span></a>
     </div>
   `;
 
@@ -103,18 +103,45 @@ function openReportCardModal({ evalRes, cloudSnapshot, onNotify }) {
       const body = dlg.querySelector('#rcBody');
       const dl = dlg.querySelector('#rcDownloadLink');
       if (body) {
-        body.style.padding = '0';
+        body.classList.add('isReady');
         body.innerHTML = `<img src="${dataUrl}" alt="今日自习战报卡片" class="reportCardPreviewImg">`;
       }
       if (dl) {
         dl.href = dataUrl;
         dl.download = `期末自习室-战报-${getLocalDateKey()}.png`;
-        dl.style.display = 'inline-flex';
+        dl.classList.add('isVisible');
       }
     })
     .catch(() => {
       onNotify?.('生成战报卡片失败，请稍后重试');
     });
+}
+
+function renderSkinMiniUiPreview(skin) {
+  const pillText = skin.id === 'song-celadon' ? '朱印' : skin.id === 'oscilloscope' ? 'CH1' : skin.id === 'gauss-blueprint' ? 'FIG.1' : '单选';
+  return `
+    <div class="miniUiFrame" data-mini-skin="${esc(skin.id)}" aria-hidden="true">
+      <div class="miniUiNav">
+        <div class="miniUiNavLeft">
+          <span class="miniUiDot"></span>
+          <span class="miniUiBar"></span>
+          <span class="miniUiBar short"></span>
+        </div>
+        <span class="miniUiPill">${esc(pillText)}</span>
+      </div>
+      <div class="miniUiOpts">
+        <div class="miniUiOpt isSel">
+          <span class="miniUiKey">A</span>
+          <span class="miniUiLine"></span>
+          <span class="miniUiCta">确认</span>
+        </div>
+        <div class="miniUiOpt">
+          <span class="miniUiKey">B</span>
+          <span class="miniUiLine w65"></span>
+        </div>
+      </div>
+    </div>
+  `;
 }
 
 export function renderWardrobeSectionsHtml({ subjectDataMap = {}, scopeId = null } = {}) {
@@ -130,18 +157,20 @@ export function renderWardrobeSectionsHtml({ subjectDataMap = {}, scopeId = null
     contract,
     html: `
       <section id="wardrobeSkinsSection">
-        <div class="between" style="flex-wrap:wrap;gap:10px;margin-bottom:6px">
+        <div class="wardrobeSectionHead">
           <div>
-            <div class="row" style="gap:6px;margin-bottom:4px">
-              <span class="pill gold">🎨 馆藏实景限定皮肤 · 已解锁 ${evalRes.unlockedSkinsCount} / ${evalRes.totalExclusiveSkins}</span>
-              ${isSkinPreviewActive() ? `<span class="pill blue">👁 试穿预览中：${esc(getSkinMeta(activeRenderedSkin).name)}</span>` : ''}
+            <div class="wardrobeBadgeRow">
+              <span class="pill gold">${svgIcon('palette', false, 'ic-xs')}<span>馆藏限定皮肤 · 已解锁 ${evalRes.unlockedSkinsCount} / ${evalRes.totalExclusiveSkins}</span></span>
+              ${
+                isSkinPreviewActive()
+                  ? `<span class="pill blue">${svgIcon('eye', false, 'ic-xs')}<span>试穿预览中：${esc(getSkinMeta(activeRenderedSkin).name)}</span></span>`
+                  : ''
+              }
             </div>
-            <h2 style="margin:0">限定主题皮肤衣柜</h2>
-            <small class="muted">每套皮肤融合馆藏名画/实景素材、专属配色与纸面质感；未解锁皮肤均支持 15 秒全站实时试穿预览。</small>
+            <h2 class="wardrobeHeading">限定主题皮肤衣柜</h2>
+            <small class="wardrobeSub">每套皮肤独立定制材质肌理、边框高光与做题界面配色；任意未解锁皮肤均支持 15 秒全站实时试穿。</small>
           </div>
-          <div class="row" style="gap:8px">
-            <button type="button" class="miniBtn" id="btnOpenReportCard">📸 生成今日战报卡</button>
-          </div>
+          <button type="button" class="miniBtn" id="btnOpenReportCard">${svgIcon('camera', false, 'ic-sm')}<span>生成今日战报卡</span></button>
         </div>
 
         <div class="skinGalleryGrid">
@@ -149,48 +178,52 @@ export function renderWardrobeSectionsHtml({ subjectDataMap = {}, scopeId = null
             .map((sk) => {
               const isDefault = sk.id === 'default';
               const artStyle = !isDefault && sk.cardArt ? `background-image:url('${esc(sk.cardArt)}')` : '';
+              const toneLabel = sk.tone === 'dark' ? '深色沉浸' : sk.tone === 'light' ? '日间清雅' : '自适应';
               return `
                 <article class="skinCard ${sk.equipped ? 'isEquipped' : ''}">
                   <div class="skinCardArt ${isDefault ? 'isDefaultArt' : ''} ${sk.tone === 'light' ? 'isLightArt' : ''}" style="${artStyle}">
                     <div class="skinCardArtScrim"></div>
                     <div class="skinCardArtTop">
-                      <span class="skinTierPill">${esc(sk.badge)}</span>
+                      <span class="skinTierPill ${sk.equipped ? 'isEquippedPill' : ''}">
+                        ${sk.equipped ? svgIcon('check', false, 'ic-xs') : skinBadgeIconSvg(sk.id, 'ic-xs')}
+                        <span>${sk.equipped ? '当前穿戴中' : esc(sk.badge)}</span>
+                      </span>
                       <span class="skinSwatchRow" aria-hidden="true">
                         ${sk.swatches.map((hex) => `<i class="skinSwatchDot" style="background:${esc(hex)}"></i>`).join('')}
                       </span>
                     </div>
-                    <div class="skinCardArtBot">
-                      <span class="skinTierPill ${sk.equipped ? 'isEquippedPill' : ''}">
-                        ${sk.equipped ? '✓ 当前穿戴中' : sk.unlocked ? '已永久收藏' : `解锁进度 ${sk.progressPct}%`}
-                      </span>
-                    </div>
+                    ${renderSkinMiniUiPreview(sk)}
                   </div>
                   <div class="skinCardBody">
-                    <div class="between" style="gap:6px">
+                    <div class="skinCardTitleRow">
                       <h3>${esc(sk.name)}</h3>
-                      <span class="subtleTag">${sk.tone === 'dark' ? '深色沉浸' : sk.tone === 'light' ? '日间清雅' : '自适应'}</span>
+                      <span class="subtleTag">${toneLabel}</span>
                     </div>
-                    <div class="muted" style="font-size:13px">${esc(sk.subtitle)}</div>
-                    <div style="font-size:12.5px;color:var(--ink)">
-                      <b>解锁条件：</b>${esc(sk.unlockDesc)}
+                    <div class="skinCardDesc">${esc(sk.subtitle)}</div>
+                    <div class="skinUnlockBox">
+                      <div class="skinUnlockTop">
+                        <span>${sk.unlocked ? '已永久收藏' : '解锁条件'}</span>
+                        <span>${sk.unlocked ? '100%' : `${sk.progressPct}%`}</span>
+                      </div>
+                      ${!sk.unlocked ? `<div class="skinUnlockTrack"><i style="width:${sk.progressPct}%"></i></div>` : ''}
+                      <div>${esc(sk.unlockDesc)}</div>
                     </div>
-                    ${
-                      !sk.unlocked
-                        ? `<div class="bar" style="margin:2px 0"><div style="width:${sk.progressPct}%"></div></div>`
-                        : ''
-                    }
                     <div class="skinCardCredit">${esc(sk.credit)}</div>
                     <div class="skinCardActions">
                       ${
                         sk.unlocked
                           ? `<button type="button" class="miniBtn ${sk.equipped ? 'on' : 'primary'}" data-equip-skin="${esc(
                               sk.id
-                            )}" ${sk.equipped ? 'disabled' : ''}>${sk.equipped ? '✓ 使用中' : '✦ 立即穿戴'}</button>`
-                          : `<button type="button" class="miniBtn" disabled>🔒 尚未解锁</button>`
+                            )}" ${sk.equipped ? 'disabled' : ''}>${
+                              sk.equipped
+                                ? `${svgIcon('check', false, 'ic-sm')}<span>使用中</span>`
+                                : `${svgIcon('sparkles', false, 'ic-sm')}<span>立即穿戴</span>`
+                            }</button>`
+                          : `<button type="button" class="miniBtn" disabled>${svgIcon('lock', false, 'ic-sm')}<span>尚未解锁</span></button>`
                       }
                       ${
                         !isDefault && !sk.equipped
-                          ? `<button type="button" class="miniBtn" data-preview-skin="${esc(sk.id)}">👁 试穿 15 秒</button>`
+                          ? `<button type="button" class="miniBtn" data-preview-skin="${esc(sk.id)}">${svgIcon('eye', false, 'ic-sm')}<span>试穿 15s</span></button>`
                           : ''
                       }
                     </div>
@@ -203,10 +236,10 @@ export function renderWardrobeSectionsHtml({ subjectDataMap = {}, scopeId = null
       </section>
 
       <section id="wardrobeTitlesSection">
-        <div class="between" style="flex-wrap:wrap;gap:8px;margin-bottom:6px">
+        <div class="wardrobeSectionHead">
           <div>
-            <h2 style="margin:0">🏅 可佩戴荣誉称号（已解锁 ${evalRes.unlockedTitlesCount} / ${evalRes.totalTitlesCount}）</h2>
-            <small class="muted">佩戴后将展示在全站顶栏、今日灯塔榜及战报卡片上，全部源自真实不可作弊的学习与共建成果。</small>
+            <h2 class="wardrobeHeading">可佩戴荣誉称号（已解锁 ${evalRes.unlockedTitlesCount} / ${evalRes.totalTitlesCount}）</h2>
+            <small class="wardrobeSub">佩戴后将展示在全站顶栏、今日灯塔榜及战报卡片上，全部源自真实不可刷取的学习与共建里程碑。</small>
           </div>
           ${
             evalRes.state.equippedTitle
@@ -219,20 +252,18 @@ export function renderWardrobeSectionsHtml({ subjectDataMap = {}, scopeId = null
             .map(
               (t) => `
               <article class="titleCard ${t.unlocked ? 'unlocked' : ''} ${t.equipped ? 'equipped' : ''}">
-                <div class="between" style="gap:6px">
-                  <b>${t.icon} ${esc(t.name)}</b>
+                <div class="titleCardHead">
+                  <span class="titleCardName">${titleIconSvg(t.id, 'ic-sm')}<span>${esc(t.name)}</span></span>
                   <span class="pill ${t.unlocked ? esc(t.tone) : ''}">${esc(t.track)}</span>
                 </div>
-                <small class="muted" style="line-height:1.5">${esc(t.desc)}</small>
-                <div class="row" style="margin-top:auto;padding-top:4px;justify-content:space-between">
-                  <small class="muted">${t.unlocked ? (t.unlockedAt ? `解锁于 ${getLocalDateKey(t.unlockedAt)}` : '已解锁') : '未解锁'}</small>
+                <div class="titleCardDesc">${esc(t.desc)}</div>
+                <div class="titleCardFoot">
+                  <small class="muted">${t.unlocked ? (t.unlockedAt ? `解锁于 ${getLocalDateKey(t.unlockedAt)}` : '已解锁') : '待解锁'}</small>
                   ${
                     t.unlocked
-                      ? `<button type="button" class="miniBtn ${t.equipped ? 'on' : 'primary'}" data-equip-title="${esc(
+                      ? `<button type="button" class="miniBtn titleEquipBtn ${t.equipped ? 'on' : 'primary'}" data-equip-title="${esc(
                           t.id
-                        )}" ${t.equipped ? 'disabled' : ''} style="min-height:28px;font-size:12px">${
-                          t.equipped ? '✓ 佩戴中' : '佩戴'
-                        }</button>`
+                        )}" ${t.equipped ? 'disabled' : ''}>${t.equipped ? '佩戴中' : '佩戴'}</button>`
                       : ''
                   }
                 </div>
@@ -244,26 +275,26 @@ export function renderWardrobeSectionsHtml({ subjectDataMap = {}, scopeId = null
 
       <div class="grid">
         <section>
-          <div class="between" style="flex-wrap:wrap;gap:8px">
+          <div class="contractHead">
             <div>
-              <span class="pill ${contract.completed ? 'ok' : 'gold'}">🔖 7 天期末自律契约</span>
-              <h2 style="margin:6px 0 4px">本周不掉队打卡印章</h2>
+              <span class="pill ${contract.completed ? 'ok' : 'gold'}">${svgIcon('seal', false, 'ic-xs')}<span>7 天期末自律契约</span></span>
+              <h2 class="contractTitle">本周不掉队打卡印章</h2>
             </div>
             ${
               !contract.signed
                 ? `<button type="button" class="miniBtn primary" id="btnSignContract">签署本周契约（5天达标）</button>`
                 : `<span class="pill ${contract.completed ? 'ok' : 'blue'}">${
                     contract.completed
-                      ? '✓ 本周火漆印章已点亮'
+                      ? `${svgIcon('check', false, 'ic-xs')}<span>本周印章已点亮</span>`
                       : `已达标 ${contract.metDays} / ${contract.targetDays} 天`
                   }</span>`
             }
           </div>
-          <p class="muted" style="margin:4px 0 0;font-size:13.5px">
+          <p class="contractDesc">
             ${
               contract.signed
-                ? `本周目标：7 天内至少 ${contract.targetDays} 天完成 ≥ ${contract.minDailyMin} 分钟有效专注或 ≥ 10 题（允许用最小任务日防弃坑）。累计已完成 ${contract.completedContracts} 份周契约。`
-                : '签署周契约后，每天达标自动盖下一枚绿印；完成当周目标即永久解锁「契约履行者」称号。'
+                ? `本周目标：7 天内至少 ${contract.targetDays} 天完成 ≥ ${contract.minDailyMin} 分钟有效专注或 ≥ 10 题（支持最小任务日防弃坑）。累计已完成 ${contract.completedContracts} 份周契约。`
+                : '签署周契约后，每日达标自动点亮一枚印记；达成当周目标即永久解锁「契约履行者」称号。'
             }
           </p>
           <div class="contractSealRow">
@@ -272,7 +303,7 @@ export function renderWardrobeSectionsHtml({ subjectDataMap = {}, scopeId = null
                 (d) => `
                 <div class="contractDayCell ${d.met ? 'met' : ''} ${d.isToday ? 'today' : ''}">
                   <div>${esc(d.shortDate)}</div>
-                  <div style="font-size:15px;margin:2px 0">${d.met ? '✦' : d.isFuture ? '·' : '○'}</div>
+                  <div class="contractDayGlyph">${d.met ? svgIcon('check', false, 'ic-sm') : d.isFuture ? '·' : '○'}</div>
                   <small>${d.met ? `${d.effMin || 1}m` : d.isToday ? '今天' : '—'}</small>
                 </div>`
               )
@@ -281,24 +312,24 @@ export function renderWardrobeSectionsHtml({ subjectDataMap = {}, scopeId = null
         </section>
 
         <section>
-          <span class="pill blue">📖 知识共建荣誉（机制 5）</span>
-          <h2 style="margin:6px 0 4px">帮助同窗，解锁典藏皮肤</h2>
-          <p class="muted" style="margin:0 0 12px;font-size:13.5px">
-            提交题库勘误被采纳、分享高赞巧记口诀或补充课程百科过审，均可自动点亮认证称号并直接解锁 <b>「宋瓷青韵 · 千里江山」</b> 皮肤！
+          <span class="pill blue">${svgIcon('book', false, 'ic-xs')}<span>知识共建荣誉</span></span>
+          <h2 class="contractTitle">帮助同窗，收藏传世皮肤</h2>
+          <p class="contractDesc">
+            提交题库勘误被采纳、分享高赞巧记口诀或补充课程百科过审，均可自动点亮认证称号并直接解锁 <b>「宋瓷青韵 · 千里江山」</b> 皮肤。
           </p>
-          <div class="summaryKpiGrid" style="grid-template-columns:repeat(3,minmax(0,1fr));gap:8px">
+          <div class="honorsKpiGrid">
             <div class="summaryKpi">
-              <small>🔍 勘误被采纳</small>
+              <small class="honorsKpiLabel">${svgIcon('search', false, 'ic-xs')}<span>勘误采纳</span></small>
               <strong>${honors.resolvedReports}</strong>
               <span>题库侦探</span>
             </div>
             <div class="summaryKpi">
-              <small>💡 口诀最高赞</small>
+              <small class="honorsKpiLabel">${svgIcon('lightbulb', false, 'ic-xs')}<span>口诀获赞</span></small>
               <strong>${honors.maxCommentLikes}</strong>
-              <span>累计获赞 ${honors.totalCommentLikes}</span>
+              <span>累计 ${honors.totalCommentLikes} 赞</span>
             </div>
             <div class="summaryKpi">
-              <small>📖 百科过审</small>
+              <small class="honorsKpiLabel">${svgIcon('book', false, 'ic-xs')}<span>百科过审</span></small>
               <strong>${honors.approvedWikis}</strong>
               <span>学科编委</span>
             </div>
@@ -322,7 +353,7 @@ export function bindWardrobeSectionEvents(container, { evalRes, cloudSnap, onRef
       }
       document.getElementById('fehSkinPreviewBar')?.remove();
       updateMotivationProfile({ equipped_skin: sid }).catch(() => {});
-      onNotify?.(`✦ 已切换皮肤：${res.skin.name}`);
+      onNotify?.(`已切换皮肤：${res.skin.name}`);
       onRefresh?.();
     });
   });
@@ -340,7 +371,7 @@ export function bindWardrobeSectionEvents(container, { evalRes, cloudSnap, onRef
       });
       if (meta) {
         showSkinPreviewFloatingBar(meta, onRefresh);
-        onNotify?.(`👁 正在试穿「${meta.name}」，可自由切换页面体验 15 秒`);
+        onNotify?.(`正在试穿「${meta.name}」，可自由切换页面体验 15 秒`);
         safeWardrobeRefresh(onRefresh);
       }
     });
@@ -355,7 +386,7 @@ export function bindWardrobeSectionEvents(container, { evalRes, cloudSnap, onRef
         return;
       }
       updateMotivationProfile({ equipped_title: tid }).catch(() => {});
-      onNotify?.(`🏅 已佩戴称号：${res.title.icon} ${res.title.name}`);
+      onNotify?.(`已佩戴称号：${res.title.name}`);
       onRefresh?.();
     });
   });
@@ -369,7 +400,7 @@ export function bindWardrobeSectionEvents(container, { evalRes, cloudSnap, onRef
 
   container.querySelector('#btnSignContract')?.addEventListener('click', () => {
     signWeeklyContract({ targetDays: 5, minDailyMin: 20 });
-    onNotify?.('🔖 已签署本周 7 天自律契约，达标 5 天即可点亮火漆印章！');
+    onNotify?.('已签署本周 7 天自律契约，达标 5 天即可点亮印章');
     onRefresh?.();
   });
 

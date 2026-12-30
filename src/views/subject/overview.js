@@ -7,6 +7,10 @@ import { mountCourseComments } from '../../core/comments.js';
 import { fetchCloudWikiOverride, mergeOfficialAndCloudWiki } from '../../core/cloudApi.js';
 import { openWikiEditorModal, mergeWikiWithDraft, saveWikiDraft } from '../wikiEditorModal.js';
 
+function stripEmojiPrefix(text) {
+  return String(text || '').replace(/^[^\u4e00-\u9fa5A-Za-z0-9]+/, '').trim();
+}
+
 export function renderOverviewView(ctx, cloudWikiOverride = undefined) {
   const { root, meta, data, cfg, Q, CHAPTERS, CARDS, countDone, countMastered, view, go, onNotify } = ctx;
   const n = countDone(Q);
@@ -29,13 +33,13 @@ export function renderOverviewView(ctx, cloudWikiOverride = undefined) {
   ].filter(([, value]) => value);
   const courseInfo = [grade?.name, college?.name, meta.majorLabel].filter(Boolean);
   const tools = [
-    ['cards', 'mark', '速记闪卡', `${CARDS.length} 张`],
+    ['cards', 'mark', stripEmojiPrefix(cfg.tabLabels?.cards || '速记闪卡'), `${CARDS.length} 张`],
     ['errors', 'notes', '错题与收藏', '回顾薄弱题目'],
-    ['types', 'grid', cfg.tabLabels?.types || '分题型汇总', `共 ${Q.length} 题`],
-    ['sprint', 'flag', '冲刺规划', '安排考前任务', 'btnPortalSprint']
+    ['types', 'layers', stripEmojiPrefix(cfg.tabLabels?.types || '分题型汇总'), `共 ${Q.length} 题`],
+    ['sprint', 'rocket', '冲刺规划', '安排考前任务', 'btnPortalSprint']
   ];
-  if (ctx.specialMeta) tools.push(['special', 'star', ctx.specialMeta.cta, '课程专项', 'btnPortalSpecial']);
-  if (ctx.hasHomework) tools.push(['homework', 'file', cfg.tabLabels?.homework || '课后作业', `共 ${ctx.homeworkCount} 题`, 'btnPortalHomework']);
+  if (ctx.specialMeta) tools.push(['special', 'target', ctx.specialMeta.cta, '课程专项', 'btnPortalSpecial']);
+  if (ctx.hasHomework) tools.push(['homework', 'file', stripEmojiPrefix(cfg.tabLabels?.homework || '课后作业'), `共 ${ctx.homeworkCount} 题`, 'btnPortalHomework']);
 
   const tips = Array.isArray(wiki.tips) ? wiki.tips : [];
   const contributors = Array.isArray(wiki.contributors) ? wiki.contributors : [];
@@ -49,9 +53,9 @@ export function renderOverviewView(ctx, cloudWikiOverride = undefined) {
         <h1>${esc(meta.name)}</h1>
         <p>${esc(cfg.subtitle || meta.tagline || '')}</p>
         <div class="courseActions">
-          <button type="button" class="primary" id="btnPortalStudy">${svgIcon('play', true)}刷题总览</button>
-          <button type="button" id="btnPortalGuide">${svgIcon('book')}章节精读</button>
-          <button type="button" id="btnPortalExam">${svgIcon('clock')}模拟考试</button>
+          <button type="button" class="primary" id="btnPortalStudy">${svgIcon('play', true)}<span>刷题总览</span></button>
+          <button type="button" id="btnPortalGuide">${svgIcon('book')}<span>章节精读</span></button>
+          <button type="button" id="btnPortalExam">${svgIcon('clock')}<span>模拟考试</span></button>
         </div>
       </div>
       <div class="courseProgress">
@@ -115,7 +119,7 @@ export function renderOverviewView(ctx, cloudWikiOverride = undefined) {
                 .join('')}</div>`
             : `<div class="courseEmpty">
                 <p>还没有复习经验。你可以分享重点章节、备考用时或容易出错的地方。</p>
-                <button type="button" id="btnWriteFirstTip">分享复习经验</button>
+                <button type="button" id="btnWriteFirstTip">${svgIcon('pencil', false, 'ic-sm')}<span>分享复习经验</span></button>
               </div>`
         }
         ${

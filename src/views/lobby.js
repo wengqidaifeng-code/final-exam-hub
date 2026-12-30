@@ -18,7 +18,7 @@ import { reconcileExamDateAcrossSavedPlans } from '../core/studyPlanner.js';
 import { formatExamCountdown } from '../core/dateUtils.js';
 import { loadWikiDraft } from './wikiEditorModal.js';
 import { esc } from '../core/escape.js';
-import { renderBookCover } from '../core/uiAssets.js';
+import { renderBookCover, svgIcon } from '../core/uiAssets.js';
 
 let lastCollegeId = null;
 let lobbyGrade = 'all';
@@ -35,7 +35,7 @@ function renderCourseCard({ meta, prog, examDate, days, wikiInfo, gradeMeta, maj
 
   const midAction = meta.hasSpecial
     ? `<button type="button" class="courseSecBtn" data-enter="${esc(meta.id)}" data-tab="special">专项工作台</button>`
-    : `<button type="button" class="courseSecBtn" data-enter="${esc(meta.id)}" data-tab="chapters">📚 知识精读</button>`;
+    : `<button type="button" class="courseSecBtn" data-enter="${esc(meta.id)}" data-tab="chapters">${svgIcon('book', false, 'ic-sm')}<span>知识精读</span></button>`;
 
   return `
     <article class="courseCard" style="--c-brand:${meta.theme.brand};--c-dark:${meta.theme.brandDark};--c-soft:${meta.theme.brandSoft};--c-border:${meta.theme.brandBorder}">
@@ -66,7 +66,7 @@ function renderCourseCard({ meta, prog, examDate, days, wikiInfo, gradeMeta, maj
         <label class="datePillBtn ${days !== null && days >= 0 && days <= 5 ? 'urgent' : ''} ${
           examDate ? 'hasDate' : ''
         }" title="点击设定或修改本科考试日期">
-          <span>📅 ${esc(dayText)}</span>
+          <span class="row" style="gap:5px">${svgIcon('calendar', false, 'ic-xs')}${esc(dayText)}</span>
           <input type="date" class="srDateInput" data-date-subject="${esc(meta.id)}" value="${esc(
             examDate
           )}" aria-label="设定${esc(meta.name)}考试日期">
@@ -235,7 +235,7 @@ export function renderLobby(
           <div class="lobbyMajorGroup">
             <div class="lobbyMajorSubHead">
               <span class="courseMajorPill ${major.isGeneral ? 'isGeneral' : ''}">${
-                major.isGeneral ? '📌 通用' : '⚡ 专业'
+                major.isGeneral ? `${svgIcon('pin', false, 'ic-xs')}<span>通用</span>` : `${svgIcon('bolt', false, 'ic-xs')}<span>专业</span>`
               }</span>
               <h3>${esc(major.name)}</h3>
               <small class="muted">${subItems.length} 门课程 · ${subItems.reduce(
