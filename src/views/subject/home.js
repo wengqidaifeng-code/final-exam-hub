@@ -1,3 +1,5 @@
+import { svgIcon, renderBookCover } from '../../core/uiAssets.js';
+import { progressTrack } from '../studyPanels.js';
 import { esc, renderRichHtml } from '../../core/render.js';
 import { getGradeMeta, getCollegeMeta } from '../../subjects/registry.js';
 import { isSubjective } from '../../core/judge.js';
@@ -9,7 +11,6 @@ import { loadUserProfile, getPlanScopeId } from '../../core/userProfile.js';
 import { loadActiveSession, findResumableSessionForTask } from '../../core/studySession.js';
 import { isChapterReadyForDiagnostic } from '../../core/chapterDiagnostic.js';
 import { mountCourseReview } from './courseProbability.js';
-import { svgIcon } from '../../core/uiAssets.js';
 
 function stripEmojiPrefix(text) {
   return String(text || '').replace(/^[^\u4e00-\u9fa5A-Za-z0-9]+/, '').trim();
@@ -80,7 +81,7 @@ export function renderHomeView(ctx) {
     days === null
       ? ''
       : days > 0
-        ? ` · 距考试${formatExamCountdown(days)}（考期感知复习已开启）`
+        ? ` · 距考试${formatExamCountdown(days)}`
         : days === 0
           ? ' · 今日考试！已暂停新题，专注错题与收藏速览'
           : ' · 考试已结束（已退出自动冲刺，可手动继续复习）';
@@ -123,28 +124,22 @@ export function renderHomeView(ctx) {
   const scopeTag = [grade?.name, college?.shortName, meta.majorLabel].filter(Boolean).join(' · ');
 
   view(`
-    <div class="hero">
-      <div style="min-width:0;flex:1">
-        <small>${scopeTag ? `【${esc(scopeTag)}】 ` : ''}${esc(cfg.subtitle || meta.tagline)}${esc(dayInfo)}</small>
-        <h1>${esc(cfg.heroTitle || meta.name)}</h1>
-        <p>收录 <b>${CHAPTERS.length}</b> 章共 <b>${Q.length}</b> 道题${
-          hasKaoyan ? `（含 ${Q.filter((x) => x.ky).length} 道考研真题）` : ''
-        } · 已练 ${n} 题 · 稳定掌握 ${m} 题${starredQs.length ? ` · 收藏 ${starredQs.length} 题` : ''}</p>
-        <div class="heroPrimaryActions">
-          <button type="button" class="cta" id="btnGoGuide">${svgIcon('book')}<span>知识精读手册</span>${svgIcon('next', false, 'ic-sm')}</button>
-          ${
-            ctx.specialMeta
-              ? `<button type="button" class="ghost" id="btnGoSpecial">${svgIcon('target')}<span>${esc(ctx.specialMeta.cta)}</span></button>`
-              : ''
-          }
-          <button type="button" class="ghost" id="btnGoSprint">${svgIcon('rocket')}<span>冲刺规划</span></button>
-          ${
-            next
-              ? `<button type="button" class="ghost" id="btnContinueNext">${svgIcon('play')}<span>顺序刷题：${esc(next.chCode)} ${esc(
-                  next.t
-                )}</span></button>`
-              : ''
-          }
+    <div class="studyPage practiceIntro">
+      <section class="studyPanel">
+        <div class="courseIdentity">
+          ${renderBookCover(meta.id)}
+          <div>
+            <small>${esc(scopeTag)}${esc(dayInfo)}</small>
+            <h1>${esc(cfg.heroTitle || meta.name)}</h1>
+            <p>已练 ${n} / ${Q.length} 题 · 已掌握 ${m} 题 · ${CHAPTERS.length} 章${hasKaoyan ? ` · 含 ${Q.filter((x) => x.ky).length} 道考研题` : ''}${starredQs.length ? ` · 收藏 ${starredQs.length} 题` : ''}</p>
+            ${progressTrack(pct)}
+          </div>
+        </div>
+        <div class="courseActions">
+          ${next ? `<button type="button" class="primary" id="btnContinueNext" title="${esc(next.chCode)} ${esc(next.t)}">${svgIcon('play', true)}<span>${n ? '继续顺序练习' : '开始顺序练习'}</span></button>` : ''}
+          <button type="button" id="btnGoGuide">${svgIcon('book')}<span>章节精读</span></button>
+          ${ctx.specialMeta ? `<button type="button" id="btnGoSpecial">${svgIcon('target')}<span>${esc(ctx.specialMeta.cta)}</span></button>` : ''}
+          <button type="button" id="btnGoSprint">${svgIcon('rocket')}<span>冲刺规划</span></button>
         </div>
         <div class="heroToolRow" role="toolbar" aria-label="快捷工具">
           ${
@@ -165,10 +160,8 @@ export function renderHomeView(ctx) {
               : ''
           }
         </div>
-      </div>
-      <div class="ring" style="--p:${pct}%"><div>${pct}%<small>总进度</small></div></div>
+      </section>
     </div>
-
     ${
       resumable
         ? `<section class="resumeBanner">

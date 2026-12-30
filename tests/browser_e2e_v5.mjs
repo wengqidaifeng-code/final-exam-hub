@@ -286,9 +286,14 @@ async function launchBrowser() {
 
 async function resetBrowserState(client, baseUrl, isoDate = '2026-12-28T10:00:00+08:00') {
   await client.installFakeClock(isoDate);
+  // Leave the app first so its backup worker cannot restore the previous test's mirror.
+  await client.goto('about:blank');
+  await client.send('Storage.clearDataForOrigin', {
+    origin: new URL(baseUrl).origin,
+    storageTypes: 'local_storage,indexeddb'
+  });
   await client.goto(`${baseUrl}/#/`);
-  await client.evalJs(`(() => { localStorage.clear(); sessionStorage.clear(); return true; })()`);
-  await client.reload();
+  await client.evalJs('sessionStorage.clear()');
   await client.waitFor(`document.querySelector('#root') && document.querySelector('#root').innerHTML.length > 50`);
 }
 
@@ -430,7 +435,9 @@ async function runAll() {
       await client.goto(`${baseUrl}/#/college/ai-low-altitude`);
       await client.waitFor(`document.querySelector('#btnSwitchMinimalDay')`);
 
-      // Activate Low-Energy Minimal Day
+      // Open the disclosure before activating low energy mode. A raw .click() can hit hidden nodes.
+      await client.click('[aria-controls="coachAdjust"]');
+      assert.ok(await client.evalJs('document.getElementById("btnSwitchMinimalDay").getClientRects().length > 0'));
       await client.click(`#btnSwitchMinimalDay`);
       await client.sleep(350);
       const plan = await client.evalJs(`JSON.parse(localStorage.getItem('feh-daily-plan-v3:ai-low-altitude'))`);
@@ -676,6 +683,10 @@ async function runAll() {
       assert.ok(onboardCheck.bottom <= 844, `Onboarding CTA below fold on 390x844: bottom=${onboardCheck.bottom}`);
       screenshots.push(await client.screenshot('mobile_t10_onboarding_390x844.png'));
 
+      await client.click('[data-onboard-min="15"]');
+      assert.equal(await client.evalJs(`document.querySelector('[data-onboard-min][aria-pressed="true"]')?.dataset.onboardMin`), '15');
+      await client.click('[data-onboard-min="45"]');
+
       // 2. Mobile 390x844 Today Dashboard
       await client.click(`#btnOnboardStart`);
       await client.waitFor(`document.querySelector('#btnStartTopTask')`);
@@ -703,6 +714,20 @@ async function runAll() {
       assert.ok(narrowCheck.overflow <= 2, `320px + 22px dark dashboard overflow: ${narrowCheck.overflow}`);
       screenshots.push(await client.screenshot('mobile_t10_320px_22px_dark.png'));
 
+      for (const id of ['coachWhy', 'coachTime', 'coachAdjust']) {
+        await client.click(`[aria-controls="${id}"]`);
+        const panels = await client.evalJs(`(() => ({
+          visible: [...document.querySelectorAll('.coachPanel')].filter(el => el.getClientRects().length).map(el => el.id),
+          expanded: [...document.querySelectorAll('.coachTools [aria-expanded="true"]')].map(el => el.getAttribute('aria-controls')),
+          overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth
+        }))()`);
+        assert.deepEqual(panels.visible, [id]);
+        assert.deepEqual(panels.expanded, [id]);
+        assert.ok(panels.overflow <= 1, id + ' should fit a narrow viewport');
+      }
+      await client.click('[aria-controls="coachAdjust"]');
+      assert.ok(await client.evalJs(`document.querySelector('#coachAdjust').hidden`));
+
       // 4. Verify Probability KaTeX + Analog Circuit Diagram + English Reading Material render cleanly
       await client.setViewport(1366, 860, false);
       await client.evalJs(`(() => { document.documentElement.dataset.colorMode = 'light'; document.documentElement.style.setProperty('--read', '18px'); return true; })()`);
@@ -712,11 +737,91 @@ async function runAll() {
       assert.equal(hasKatex, true, 'Probability special view must render KaTeX formulas');
 
       await client.goto(`${baseUrl}/#/subject/analog-electronics/home`);
-      await client.waitFor(`document.querySelector('.hero')`);
+      await client.waitFor(`document.querySelector('.practiceIntro #btnGoGuide')`);
+      assert.ok(await client.evalJs(`document.querySelector('.practiceIntro h1').textContent.trim().length > 0`));
 
       // Verify ZERO uncaught page errors across the entire run
       assert.deepEqual(client.pageErrors, [], `Uncaught page errors: ${client.pageErrors.join(' | ')}`);
       return `390px CTA bottom=${mobDash.bottom}px (<=844), 320px+22px+dark overflow=${narrowCheck.overflow}px, KaTeX OK, pageErrors=0`;
+    });
+
+    await recordCase('T11', '学习统计、复习中心、错题筛选和自律复盘草稿', async () => {
+      await resetBrowserState(client, baseUrl, '2026-12-28T10:00:00+08:00');
+      await client.setViewport(390, 844, true);
+      const hub = `${baseUrl}/#/college/ai-low-altitude`;
+      await client.goto(`${hub}/stats`);
+      await client.click('[data-trend="count"]');
+      await client.click('.trendPlot [data-index="1"]');
+      await client.click('[data-trend="seconds"]');
+      assert.equal(await client.evalJs(`document.querySelector('.trendPlot [aria-pressed=true]').dataset.index`), '1');
+      assert.match(await client.evalJs(`document.querySelector('#trendDetail').textContent`), /12-16/);
+
+      await client.goto(`${hub}/review`);
+      await client.waitFor(`document.querySelector('#kmSubFilter')`);
+      await client.evalJs(`(() => {
+        const select = document.querySelector('#reviewSubject');
+        select.value = 'maogai';
+        select.dispatchEvent(new Event('change'));
+      })()`);
+      await client.click('.notebookTabs [data-err-filter="starred"]');
+      assert.equal(await client.evalJs(`document.querySelector('.notebookTabs [aria-pressed=true]').dataset.errFilter`), 'starred');
+
+      await client.goto(`${hub}/achievements`);
+      await client.waitFor(`document.querySelector('#weeklyDiscReflect')`);
+      assert.equal(await client.evalJs(`document.querySelectorAll('[data-hm-date]').length`), 112);
+      await client.evalJs(`document.querySelector('#weeklyDiscReflect').value = '这段尚未保存'`);
+      await client.click('[data-hm-date="2026-12-27"]');
+      assert.match(await client.evalJs(`document.querySelector('#habitDate').textContent`), /2026-12-27/);
+      assert.equal(await client.evalJs(`document.querySelector('#weeklyDiscReflect').value`), '这段尚未保存');
+      assert.deepEqual(client.pageErrors, []);
+      return 'Trend selection, scoped notebook and calendar draft passed';
+    });
+
+    await recordCase('T12', '课程精读、限时模考、草稿恢复与纸笔自评', async () => {
+      await resetBrowserState(client, baseUrl);
+      await client.setViewport(390, 844, true);
+      const subject = `${baseUrl}/#/subject/maogai`;
+      await client.goto(`${subject}/overview`);
+      await client.click('#btnPortalGuide');
+      await client.click('.chapterTools summary');
+      await client.click('#btnSgCloze');
+      assert.ok(await client.evalJs(`document.querySelector('.chapterTools').open`));
+      await client.click('[data-sg-sub="questions"]');
+      await client.waitFor(`document.querySelector('#chQuestionsBox')`);
+
+      await client.goto(`${subject}/exams`);
+      await client.click('[data-exam-mode="chapters"]');
+      await client.click('[data-ch-exam]');
+      await client.waitFor(`document.querySelector('#examClock')`);
+      assert.match(await client.evalJs(`document.querySelector('.examTime').innerText`), /导论/);
+      await client.click('#exDiscard');
+      await client.click('[data-tpl]');
+      await client.click('[data-ex-opt="A"]');
+      const count = await client.evalJs(`document.querySelectorAll('[data-ex-jump]').length`);
+      await client.click('#exFirstBlank');
+      await client.reload();
+      await client.waitFor(`document.querySelector('#examAnswered')`);
+      assert.equal(await client.evalJs(`document.querySelector('[data-ex-jump].on').dataset.exJump`), '1');
+      assert.equal(await client.evalJs(`document.querySelector('#examAnswered').textContent`), '已答 1 / ' + count);
+      await client.click('#exSubmit');
+      await client.waitFor(`document.querySelector('#finishBtn')`);
+      assert.ok(await client.evalJs(`document.querySelector('#finishBtn').disabled`));
+      await client.click('[data-sub-paper]');
+      await client.evalJs(`document.querySelectorAll('[data-sub-score]').forEach(input => {
+        input.value = '0';
+        input.dispatchEvent(new Event('change'));
+      })`);
+      await client.click('#finishBtn');
+      await client.waitFor(`document.querySelector('.examReport')`);
+      const reported = await client.evalJs(`Array.from(document.querySelectorAll('.examReport .studyMeasure dd:first-of-type'), el => el.textContent)`);
+      assert.equal(reported[0], '2 / ' + count);
+      assert.equal(reported[3], (count - 2) + ' 题');
+      await client.click('#btnBackExams');
+      await client.click('[data-exam-mode="history"]');
+      await client.click('[data-report]');
+      await client.waitFor(`document.querySelector('#btnRetryLost')`);
+      assert.deepEqual(client.pageErrors, []);
+      return 'Answer sheet restored, paper-scored zero distinguished from omissions';
     });
 
     console.log(`\nALL BROWSER E2E CASES PASSED (${results.length}/${results.length})`);

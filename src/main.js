@@ -2,6 +2,8 @@ import 'katex/dist/katex.min.css';
 import './styles/main.css';
 import './styles/redesign.css';
 import './styles/studyGroups.css';
+import './styles/studyPanels.css';
+import './styles/course.css';
 import './styles/motivationSkins.css';
 import {
   COLLEGES,

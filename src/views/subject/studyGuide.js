@@ -467,7 +467,7 @@ export function renderStudyGuideView(ctx, { renderSummaryCard, bindSummaryIntera
       </div>
     </div>
 
-    <div class="readerLayout">
+    <div class="readerLayout chapterReader">
       <aside class="sheet readerSidebar noPrint">
         <div class="bookline">
           ${renderBookCover(meta.id, 'sm')}
@@ -487,15 +487,29 @@ export function renderStudyGuideView(ctx, { renderSummaryCard, bindSummaryIntera
         <div class="spread" style="flex-wrap:wrap;gap:8px">
           <div class="topicline" style="color:var(--brand)">${svgIcon('book')}<span>${esc(meta.shortName)}</span><i></i><span>${esc(c.code)}</span></div>
           <div class="row" style="gap:6px">
-            <button type="button" class="miniBtn ${mk === 'done' ? 'good' : ''}" data-ch-mark="done">${mk === 'done' ? '本章已学完' : '标为已学'}</button>
-            <button type="button" class="miniBtn ${mk === 'review' ? 'bad' : ''}" data-ch-mark="review">${mk === 'review' ? '考前复看' : '标复看'}</button>
+            <button type="button" class="miniBtn ${mk === 'done' ? 'good' : ''}" data-ch-mark="done" aria-pressed="${mk === 'done'}">${mk === 'done' ? '本章已学完' : '标为已学'}</button>
+            <button type="button" class="miniBtn ${mk === 'review' ? 'bad' : ''}" data-ch-mark="review" aria-pressed="${mk === 'review'}">${mk === 'review' ? '已标复看' : '考前复看'}</button>
           </div>
         </div>
 
         <h1 class="readTitle">${esc(c.title)}</h1>
-        ${c.summary ? `<p class="readLead">${renderRich(c.summary)}</p>` : ''}
-        ${cfg.studyGuideNotice ? `<div class="conceptBox">${renderRich(cfg.studyGuideNotice)}</div>` : ''}
-
+        <div class="chapterProgress noPrint">
+          <span>第 ${chState.ch + 1} / ${CHAPTERS.length} 章</span>
+          ${kpStat.total ? `<progress aria-label="本章考点掌握进度" value="${kpStat.done}" max="${kpStat.total}"></progress><span>已掌握 ${kpStat.done} / ${kpStat.total} 个考点</span>` : ''}
+        </div>
+        <div class="chapterMode noPrint">
+            <div class="sgSubTabs">
+              <button type="button" class="${chState.subView === 'guide' ? 'on' : ''}" data-sg-sub="guide" aria-pressed="${chState.subView === 'guide'}">正文</button>
+              <button type="button" class="${chState.subView === 'cards' ? 'on' : ''}" data-sg-sub="cards" aria-pressed="${chState.subView === 'cards'}">闪卡 (${chCards.length + chExamples.length})</button>
+              <button type="button" class="${chState.subView === 'questions' ? 'on' : ''}" data-sg-sub="questions" aria-pressed="${chState.subView === 'questions'}">习题 (${qs.length})</button>
+            </div>
+          <button type="button" class="primary miniBtn" id="btnHeaderPractice" ${!qs.length ? 'disabled' : ''}>${svgIcon('play', true)}即学即测</button>
+        </div>
+        <details class="chapterTools noPrint" ${chState.toolsOpen ? 'open' : ''}>
+          <summary>${svgIcon('settings')}搜索与阅读设置
+            <small>${chState.cloze ? '挖空' : '全显'}${chState.onlyOmitted ? ' · 未掌握' : ''}${prefs.onlyKey ? ' · 仅必考' : ''}${chState.query ? ' · 搜索中' : ''}</small>
+            ${svgIcon('down')}
+          </summary>
         <div class="unifiedReadToolbar noPrint">
           <div class="urtRow">
             <div class="urtSeg">
@@ -521,21 +535,22 @@ export function renderStudyGuideView(ctx, { renderSummaryCard, bindSummaryIntera
           </div>
           <div class="urtRow urtSearchRow">
             <div class="sgSearchBox">
-              <input type="search" id="sgSearchInput" placeholder="搜索本章或全书考点、公式、术语…" value="${esc(chState.query)}">
+              <input type="search" id="sgSearchInput" aria-label="搜索考点、公式或术语" placeholder="搜索考点、公式或术语" value="${esc(chState.query)}">
               <select id="sgSearchScope" aria-label="搜索范围">
                 <option value="chapter" ${chState.searchScope === 'chapter' ? 'selected' : ''}>搜本章</option>
                 <option value="all" ${chState.searchScope === 'all' ? 'selected' : ''}>搜全书</option>
               </select>
             </div>
-            <div class="sgSubTabs">
-              <button type="button" class="${chState.subView === 'guide' ? 'on' : ''}" data-sg-sub="guide">精读正文</button>
-              <button type="button" class="${chState.subView === 'cards' ? 'on' : ''}" data-sg-sub="cards">闪卡 (${chCards.length + chExamples.length})</button>
-              <button type="button" class="${chState.subView === 'questions' ? 'on' : ''}" data-sg-sub="questions">习题 (${qs.length})</button>
-            </div>
           </div>
         </div>
 
+        </details>
         ${crossHitsHtml}
+        ${chState.subView === 'guide' && !chState.query && !chState.onlyOmitted && !prefs.onlyKey ? `
+        ${c.summary ? `<p class="readLead">${renderRich(c.summary)}</p>` : ''}
+        ${cfg.studyGuideNotice ? `<div class="conceptBox">${renderRich(cfg.studyGuideNotice)}</div>` : ''}
+
+        ` : ''}
 
         <div id="sgContentRoot" class="lectureContent sgClozeStyle-${esc(prefs.clozeStyle)}">
           ${
@@ -581,6 +596,10 @@ export function renderStudyGuideView(ctx, { renderSummaryCard, bindSummaryIntera
     </div>
   `, scrollTop);
 
+  const tools = root.querySelector('.chapterTools');
+  tools.addEventListener('toggle', () => {
+    if (tools.isConnected) chState.toolsOpen = tools.open;
+  });
   const contentRoot = root.querySelector('#sgContentRoot');
   applyGuideCloze(contentRoot, chState.cloze);
 
@@ -814,6 +833,7 @@ export function renderStudyGuideView(ctx, { renderSummaryCard, bindSummaryIntera
   root.querySelector('#btnSgPrint')?.addEventListener('click', () => window.print());
   root.querySelector('#btnChWeak')?.addEventListener('click', () => start(ids(qWeakOrNew)));
   root.querySelector('#btnChAll')?.addEventListener('click', () => start(ids(qs)));
+  root.querySelector('#btnHeaderPractice')?.addEventListener('click', launchChapterPractice);
   root.querySelector('#btnSidebarPractice')?.addEventListener('click', launchChapterPractice);
   root.querySelector('#btnFooterPractice')?.addEventListener('click', launchChapterPractice);
   root.querySelector('#btnFooterDiagnostic')?.addEventListener('click', () => ctx.openChapterDiagnostic?.(c));

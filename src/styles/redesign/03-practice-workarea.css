@@ -211,7 +211,7 @@
   align-items: center;
   gap: 10px;
   flex-wrap: wrap;
-  padding-bottom: 16px;
+  padding-bottom: 14px;
   border-bottom: 1px solid var(--border-subtle);
 }
 .qmeta b,
@@ -275,7 +275,7 @@
   line-height: 1.84;
   font-weight: 500;
   color: var(--ink);
-  margin: 22px 0 26px;
+  margin: 18px 0 24px;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
@@ -326,7 +326,6 @@
     transform 0.14s var(--ease-spring),
     opacity 0.2s ease;
 }
-
 .pick::before {
   content: "";
   position: absolute;
@@ -339,7 +338,7 @@
 }
 
 /* Hover state: crisp elevation + keycap tint + right affordance cue */
-.pick:not([aria-disabled="true"]):hover {
+.pick:not([aria-disabled="true"]):not(.sel):hover {
   border-color: color-mix(in srgb, var(--brand) 52%, var(--border-subtle));
   background: color-mix(in srgb, var(--brand) 3.5%, var(--paper));
   color: var(--ink);

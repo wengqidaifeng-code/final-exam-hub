@@ -136,7 +136,65 @@ dialog.cleanDialog::backdrop {
   .mainpaper { padding: 26px 28px; }
   .readerLayout { grid-template-columns: 224px minmax(0, 1fr); gap: 20px; }
   .readerPaper { padding: 28px 34px; }
-  .todayHeroBanner .campus { width: 64%; height: auto; }
+}
+
+@media (min-width: 761px) and (max-width: 1100px) {
+  .heroLead { padding: 24px; }
+  .heroLead .campus { width: min(66%, 640px); }
+  .coachContext { max-width: 51%; }
+  .todayProgressLine progress { width: 68px; }
+}
+
+@media (max-width: 1100px) {
+  .headerTools .onlineBadge { display: none; }
+}
+.headerTools:has(:is(.onlineBadge, .netPill):not([hidden])) .identityText {
+  display: none;
+}
+
+/* Keep the sync status and study group controls reachable beside all six destinations. */
+@media (min-width: 1201px) {
+  .headerInner:has(.syncStatusBtn:not([hidden])) { gap: 14px; }
+  .headerInner:has(.syncStatusBtn:not([hidden])) .globalNav { gap: 12px; }
+  .headerTools:has(.syncStatusBtn:not([hidden])) .identityText {
+    max-width: 7em;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+@media (min-width: 761px) and (max-width: 1050px) {
+  .headerTools .syncStatusBtn { padding-inline: 10px; }
+  .headerTools .syncStatusLabel { display: none; }
+}
+@media (min-width: 761px) and (max-width: 1200px) {
+  .headerInner { gap: 14px; }
+  .headerInner .globalNav { gap: 12px; }
+  .identityChipBtn .identityText,
+  .identityChipBtn > .ic:last-child,
+  .toolSep { display: none; }
+  .identityChipBtn { padding: 4px; min-width: 40px; min-height: 40px; }
+}
+@media (min-width: 761px) and (max-width: 855px) {
+  .headerInner:has(.globalNav:not([hidden])) .brandLink strong {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+    overflow: hidden;
+  }
+}
+@media (min-width: 761px) and (max-width: 980px) {
+  .headerInner { width: calc(100% - 32px); }
+  .headerInner .globalNav { gap: 6px; }
+  .headerInner .globalNav button,
+  :root[data-color-mode="dark"] .headerInner .globalNav button { padding: 0 3px; font-size: 14px; }
+  .headerInner .brandLink { font-size: 17px; gap: 6px; }
+  .headerInner .headerTools { gap: 0; }
+}
+
+@media (min-width: 761px) and (max-width: 920px) {
+  .heroActions button { padding-inline: 12px; }
+  .heroActions .heroMainBtn { padding-inline: 14px; font-size: 15px; }
 }
 
 @media (max-width: 920px) {
@@ -149,9 +207,6 @@ dialog.cleanDialog::backdrop {
   .identityChipBtn { padding: 4px; min-width: 40px; min-height: 40px; }
 
   .todayCols { grid-template-columns: 1fr; }
-  .heroLead { padding: 24px 28px; width: 74%; }
-  .heroLead h2 { font-size: 34px; }
-  .todayHeroBanner { min-height: 224px; }
 
   .practiceWorkarea,
   .readerLayout { grid-template-columns: minmax(0, 1fr); }
@@ -173,7 +228,7 @@ dialog.cleanDialog::backdrop {
     padding-right: 0;
   }
   .headerInner { height: 56px; gap: 6px; justify-content: space-between; }
-  .headerLeft { min-width: 0; gap: 6px; }
+  .headerLeft { flex: 0 1 auto; min-width: 0; gap: 6px; }
   .globalNav { display: none; }
 
   .mobileBottomNav {
@@ -221,9 +276,10 @@ dialog.cleanDialog::backdrop {
     bottom: calc(76px + env(safe-area-inset-bottom));
   }
 
-  .brandLink { font-size: 16px; gap: 6px; white-space: nowrap; }
+  .brandLink { font-size: 16px; gap: 6px; white-space: nowrap; min-width: 0; }
+  .brandLink strong { font-size: 16px; line-height: 1.3; overflow: hidden; text-overflow: ellipsis; }
+  .hubBackBtn { flex: none; min-height: 32px; padding: 0 7px 0 4px; font-size: 12.5px; gap: 3px; }
   .brandLogoWrap, .brandMark { width: 26px; height: 26px; }
-  .hubBackBtn { min-height: 32px; padding: 0 7px 0 4px; font-size: 12.5px; gap: 3px; }
   .identityBubble { width: 28px; height: 28px; }
   .headerTools { gap: 3px; flex: none; }
   .headerTools .miniBtn { min-height: 32px; padding: 0 8px; font-size: 12px; }
@@ -243,7 +299,7 @@ dialog.cleanDialog::backdrop {
 
   main#root { padding: 14px 0 32px; }
 
-  /* Mobile First-Screen Today Layout (Primary CTA <= 330px!) */
+  /* Mobile study session */
   .todayHeadline {
     margin-bottom: 10px;
     min-height: 36px;
@@ -260,54 +316,93 @@ dialog.cleanDialog::backdrop {
     color: var(--muted);
   }
 
-  .todayHeroBanner {
-    border-radius: 16px;
-    min-height: 218px;
-    align-items: flex-start;
+  .todayHeroBanner { border-radius: 16px; }
+  .heroLead { padding: 0; background: var(--paper); color: var(--ink); }
+  .coachHeading {
+    position: relative;
+    isolation: isolate;
+    background: var(--sky);
+    color: var(--sky-ink);
+    max-width: none;
+    padding: 18px 38% 18px 18px;
+    overflow: hidden;
+    min-height: 108px;
+    display: grid;
+    align-content: center;
   }
-  .todayHeroBanner .campus {
-    width: min(82%, 390px);
-    height: auto;
-    right: -6%;
-    mask-image: linear-gradient(transparent 0%, black 28%);
-    -webkit-mask-image: linear-gradient(transparent 0%, black 28%);
+  .coachHeading .campus {
+    height: 100%;
+    width: auto;
+    max-width: none;
+    right: -4%;
+    mask-image: linear-gradient(90deg, transparent 27%, black 65%);
   }
-  .heroLead {
-    width: 100%;
-    padding: 18px 18px 20px;
+  .topicline { font-size: 13px; margin-bottom: 5px; }
+  .campusScene h2 { font-size: clamp(23px, 6.7vw, 29px); }
+  .coachContext {
+    max-width: none;
+    margin: 0;
+    padding: 13px 18px 0;
+    text-wrap: pretty;
+    font-size: 15px;
+    color: var(--ink);
   }
-  .topicline { font-size: 13.5px; gap: 6px; }
-  .heroLead h2 {
-    font-size: clamp(24px, 6.8vw, 29px);
-    letter-spacing: 0.02em;
-    margin: 6px 0 8px;
-  }
-  .heroMetas { font-size: 13.5px; gap: 6px; }
+  .coachContext .coachHeroReason { color: var(--muted); }
   .heroActions {
-    margin-top: 16px;
+    margin: 14px 16px 12px;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0,1fr));
     gap: 8px;
   }
-  .heroMainBtn {
+  .heroActions .heroMainBtn { grid-column: 1 / -1; padding-inline: 8px; }
+  .heroActions .flatBtn { min-height: 42px; font-size: 14px; padding-inline: 4px; }
+  .heroActions .heroMainBtn + .flatBtn:last-child { grid-column: 1 / -1; }
+  .coachTools {
+    padding: 3px 8px;
+    gap: 2px;
+    border-top: 1px solid var(--line);
+  }
+  .coachTools button {
+    padding: 0 2px;
+    font-size: 13px;
     min-height: 44px;
-    padding-inline: 16px;
-    font-size: 15px;
+    flex: 1;
+    white-space: normal;
+    gap: 4px;
   }
-  .heroSecBtn,
-  .heroQuick5Btn {
-    min-height: 44px;
-    padding-inline: 12px;
-    font-size: 14px;
-    background: rgba(248, 248, 255, 0.92);
-    color: #343467;
+  .coachTools .ic:first-child { display: none; }
+  .coachPanel { padding: 14px 16px; }
+  .coachPanel .coachBudgetNums { display: grid; gap: 4px; }
+  .coachQuickBudgetRow .inlineLabel { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+  .coachQuickBudgetRow select { min-width: 0; width: auto; }
+  .coachStateStrip .miniBtn { min-height: 42px; }
+  .todayProgressLine { padding: 12px 14px; margin-top: 12px; gap: 8px; }
+  .todayProgressStats {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    width: 100%;
+    font-size: 13px;
   }
-  :root[data-color-mode="dark"] .heroSecBtn,
-  :root[data-color-mode="dark"] .heroQuick5Btn {
-    background: rgba(34, 39, 71, 0.88);
-    color: #eff1ff;
-  }
+  .todayProgressStats i { display: none; }
+  .todayProgressLine progress { width: 100%; height: 5px; }
+  .todayProgressTools { width: 100%; }
+  .todayProgressTools .miniBtn { width: 100%; }
 
-  .todayProgressLine { padding: 10px 14px; margin-top: 12px; }
-  .todayProgressStats { font-size: 13px; gap: 8px; }
+  .practiceTopBar { gap: 4px; margin-bottom: 12px; }
+  .practiceTopTools { gap: 6px; }
+  .practiceTopTools .miniBtn { min-height: 40px; padding-inline: 9px; }
+  .mainpaper .qmeta { gap: 4px 9px; }
+  .mainpaper .qSourceMeta { flex-basis: 100%; order: 1; font-size: 13px; overflow-wrap: anywhere; }
+  .mainpaper .qmetaRight .iconBtn { min-width: 40px; min-height: 40px; }
+  .mainpaper .optionsStack { gap: 9px; }
+  .mainpaper .practiceFoot { margin-top: 16px; gap: 4px; }
+  .mainpaper .practiceFoot:has(#btnDirectReveal) > .row { display: contents; }
+  .mainpaper .practiceFoot:has(#btnDirectReveal) #btnJumpChapterGuide .ic { display: none; }
+  .mainpaper .practiceFoot .row { flex-wrap: wrap; justify-content: flex-end; }
+  .mainpaper .practiceFoot .flatBtn { padding-inline: 2px; font-size: 14px; }
+  .mainpaper .practiceFoot .primary { min-width: 96px; font-size: 15px; padding-inline: 12px; }
+
   .todayCols { margin-top: 16px; gap: 16px; }
   .todayCols .sheet,
   .subjectMasterySheet,
@@ -350,11 +445,24 @@ dialog.cleanDialog::backdrop {
   .errItemBadges { flex-direction: column; align-items: flex-end; gap: 4px; }
 }
 
+@media (max-width: 440px) {
+  .headerLeft .hubBackBtn { min-width: 38px; padding: 0; }
+  .headerLeft .hubBackBtn span,
+  .hubBackBtn:not([hidden]) + .brandLink .brandLogoWrap { display: none; }
+}
+@media (max-width: 360px) {
+  .headerInner { width: calc(100% - 20px); }
+  .headerTools #groupsNavBtn { padding-inline: 6px; }
+  .headerTools { gap: 0; }
+  .headerInner .brandLink { gap: 4px; }
+  .headerLeft .brandLogoWrap { display: none; }
+}
 @media (max-width: 380px) {
-  .todayHeroBanner .campus { width: 112%; right: -18%; }
-  .heroLead { padding: 16px 14px 18px; }
-  .heroMainBtn { padding-inline: 14px; font-size: 14.5px; }
-  .heroSecBtn, .heroQuick5Btn { padding-inline: 10px; font-size: 13.5px; }
+  .headerLeft .hubBackBtn { padding-inline: 4px; gap: 3px; }
+  .mainpaper .practiceFoot:has(#btnDirectReveal) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0,1fr));
+  }
   .todayCols .sheet,
   .subjectMasterySheet,
   .errMainSheet { padding: 0 12px 6px; }

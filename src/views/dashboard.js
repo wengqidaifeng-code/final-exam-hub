@@ -205,6 +205,47 @@ function openChapterVerifyPickerModal({ subjectMeta, chapters = [], preferredCha
   dlg.showModal();
 }
 
+// Keep the action and its evidence separate, especially with long chapter names.
+function coachHeading(coach, chapters = []) {
+  const { kind, subjectName, chapterLabel, remediation, task } = coach;
+  const subject = subjectName || '今日复习';
+  if (kind === 'plan_task' || kind === 'exam_cram') {
+    const minimal = coach.budgetSummary.isMinimalDay;
+    const chapter = chapters.find((c) => c.code && c.title && `${c.code} ${c.title}` === chapterLabel);
+    const stage = task.stage === 'new_study' ? '新题练习' : task.stageLabel || '今日推荐';
+    const examNote = coach.hasAnyExamDate ? coach.reason : '';
+    return {
+      label: [minimal ? '轻量练习' : stage, chapter?.code].filter(Boolean).join(' · '),
+      title: (task.doneCount ? '继续学' : '先学') + subject,
+      detail: chapter?.title || chapterLabel,
+      note: minimal
+        ? `今天还剩 ${coach.budgetSummary.remainingTodoCount} 题，约 ${coach.budgetSummary.remainingTodoMin} 分钟`
+        : examNote
+    };
+  }
+  if (kind === 'short_remediation' && remediation) {
+    return {
+      label: '错题订正',
+      title: `回看${subject}错题`,
+      detail: `刚才练了 ${remediation.totalAttempted} 题，独立答对 ${remediation.independentCorrect} 题。`,
+      note: coach.reason
+    };
+  }
+  if (kind === 'retention') {
+    return { label: '隔日复测', title: `闭卷练${subject}`, detail: coach.headline };
+  }
+  const titles = {
+    resume: `继续练${subject}`,
+    active_exam: `继续${subject}模考`,
+    voluntary_stop: '今天先到这里',
+    all_done: '今日计划已完成',
+    deferred: '剩余任务已改期',
+    load_failed: '题库暂未加载',
+    empty: '自由复习'
+  };
+  return { label: chapterLabel, title: titles[kind] || subject, detail: coach.headline };
+}
+
 export function renderDashboardView(
   root,
   {
@@ -353,15 +394,22 @@ export function renderDashboardView(
     });
 
     const planSubHeader = bs.isMinimalDay
-      ? `低状态最小日 · 还剩 ${bs.remainingTodoCount} 题，约 ${bs.remainingTodoMin} 分钟（默认预算 ${bs.defaultDailyMinutes} 分钟留在设置）`
-      : `待办 ${bs.remainingTodoCount} 题 · 约 ${bs.remainingTodoMin} 分钟（今日预算 ${bs.todayBudgetMinutes} 分钟，已用 ${bs.usedEffectiveMin} 分钟）`;
+      ? `低状态最小日 · 还剩 ${bs.remainingTodoCount} 题，约 ${bs.remainingTodoMin} 分钟`
+      : `待办 ${bs.remainingTodoCount} 题 · 约 ${bs.remainingTodoMin} 分钟`;
 
     const canVerifyChapter = Boolean(
       coach.subjectId &&
         subjectDataMap[coach.subjectId]?.chapters?.length &&
         ['plan_task', 'short_remediation', 'resume', 'retention'].includes(coach.kind)
     );
-    const isNarrowMobile = typeof window !== 'undefined' && window.innerWidth <= 768;
+
+    const heading = coachHeading(coach, subjectDataMap[coach.subjectId]?.chapters);
+    const coachTools = [
+      ['coachWhy', 'list', '安排依据'],
+      ['coachTime', 'clock', '时间预算'],
+      ['coachAdjust', 'settings', '调整今天']
+    ];
+    const reasons = [...new Set([coach.reason, ...(coach.whyDetails || [])].filter(Boolean))];
 
     root.innerHTML = `
       <div class="todayHeadline spread">
@@ -369,25 +417,20 @@ export function renderDashboardView(
           <h1>今日学习</h1>
           <span class="todayDate">${esc(formatMonthDayZh(now))}<span class="weekday">　${esc(formatWeekdayZh(now))}</span></span>
         </div>
-        <button type="button" id="btnOpenPlanConfig" class="secondaryBtn">${svgIcon('settings')}调整计划</button>
+        <button type="button" id="btnOpenPlanConfig" class="secondaryBtn">${svgIcon('calendar')}计划设置</button>
       </div>
 
-      <section class="todayHeroBanner coachHero" data-coach-kind="${esc(coach.kind)}">
-        ${CAMPUS_SVG}
-        <div class="heroLead">
-          <div class="topicline">
-            ${svgIcon('book')}
-            <span>${esc(coach.subjectName || college?.shortName || '今日建议')}</span>
-            <i></i>
-            <span>${esc(coach.chapterLabel || '学习建议')}</span>
-            ${coach.estMinutes > 0 ? `<i></i><span>约 ${coach.estMinutes} 分钟</span>` : ''}
+      <section class="todayHeroBanner coachHero" aria-labelledby="coachTitle" data-coach-kind="${esc(coach.kind)}">
+        <div class="heroLead campusScene">
+          <div class="coachHeading">
+            ${CAMPUS_SVG}
+            <div class="topicline">${svgIcon('book')}${esc(heading.label)}</div>
+            <h2 id="coachTitle">${esc(heading.title)}</h2>
           </div>
-          <h2>${esc(coach.headline)}</h2>
-          <p class="coachHeroReason">${esc(coach.reason)}${
-            !coach.hasAnyExamDate && coach.kind !== 'load_failed'
-              ? ' <button type="button" class="inlineLinkBtn" id="btnQuickSetExam">补录考期</button>'
-              : ''
-          }</p>
+          <div class="coachContext">
+            <p>${esc(heading.detail)}</p>
+            ${heading.note ? `<p class="coachHeroReason">${esc(heading.note)}</p>` : ''}
+          </div>
           <div class="heroActions">
             <button type="button" class="primary heroMainBtn" id="btnStartTopTask">${svgIcon('play', true)}${esc(
               coach.primaryCta
@@ -405,77 +448,73 @@ export function renderDashboardView(
                   )}先学 5 分钟</button>`
             }
           </div>
-
-          <div class="coachExpandRow">
-            <details class="coachDetails">
-              <summary>为什么这样安排？</summary>
-              <ul class="coachDetailList">
-                ${(coach.whyDetails || []).map((line) => `<li>${esc(line)}</li>`).join('')}
-              </ul>
-            </details>
-            <details class="coachDetails">
-              <summary>今天还剩多少时间？</summary>
-              <div class="coachBudgetPanel">
-                <div class="coachBudgetNums">
-                  <span>日常默认预算：<b>${bs.defaultDailyMinutes} 分钟</b></span>
-                  <span>今日可用预算：<b>${bs.todayBudgetMinutes} 分钟</b>${
-                    bs.isMinimalDay
-                      ? '（低状态最小日）'
-                      : bs.todayBudgetMode === 'remaining'
-                        ? `（从现在起 ${bs.todayBudgetRemainingInput ?? 0} 分钟，已过 ${bs.elapsedSinceBudgetSetMin || 0} 分钟）`
-                        : '（按全天预算）'
-                  }</span>
-                  <span>已用有效时长：<b>${bs.usedEffectiveMin} 分钟</b></span>
-                  <span>剩余可用 / 待办：<b>${bs.remainingAvailableMin} / ${bs.remainingTodoMin} 分钟</b></span>
-                </div>
-                ${
-                  bs.stashedCount > 0
-                    ? `<small class="muted" style="display:block;margin:6px 0">因缩减预算暂移出的 ${bs.stashedCount} 题已保留，调大时间后可自动恢复。</small>`
-                    : ''
-                }
-                <div class="coachQuickBudgetRow">
-                  <label class="inlineLabel" style="font-size:13px">
-                    <select id="selTodayBudgetMode" aria-label="时间预算含义">
-                      <option value="remaining" ${bs.todayBudgetMode === 'remaining' ? 'selected' : ''}>从现在起还有</option>
-                      <option value="total" ${bs.todayBudgetMode === 'total' ? 'selected' : ''}>全天一共</option>
-                    </select>
-                    <input type="number" id="inpTodayBudgetMin" min="0" max="240" value="${
-                      bs.todayBudgetMode === 'remaining' ? bs.remainingAvailableMin : bs.todayBudgetMinutes
-                    }" style="width:74px;min-height:34px">
-                    <span>分钟</span>
-                  </label>
-                  <button type="button" class="miniBtn primary" id="btnApplyTodayBudget">仅调整今天</button>
-                </div>
-              </div>
-            </details>
+        </div>
+        <div class="coachTools">
+          ${coachTools.map(([id, icon, label]) =>
+            `<button type="button" class="flatBtn" aria-expanded="false" aria-controls="${id}">${svgIcon(icon)}${label}${svgIcon('down')}</button>`
+          ).join('')}
+          ${!coach.hasAnyExamDate && coach.kind !== 'load_failed'
+            ? `<button type="button" class="flatBtn" id="btnQuickSetExam">${svgIcon('calendar')}补录考期</button>`
+            : ''}
+        </div>
+        <div class="coachPanel" id="coachWhy" hidden>
+          <ul class="coachDetailList">
+            ${reasons.map((line) => `<li>${esc(line)}</li>`).join('')}
+          </ul>
+        </div>
+        <div class="coachPanel" id="coachTime" hidden>
+          <div class="coachBudgetNums">
+            <span>日常默认预算：<b>${bs.defaultDailyMinutes} 分钟</b></span>
+            <span>今日可用预算：<b>${bs.todayBudgetMinutes} 分钟</b>${
+              bs.isMinimalDay
+                ? '（低状态最小日）'
+                : bs.todayBudgetMode === 'remaining'
+                  ? `（从现在起 ${bs.todayBudgetRemainingInput ?? 0} 分钟，已过 ${bs.elapsedSinceBudgetSetMin || 0} 分钟）`
+                  : '（按全天预算）'
+            }</span>
+            <span>已用有效时长：<b>${bs.usedEffectiveMin} 分钟</b></span>
+            <span>剩余可用 / 待办：<b>${bs.remainingAvailableMin} / ${bs.remainingTodoMin} 分钟</b></span>
           </div>
+          ${
+            bs.stashedCount > 0
+              ? `<small class="muted" style="display:block;margin:6px 0">因缩减预算暂移出的 ${bs.stashedCount} 题已保留，调大时间后可自动恢复。</small>`
+              : ''
+          }
+          <div class="coachQuickBudgetRow">
+            <div class="inlineLabel">
+              <select id="selTodayBudgetMode" aria-label="时间预算含义">
+                <option value="remaining" ${bs.todayBudgetMode === 'remaining' ? 'selected' : ''}>从现在起还有</option>
+                <option value="total" ${bs.todayBudgetMode === 'total' ? 'selected' : ''}>全天一共</option>
+              </select>
+              <input type="number" id="inpTodayBudgetMin" aria-label="学习时间（分钟）" min="0" max="240" value="${
+                bs.todayBudgetMode === 'remaining' ? bs.remainingAvailableMin : bs.todayBudgetMinutes
+              }">
+              <span>分钟</span>
+            </div>
+            <button type="button" class="miniBtn primary" id="btnApplyTodayBudget">仅调整今天</button>
+          </div>
+        </div>
+        <div class="coachPanel coachStateStrip" id="coachAdjust" role="group" aria-label="快捷调整今日学习状态" hidden>
+          <button type="button" class="miniBtn" id="btnQuickOnly5Min">只剩 5 分钟</button>
+          ${
+            pendingTasks.length && !plan.minimalDay
+              ? '<button type="button" class="miniBtn" id="btnSwitchMinimalDay">今天状态差</button>'
+              : ''
+          }
+          ${canVerifyChapter ? '<button type="button" class="miniBtn" id="btnClaimMastered">这章我已经会了</button>' : ''}
+          ${pendingTasks.length > 1 || coach.kind === 'short_remediation' ? '<button type="button" class="miniBtn" id="btnSwitchSubjectCoach">先换一科</button>' : ''}
+          ${
+            coach.kind !== 'voluntary_stop' && coach.kind !== 'all_done'
+              ? '<button type="button" class="miniBtn" id="btnStopTodayCoach">今天到这里</button>'
+              : coach.kind === 'voluntary_stop'
+                ? '<button type="button" class="miniBtn primary" id="btnResumeTodayCoach">恢复今日安排</button>'
+                : ''
+          }
         </div>
       </section>
 
-      <div class="coachStateStrip" role="group" aria-label="快捷调整今日学习状态">
-        ${pendingTasks.length > 1 || coach.kind === 'short_remediation' ? '<button type="button" class="miniBtn" id="btnSwitchSubjectCoach">先换一科</button>' : ''}
-        <details class="coachAdjustDetails" id="coachAdjustDetails" ${isNarrowMobile ? '' : 'open'}>
-          <summary class="miniBtn">调整今天</summary>
-          <div class="coachAdjustActions">
-            <button type="button" class="miniBtn" id="btnQuickOnly5Min">只剩 5 分钟</button>
-            ${
-              pendingTasks.length && !plan.minimalDay
-                ? '<button type="button" class="miniBtn" id="btnSwitchMinimalDay">今天状态差</button>'
-                : ''
-            }
-            ${canVerifyChapter ? '<button type="button" class="miniBtn" id="btnClaimMastered">这章我已经会了</button>' : ''}
-            ${
-              coach.kind !== 'voluntary_stop' && coach.kind !== 'all_done'
-                ? '<button type="button" class="miniBtn" id="btnStopTodayCoach">今天到这里</button>'
-                : coach.kind === 'voluntary_stop'
-                  ? '<button type="button" class="miniBtn primary" id="btnResumeTodayCoach">恢复今日安排</button>'
-                  : ''
-            }
-          </div>
-        </details>
-      </div>
-
       <div class="todayProgressLine">
+        ${totalTarget ? `<progress aria-label="今日计划完成进度" value="${totalDone}" max="${totalTarget}"></progress>` : ''}
         <div class="todayProgressStats">
           <span>计划已练 <b>${totalDone} / ${totalTarget}</b> 题</span>
           <i aria-hidden="true"></i>
@@ -598,6 +637,8 @@ export function renderDashboardView(
                             ? `剩约 ${Math.max(1, Math.round((t.estMinutes || 1) * (remN / t.targetCount)))} 分钟`
                             : `${t.estMinutes} 分钟`;
 
+                      const subjectPrefix = subMeta ? subMeta.shortName + ' · ' : '';
+                      const taskLabel = t.title?.startsWith(subjectPrefix) ? t.title.slice(subjectPrefix.length) : t.title;
                       const hasDraft = Boolean(activeSession && activeSession.taskId === t.id);
 
                       return `
@@ -606,7 +647,7 @@ export function renderDashboardView(
                             ${renderBookCover(coverSid)}
                             <span class="taskRowText">
                               <strong>${esc(subMeta?.shortName || t.stageLabel)}${hasDraft ? ' · 有暂存' : ''}</strong>
-                              <small>${esc(t.title)}</small>
+                              <small>${esc(taskLabel)}</small>
                             </span>
                             <span class="taskRowProgress">
                               <span>${doneN} / ${t.targetCount} 题</span>
@@ -723,6 +764,28 @@ export function renderDashboardView(
         </div>
       </section>
     `;
+
+    const toolButtons = root.querySelectorAll('.coachTools [aria-controls]');
+    function selectTool(active) {
+      for (const button of toolButtons) {
+        const expanded = button === active;
+        button.setAttribute('aria-expanded', String(expanded));
+        root.querySelector('#' + button.getAttribute('aria-controls')).hidden = !expanded;
+      }
+    }
+    for (const button of toolButtons) {
+      button.addEventListener('click', () => {
+        selectTool(button.getAttribute('aria-expanded') === 'true' ? null : button);
+      });
+    }
+    root.querySelector('.coachHero').addEventListener('keydown', (event) => {
+      if (event.key !== 'Escape') return;
+      const active = root.querySelector('.coachTools [aria-expanded="true"]');
+      if (active) {
+        selectTool(null);
+        active.focus();
+      }
+    });
 
     // Primary Hero Action
     root.querySelector('#btnStartTopTask')?.addEventListener('click', () => {

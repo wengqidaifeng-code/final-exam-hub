@@ -49,10 +49,10 @@
 :root[data-skin-tone="dark"] :is(
   section, nav, .courseCard, .qCard, .statCard, .flashCard,
   .lobbyMasthead, .lobbyFooter, .transferDialog, .cheatsheetDialog,
-  .lightboxDialog, .bookTools, aside, .cleanDialog, .sheet, .summaryKpi,
-  .dayDetailPanel, .achCard, .discDayCard, .adminItemCard, .wikiFieldCard,
-  .wikiTipCard, .wikiEmptyBox, .portalModBtn, .quickDockTile, .planTaskCard,
-  .dashSubCard, .kmCard, .mistakeDriveCard, .mistakeQuickBox
+  .lightboxDialog, .bookTools, aside, .cleanDialog, .sheet, .studyPanel,
+  .summaryKpi, .dayDetailPanel, .achCard, .discDayCard, .adminItemCard,
+  .wikiFieldCard, .wikiTipCard, .wikiEmptyBox, .portalModBtn, .quickDockTile,
+  .planTaskCard, .dashSubCard, .kmCard, .mistakeDriveCard, .mistakeQuickBox
 ) {
   background: var(--paper);
   border-color: var(--border-subtle, var(--line));
@@ -232,19 +232,28 @@
   color: var(--brand);
   border-color: var(--brand);
 }
-:root[data-skin-tone="dark"] .hmCell { background: color-mix(in srgb, var(--line) 75%, var(--bg)); border-color: var(--line); }
-:root[data-skin-tone="dark"] .hmCell.lv1 { background: color-mix(in srgb, var(--brand) 24%, var(--bg)); }
-:root[data-skin-tone="dark"] .hmCell.lv2 { background: color-mix(in srgb, var(--brand) 46%, var(--bg)); }
-:root[data-skin-tone="dark"] .hmCell.lv3 { background: color-mix(in srgb, var(--brand) 72%, var(--bg)); }
-:root[data-skin-tone="dark"] .hmCell.lv4 { background: var(--brand); }
+:root[data-skin-tone="dark"] .hmCell,
+:root[data-skin-tone="dark"] .calendarPlot [data-level="0"] { background: color-mix(in srgb, var(--line) 75%, var(--bg)); border-color: var(--line); }
+:root[data-skin-tone="dark"] .hmCell.lv1,
+:root[data-skin-tone="dark"] .calendarPlot [data-level="1"] { background: color-mix(in srgb, var(--brand) 24%, var(--bg)); }
+:root[data-skin-tone="dark"] .hmCell.lv2,
+:root[data-skin-tone="dark"] .calendarPlot [data-level="2"] { background: color-mix(in srgb, var(--brand) 46%, var(--bg)); }
+:root[data-skin-tone="dark"] .hmCell.lv3,
+:root[data-skin-tone="dark"] .calendarPlot [data-level="3"] { background: color-mix(in srgb, var(--brand) 72%, var(--bg)); }
+:root[data-skin-tone="dark"] .hmCell.lv4,
+:root[data-skin-tone="dark"] .calendarPlot [data-level="4"] { background: var(--brand); }
 
-:root[data-skin-tone="light"] .hmCell.lv1 { background: color-mix(in srgb, var(--brand) 20%, var(--paper)); }
-:root[data-skin-tone="light"] .hmCell.lv2 { background: color-mix(in srgb, var(--brand) 42%, var(--paper)); }
-:root[data-skin-tone="light"] .hmCell.lv3 { background: color-mix(in srgb, var(--brand) 68%, var(--paper)); }
-:root[data-skin-tone="light"] .hmCell.lv4 { background: var(--brand); }
+:root[data-skin-tone="light"] .hmCell.lv1,
+:root[data-skin-tone="light"] .calendarPlot [data-level="1"] { background: color-mix(in srgb, var(--brand) 20%, var(--paper)); }
+:root[data-skin-tone="light"] .hmCell.lv2,
+:root[data-skin-tone="light"] .calendarPlot [data-level="2"] { background: color-mix(in srgb, var(--brand) 42%, var(--paper)); }
+:root[data-skin-tone="light"] .hmCell.lv3,
+:root[data-skin-tone="light"] .calendarPlot [data-level="3"] { background: color-mix(in srgb, var(--brand) 68%, var(--paper)); }
+:root[data-skin-tone="light"] .hmCell.lv4,
+:root[data-skin-tone="light"] .calendarPlot [data-level="4"] { background: var(--brand); }
 
 /* Hero & Masthead Art Integration on Exclusive Skins */
-:root[data-skin] :is(.hero, .bookTop, .todayHeroBanner) {
+:root[data-skin] :is(.hero, .bookTop, .todayHeroBanner, .campusScene) {
   position: relative;
   overflow: hidden;
   background-image: var(--skin-hero-scrim), var(--skin-card-img, none);
@@ -252,6 +261,17 @@
   background-position: right center;
   border: 1px solid var(--skin-hero-border, var(--brand-border));
   box-shadow: var(--skin-hero-shadow, var(--elev-2));
+}
+:root[data-skin] .campusScene {
+  border: 0;
+  border-bottom: 1px solid var(--skin-hero-border, var(--border-subtle));
+  color: var(--ink);
+}
+:root[data-skin] .campusScene :is(h1, h2, .topicline) {
+  color: var(--ink);
+}
+:root[data-skin] .campusScene p {
+  color: var(--muted);
 }
 
 :root[data-skin-tone="light"] .todayHeroBanner {
@@ -355,7 +375,7 @@
   letter-spacing: 0.03em;
 }
 
-:root[data-skin="gilded-library"] :is(.sheet, .mainpaper, .sideCard, .courseCard, .qCard, .motivationDialog, .skinCard) {
+:root[data-skin="gilded-library"] :is(.sheet, .studyPanel, .mainpaper, .sideCard, .courseCard, .qCard, .motivationDialog, .skinCard) {
   background-image: linear-gradient(180deg, rgba(223, 194, 141, 0.04) 0%, transparent 110px);
   box-shadow: inset 0 1px 0 rgba(223, 194, 141, 0.2), var(--elev-2);
 }
@@ -439,7 +459,7 @@
   letter-spacing: 0.03em;
 }
 
-:root[data-skin="song-celadon"] :is(.sheet, .mainpaper, .sideCard, .courseCard) {
+:root[data-skin="song-celadon"] :is(.sheet, .studyPanel, .mainpaper, .sideCard, .courseCard) {
   background-image: var(--grain-light);
   border-top: 2px solid rgba(45, 111, 101, 0.24);
 }
@@ -723,7 +743,7 @@
 }
 
 :root[data-skin="aurora-observatory"] :is(
-  .sheet, .mainpaper, .sideCard, .courseCard, .qCard, .summaryKpi,
+  .sheet, .studyPanel, .mainpaper, .sideCard, .courseCard, .qCard, .summaryKpi,
   .subNav, .beaconStrip, .motivationDialog, .cleanDialog, .skinCard, section
 ) {
   backdrop-filter: blur(18px) saturate(145%);
@@ -806,7 +826,7 @@
   --skin-hero-shadow: 0 10px 26px rgba(137, 71, 29, 0.085), inset 0 1px 0 rgba(255, 253, 247, 0.92);
 }
 
-:root[data-skin="warm-lamp-study"] :is(.sheet, .mainpaper, .sideCard, .courseCard) {
+:root[data-skin="warm-lamp-study"] :is(.sheet, .studyPanel, .mainpaper, .sideCard, .courseCard) {
   background-image: var(--grain-light);
 }
 

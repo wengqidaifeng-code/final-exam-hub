@@ -8,6 +8,8 @@
  * - For Next-Day Retention, displays the 4 real groups (独立首答对 / 仍错 / 借助提示或看答案 / 待验证)
  *   with expandable per-question drilldown & next destination.
  */
+import { svgIcon } from '../core/uiAssets.js';
+import { measure, progressTrack } from './studyPanels.js';
 import { esc } from '../core/escape.js';
 import { SUBJECTS, getSubjectMeta } from '../subjects/registry.js';
 import { loadUserProfile, getPlanScopeId } from '../core/userProfile.js';
@@ -132,7 +134,7 @@ export function renderStudySummaryView(
   } else if (todayPlan?.allCompleted && todayPlan.dateKey === todayKey) {
     headline = '今日全部学习目标已达成';
   } else {
-    headline = `完成本轮学习 · 有效作答 ${ledger.answered} 题`;
+    headline = `本轮有效作答 ${ledger.answered} 题`;
   }
 
   const subjectRows = Object.entries(ledger.subjectBreakdown || {}).map(([sid, info]) => {
@@ -172,94 +174,79 @@ export function renderStudySummaryView(
     </details>
   `;
 
+  const correction = summary?.isRemediation && remStats;
+  const answers = ledger.subjectiveCorrect + ledger.paperSelfCorrect;
+  const retryCount = ledger.wrongIds?.length || 0;
+  let coverage = '—';
+  let coverageNote = '连续学习 ' + streaks.currentStreak + ' 天';
+  if (hasSeparateFullCohort) {
+    coverage = `本批 ${batchCohort.independentFirstCount} / ${batchCohort.expectedCount}`;
+    coverageNote = `全天 ${cohort.independentFirstCount} / ${cohort.expectedCount} · 独立首答 ${cohort.accuracyDisplay}`;
+  } else if (cohort?.hasSnapshot) {
+    coverage = `${cohort.independentFirstCount} / ${cohort.expectedCount}`;
+    coverageNote = `独立首答 ${cohort.accuracyDisplay}`;
+  }
+  let sessionKind = '本轮小结';
+  if (summary?.isQuick5) sessionKind = '5 分钟热身';
+  if (summary?.isRetention) sessionKind = '隔日闭卷复测';
+  if (correction) sessionKind = '短订正 · 仍需隔日验证';
+
   root.innerHTML = `
-    <section class="summaryHero">
-      <div class="between">
-        <div>
-          <span class="pill gold">${
-            summary?.isRemediation
-              ? '短订正结算（不替代隔日验证）'
-              : summary?.isRetention
-                ? '隔日闭卷复测结算'
-                : summary?.isQuick5
-                  ? '5 分钟快速启动（不改全天预算）'
-                  : '学习成果结算'
-          }</span>
-          <h1 style="margin:8px 0 8px">${esc(headline)}</h1>
-          <div class="coachThreeSentences">
-            ${threeSentences.map((line) => `<p style="margin:4px 0">${esc(line)}</p>`).join('')}
-          </div>
-        </div>
-        ${
-          goalPct !== null
-            ? `<div class="miniRing summaryRing" style="--p:${goalPct}%">
-                <div><strong>${goalPct}%</strong><span>计划已练</span></div>
-              </div>`
-            : ''
-        }
+    <div class="studyPage resultsPage">
+    <section class="studyPanel summaryHero">
+      <div class="resultTop">
+        <div class="topicline">${svgIcon('chart')}${esc(subMeta?.shortName || '学习记录')} · ${sessionKind}</div>
+        ${goalPct !== null ? `<div class="resultPlan">今日计划 ${planDone} / ${planTarget} 题 ${progressTrack(goalPct)} ${goalPct}%</div>` : ''}
       </div>
-
-      <div class="summaryKpiGrid">
-        <div class="summaryKpi">
-          <small>本次有效学习</small>
-          <strong>${esc(formatDurationCompact(sessionEffSec))}</strong>
-          <span>今日累计 ${esc(formatDurationCompact(todaySum.effectiveSec))}</span>
-        </div>
-        <div class="summaryKpi">
-          <small>实际有效作答</small>
-          <strong>${ledger.answered} 题</strong>
-          <span>独立答对 ${ledger.independentCorrect}${ledger.subjectiveCorrect + ledger.paperSelfCorrect > 0 ? ` · 自评对 ${ledger.subjectiveCorrect + ledger.paperSelfCorrect}` : ''}</span>
-        </div>
-        <div class="summaryKpi">
-          <small>${summary?.isRemediation ? '短订正改对 / 尝试' : '独立首答正确率'}</small>
-          <strong>${
-            summary?.isRemediation && remStats
-              ? `${remStats.fixedCount}/${remStats.attemptedCount}`
-              : indAcc !== null
-                ? `${indAcc}%`
-                : '尚未验证'
-          }</strong>
-          <span>${
-            summary?.isRemediation && remStats
-              ? `仍卡住 ${remStats.stillStuckCount} · 受助改对 ${remStats.assistedFixedCount}`
-              : `答错 ${ledger.wrong} · 蒙对 ${ledger.guessed}`
-          }</span>
-        </div>
-        <div class="summaryKpi">
-          <small>${cohort?.hasSnapshot ? '今日隔日复测覆盖' : '隔日复测覆盖'}</small>
-          <strong>${
-            hasSeparateFullCohort
-              ? `本批 ${batchCohort.independentFirstCount}/${batchCohort.expectedCount}`
-              : cohort?.hasSnapshot
-                ? `${cohort.independentFirstCount}/${cohort.expectedCount}`
-                : '暂无样本'
-          }</strong>
-          <span>${
-            hasSeparateFullCohort
-              ? `全天应验证 ${cohort.independentFirstCount}/${cohort.expectedCount} · 独立首答 ${cohort.accuracyDisplay}`
-              : cohort?.hasSnapshot
-                ? `独立首答 ${cohort.accuracyDisplay}`
-                : `缺分母快照 · 连续学习 ${streaks.currentStreak} 天`
-          }</span>
-        </div>
+      <h1>${esc(headline)}</h1>
+      <dl class="measureStrip">
+        ${measure('有效学习', formatDurationCompact(sessionEffSec), '今日累计 ' + formatDurationCompact(todaySum.effectiveSec))}
+        ${measure('有效作答', ledger.answered + ' 题', '独立答对 ' + ledger.independentCorrect + (answers ? ' · 自评对 ' + answers : ''))}
+        ${correction
+          ? measure('改对 / 尝试', remStats.fixedCount + ' / ' + remStats.attemptedCount, `仍卡住 ${remStats.stillStuckCount} · 受助改对 ${remStats.assistedFixedCount}`)
+          : measure('独立首答正确率', indAcc === null ? '—' : indAcc + '%', `答错 ${ledger.wrong} · 蒙对 ${ledger.guessed}`)}
+        ${measure('隔日复测覆盖', coverage, coverageNote)}
+      </dl>
+      <div class="courseActions resultActions">
+        ${correction ? `
+          <button class="primary" id="btnSumHome" type="button">回到原计划</button>
+          <button id="btnSumSwitchSub" type="button">先换一科</button>
+        ` : summary?.isQuick5 ? `
+          <button class="primary" id="btnSumEnterFull" type="button">进入今日计划</button>
+          <button id="btnSumQuick5More" type="button">再学 5 分钟</button>
+        ` : `
+          ${retryCount ? `<button type="button" class="primary" id="btnSumRetryWrong">${svgIcon('play',true)}重练错题（${retryCount}）</button>` : ''}
+          <button type="button" class="${retryCount ? '' : 'primary'}" id="btnSumHome">回到今日学习</button>
+        `}
+        <button type="button" class="flatBtn" id="btnSumFinish">今天到这里</button>
       </div>
-
+      <div class="coachThreeSentences">
+        ${threeSentences.map((line) => `<p>${esc(line)}</p>`).join('')}
+      </div>
+      ${!correction && !summary?.isQuick5 ? `<div class="resultLinks">
+        <button type="button" class="studyLink" id="btnSumExtra">额外挑战</button>
+        <button type="button" class="studyLink" id="btnSumTomorrow">查看明日计划</button>
+        ${onBackSubject ? '<button type="button" class="studyLink" id="btnSumBackSub">返回当前科目</button>' : ''}
+      </div>` : ''}
+    </section>
+    <section class="studyPanel">
+      <h2>作答明细</h2>
       <div class="summaryBreakdownStrip">
-        <span>✅ 独立答对 <b>${ledger.independentCorrect}</b></span>
-        <span>❌ 答错 <b>${ledger.wrong}</b></span>
-        <span>🎲 蒙对 <b>${ledger.guessed}</b></span>
-        <span>💡 用提示 <b>${ledger.hinted}</b></span>
-        <span>👀 仅看答案 <b>${ledger.revealed}</b></span>
-        <span>⏭️ 跳过（不计完成） <b>${ledger.skipped}</b></span>
+        <span>独立答对 <b>${ledger.independentCorrect}</b></span>
+        <span>答错 <b>${ledger.wrong}</b></span>
+        <span>蒙对 <b>${ledger.guessed}</b></span>
+        <span>用提示 <b>${ledger.hinted}</b></span>
+        <span>仅看答案 <b>${ledger.revealed}</b></span>
+        <span>跳过（不计完成） <b>${ledger.skipped}</b></span>
       </div>
     </section>
 
     ${
       cohort?.hasSnapshot
-        ? `<section class="retentionCohortBox">
+        ? `<section class="studyPanel retentionCohortBox">
             <div class="between" style="margin-bottom:10px;flex-wrap:wrap;gap:8px">
               <div>
-                <h2 style="margin:0">隔日闭卷验证分组明细（点击任一组查看题目与去向）</h2>
+                <h2 style="margin:0">隔日复测明细</h2>
                 <small class="muted">${
                   hasSeparateFullCohort
                     ? `本批 ${batchCohort.independentFirstCount}/${batchCohort.expectedCount} · 全天应验证 ${cohort.independentFirstCount}/${cohort.expectedCount}（覆盖率 ${esc(
@@ -281,8 +268,8 @@ export function renderStudySummaryView(
 
     ${
       newlyUnlocked.length
-        ? `<section class="summaryAchBanner">
-            <h2>🏆 本次新解锁成就</h2>
+        ? `<section class="studyPanel summaryAchBanner">
+            <h2>本次解锁的成就</h2>
             <div class="row">
               ${newlyUnlocked
                 .map(
@@ -294,11 +281,11 @@ export function renderStudySummaryView(
         : ''
     }
 
-    <div class="grid">
-      <section>
-        <h2>本轮真实收获</h2>
+    <div class="studyColumns">
+      <section class="studyPanel">
+        <h2>本轮收获</h2>
         <ul class="bulletList">
-          <li>新达到严格掌握题目：<b>${(ledger.newlyMasteredIds || []).length}</b> 题</li>
+          <li>新掌握：<b>${(ledger.newlyMasteredIds || []).length}</b> 题</li>
           <li>已攻克历史错题：<b>${(ledger.conqueredWrongIds || []).length}</b> 题</li>
           ${
             subjectRows.length
@@ -308,13 +295,13 @@ export function renderStudySummaryView(
                       `<li>${esc(r.name)}：有效作答 <b>${r.answered}</b> 题 · 耗时 ${esc(formatDurationCompact(r.sec))}</li>`
                   )
                   .join('')
-              : '<li class="muted">本轮暂无学科作答贡献</li>'
+              : '<li class="muted">本轮没有有效作答</li>'
           }
         </ul>
       </section>
 
-      <section>
-        <h2>明日重点复习建议</h2>
+      <section class="studyPanel">
+        <h2>明日复习建议</h2>
         ${
           tmrTop
             ? `<p style="margin:0 0 6px"><b>${esc(tmrTop.title)}</b>（约 ${tmrTop.estMinutes} 分钟）</p>
@@ -328,36 +315,7 @@ export function renderStudySummaryView(
       </section>
     </div>
 
-    <section>
-      <div class="row">
-        ${
-          summary?.isRemediation
-            ? `
-              <button type="button" class="primary" id="btnSumHome">回到原计划 →</button>
-              <button type="button" id="btnSumSwitchSub">先换一科</button>
-              <button type="button" id="btnSumFinish">今天到这里</button>
-            `
-            : summary?.isQuick5
-              ? `
-                <button type="button" class="primary" id="btnSumEnterFull">进入今日学习计划 →</button>
-                <button type="button" id="btnSumQuick5More">再学 5 分钟（自动避开刚做项）</button>
-                <button type="button" id="btnSumFinish">今天到这里</button>
-              `
-              : `
-                <button type="button" class="primary" id="btnSumHome">返回今日学习首页</button>
-                ${
-                  (ledger.wrongIds || []).length
-                    ? `<button type="button" class="bad" id="btnSumRetryWrong">查看/重练本轮错题 (${ledger.wrongIds.length})</button>`
-                    : ''
-                }
-                <button type="button" id="btnSumExtra">额外挑战（独立记账）→</button>
-                <button type="button" id="btnSumTomorrow">查看明日计划</button>
-                ${onBackSubject ? '<button type="button" id="btnSumBackSub">返回当前科目</button>' : ''}
-                <button type="button" id="btnSumFinish">今天到这里</button>
-              `
-        }
-      </div>
-    </section>
+    </div>
   `;
 
   const fallbackTodayHash = collegeId ? `#/college/${collegeId}` : '#/';
