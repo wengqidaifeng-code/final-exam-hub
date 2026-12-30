@@ -109,12 +109,24 @@ function computeChapterKpStats(ch, kpMarks) {
   return { total, done, review, pct: total ? Math.round((done / total) * 100) : 0 };
 }
 
+function estimateReadMinutes(html) {
+  const plain = stripHtml(html).replace(/\$[^$]*\$/g, ' 公式 ');
+  const len = plain.length;
+  if (!len) return 0;
+  return Math.max(1, Math.round(len / 420));
+}
+
+function countWorkedExamples(html) {
+  const matches = String(html || '').match(/class="[^"]*\bsgExample\b[^"]*"/g);
+  return matches ? matches.length : 0;
+}
+
 function applyGuideCloze(container, active) {
   if (!container) return;
   container.classList.toggle('sgClozeActive', Boolean(active));
   const targets = container.querySelectorAll('.sgBody strong, .sgBody b, .sgBody code, .kpItemText strong, .kpItemText code');
   targets.forEach((el) => {
-    if (el.closest('pre')) return;
+    if (el.closest('pre, .sgBoxTitle, .sgExHead, .sgExStep > summary, thead')) return;
     const text = el.textContent?.trim() || '';
     if (text.length < 2 || text.length > 72) return;
     if (active) {
@@ -128,6 +140,14 @@ function applyGuideCloze(container, active) {
       el.removeAttribute('role');
       el.removeAttribute('title');
     }
+  });
+}
+
+function applyExampleSolutionsState(container, hideSolutions) {
+  if (!container) return;
+  container.querySelectorAll('details.sgExStep').forEach((det) => {
+    if (hideSolutions) det.removeAttribute('open');
+    else det.setAttribute('open', '');
   });
 }
 
@@ -171,6 +191,7 @@ export function renderStudyGuideView(ctx, { renderSummaryCard, bindSummaryIntera
   if (chState.cloze === undefined) chState.cloze = false;
   if (chState.onlyOmitted === undefined) chState.onlyOmitted = false;
   if (chState.expandAll === undefined) chState.expandAll = true;
+  if (chState.hideExSolutions === undefined) chState.hideExSolutions = false;
   if (chState.subView === undefined) chState.subView = 'guide';
   if (chState.searchScope === undefined) chState.searchScope = 'chapter';
   if (!chState.flippedCards) chState.flippedCards = new Set();
@@ -268,6 +289,31 @@ export function renderStudyGuideView(ctx, { renderSummaryCard, bindSummaryIntera
       </button>`;
     }).join('');
 
+  const chapterReadMin = sections.reduce((sum, s) => sum + estimateReadMinutes(s.html), 0);
+  const chapterExCount = sections.reduce((sum, s) => sum + countWorkedExamples(s.html), 0);
+
+  const renderSectionToc = () => {
+    if (!hasRichGuide || filteredSections.length < 2) return '';
+    return `
+      <nav class="sgTocStrip noPrint" aria-label="本章精讲小节导航">
+        <div class="sgTocHead">
+          <span>本章精讲导览 · 共 ${filteredSections.length} 讲${chapterReadMin ? ` · 约 ${chapterReadMin} 分钟` : ''}${chapterExCount ? ` · 含 ${chapterExCount} 道精讲例题` : ''}</span>
+          ${chapterExCount ? `<button type="button" class="miniBtn ${chState.hideExSolutions ? 'on' : ''}" id="btnSgToggleExSol">${chState.hideExSolutions ? '例题已藏解（点此展开）' : '例题藏解自练'}</button>` : ''}
+        </div>
+        <div class="sgTocPills">
+          ${filteredSections
+            .map((sec, idx) => {
+              const st = db.kpMarks[sec.id] || '';
+              return `<button type="button" class="sgTocPill ${st === 'done' ? 'isDone' : st === 'review' ? 'isReview' : ''}" data-toc-sec="${esc(sec.id)}">
+                <span class="sgTocIdx">${idx + 1}</span>
+                <span class="sgTocLabel">${renderRich(sec.title)}</span>
+              </button>`;
+            })
+            .join('')}
+        </div>
+      </nav>`;
+  };
+
   const renderSectionCards = () => {
     if (!hasRichGuide) return '';
     if (!filteredSections.length) {
@@ -277,18 +323,22 @@ export function renderStudyGuideView(ctx, { renderSummaryCard, bindSummaryIntera
       return `<div class="sgEmptyFilter">当前筛选条件下暂无匹配考点。<button type="button" class="miniBtn" id="btnClearSgQuery">重置筛选</button></div>`;
     }
     return `
+      ${renderSectionToc()}
       <div class="sgSectionsList">
         ${filteredSections
           .map((sec, idx) => {
             const st = db.kpMarks[sec.id] || '';
+            const readMin = estimateReadMinutes(sec.html);
+            const exNum = countWorkedExamples(sec.html);
             const openAttr = chState.expandAll || Boolean(kw) || idx === 0 ? 'open' : '';
             return `
-              <details class="sgCard ${st === 'done' ? 'isDone' : st === 'review' ? 'isReview' : ''}" data-sg-id="${esc(sec.id)}" ${openAttr}>
+              <details class="sgCard ${st === 'done' ? 'isDone' : st === 'review' ? 'isReview' : ''}" id="sg-sec-${esc(sec.id)}" data-sg-id="${esc(sec.id)}" ${openAttr}>
                 <summary class="sgCardHead">
                   <div class="sgCardTitleRow">
                     <span class="sgCardIdx">${idx + 1}</span>
                     <span class="sgCardTitle">${renderRich(sec.title)}</span>
                     ${sec.badge ? `<span class="tag">${esc(sec.badge)}</span>` : ''}
+                    ${readMin >= 2 ? `<span class="sgSecMeta">约 ${readMin} 分钟${exNum ? ` · ${exNum} 例题` : ''}</span>` : ''}
                   </div>
                   <div class="sgCardMarks" onclick="event.stopPropagation()">
                     <button type="button" class="miniBtn ${st === 'done' ? 'good' : ''}" data-kp-mark="${esc(sec.id)}" data-kp-val="done">${
@@ -602,6 +652,26 @@ export function renderStudyGuideView(ctx, { renderSummaryCard, bindSummaryIntera
   });
   const contentRoot = root.querySelector('#sgContentRoot');
   applyGuideCloze(contentRoot, chState.cloze);
+  applyExampleSolutionsState(contentRoot, chState.hideExSolutions);
+
+  root.querySelectorAll('[data-toc-sec]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const target = root.querySelector(`details[data-sg-id="${CSS.escape(btn.dataset.tocSec)}"]`);
+      if (!target) return;
+      target.setAttribute('open', '');
+      target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+  });
+  root.querySelector('#btnSgToggleExSol')?.addEventListener('click', () => {
+    chState.hideExSolutions = !chState.hideExSolutions;
+    applyExampleSolutionsState(contentRoot, chState.hideExSolutions);
+    const btn = root.querySelector('#btnSgToggleExSol');
+    if (btn) {
+      btn.classList.toggle('on', chState.hideExSolutions);
+      btn.textContent = chState.hideExSolutions ? '例题已藏解（点此展开）' : '例题藏解自练';
+    }
+    onNotify(chState.hideExSolutions ? '已折叠所有例题详解，可先独立思考再展开核对' : '已展开本章全部例题详解');
+  });
 
   if (chState.subView === 'questions') {
     bindSummaryInteractions(ctx, root.querySelector('#chQuestionsBox'));

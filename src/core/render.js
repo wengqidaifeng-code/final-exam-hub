@@ -101,6 +101,7 @@ export function renderGuideHtml(html) {
   s = s.replace(/<code\b[\s\S]*?<\/code>/gi, hold);
   s = s.replace(/\$\$([\s\S]+?)\$\$/g, (_, tex) => `<span class="mathBlock">${renderTex(tex, true)}</span>`);
   s = s.replace(/(?<!\\)\$(?!\s)([^$\n<>]+?)(?<!\s)\$/g, (_, tex) => `<span class="mathInline">${renderTex(tex, false)}</span>`);
+  s = s.replace(/\\\$/g, '$');
   s = s.replace(/\u0000G(\d+)\u0000/g, (_, i) => stash[Number(i)]);
   return s;
 }
