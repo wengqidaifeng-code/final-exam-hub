@@ -1,0 +1,383 @@
+/* Shared layout for learning records and review. All colors follow the active reading theme. */
+.studyPage {
+  --panel-pad: clamp(20px, 2.2vw, 30px);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.studyPage :is(h1,h2,h3,p,dl,dd) { margin: 0; }
+.studyPage :is(h1,h2,h3) { text-wrap: pretty; }
+.studyPage h1 { font-size: 28px; }
+.studyPage h2 { font-size: 20px; }
+.studyPage h3 { font-size: 16px; }
+.studyPage :is(button,select,textarea) { max-width: 100%; }
+.studyPage select { min-width: 0; font-size: 14px; margin: 0; min-height: 42px; }
+.studyPage .miniBtn { min-height: 38px; white-space: normal; line-height: 1.45; padding-block: 6px; }
+.studyPage .primary { font-size: 15px; line-height: 1.5; padding-block: 8px; }
+.studyPage :is(button,summary,a):focus-visible { outline: 3px solid var(--brand); outline-offset: 2px; }
+.studyHeading, .studyHeading > div, .panelTop, .studyActions, .studyFacts, .reviewLine, .studyCue {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+.studyHeading, .panelTop, .studyCue { justify-content: space-between; }
+.studyHeading > div { align-items: baseline; }
+.studyHeading > div > span, .panelTop > span, .studyCaption, .studyFacts, .studyDetails, .studyCue {
+  color: var(--muted);
+  font-size: 14px;
+}
+.studyLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 15px;
+  color: var(--brand);
+  text-decoration: none;
+  min-height: 40px;
+  font-weight: 600;
+}
+.studyLink:hover { text-decoration: underline; }
+.studyPanel, .studyPage .weeklyReportCard {
+  margin: 0;
+  padding: var(--panel-pad);
+  background: var(--paper);
+  border-radius: var(--radius-panel);
+  border: 1px solid var(--line);
+  box-shadow: none;
+  min-width: 0;
+}
+.studyColumns { display: grid; gap: 20px; grid-template-columns: minmax(0,1.55fr) minmax(0,1fr); align-items: start; }
+.panelTop { margin-bottom: 16px; gap: 6px 14px; }
+.studyCue { padding: 12px 16px; margin-top: 12px; background: var(--tint); border-radius: 10px; }
+.studyPage .studyDetails { border-top: 1px solid var(--line); margin-top: 16px; padding-top: 8px; }
+.studyPage summary { list-style: none; background: none; padding: 0; color: var(--ink); }
+.studyPage summary::-webkit-details-marker { display: none; }
+.studyPage summary:hover { color: var(--brand); }
+.studyPage .studyDetails summary { display: flex; align-items: center; gap: 8px; min-height: 40px; }
+.studyDetails summary::after {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(45deg);
+  margin: 0 5px 3px;
+}
+.studyDetails[open] summary::after { transform: rotate(225deg); margin-bottom: -3px; }
+.studyPage details[open] summary > .ic:last-child { transform: rotate(180deg); }
+.studyPage .studyTrack {
+  display: block;
+  width: 100%;
+  height: 6px;
+  border-radius: 9px;
+  background: var(--line);
+  overflow: hidden;
+}
+.studyTrack i { display: block; height: 100%; background: var(--brand); border-radius: inherit; }
+.measureStrip { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); }
+.studyMeasure { min-width: 0; padding: 0 18px; border-inline-start: 1px solid var(--line); }
+.studyMeasure:first-child { padding-left: 0; border: 0; }
+.studyMeasure:last-child { padding-right: 0; }
+.studyMeasure dt { color: var(--muted); font-size: 14px; }
+.studyMeasure dd { color: var(--ink); font-size: clamp(23px, 2.1vw, 30px); line-height: 1.38; font-weight: 650; margin: 5px 0; }
+.studyMeasure .measureNote { color: var(--muted); font-weight: 400; font-size: 13px; line-height: 1.55; margin: 0; }
+.studyEmpty { text-align: center; padding: 28px 12px; color: var(--muted); font-size: 14px; }
+.studyEmpty .ic { width: 30px; height: 30px; color: var(--brand); }
+.studyEmpty h3 { margin: 8px 0; }
+
+/* Statistics. Keep short study sessions visible even when they last less than a minute. */
+.statsOverview .panelTop { border-top: 1px solid var(--line); margin: 24px 0 16px; padding-top: 20px; }
+.studySwitch { display: inline-flex; padding: 4px; background: var(--bg); border-radius: 11px; gap: 2px; }
+.studySwitch button {
+  background: transparent;
+  border: 1px solid transparent;
+  color: var(--muted);
+  font-size: 14px;
+  border-radius: 8px;
+  padding: 0 14px;
+  min-height: 34px;
+}
+.studySwitch button[aria-pressed=true] { color: var(--brand); background: var(--paper); border-color: var(--line); font-weight: 600; }
+.trendScale {
+  display: block;
+  font-size: 12px;
+  color: var(--muted);
+  margin: 0 0 5px;
+}
+.trendPlot {
+  display: grid;
+  grid-template-columns: repeat(14,minmax(0,1fr));
+  background: repeating-linear-gradient(var(--line) 0 1px, transparent 1px 40px) top / 100% 161px no-repeat;
+}
+.trendPlot button {
+  display: grid;
+  grid-template-rows: 160px 30px;
+  gap: 5px;
+  border: 0;
+  border-radius: 4px;
+  padding: 0;
+  min-width: 0;
+  background: transparent;
+  color: var(--muted);
+  justify-items: center;
+}
+.trendPlot button:hover:enabled { background: var(--tint); }
+.trendPlot button[aria-pressed=true] { background: var(--tint); color: var(--brand); font-weight: 700; }
+.trendPlot small { font-size: 13px; }
+.trendPlot button span {
+  height: 100%;
+  display: flex;
+  align-items: flex-end;
+  width: clamp(8px, 2vw, 24px);
+  border-bottom: 3px solid var(--brand-border);
+}
+.trendPlot button i { width: 100%; background: var(--brand); border-radius: 5px 5px 0 0; min-height: 4px; }
+.trendPlot button[aria-pressed=true] i { background: var(--warm-accent); }
+.trendLegend, .reasonScale > div, .calendarLegend {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 14px;
+  color: var(--muted);
+  margin-top: 14px;
+}
+#trendDetail { font-weight: 600; color: var(--ink); }
+.courseMeasure + .courseMeasure, .drill + .drill { border-top: 1px solid var(--line); }
+.courseMeasure summary, .drill summary, .drill {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  gap: 14px;
+}
+.courseMeasure summary { min-height: 68px; font-size: 14px; }
+.courseMeasureName { flex: 1; display: grid; gap: 6px; padding-right: 6%; }
+.courseMeasureName b { font-size: 16px; }
+.courseDetail, .drill .studyFacts { padding: 14px; background: var(--bg); border-radius: 10px; font-size: 14px; margin: 0 0 12px; }
+.courseDetail .studyFacts { margin: 10px 0; }
+.reasonScale { margin: 0 0 20px; }
+.reasonScale .studyTrack { margin-top: 8px; }
+.reasonScale .studyTrack i { background: var(--warm-accent); }
+.statsPage .weeklyReportCard .coachTriadItem { padding: 16px; background: var(--bg); border: 0; }
+.statsPage .weeklyReportCard .coachTriadItem small { font-size: 15px; }
+.statsPage .weeklyReportCard .coachTriadItem p { color: var(--ink); font-size: 14px; }
+.statsPage .summaryKpiGrid { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 14px; }
+.statsPage .summaryKpi { border: 0; background: transparent; padding: 4px; }
+.statsPage .summaryKpi strong { font-size: 18px; color: var(--ink); }
+
+/* Review center and course notebook */
+.studyPage .reviewBoard, .studyPage .habitBoard { padding: 0; overflow: hidden; border-radius: var(--radius-banner); }
+.studyPage .campusScene { padding: 26px var(--panel-pad); }
+.studyPage .campusScene h2 { font-size: clamp(26px, 2.5vw, 34px); margin-bottom: 6px; }
+.studyPage .campusScene p { color: var(--sky-caption); font-size: 15px; max-width: 56%; }
+.studyPage .campusScene .campus {
+  width: min(60%,600px);
+  height: auto;
+  mask-image: linear-gradient(90deg, transparent 6%,black 55%),linear-gradient(transparent,black 22%);
+  mask-composite: intersect;
+}
+.reviewLead .primary, .reviewLead .studyLink { margin-top: 16px; }
+.reviewLead .studyLink { padding: 0 16px; min-height: 44px; border-radius: var(--radius-btn); color: white; background: var(--btn); }
+.reviewLine { padding: 14px var(--panel-pad); font-size: 15px; border-bottom: 1px solid var(--line); }
+.reviewLine select { margin-left: auto; }
+.reviewBoard .studyCaption { padding: 16px var(--panel-pad); }
+.retentionStrip { grid-template-columns: repeat(5, minmax(0,1fr)); padding: 18px var(--panel-pad); }
+.practiceReasons { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(220px,100%),1fr)); gap: 14px; }
+.practiceReasons article { padding: 15px; background: var(--bg); border-radius: 12px; }
+.practiceReasons p { font-size: 14px; margin: 6px 0 12px; color: var(--muted); }
+.studyFilters { display: flex; flex-wrap: wrap; gap: 10px; padding-bottom: 14px; }
+.drill { padding: 14px 0; }
+.drill[hidden] { display: none; }
+.drill details { min-width: 0; flex: 1; }
+.drill summary { font-size: 15px; }
+.drill summary .ic { flex: none; }
+.drillInfo { display: grid; gap: 3px; flex: 1; min-width: 0; }
+.drillInfo span, .drillScore { color: var(--muted); font-size: 13px; }
+.drillScore { min-width: 90px; }
+.drillScore .studyTrack { margin-top: 5px; }
+.drillScore[data-state="weak"] { color: var(--warn); }
+.drillScore[data-state="weak"] i { background: var(--warm-accent); }
+.drill .studyFacts { margin: 12px 0 0; }
+.drill > button { min-width: 96px; color: var(--brand); }
+#moreDrills { width: 100%; background: var(--bg); }
+.notebookTabs { display: grid; grid-template-columns: repeat(5, minmax(0,1fr)); gap: 8px; }
+.notebookTabs button {
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--muted);
+  padding: 12px 6px;
+  gap: 3px;
+  flex-direction: column;
+  font-size: 14px;
+}
+.notebookTabs b { font-size: 24px; color: var(--ink); line-height: 1.25; }
+.notebookTabs button[aria-pressed=true] { color: var(--brand); border-color: var(--brand-border); background: var(--tint); }
+.notebookTabs button[aria-pressed=true] b { color: inherit; }
+.notebookActions, .notebookSelection { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.notebookActions { margin: 20px 0 12px; justify-content: space-between; }
+.notebookSheet .weakChapters { margin-top: 0; padding: 6px 0; }
+.weakChapters small { color: var(--muted); }
+.notebookSheet .errItemRow { padding-block: 18px; }
+.notebookSheet .errItemRow > :last-child { max-width: 100%; }
+.notebookSheet .errItemRow:hover:enabled .errPreview { color: var(--brand); }
+.notebookSheet .errPreview { font-size: 16px; line-height: 1.7; }
+.notebookSheet .errItemText small { font-size: 13px; }
+
+/* Daily rhythm and achievements */
+.habitLead { min-height: 158px; }
+.habitLead.campusScene .campus { width: min(58%, 460px); }
+.habitChallenge { display: flex; justify-content: space-between; gap: 16px; padding: 18px var(--panel-pad); align-items: center; }
+.habitChallenge small { margin-top: 3px; display: block; color: var(--muted); font-size: 14px; }
+.habitChallenge button { flex: none; }
+.habitWeek { display: grid; grid-template-columns: repeat(7,minmax(0,1fr)); margin-top: 24px; gap: 8px; }
+.habitWeek button {
+  flex-direction: column;
+  gap: 2px;
+  padding: 12px 0;
+  border: 1px solid transparent;
+  background: var(--bg);
+  color: var(--muted);
+  font-size: 13px;
+}
+.habitWeek button[aria-pressed=true] { color: var(--brand); background: var(--tint); border-color: var(--brand-border); }
+.habitWeek small { font-size: 13px; }
+.habitWeek b { font-size: 19px; color: var(--ink); }
+.calendarBody { display: grid; grid-template-columns: 1.25fr 1fr; gap: 26px; align-items: center; }
+.calendarPlot { min-width: 0; }
+.calendarCells { display: grid; grid-auto-flow: column; grid-template: repeat(7, auto) / repeat(16,minmax(0,1fr)); gap: 5px; }
+.calendarPlot [data-level] {
+  display: block;
+  padding: 0;
+  min-width: 0;
+  min-height: 0;
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: 5px;
+  border: none;
+  background: var(--line);
+}
+.calendarPlot [data-level="1"] { background: #c8c9ff; }
+.calendarPlot [data-level="2"] { background: #9897f3; }
+.calendarPlot [data-level="3"] { background: #7372e9; }
+.calendarPlot [data-level="4"] { background: #5141ce; }
+.calendarPlot [aria-pressed=true] { outline: 2px solid var(--warm-accent); outline-offset: 1px; }
+.calendarPlot button:hover:enabled { box-shadow: 0 0 0 2px var(--brand); }
+.calendarLegend span { display: inline-flex; align-items: center; gap: 5px; }
+.calendarLegend i[data-level] { width: 14px; border-radius: 3px; }
+#habitDate { padding: 18px; background: var(--bg); border-radius: 12px; font-size: 14px; scroll-margin-block: 92px; }
+#habitDate b { font-size: 17px; }
+#habitDate p { margin-top: 8px; }
+#habitDate .studyFacts { margin-top: 12px; }
+.reflectionFields { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 16px; margin: 16px 0 10px; }
+.reflectionFields label { margin: 0; font-size: 15px; font-weight: 600; color: var(--ink); }
+.reflectionFields textarea { width: 100%; padding: 12px; font-size: 16px; min-height: 88px; margin-top: 8px; font-weight: 400; resize: vertical; }
+.weeklyNotes .studyActions { justify-content: flex-end; }
+#reflectionStatus { font-size: 14px; color: var(--brand); }
+.medalList { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); column-gap: 24px; }
+.medal { display: grid; grid-template-columns: 58px minmax(0,1fr); align-items: start; gap: 14px; border-top: 1px solid var(--line); padding: 20px 0; }
+.medalMark {
+  background: var(--bg);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  width: 56px;
+  height: 66px;
+  clip-path: polygon(0 0,100% 0,100% 100%,50% 86%,0 100%);
+  padding-bottom: 9px;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+.medalMark .ic { width: 23px; height: 23px; }
+.earned .medalMark { background: #ffdea9; color: #884014; }
+.medal p { font-size: 14px; margin: 4px 0 12px; color: var(--muted); }
+.medal small { color: var(--muted); font-size: 13px; }
+.earned .studyTrack i { background: var(--warm-accent); }
+
+@media (max-width: 980px) {
+  .studyColumns, .calendarBody { grid-template-columns: minmax(0,1fr); }
+  .medalList { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .calendarPlot { max-width: 540px; width: 100%; margin: auto; }
+  .studyMeasure { padding-inline: 12px; }
+}
+@media (max-width: 760px) {
+  .studyPage { gap: 14px; --panel-pad: 18px; }
+  .studyColumns, .calendarBody, .reflectionFields { gap: 14px; }
+  .studyHeading > div > span { display: none; }
+  .studyPage h1 { font-size: 24px; }
+  .studyPage h2 { font-size: 18px; }
+  .studyPage .miniBtn { min-height: 42px; }
+  .studyPage select { font-size: 16px; }
+  .studyPage .studyHeading :is(a,button) { padding-inline: 3px; font-size: 14px; }
+  .measureStrip, .statsPage .summaryKpiGrid { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 18px 12px; }
+  .studyMeasure { padding: 0; border: none; }
+  .studyMeasure dd { margin: 1px 0 4px; }
+  .studyMeasure .measureNote { margin: 0; font-size: 12.5px; }
+  .studyPage .panelTop { margin-bottom: 12px; }
+  .statsOverview .panelTop { margin-top: 16px; padding-top: 14px; }
+  .studySwitch button { padding-inline: 10px; font-size: 13px; min-height: 36px; }
+  .trendPlot small { font-size: 12px; }
+  .trendLegend { font-size: 13px; gap: 4px; }
+  .courseMeasure summary, .drill summary, .drill { gap: 9px; }
+  .studyPage .campusScene { padding: 18px; }
+  .studyPage .campusScene .campus {
+    width: min(69%,330px);
+    mask-image: linear-gradient(90deg, transparent 6%, black 52%), linear-gradient(transparent 6%,black 36%);
+  }
+  .studyPage .campusScene h2 { font-size: 24px; }
+  .studyPage .campusScene p { font-size: 14px; max-width: 70%; }
+  .reviewLead .primary, .reviewLead .studyLink { margin-top: 14px; font-size: 14px; padding-inline: 12px; }
+  .reviewLine { gap: 8px; padding-block: 12px; }
+  .reviewLine select { font-size: 14px; }
+  .studyFilters { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding-bottom: 4px; }
+  .studyFilters select { width: 100%; font-size: 14px; padding-inline: 8px; }
+  #kmSubFilter { grid-column: 1 / -1; }
+  .drill summary { display: grid; grid-template-columns: 1fr 18px; gap: 4px 8px; }
+  .drillScore { grid-area: 2 / 1; display: flex; gap: 10px; align-items: center; white-space: nowrap; }
+  .drillScore .studyTrack { margin: 0; max-width: 62px; }
+  .drill > button { min-width: 72px; padding-inline: 8px; }
+  .notebookTabs { gap: 3px; }
+  .notebookTabs button { font-size: 13px; padding: 10px 0; }
+  .notebookTabs b { font-size: 20px; }
+  .notebookActions { margin-top: 12px; flex-wrap: wrap; }
+  .notebookSelection, .notebookActions .studyActions { width: 100%; justify-content: space-between; gap: 6px; }
+  .notebookActions .studyActions button { font-size: 14px; padding-inline: 10px; }
+  .notebookActions .primary { flex: 1; }
+  .notebookSelection button { padding-inline: 2px; font-size: 14px; }
+  .notebookSelection select { max-width: 58%; }
+  .notebookSheet .errItemRow { grid-template-columns: 1fr auto 14px; gap: 9px; padding-block: 15px; }
+  .notebookSheet .errItemRow > :first-child { display: none; }
+  .notebookSheet .errPreview { -webkit-line-clamp: 3; font-size: 15.5px; }
+  .notebookSheet .errItemBadges { flex-direction: column; }
+  .habitLead { min-height: 166px; }
+  .studyPage .habitLead p { max-width: 100%; }
+  .habitChallenge { align-items: flex-start; gap: 10px; }
+  .habitChallenge small { font-size: 13px; margin-top: 5px; }
+  .habitChallenge button { padding-inline: 12px; font-size: 14px; }
+  .habitWeek { gap: 3px; margin-top: 16px; }
+  .habitWeek button { font-size: 11px; padding: 8px 0; border-radius: 7px; }
+  .habitWeek small { font-size: 12px; }
+  .habitWeek b { font-size: 14px; }
+  .calendarCells { gap: 4px; }
+  .calendarPlot [data-level] { border-radius: 3px; }
+  .reflectionFields, .medalList { grid-template-columns: minmax(0,1fr); }
+}
+@media (max-width: 370px) {
+  .studyPage { --panel-pad: 13px; }
+  .studyPage h1 { font-size: 21px; }
+  .studySwitch button { padding-inline: 6px; }
+  .studyHeading { gap: 6px; }
+  .reviewLine select { width: 100%; }
+  .notebookTabs button { font-size: 12px; }
+  .habitWeek { gap: 2px; }
+  .habitWeek button { font-size: 10px; }
+  .habitWeek b { font-size: 12px; }
+  .habitChallenge { flex-wrap: wrap; }
+  .habitChallenge button { width: 100%; }
+}

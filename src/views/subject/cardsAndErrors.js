@@ -1,5 +1,6 @@
 import { esc, renderRich } from '../../core/render.js';
 import { svgIcon, renderBookCover } from '../../core/uiAssets.js';
+import { pageHeading } from '../studyPanels.js';
 import { openShareToGroupModal } from '../shareToGroupModal.js';
 
 export function renderCardsView(ctx) {
@@ -108,6 +109,9 @@ export function renderErrorsView(ctx) {
   const allStarred = Q.filter((x) => isStarred(x.id));
   const allNoted = Q.filter((x) => Boolean(getNote(x.id)));
 
+  if (TYPES.includes(errState.filter) && !allWrong.some((q) => q.t === errState.filter)) {
+    errState.filter = 'all';
+  }
   let shownList = allWrong;
   if (errState.filter === 'due') shownList = allDue;
   else if (errState.filter === 'repeat') shownList = repeatWrong;
@@ -120,48 +124,61 @@ export function renderErrorsView(ctx) {
     .filter((o) => o.w.length > 0)
     .sort((a, b) => b.w.length - a.w.length);
 
+  const filters = [
+    ['all', '待巩固', allWrong.length],
+    ['repeat', '反复错', repeatWrong.length],
+    ['due', '到期', allDue.length],
+    ['starred', '收藏', allStarred.length],
+    ['noted', '笔记', allNoted.length + chNotesEntries.length]
+  ];
+  const errorTypes = TYPES.map((name) => ({ name, count: allWrong.filter((q) => q.t === name).length }))
+    .filter((type) => type.count);
+  const inType = errorTypes.some((type) => type.name === errState.filter);
+  const listLabel = filters.find(([id]) => errState.filter === id)?.[1] || errState.filter;
+  const stripType = (q) => {
+    const source = String(q.q || '').replace(/\s+/g, ' ').trim();
+    const prefix = '[' + q.t + ']';
+    return source.startsWith(prefix) ? source.slice(prefix.length).trim() || source : source;
+  };
+  const emptyMessage = {
+    all: '答错的题会自动收进这里，连续独立答对后可以在历史中回看。',
+    repeat: '同一道题累计答错两次后，会出现在这里。',
+    due: '到了下次复习时间，题目就会出现在这里。',
+    starred: '练习时点击书签，就能把重点题留在这里。',
+    noted: '刷题时记下提醒，或在章节精读中添加笔记。'
+  };
   view(`
-    <div class="pageIntro spread">
-      <div>
-        <h1>错题与收藏</h1>
-        <p class="muted">答错 ${allWrong.length} 题 · 已收藏 ${allStarred.length} 题 · 待复习 ${allDue.length} 题 · 历史已攻克 ${masteredOld.length} 题</p>
+    <div class="studyPage notebookPage">
+    ${pageHeading('错题与收藏', meta.shortName, `<button type="button" class="flatBtn noPrint" id="btnErrCramPrint">${svgIcon('file')}考前打印</button>`)}
+    <section class="studyPanel notebookSheet">
+      <div class="notebookTabs" role="group" aria-label="按记录类型筛选">
+        ${filters.map(([id, name, count]) => `<button type="button" data-err-filter="${id}" aria-pressed="${
+          id === errState.filter || (id === 'all' && inType)
+        }"><b>${count}</b><span>${name}</span></button>`).join('')}
       </div>
-      <div class="row">
-        <button type="button" class="secondaryBtn noPrint" id="btnShareErrToGroup" ${!shownList.length ? 'disabled' : ''}>分享到学习群</button>
-        <button type="button" class="secondaryBtn noPrint" id="btnErrCramPrint">考前打印</button>
-        <button type="button" class="primary" id="btnRetryErr" ${!shownList.length ? 'disabled' : ''}>${svgIcon('play', true)}重练当前列表 (${shownList.length})</button>
-      </div>
-    </div>
-
-    <section class="sheet errMainSheet">
-      <div class="errFilterBar">
-        <div class="row" style="gap:8px">
-          <button type="button" class="miniBtn ${errState.filter === 'all' ? 'on' : ''}" data-err-filter="all">答错 (${allWrong.length})</button>
-          <button type="button" class="miniBtn ${errState.filter === 'starred' ? 'on' : ''}" data-err-filter="starred">已收藏 (${allStarred.length})</button>
-          <button type="button" class="miniBtn ${errState.filter === 'due' ? 'on' : ''}" data-err-filter="due">待复习 (${allDue.length})</button>
-          <button type="button" class="miniBtn ${errState.filter === 'repeat' ? 'on' : ''}" data-err-filter="repeat">反复错 (${repeatWrong.length})</button>
-          <button type="button" class="miniBtn ${errState.filter === 'noted' ? 'on' : ''}" data-err-filter="noted">笔记 (${allNoted.length + chNotesEntries.length})</button>
-          ${TYPES.map((t) => {
-            const cnt = allWrong.filter((x) => x.t === t).length;
-            return cnt
-              ? `<button type="button" class="miniBtn ${errState.filter === t ? 'on' : ''}" data-err-filter="${esc(t)}">${esc(t)} (${cnt})</button>`
-              : '';
-          }).join('')}
+      <div class="notebookActions">
+        <div class="notebookSelection">
+          ${(errState.filter === 'all' || inType) && errorTypes.length
+            ? `<select id="errType" aria-label="筛选待巩固题型">
+                <option value="all">全部题型</option>
+                ${errorTypes.map((t) => `<option value="${esc(t.name)}" ${t.name === errState.filter ? 'selected' : ''}>${esc(t.name)}（${t.count}）</option>`).join('')}
+              </select>`
+            : `<b>${esc(listLabel)}</b>`}
+          ${shownList.length ? `<button type="button" class="flatBtn" id="btnShuffleErr">${svgIcon('sync')}随机重练</button>` : ''}
         </div>
-        <button type="button" class="miniBtn" id="btnShuffleErr" ${!shownList.length ? 'disabled' : ''}>随机重练</button>
+        ${shownList.length ? `<div class="studyActions">
+          <button type="button" class="secondaryBtn noPrint" id="btnShareErrToGroup">分享到学习群</button>
+          <button type="button" class="primary" id="btnRetryErr">${svgIcon('play', true)}重练 ${shownList.length} 题</button>
+        </div>` : ''}
       </div>
-
-      ${
-        weakChs.length
-          ? `<div class="weakChStrip">
-              <span class="subtle">薄弱章节：</span>
-              <div class="row" style="gap:6px">${weakChs
-                .map((o) => `<button type="button" class="miniBtn" data-weak-ch="${o.c.ch}">${esc(o.c.code)} · 错 ${o.w.length}</button>`)
-                .join('')}</div>
-            </div>`
-          : ''
-      }
-
+      ${weakChs.length && errState.filter === 'all'
+        ? `<details class="studyDetails weakChapters">
+            <summary>按薄弱章节重练 <small>共 ${weakChs.length} 章</small></summary>
+            <div class="studyActions">${weakChs.map(({ c, w }) =>
+              `<button type="button" class="miniBtn" data-weak-ch="${c.ch}" title="${esc(c.title)}">${esc(c.code)} · ${w.length} 题</button>`
+            ).join('')}</div>
+          </details>`
+        : ''}
       ${
         errState.filter === 'noted' && chNotesEntries.length
           ? `<div class="errSectionBlock">
@@ -196,7 +213,7 @@ export function renderErrorsView(ctx) {
                   if (wrong(x)) badges.push(`<span class="statusPill isWrong">答错${st.errors > 1 ? ` ${st.errors} 次` : ''}</span>`);
                   if (isStarred(x.id)) badges.push('<span class="statusPill isStar">已收藏</span>');
                   if (due(x)) badges.push('<span class="statusPill isDue">待复习</span>');
-                  const rawQ = String(x.q || '').replace(/\s+/g, ' ').trim();
+                  const rawQ = stripType(x);
                   return `<button type="button" class="errItemRow" data-err-idx="${i}">
                     ${renderBookCover(meta.id, 'sm')}
                     <span class="errItemText">
@@ -213,8 +230,8 @@ export function renderErrorsView(ctx) {
             ? ''
             : `<div class="emptySheetState">
                 ${svgIcon('mark')}
-                <h3>当前分类暂无题目</h3>
-                <p class="muted">答错的题会自动收集，也可以在刷题时点击书签收藏重点题。</p>
+                <h3>这里还没有题目</h3>
+                <p class="muted">${esc(emptyMessage[errState.filter] || emptyMessage.all)}</p>
                 <button type="button" class="primary" id="btnErrGoHome">去选一套练习</button>
               </div>`
       }
@@ -229,7 +246,7 @@ export function renderErrorsView(ctx) {
                     `<button type="button" class="errItemRow" data-old-idx="${i}">
                       ${renderBookCover(meta.id, 'sm')}
                       <span class="errItemText">
-                        <span class="errPreview">${renderRich(String(x.q || '').replace(/\s+/g, ' ').trim(), [])}</span>
+                        <span class="errPreview">${renderRich(stripType(x), [])}</span>
                         <small>${esc(`${x.t} · ${qLabel(x)}`)}</small>
                       </span>
                       <span class="statusPill isOk">已掌握</span>
@@ -241,8 +258,15 @@ export function renderErrorsView(ctx) {
           : ''
       }
     </section>
+    </div>
   `);
 
+  root.querySelector('#errType')?.addEventListener('change', (event) => {
+    errState.filter = event.target.value;
+    errState.lastScrollY = 0;
+    renderErrorsView(ctx);
+    root.querySelector('#errType')?.focus({ preventScroll: true });
+  });
   root.querySelector('#btnShareErrToGroup')?.addEventListener('click', () => {
     if (!shownList.length) return;
     openShareToGroupModal({
@@ -269,6 +293,7 @@ export function renderErrorsView(ctx) {
       errState.filter = b.dataset.errFilter;
       errState.lastScrollY = 0;
       renderErrorsView(ctx);
+      root.querySelector('[data-err-filter][aria-pressed=true]')?.focus({ preventScroll: true });
     });
   });
   root.querySelector('#btnRetryErr')?.addEventListener('click', () => start(ids(shownList), 0, { taskTitle: `${meta.shortName} · 错题收藏重练` }));

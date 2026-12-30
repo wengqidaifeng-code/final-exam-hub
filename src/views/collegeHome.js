@@ -11,6 +11,8 @@ import {
   reconcileExamDateAcrossSavedPlans
 } from '../core/studyPlanner.js';
 import { formatExamCountdown } from '../core/dateUtils.js';
+import { CAMPUS_SVG } from '../core/campusIllustration.js';
+import { svgIcon } from '../core/uiAssets.js';
 import { esc } from '../core/escape.js';
 
 export function renderCollegeHome(root, { profile = null, onOpenCollege, onOpenSubject, onOpenIdentity, onOpenSync }) {
@@ -60,20 +62,17 @@ export function renderCollegeHome(root, { profile = null, onOpenCollege, onOpenS
   let selectedQuickExamDate = getExamDate(selectedQuickSubId);
 
   root.innerHTML = `
-    <section class="sheet onboardQuickCard">
-      <div class="between" style="flex-wrap:wrap;gap:10px;margin-bottom:10px">
+    <section class="onboardQuickCard" aria-labelledby="welcomeTitle">
+      <div class="onboardScene campusScene">
+        ${CAMPUS_SVG}
         <div>
-          <span class="tag">个人期末学习教练 · 离线可用</span>
-          <h1 style="margin:8px 0 4px">今天只剩这点时间，先学哪一门？</h1>
-          <p class="muted" style="margin:0;font-size:15px">先选最近要考的课和今天可用时长，立刻进入今日安排；也可以先选身份、跳过或同步已有记录。</p>
+          <h1 id="welcomeTitle">今天先学哪一门？</h1>
+          <p>选好科目和时间，定下今天的复习计划。</p>
         </div>
-        <button type="button" class="miniBtn" id="homeSyncBtn">↻ 同步已有记录</button>
       </div>
-
-      <div class="onboardGrid">
-        <div class="onboardField">
-          <label for="onboardSubjectSel"><b>1. 最近考哪一门？</b></label>
-          <div class="row onboardSubjectRow">
+      <div class="onboardForm">
+        <div class="onboardFields">
+          <label for="onboardSubjectSel">复习科目
             <select id="onboardSubjectSel">
               ${SUBJECTS.map(
                 (s) =>
@@ -82,38 +81,38 @@ export function renderCollegeHome(root, { profile = null, onOpenCollege, onOpenS
                   }</option>`
               ).join('')}
             </select>
-            <input type="date" id="onboardExamDate" value="${esc(selectedQuickExamDate)}" aria-label="该科考试日期（可选）" title="该科考试日期（可选，不填不假设紧急程度）">
+          </label>
+          <label for="onboardExamDate"><span>考试日期 <small>选填</small></span>
+            <input type="date" id="onboardExamDate" value="${esc(selectedQuickExamDate)}">
+          </label>
+        </div>
+        <div role="group" aria-labelledby="timeChoicesTitle">
+          <div id="timeChoicesTitle">每日学习时间 <small>（分钟）</small></div>
+          <div class="onboardMinutes">
+            ${quickMinutesOptions.map((m) =>
+              `<button type="button" data-onboard-min="${m}" aria-label="${m} 分钟" aria-pressed="${selectedQuickMinutes === m}">${m}</button>`
+            ).join('')}
           </div>
         </div>
-
-        <div class="onboardField">
-          <b>2. 今天有多少时间？</b>
-          <div class="row" style="gap:6px;flex-wrap:wrap;margin-top:6px">
-            ${quickMinutesOptions
-              .map(
-                (m) =>
-                  `<button type="button" class="miniBtn ${selectedQuickMinutes === m ? 'primary' : ''}" data-onboard-min="${m}">${m} 分钟</button>`
-              )
-              .join('')}
-          </div>
+        <div class="onboardActions">
+          <button type="button" class="primary" id="btnOnboardStart">进入今日计划 ${svgIcon('next')}</button>
+          <button type="button" class="secondaryBtn" id="btnOnboardTryFew">查看课程</button>
         </div>
-      </div>
-
-      <div class="onboardActions">
-        <button type="button" class="primary" id="btnOnboardStart">进入今日学习计划 →</button>
-        <button type="button" class="secondaryBtn" id="btnOnboardTryFew">先试几题</button>
-        ${
-          hasId
-            ? `<button type="button" class="flatBtn" id="homeEditIdentityBtn">已选：${esc(formatProfileFull(profile))}（修改）</button>`
-            : `<button type="button" class="flatBtn" id="homePickIdentityBtn">按年级/专业自动匹配</button>`
-        }
-        <button type="button" class="flatBtn" id="btnOnboardSkip">先跳过，直接浏览学院</button>
+        <div class="onboardLinks">
+          <button type="button" class="flatBtn" id="homeSyncBtn">${svgIcon('sync')}同步已有记录</button>
+          ${
+            hasId
+              ? `<button type="button" class="flatBtn" id="homeEditIdentityBtn">${svgIcon('hat')}${esc(formatProfileFull(profile))}（修改）</button>`
+              : `<button type="button" class="flatBtn" id="homePickIdentityBtn">${svgIcon('hat')}按专业匹配</button>`
+          }
+          <button type="button" class="flatBtn" id="btnOnboardSkip">浏览学院 ${svgIcon('down')}</button>
+        </div>
       </div>
     </section>
 
     <div class="collegeSectionHead" id="collegePortalSection">
-      <h2>按学院进入独立学习空间</h2>
-      <small>当前支持 <b>${GRADES.map((g) => g.name).join(' / ')}</b> · ${COLLEGES.length} 个学院；各学院的今日计划、执行率与复盘严格隔离</small>
+      <h2>学院课程</h2>
+      <small>${GRADES.map((g) => g.name).join(' / ')} · 各学院单独记录学习进度</small>
     </div>
 
     <div class="collegeGrid">
@@ -165,12 +164,11 @@ export function renderCollegeHome(root, { profile = null, onOpenCollege, onOpenS
                   <div class="collegeTitleWrap">
                     <div class="row" style="gap:6px">
                       <h3>${esc(college.name)}</h3>
-                      <span class="courseGradePill">大二上</span>
                     </div>
                     <div class="courseSubRow">
                       <span class="liveDot ${hasSubjects ? 'ready' : 'building'}"></span>
                       <span class="courseStatusText">${
-                        hasSubjects ? `${readyCount} 科完整题库已上线` : '题库筹备中 · 欢迎共建'
+                        hasSubjects ? `${readyCount} 门课程可练习` : '题库筹备中 · 欢迎共建'
                       }</span>
                       ${
                         upcoming
@@ -182,12 +180,10 @@ export function renderCollegeHome(root, { profile = null, onOpenCollege, onOpenS
                     </div>
                   </div>
                 </div>
-                <span class="collegeArrow" aria-hidden="true">→</span>
+                <span class="collegeArrow" aria-hidden="true">${svgIcon('next')}</span>
               </div>
 
               <div class="collegeCardBody">
-                <p class="courseDesc">${esc(college.tagline)}</p>
-
                 ${
                   hasSubjects
                     ? chipsHtml
@@ -258,7 +254,7 @@ export function renderCollegeHome(root, { profile = null, onOpenCollege, onOpenS
     b.addEventListener('click', () => {
       selectedQuickMinutes = Number(b.dataset.onboardMin) || 45;
       root.querySelectorAll('[data-onboard-min]').forEach((x) => {
-        x.classList.toggle('primary', Number(x.dataset.onboardMin) === selectedQuickMinutes);
+        x.setAttribute('aria-pressed', String(Number(x.dataset.onboardMin) === selectedQuickMinutes));
       });
     });
   });

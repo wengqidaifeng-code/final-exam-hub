@@ -430,7 +430,9 @@ async function runAll() {
       await client.goto(`${baseUrl}/#/college/ai-low-altitude`);
       await client.waitFor(`document.querySelector('#btnSwitchMinimalDay')`);
 
-      // Activate Low-Energy Minimal Day
+      // Open the disclosure before activating low energy mode. A raw .click() can hit hidden nodes.
+      await client.click('[aria-controls="coachAdjust"]');
+      assert.ok(await client.evalJs('document.getElementById("btnSwitchMinimalDay").getClientRects().length > 0'));
       await client.click(`#btnSwitchMinimalDay`);
       await client.sleep(350);
       const plan = await client.evalJs(`JSON.parse(localStorage.getItem('feh-daily-plan-v3:ai-low-altitude'))`);
@@ -676,6 +678,10 @@ async function runAll() {
       assert.ok(onboardCheck.bottom <= 844, `Onboarding CTA below fold on 390x844: bottom=${onboardCheck.bottom}`);
       screenshots.push(await client.screenshot('mobile_t10_onboarding_390x844.png'));
 
+      await client.click('[data-onboard-min="15"]');
+      assert.equal(await client.evalJs(`document.querySelector('[data-onboard-min][aria-pressed="true"]')?.dataset.onboardMin`), '15');
+      await client.click('[data-onboard-min="45"]');
+
       // 2. Mobile 390x844 Today Dashboard
       await client.click(`#btnOnboardStart`);
       await client.waitFor(`document.querySelector('#btnStartTopTask')`);
@@ -703,6 +709,20 @@ async function runAll() {
       assert.ok(narrowCheck.overflow <= 2, `320px + 22px dark dashboard overflow: ${narrowCheck.overflow}`);
       screenshots.push(await client.screenshot('mobile_t10_320px_22px_dark.png'));
 
+      for (const id of ['coachWhy', 'coachTime', 'coachAdjust']) {
+        await client.click(`[aria-controls="${id}"]`);
+        const panels = await client.evalJs(`(() => ({
+          visible: [...document.querySelectorAll('.coachPanel')].filter(el => el.getClientRects().length).map(el => el.id),
+          expanded: [...document.querySelectorAll('.coachTools [aria-expanded="true"]')].map(el => el.getAttribute('aria-controls')),
+          overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth
+        }))()`);
+        assert.deepEqual(panels.visible, [id]);
+        assert.deepEqual(panels.expanded, [id]);
+        assert.ok(panels.overflow <= 1, id + ' should fit a narrow viewport');
+      }
+      await client.click('[aria-controls="coachAdjust"]');
+      assert.ok(await client.evalJs(`document.querySelector('#coachAdjust').hidden`));
+
       // 4. Verify Probability KaTeX + Analog Circuit Diagram + English Reading Material render cleanly
       await client.setViewport(1366, 860, false);
       await client.evalJs(`(() => { document.documentElement.dataset.colorMode = 'light'; document.documentElement.style.setProperty('--read', '18px'); return true; })()`);
@@ -717,6 +737,38 @@ async function runAll() {
       // Verify ZERO uncaught page errors across the entire run
       assert.deepEqual(client.pageErrors, [], `Uncaught page errors: ${client.pageErrors.join(' | ')}`);
       return `390px CTA bottom=${mobDash.bottom}px (<=844), 320px+22px+dark overflow=${narrowCheck.overflow}px, KaTeX OK, pageErrors=0`;
+    });
+
+    await recordCase('T11', '学习统计、复习中心、错题筛选和自律复盘草稿', async () => {
+      await resetBrowserState(client, baseUrl, '2026-12-28T10:00:00+08:00');
+      await client.setViewport(390, 844, true);
+      const hub = `${baseUrl}/#/college/ai-low-altitude`;
+      await client.goto(`${hub}/stats`);
+      await client.click('[data-trend="count"]');
+      await client.click('.trendPlot [data-index="1"]');
+      await client.click('[data-trend="seconds"]');
+      assert.equal(await client.evalJs(`document.querySelector('.trendPlot [aria-pressed=true]').dataset.index`), '1');
+      assert.match(await client.evalJs(`document.querySelector('#trendDetail').textContent`), /12-16/);
+
+      await client.goto(`${hub}/review`);
+      await client.waitFor(`document.querySelector('#kmSubFilter')`);
+      await client.evalJs(`(() => {
+        const select = document.querySelector('#reviewSubject');
+        select.value = 'maogai';
+        select.dispatchEvent(new Event('change'));
+      })()`);
+      await client.click('.notebookTabs [data-err-filter="starred"]');
+      assert.equal(await client.evalJs(`document.querySelector('.notebookTabs [aria-pressed=true]').dataset.errFilter`), 'starred');
+
+      await client.goto(`${hub}/achievements`);
+      await client.waitFor(`document.querySelector('#weeklyDiscReflect')`);
+      assert.equal(await client.evalJs(`document.querySelectorAll('[data-hm-date]').length`), 112);
+      await client.evalJs(`document.querySelector('#weeklyDiscReflect').value = '这段尚未保存'`);
+      await client.click('[data-hm-date="2026-12-27"]');
+      assert.match(await client.evalJs(`document.querySelector('#habitDate').textContent`), /2026-12-27/);
+      assert.equal(await client.evalJs(`document.querySelector('#weeklyDiscReflect').value`), '这段尚未保存');
+      assert.deepEqual(client.pageErrors, []);
+      return 'Trend selection, scoped notebook and calendar draft passed';
     });
 
     console.log(`\nALL BROWSER E2E CASES PASSED (${results.length}/${results.length})`);
