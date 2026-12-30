@@ -1663,6 +1663,34 @@ function initOfflineIndicator() {
   });
 
   if (location.protocol !== 'file:' && 'serviceWorker' in navigator) {
+    const showAppUpdateToast = () => {
+      if (document.getElementById('fehAppUpdateToast')) return;
+      const el = document.createElement('div');
+      el.id = 'fehAppUpdateToast';
+      el.className = 'cheerToast';
+      el.setAttribute('role', 'status');
+      el.innerHTML = `
+        <span style="font-size:18px;line-height:1">✨</span>
+        <div style="flex:1;min-width:0">
+          <div style="font-weight:600;font-size:13px">已同步到最新版本</div>
+          <div class="muted" style="font-size:12.5px">点击立即刷新以加载最新功能与界面</div>
+        </div>
+        <button type="button" class="miniBtn primary" id="btnReloadAppUpdate" style="min-height:30px;padding:0 10px;font-size:12px">立即刷新</button>
+      `;
+      el.querySelector('#btnReloadAppUpdate')?.addEventListener('click', () => {
+        const nextUrl = new URL(location.href);
+        nextUrl.searchParams.set('_v', String(Date.now()));
+        location.replace(nextUrl.toString());
+      });
+      document.body.append(el);
+    };
+
+    navigator.serviceWorker.addEventListener('message', (ev) => {
+      if (ev?.data?.type === 'FEH_APP_UPDATED') {
+        showAppUpdateToast();
+      }
+    });
+
     navigator.serviceWorker
       .register('./sw.js', { updateViaCache: 'none' })
       .then((reg) => {

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'final-exam-hub-v4';
+const CACHE_NAME = 'final-exam-hub-v5';
 const OFFLINE_MANIFEST_PATH = './offline-manifest.json';
 const CORE_SHELL_URLS = ['./', './index.html', './manifest.webmanifest', './icon.svg'];
 const NETWORK_TIMEOUT_MS = 5000;
@@ -96,13 +96,26 @@ async function syncAppShellFromManifest(cache, freshHtmlRes = null) {
   let criticalFailures = 0;
   let manifestAssets = null;
   let manifestCopy = null;
+  let prevManifestVersion = '';
+  let nextManifestVersion = '';
 
   try {
     const manifestUrl = resolveScopeUrl(OFFLINE_MANIFEST_PATH);
+    try {
+      const prevRes = await cache.match(manifestUrl);
+      if (prevRes) {
+        const prevJson = await prevRes.clone().json();
+        prevManifestVersion = String(prevJson?.version || '');
+      }
+    } catch {
+      // ignore previous manifest read errors
+    }
+
     const manifestRes = await fetch(manifestUrl, { cache: 'no-cache' });
     if (isCacheableResponse(manifestUrl, manifestRes)) {
       manifestCopy = manifestRes.clone();
       const manifest = await manifestRes.json();
+      nextManifestVersion = String(manifest?.version || '');
       manifestAssets = Array.isArray(manifest?.assets) ? manifest.assets : null;
 
       if (manifestAssets && manifestAssets.length > 0) {
@@ -147,6 +160,16 @@ async function syncAppShellFromManifest(cache, freshHtmlRes = null) {
     }
     if (manifestAssets) {
       await pruneStaleHashedAssets(cache, manifestAssets);
+    }
+    if (nextManifestVersion && prevManifestVersion && nextManifestVersion !== prevManifestVersion) {
+      try {
+        const clients = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+        for (const client of clients) {
+          client.postMessage({ type: 'FEH_APP_UPDATED', version: nextManifestVersion });
+        }
+      } catch {
+        // ignore client broadcast errors
+      }
     }
   }
 }

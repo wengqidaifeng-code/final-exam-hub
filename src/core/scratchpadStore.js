@@ -105,7 +105,9 @@ export function isScratchpadRecommended(subjectId, question) {
 
 export function isPrimaryBigQuestion(subjectId, question) {
   if (!question) return false;
-  return isSubjective(question) && isCalcHeavySubject(subjectId);
+  if (!isSubjective(question)) return false;
+  if (isCalcHeavySubject(subjectId)) return true;
+  return /计算|电路|解答|推导|画图|波形|证明|设计|分析/.test(String(question.t || ''));
 }
 
 export function resolvePaperStyle(prefsPaper, subjectId) {
@@ -143,7 +145,8 @@ export function markStylusSeen() {
 }
 
 /**
- * Detect tablet / touch-first wide devices (iPadOS Safari reports MacIntel + maxTouchPoints > 1).
+ * Detect tablet / touch-first wide devices (iPadOS Safari, HarmonyOS/Huawei MatePad,
+ * Xiaomi Pad, Android tablets — including landscape browser bars reducing innerHeight to ~460-580px).
  */
 export function detectTabletEnvironment(env = null) {
   const win = env?.window ?? (typeof window !== 'undefined' ? window : null);
@@ -156,13 +159,15 @@ export function detectTabletEnvironment(env = null) {
   const coarsePointer = Boolean(win.matchMedia?.('(pointer: coarse)')?.matches || win.matchMedia?.('(any-pointer: coarse)')?.matches);
   const ua = String(nav?.userAgent || '');
   const platform = String(nav?.platform || '');
-  const isIpad = /iPad/i.test(ua) || (platform === 'MacIntel' && maxTouch > 1);
+  const isIpad = /iPad/i.test(ua) || (platform === 'MacIntel' && maxTouch > 0);
+  const isNamedTablet = /Tablet|PlayBook|Silk|HarmonyOS|OpenHarmony|MatePad|MiPad|Pad\b/i.test(ua);
   const isAndroidTablet = /Android/i.test(ua) && !/Mobile/i.test(ua);
   const isTouchDevice = maxTouch > 0 || coarsePointer;
   const minDim = Math.min(vw, vh);
   const maxDim = Math.max(vw, vh);
-  const isTabletViewport = isTouchDevice && minDim >= 600 && maxDim >= 820;
-  const isTablet = isIpad || isAndroidTablet || isTabletViewport;
+  // Phones even in landscape stay <= 420px CSS height; 8"-14" tablets with browser chrome sit >= 440px
+  const isTabletViewport = isTouchDevice && minDim >= 440 && maxDim >= 760;
+  const isTablet = isIpad || isNamedTablet || isAndroidTablet || isTabletViewport;
 
   return {
     isTablet,
