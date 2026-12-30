@@ -19,7 +19,7 @@ import { detectDomainMode, NEW_DOMAIN_URL, LEGACY_DOMAIN_URL } from '../core/dom
 
 export function renderSettingsHubView(
   root,
-  { college = null, profile = loadUserProfile(), onOpenIdentity, onApplyThemeMode, onOpenSync, onOpenDomainNotice, onNotify }
+  { college = null, profile = loadUserProfile(), onOpenIdentity, onApplyThemeMode, onOpenWardrobe, onOpenBeacon, onOpenSync, onOpenDomainNotice, onNotify }
 ) {
   const visibleColleges = college ? [college] : COLLEGES;
   const scopedSubjects = college ? getScopedSubjectsForCollege(college.id, profile) : SUBJECTS;
@@ -53,12 +53,16 @@ export function renderSettingsHubView(
 
       <div class="grid">
         <section>
-          <h2>🎨 外观主题（防视觉疲劳）</h2>
-          <p class="muted">三种模式专为长时间复习设计，自动保存并在所有页面生效。</p>
-          <div class="row">
+          <h2>🎨 外观主题与馆藏限定皮肤</h2>
+          <p class="muted">基础护眼三色模式自动保存；完成真实学习里程碑还能解锁 6 套实景馆藏精装皮肤与荣誉称号。</p>
+          <div class="row" style="margin-bottom:10px">
             <button type="button" class="${mode === 'light' ? 'primary' : ''}" data-set-theme="light">☀️ 亮色清爽</button>
             <button type="button" class="${mode === 'warm' ? 'primary' : ''}" data-set-theme="warm">📜 暖纸护眼</button>
             <button type="button" class="${mode === 'dark' ? 'primary' : ''}" data-set-theme="dark">🌙 夜间深色</button>
+          </div>
+          <div class="row">
+            <button type="button" class="miniBtn primary" id="btnSettingsOpenWardrobe">🎨 打开 6 套馆藏皮肤与称号衣柜 →</button>
+            <button type="button" class="miniBtn" id="btnSettingsOpenBeacon">🪪 设置灯塔榜匿名 / 合规昵称</button>
           </div>
         </section>
 
@@ -172,6 +176,8 @@ export function renderSettingsHubView(
 
     root.querySelector('#btnSettingsIdentity')?.addEventListener('click', () => onOpenIdentity?.());
     root.querySelector('#btnSettingsDomainNotice')?.addEventListener('click', () => onOpenDomainNotice?.());
+    root.querySelector('#btnSettingsOpenWardrobe')?.addEventListener('click', () => onOpenWardrobe?.());
+    root.querySelector('#btnSettingsOpenBeacon')?.addEventListener('click', () => onOpenBeacon?.());
     root.querySelectorAll('[data-set-theme]').forEach((b) => {
       b.addEventListener('click', () => {
         const next = setColorMode(b.dataset.setTheme);

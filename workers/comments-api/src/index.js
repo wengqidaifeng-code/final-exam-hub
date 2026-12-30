@@ -10,6 +10,7 @@
  */
 
 import { handleGroupRoutes } from './groups.js';
+import { handleMotivationRoutes } from './motivation.js';
 import { RealtimeHub, broadcastToChannel } from './realtimeHub.js';
 
 export { RealtimeHub };
@@ -112,7 +113,7 @@ function corsHeaders(request) {
   return {
     'Access-Control-Allow-Origin': allowOrigin,
     'Access-Control-Allow-Methods': 'GET, POST, PATCH, DELETE, OPTIONS',
-    'Access-Control-Allow-Headers': 'Content-Type, X-Delete-Token, X-Group-Token, Authorization',
+    'Access-Control-Allow-Headers': 'Content-Type, X-Delete-Token, X-Group-Token, X-Client-Id, Authorization',
     'Access-Control-Max-Age': '86400',
     Vary: 'Origin'
   };
@@ -259,7 +260,9 @@ async function getSiteSettings(env, { bypassCache = false } = {}) {
   }
   const defaults = {
     comment_moderation_mode: 'post_review', // 'post_review' | 'pre_review'
-    show_public_online: true
+    show_public_online: true,
+    show_study_beacon: true,
+    daily_pool_target_min: 6000
   };
   try {
     const { results } = await env.DB.prepare('SELECT key, value FROM site_settings').all();
@@ -269,6 +272,13 @@ async function getSiteSettings(env, { bypassCache = false } = {}) {
       }
       if (row.key === 'show_public_online') {
         defaults.show_public_online = row.value === 'true';
+      }
+      if (row.key === 'show_study_beacon') {
+        defaults.show_study_beacon = row.value !== 'false';
+      }
+      if (row.key === 'daily_pool_target_min') {
+        const n = Number(row.value);
+        if (Number.isFinite(n) && n >= 60 && n <= 100000) defaults.daily_pool_target_min = Math.round(n);
       }
     }
     state.settingsCache = { val: { ...defaults }, at: now };
@@ -1211,14 +1221,36 @@ export default {
         const id = crypto.randomUUID();
         const deleteToken = crypto.randomUUID();
         const createdAt = new Date().toISOString();
+        const rawCid = String(payload.client_id || '').trim();
+        const commentClientId = CLIENT_ID_RE.test(rawCid) ? rawCid : '';
 
-        await env.DB.prepare(
-          `INSERT INTO course_comments
-            (id, subject_id, question_id, question_label, parent_id, reply_to, author, tag, body, likes, delete_token, status, pinned, created_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, 0, ?)`
-        )
-          .bind(id, subjectId, questionId, questionLabel, parentId, replyTo, author, tag, body, deleteToken, status, createdAt)
-          .run();
+        if (commentClientId) {
+          try {
+            await env.DB.prepare(
+              `INSERT INTO course_comments
+                (id, subject_id, question_id, question_label, parent_id, reply_to, author, tag, body, likes, delete_token, status, pinned, created_at, client_id)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, 0, ?, ?)`
+            )
+              .bind(id, subjectId, questionId, questionLabel, parentId, replyTo, author, tag, body, deleteToken, status, createdAt, commentClientId)
+              .run();
+          } catch {
+            await env.DB.prepare(
+              `INSERT INTO course_comments
+                (id, subject_id, question_id, question_label, parent_id, reply_to, author, tag, body, likes, delete_token, status, pinned, created_at)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, 0, ?)`
+            )
+              .bind(id, subjectId, questionId, questionLabel, parentId, replyTo, author, tag, body, deleteToken, status, createdAt)
+              .run();
+          }
+        } else {
+          await env.DB.prepare(
+            `INSERT INTO course_comments
+              (id, subject_id, question_id, question_label, parent_id, reply_to, author, tag, body, likes, delete_token, status, pinned, created_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, 0, ?)`
+          )
+            .bind(id, subjectId, questionId, questionLabel, parentId, replyTo, author, tag, body, deleteToken, status, createdAt)
+            .run();
+        }
 
         console.log(
           JSON.stringify({
@@ -1378,13 +1410,33 @@ export default {
         const id = crypto.randomUUID();
         const author = String(payload.author || '').trim().slice(0, 32) || '匿名同学';
         const createdAt = new Date().toISOString();
+        const rawWikiCid = String(payload.client_id || '').trim();
+        const wikiClientId = CLIENT_ID_RE.test(rawWikiCid) ? rawWikiCid : '';
 
-        await env.DB.prepare(
-          `INSERT INTO wiki_submissions (id, subject_id, author, payload_json, status, review_note, created_at, reviewed_at)
-           VALUES (?, ?, ?, ?, 'pending', '', ?, '')`
-        )
-          .bind(id, subjectId, author, JSON.stringify(patch), createdAt)
-          .run();
+        if (wikiClientId) {
+          try {
+            await env.DB.prepare(
+              `INSERT INTO wiki_submissions (id, subject_id, author, payload_json, status, review_note, created_at, reviewed_at, client_id)
+               VALUES (?, ?, ?, ?, 'pending', '', ?, '', ?)`
+            )
+              .bind(id, subjectId, author, JSON.stringify(patch), createdAt, wikiClientId)
+              .run();
+          } catch {
+            await env.DB.prepare(
+              `INSERT INTO wiki_submissions (id, subject_id, author, payload_json, status, review_note, created_at, reviewed_at)
+               VALUES (?, ?, ?, ?, 'pending', '', ?, '')`
+            )
+              .bind(id, subjectId, author, JSON.stringify(patch), createdAt)
+              .run();
+          }
+        } else {
+          await env.DB.prepare(
+            `INSERT INTO wiki_submissions (id, subject_id, author, payload_json, status, review_note, created_at, reviewed_at)
+             VALUES (?, ?, ?, ?, 'pending', '', ?, '')`
+          )
+            .bind(id, subjectId, author, JSON.stringify(patch), createdAt)
+            .run();
+        }
 
         console.log(JSON.stringify({ event: 'wiki_submitted', subjectId, id }));
         return jsonResponse(request, { ok: true, id, status: 'pending', created_at: createdAt }, 201);
@@ -1417,14 +1469,36 @@ export default {
         const reporter = String(payload.reporter || '').trim().slice(0, 24) || '匿名同学';
         const id = crypto.randomUUID();
         const createdAt = new Date().toISOString();
+        const rawRepCid = String(payload.client_id || '').trim();
+        const repClientId = CLIENT_ID_RE.test(rawRepCid) ? rawRepCid : '';
 
-        await env.DB.prepare(
-          `INSERT INTO question_reports
-            (id, subject_id, question_id, question_label, question_snippet, category, detail, reporter, status, review_note, created_at, reviewed_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'open', '', ?, '')`
-        )
-          .bind(id, subjectId, questionId, questionLabel, questionSnippet, category, detail, reporter, createdAt)
-          .run();
+        if (repClientId) {
+          try {
+            await env.DB.prepare(
+              `INSERT INTO question_reports
+                (id, subject_id, question_id, question_label, question_snippet, category, detail, reporter, status, review_note, created_at, reviewed_at, client_id)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'open', '', ?, '', ?)`
+            )
+              .bind(id, subjectId, questionId, questionLabel, questionSnippet, category, detail, reporter, createdAt, repClientId)
+              .run();
+          } catch {
+            await env.DB.prepare(
+              `INSERT INTO question_reports
+                (id, subject_id, question_id, question_label, question_snippet, category, detail, reporter, status, review_note, created_at, reviewed_at)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'open', '', ?, '')`
+            )
+              .bind(id, subjectId, questionId, questionLabel, questionSnippet, category, detail, reporter, createdAt)
+              .run();
+          }
+        } else {
+          await env.DB.prepare(
+            `INSERT INTO question_reports
+              (id, subject_id, question_id, question_label, question_snippet, category, detail, reporter, status, review_note, created_at, reviewed_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'open', '', ?, '')`
+          )
+            .bind(id, subjectId, questionId, questionLabel, questionSnippet, category, detail, reporter, createdAt)
+            .run();
+        }
 
         console.log(JSON.stringify({ event: 'report_created', subjectId, questionId, category }));
         return jsonResponse(request, { ok: true, id, status: 'open', created_at: createdAt }, 201);
@@ -1513,7 +1587,14 @@ export default {
           if (payload.show_public_online != null) {
             await setSiteSetting(env, 'show_public_online', Boolean(payload.show_public_online) ? 'true' : 'false');
           }
-          const settings = await getSiteSettings(env);
+          if (payload.show_study_beacon != null) {
+            await setSiteSetting(env, 'show_study_beacon', Boolean(payload.show_study_beacon) ? 'true' : 'false');
+          }
+          if (payload.daily_pool_target_min != null) {
+            const mins = Math.max(60, Math.min(100000, Math.round(Number(payload.daily_pool_target_min) || 6000)));
+            await setSiteSetting(env, 'daily_pool_target_min', String(mins));
+          }
+          const settings = await getSiteSettings(env, { bypassCache: true });
           console.log(JSON.stringify({ event: 'admin_settings_updated', settings }));
           return jsonResponse(request, { ok: true, settings });
         }
@@ -1744,6 +1825,21 @@ export default {
           return jsonResponse(request, { ok: true, id });
         }
 
+        if (path === '/admin/motivation' || path === '/admin/motivation/moderate') {
+          const motRes = await handleMotivationRoutes(request, env, url, path, {
+            jsonResponse,
+            readJsonLimited,
+            checkRateLimit,
+            checkMemoryRateLimit,
+            getIsolateState,
+            sha256Hex,
+            getSiteSettings,
+            setSiteSetting,
+            requireAdmin
+          });
+          if (motRes) return motRes;
+        }
+
         return jsonResponse(request, { error: 'Admin endpoint not found' }, 404);
       }
 
@@ -1794,7 +1890,30 @@ export default {
           return stub.fetch(new Request(doUrl.toString(), { headers: request.headers }));
         }
 
+        if (path === '/ws/global') {
+          const stub = env.REALTIME_HUB.get(env.REALTIME_HUB.idFromName('global:study'));
+          const doUrl = new URL('https://do.internal/ws');
+          doUrl.searchParams.set('channel_type', 'global');
+          return stub.fetch(new Request(doUrl.toString(), { headers: request.headers }));
+        }
+
         return jsonResponse(request, { error: 'Unknown WebSocket channel' }, 404);
+      }
+
+      // ==================== Study Motivation, Leaderboard & Cheers ====================
+      if (path.startsWith('/motivation')) {
+        const motRes = await handleMotivationRoutes(request, env, url, path, {
+          jsonResponse,
+          readJsonLimited,
+          checkRateLimit,
+          checkMemoryRateLimit,
+          getIsolateState,
+          sha256Hex,
+          getSiteSettings,
+          setSiteSetting,
+          requireAdmin
+        });
+        if (motRes) return motRes;
       }
 
       // ==================== Private Study Groups & Mistake Sharing ====================

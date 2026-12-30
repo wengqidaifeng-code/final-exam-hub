@@ -9,6 +9,8 @@ import { loadUserProfile, getPlanScopeId } from '../../core/userProfile.js';
 import { loadActiveSession, findResumableSessionForTask } from '../../core/studySession.js';
 import { isChapterReadyForDiagnostic } from '../../core/chapterDiagnostic.js';
 import { mountCourseReview } from './courseProbability.js';
+import { getCachedMotivationSnapshot, onMotivationSnapshot, sendStudyCheer } from '../../core/motivationApi.js';
+import { renderSubjectBeaconBar, openMotivationModal } from '../motivationBeacon.js';
 
 export function renderHomeView(ctx) {
   const {
@@ -161,6 +163,8 @@ export function renderHomeView(ctx) {
       </div>
       <div class="ring" style="--p:${pct}%"><div>${pct}%<small>总进度</small></div></div>
     </div>
+
+    <div id="subjectBeaconHost"></div>
 
     ${
       resumable
@@ -551,6 +555,36 @@ export function renderHomeView(ctx) {
       start(pick, 0, { taskTitle: `${meta.shortName} · 随机 ${pick.length} 题速练` });
     });
   });
+  const subBeaconHost = root.querySelector('#subjectBeaconHost');
+  if (subBeaconHost) {
+    const paintSubBeacon = (snap) => {
+      if (!subBeaconHost.isConnected) return false;
+      renderSubjectBeaconBar(subBeaconHost, {
+        subjectId: meta.id,
+        subjectName: meta.shortName,
+        snapshot: snap,
+        onOpenModal: (tab) =>
+          openMotivationModal({
+            initialTab: tab,
+            snapshot: getCachedMotivationSnapshot(),
+            subjectId: meta.id,
+            onOpenWardrobe: ctx.onOpenWardrobe,
+            onNotify,
+            onSnapshotUpdated: (nextSnap) => paintSubBeacon(nextSnap)
+          }),
+        onSendCheer: async (kind) => {
+          const res = await sendStudyCheer({ subjectId: meta.id, kind });
+          onNotify?.(res.ok ? `✨ 已向同在复习《${meta.shortName}》的同学送出微光！` : res.error || '发送失败');
+        }
+      });
+      return true;
+    };
+    paintSubBeacon(getCachedMotivationSnapshot());
+    const unsubSubBeacon = onMotivationSnapshot((snap) => {
+      if (!paintSubBeacon(snap)) unsubSubBeacon();
+    });
+  }
+
   root.querySelector('#dockNotes')?.addEventListener('click', () => {
     errState.filter = 'noted';
     go('errors');

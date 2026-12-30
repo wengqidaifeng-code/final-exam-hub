@@ -21,8 +21,9 @@ import {
 } from '../core/disciplineChallenge.js';
 import { openDisciplineConfigModal } from './disciplineModal.js';
 import { formatDurationCompact, getLocalDateKey } from '../core/dateUtils.js';
+import { renderWardrobeSectionsHtml, bindWardrobeSectionEvents } from './wardrobeSection.js';
 
-export function renderAchievementsView(root, { college = null, profile = loadUserProfile(), subjectDataMap = {} } = {}) {
+export function renderAchievementsView(root, { college = null, profile = loadUserProfile(), subjectDataMap = {}, onNotify } = {}) {
   const cfg = loadPlannerConfig();
   const scopeId = getPlanScopeId(college?.id || null, profile);
   const scopedSubjects = college ? getScopedSubjectsForCollege(college.id, profile) : null;
@@ -35,6 +36,7 @@ export function renderAchievementsView(root, { college = null, profile = loadUse
 
   function draw() {
     const discState = loadDisciplineState();
+    const wardrobe = renderWardrobeSectionsHtml({ subjectDataMap, scopeId });
     const trend7 = build7DayProcrastinationTrend(discState, scopedSummaries, cal.todayKey, scopeId);
     const weeklyRev = buildWeeklyDisciplineReview(discState, scopedSummaries, new Date(), scopeId);
     const legacyInfo = scopeId ? getLegacyUnscopedDisciplineSummary(discState) : { hasLegacy: false };
@@ -51,17 +53,19 @@ export function renderAchievementsView(root, { college = null, profile = loadUse
       <section class="bookTop">
         <div class="between" style="width:100%">
           <div>
-            <span class="pill gold">自律日历 · 连续打卡 · 反刷分真实成就墙</span>
-            <h1>自律与成就中心</h1>
-            <p>所有打卡天数与成就称号均严格校验真实有效学习行为（跳过、挂机、直接看答案均无法刷取）。</p>
+            <span class="pill gold">馆藏限定皮肤 · 荣誉称号 · 自律契约 · 反刷分真实成就墙</span>
+            <h1>自律、装扮与成就中心</h1>
+            <p>所有打卡天数、限定皮肤与荣誉称号均严格校验真实有效学习行为（跳过、挂机、直接看答案均无法刷取）。</p>
           </div>
           <div class="row">
             <div class="streakBadge"><strong>${cal.streaks.currentStreak}</strong><span>当前连续(天)</span></div>
-            <div class="streakBadge"><strong>${cal.streaks.longestStreak}</strong><span>历史最长(天)</span></div>
+            <div class="streakBadge"><strong>${wardrobe.evalRes.unlockedSkinsCount}/${wardrobe.evalRes.totalExclusiveSkins}</strong><span>典藏皮肤</span></div>
             <div class="streakBadge"><strong>${ach.unlockedCount}/${ach.totalCount}</strong><span>已解锁成就</span></div>
           </div>
         </div>
       </section>
+
+      ${wardrobe.html}
 
       <section>
         <div class="between" style="margin-bottom:10px;flex-wrap:wrap;gap:8px">
@@ -245,6 +249,12 @@ export function renderAchievementsView(root, { college = null, profile = loadUse
       </section>
     `;
 
+    bindWardrobeSectionEvents(root, {
+      evalRes: wardrobe.evalRes,
+      cloudSnap: wardrobe.cloudSnap,
+      onRefresh: () => draw(),
+      onNotify
+    });
     root.querySelector('#btnAchDiscConfig')?.addEventListener('click', () => {
       openDisciplineConfigModal({ onSaved: () => draw() });
     });

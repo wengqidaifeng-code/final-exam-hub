@@ -2,6 +2,7 @@ import { COMMENTS_CONFIG } from '../subjects/registry.js';
 import { esc } from './escape.js';
 import { safeSetItem } from './dataMigration.js';
 import { connectRealtimeSocket } from './realtimeClient.js';
+import { getPresenceClientId } from './cloudApi.js';
 
 let activeQuestionWs = null;
 
@@ -321,7 +322,8 @@ async function createCloudComment(subjectId, post) {
         reply_to: post.replyTo || '',
         author: post.author,
         tag: post.tag,
-        body: post.body
+        body: post.body,
+        client_id: getPresenceClientId()
       })
     });
     if (!res.ok) {

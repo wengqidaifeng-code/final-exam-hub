@@ -103,6 +103,7 @@ export function createSubjectController({
   subjectDataMap = {},
   onNotify,
   onOpenSync,
+  onOpenWardrobe = null,
   onLaunchQuick5,
   onHashSynced = null,
   onPracticeStateChange = null
@@ -1298,6 +1299,7 @@ export function createSubjectController({
     specialMeta,
     onNotify,
     onOpenSync,
+    onOpenWardrobe,
     openCheatsheet: () => openCheatsheetModal({ meta, data }),
     openCramPrint: () => openCramPrintModal({ meta, data, db, isWrong: wrong, onNotify }),
     openVariant: (q) =>

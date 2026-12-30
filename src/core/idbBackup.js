@@ -23,6 +23,7 @@ const EXACT_MIRROR_KEYS = new Set([
   'feh-daily-plan-v3',
   'feh-achievements-v3',
   'feh-discipline-v3',
+  'feh-motivation-cosmetics-v1',
   'feh-coach-state-v5',
   'feh-study-groups-v1',
   'feh-study-groups-left-v1',
@@ -47,7 +48,8 @@ const EXCLUDED_PREFIXES = [
   'feh-offline-sync-meta-',
   'feh-presence-',
   'feh-corrupted-backup-',
-  'feh-sync-nudge-'
+  'feh-sync-nudge-',
+  'feh-motivation-reported-'
 ];
 
 export function isMirrorWorthyKey(key) {
