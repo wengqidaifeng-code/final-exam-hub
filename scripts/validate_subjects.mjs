@@ -40,6 +40,42 @@ function checkMathBalance(scope, fieldName, text) {
   }
 }
 
+function checkGuideHtml(scope, html) {
+  if (!html || typeof html !== 'string') return;
+  if (/<script\b/i.test(html) || /\son[a-z]+\s*=/i.test(html)) {
+    fail(scope, 'studySections html 禁止包含 <script> 或内联事件属性');
+  }
+  // Strip <pre> and <code> blocks exactly like renderGuideHtml() before checking math
+  const noCode = html
+    .replace(/<pre\b[\s\S]*?<\/pre>/gi, '')
+    .replace(/<code\b[\s\S]*?<\/code>/gi, '');
+  const displayCount = (noCode.match(/\$\$/g) || []).length;
+  if (displayCount % 2 !== 0) {
+    fail(scope, `studySections html 中存在未配对的 '$$' 块级公式符号（共 ${displayCount} 个）`);
+  }
+  const withoutDisplay = noCode.replace(/\$\$[\s\S]+?\$\$/g, '');
+  const singles = (withoutDisplay.match(/(?<!\\)\$/g) || []).length;
+  if (singles % 2 !== 0) {
+    fail(scope, `studySections html 中存在未配对的 KaTeX '$' 符号（共 ${singles} 个）`);
+  }
+  // Catch raw '<' or '>' inside inline $...$ (which renderGuideHtml's [^$\n<>]+? regex won't render)
+  const inlineMatches = withoutDisplay.match(/(?<!\\)\$[^$\n]+?(?<!\\)\$/g) || [];
+  for (const m of inlineMatches) {
+    if (/[<>]/.test(m)) {
+      fail(scope, `studySections 行内公式包含原始 '<' 或 '>'（请改用 \\lt / \\gt）：${m.slice(0, 80)}`);
+      break;
+    }
+  }
+  // Check structural tag balance for core containers
+  for (const tag of ['div', 'table', 'details', 'ul', 'ol']) {
+    const opens = (html.match(new RegExp(`<${tag}\\b`, 'gi')) || []).length;
+    const closes = (html.match(new RegExp(`</${tag}>`, 'gi')) || []).length;
+    if (opens !== closes) {
+      fail(scope, `studySections html 中 <${tag}> 标签未闭合（开=${opens}, 闭=${closes}）`);
+    }
+  }
+}
+
 // 1. Validate git tracked files do not include banned raw materials
 try {
   const tracked = execSync('git ls-files', { cwd: ROOT, encoding: 'utf8' })
@@ -193,6 +229,7 @@ for (const meta of SUBJECTS) {
 
   // Chapters
   const chapterSet = new Set();
+  const seenSecIds = new Set();
   chapters.forEach((c, idx) => {
     if (c.ch !== idx) {
       fail(scope, `chapters[${idx}].ch 应为连续索引 ${idx}，实际为 ${c.ch}`);
@@ -204,6 +241,20 @@ for (const meta of SUBJECTS) {
     checkMathBalance(`${scope}:ch${idx}`, 'summary', c.summary);
     (c.focus || []).forEach((t, i) => checkMathBalance(`${scope}:ch${idx}`, `focus[${i}]`, t));
     (c.difficult || []).forEach((t, i) => checkMathBalance(`${scope}:ch${idx}`, `difficult[${i}]`, t));
+    (c.studySections || []).forEach((sec, sIdx) => {
+      const sScope = `${scope}:ch${idx}:${sec.id || `sec${sIdx}`}`;
+      if (!sec.id || !sec.title || !sec.html) {
+        fail(sScope, 'studySections 缺少 id、title 或 html');
+        return;
+      }
+      if (seenSecIds.has(sec.id)) {
+        fail(sScope, `studySections id 重复：${sec.id}`);
+      } else {
+        seenSecIds.add(sec.id);
+      }
+      checkMathBalance(sScope, 'title', sec.title);
+      checkGuideHtml(sScope, sec.html);
+    });
   });
 
   // Questions
