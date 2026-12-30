@@ -116,8 +116,43 @@ test('Scratchpad auto-open policy: opens automatically on iPad/tablet for big ca
       }
     };
 
+    const androidTabletShortLandscapeEnv = {
+      window: {
+        innerWidth: 1024,
+        innerHeight: 510,
+        matchMedia: (q) => ({ matches: q.includes('coarse') })
+      },
+      navigator: {
+        userAgent: 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/130.0.0.0 Safari/537.36',
+        platform: 'Linux x86_64',
+        maxTouchPoints: 10
+      }
+    };
+
+    const phoneLandscapeEnv = {
+      window: {
+        innerWidth: 844,
+        innerHeight: 390,
+        matchMedia: (q) => ({ matches: q.includes('coarse') })
+      },
+      navigator: {
+        userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) Mobile/15E148',
+        platform: 'iPhone',
+        maxTouchPoints: 5
+      }
+    };
+
     assert.equal(detectTabletEnvironment(ipadEnv).isTablet, true);
+    assert.equal(detectTabletEnvironment(androidTabletShortLandscapeEnv).isTablet, true);
+    assert.equal(detectTabletEnvironment(phoneLandscapeEnv).isTablet, false);
     assert.equal(detectTabletEnvironment(desktopEnv).isTablet, false);
+
+    // Real Analog Electronics chapter 1 circuit problems (ae-hb-1 T1.5, ae-hb-3 习题 1.10)
+    const aeHb1 = { id: 'ae-hb-1', t: '电路分析题', a: [], q: '（第1章自测题五 T1.5）电路如【图1】所示' };
+    assert.equal(
+      shouldAutoOpenScratchpad({ subjectId: 'analog-electronics', question: aeHb1, env: androidTabletShortLandscapeEnv }),
+      true
+    );
 
     const probBig = { id: 'p-10', t: '计算与解答题', q: '求联合分布' };
     const probSingle = { id: 'p-11', t: '单选题', o: ['A', 'B'], a: ['A'], q: '选' };
