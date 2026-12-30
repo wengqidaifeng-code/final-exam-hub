@@ -10,11 +10,93 @@ import {
   isAnswered
 } from '../../core/judge.js';
 import { OUTCOMES } from '../../core/mastery.js';
+import {
+  isPrimaryBigQuestion,
+  loadScratchpadPrefs,
+  saveScratchpadPrefs,
+  shouldAutoOpenScratchpad,
+  hasSavedScratchpadSync,
+  getSavedScratchpadStrokeCountSync,
+  loadScratchpadNote
+} from '../../core/scratchpadStore.js';
+import {
+  createScratchpadPanel,
+  bindSplitResizer,
+  renderScratchpadPreviewDataUrl
+} from '../scratchpadPanel.js';
 
 export function createExamHandlers(ctx) {
-  const { root, cfg, Q, CHAPTERS, TYPES, get, byCh, ids, shuffle, bar, fold, getDb, save, stopTimer, setExamTimer, qLabel, logAttempt, view, go, start, onNotify } = ctx;
+  const { root, meta, cfg, Q, CHAPTERS, TYPES, get, byCh, ids, shuffle, bar, fold, getDb, save, stopTimer, setExamTimer, qLabel, logAttempt, view, go, start, onNotify } = ctx;
 
   let warned10Min = false;
+  let examScratchpadPanel = null;
+  let examScratchpadOpen = false;
+  let unbindExamResizer = null;
+  let lastExamDecidedKey = '';
+
+  function setExamBodyScratchpadClass(open) {
+    if (typeof document === 'undefined' || !document.body?.classList) return;
+    document.body.classList.toggle('has-scratchpad-split', Boolean(open));
+    if (!open) document.body.classList.remove('scratchpad-fullscreen');
+  }
+
+  function cleanupScratchpad() {
+    unbindExamResizer?.();
+    unbindExamResizer = null;
+    if (examScratchpadPanel) {
+      examScratchpadPanel.flushSave();
+      examScratchpadPanel.destroy();
+      examScratchpadPanel = null;
+    }
+    examScratchpadOpen = false;
+    lastExamDecidedKey = '';
+    setExamBodyScratchpadClass(false);
+  }
+
+  function isExamItemAnswered(e, t) {
+    return (
+      isAnswered(t, e.a?.[t.id]) ||
+      (isSubjective(t) && (Boolean(e.paperAttempted?.[t.id]) || hasSavedScratchpadSync(meta.id, t.id)))
+    );
+  }
+
+  async function hydrateScratchpadPreviews(container, { autoCheckPaper = false } = {}) {
+    if (!container) return;
+    const hosts = [...container.querySelectorAll('[data-exam-sp-preview]')];
+    if (!hosts.length) return;
+    const db = getDb();
+
+    await Promise.all(
+      hosts.map(async (host) => {
+        const qid = host.dataset.examSpPreview;
+        if (!qid) return;
+        const note = await loadScratchpadNote(meta.id, qid);
+        if (!note.strokes.length && !note.overlayImg) return;
+        const dataUrl = await renderScratchpadPreviewDataUrl(note, {
+          subjectId: meta.id,
+          trimEmpty: true,
+          scale: 1.4
+        });
+        if (!dataUrl || !host.isConnected) return;
+        host.innerHTML = `
+          <div class="examScratchPreviewCard">
+            <div class="between" style="margin-bottom:6px">
+              <small><b>${svgIcon('stylus', false, 'ic-xs')} 答题纸手写过程（${note.strokes.length} 笔 · 点击放大核对）</b></small>
+            </div>
+            <img class="qImg examScratchImg" src="${dataUrl}" alt="本题答题纸手写草稿" data-zoom="1">
+          </div>
+        `;
+        if (autoCheckPaper && db.exam && !db.exam.paperAttempted?.[qid]) {
+          db.exam.paperAttempted = db.exam.paperAttempted || {};
+          db.exam.paperAttempted[qid] = true;
+          save();
+          const escId = typeof CSS !== 'undefined' && typeof CSS.escape === 'function' ? CSS.escape(qid) : qid.replace(/"/g, '\\"');
+          const chk = container.querySelector(`[data-sub-paper="${escId}"]`);
+          if (chk) chk.checked = true;
+        }
+      })
+    );
+  }
 
   function defaultExamWeight(x) {
     if (x.w != null) return x.w;
@@ -210,7 +292,8 @@ export function createExamHandlers(ctx) {
                         .join('')}</div>`
                     : ''
                 }
-                <div class="txt"><b>你的作答：</b>${esc(ua.length ? ua.join(' / ') : '未作答')}</div>
+                <div class="txt"><b>你的作答：</b>${esc(ua.length ? ua.join(' / ') : (e.paperAttempted?.[x.id] ? '（已用答题纸 / 纸笔作答）' : '未作答'))}</div>
+                ${isSubjective(x) ? `<div class="examScratchPreviewHost" data-exam-sp-preview="${esc(x.id)}"></div>` : ''}
                 <div class="ansPanel">
                   <b>标准答案：${renderRich(formatCorrectAnswer(x) || '见下方解析')}</b>
                   ${x.ans ? `<div class="ansText">${renderRich(x.ans, x.img)}</div>` : ''}
@@ -224,6 +307,7 @@ export function createExamHandlers(ctx) {
     `);
 
     root.querySelector('#btnBackExams')?.addEventListener('click', () => go('exams'));
+    hydrateScratchpadPreviews(root);
     root.querySelector('#btnRetryLost')?.addEventListener('click', () => start(ids(lost)));
     root.querySelector('#btnStarLost')?.addEventListener('click', () => {
       const now = Date.now();
@@ -243,6 +327,7 @@ export function createExamHandlers(ctx) {
     const db = getDb();
     const e = db.exam;
     if (!e) {
+      cleanupScratchpad();
       const templates = cfg.examTemplates?.length ? cfg.examTemplates : [{
         id: '__random__', title: '全库随机综合模拟', badge: '随机模拟', cardMin: 40,
         desc: `从当前题库随机抽取 ${Math.min(20, Q.length)} 题。`
@@ -342,6 +427,7 @@ export function createExamHandlers(ctx) {
     const x = a[Math.min(e.pos, a.length - 1)];
 
     if (e.submitted) {
+      cleanupScratchpad();
       const objQs = a.filter((t) => !isSubjective(t));
       const subQs = a.filter(isSubjective);
       const objGot = objQs.reduce((s, t) => s + (e.marks[t.id] || 0), 0);
@@ -371,7 +457,8 @@ export function createExamHandlers(ctx) {
                 <div class="between"><span class="pill">${esc(t.t)} · ${w} 分</span><small>${esc(qLabel(t))}</small></div>
                 ${t.mat ? `<div class="matBox">${renderRich(t.mat, t.img)}</div>` : ''}
                 <div class="qStem">${renderRich(questionStem(t), t.img)}</div>
-                <div class="txt"><b>你的作答：</b>\n${esc((e.a[t.id] || [''])[0] || (paperDone ? '（已确认纸笔作答）' : '（未作答 / 空白）'))}</div>
+                <div class="txt"><b>你的作答：</b>\n${esc((e.a[t.id] || [''])[0] || (paperDone ? '（已确认答题纸 / 纸笔作答）' : '（未作答 / 空白）'))}</div>
+                <div class="examScratchPreviewHost" data-exam-sp-preview="${esc(t.id)}"></div>
                 <div class="ansPanel"><b>参考答案</b><div class="ansText">${renderRich(t.ans, t.img)}</div></div>
                 <hr>
                 <div class="row" style="gap:16px;flex-wrap:wrap;align-items:center">
@@ -407,6 +494,7 @@ export function createExamHandlers(ctx) {
           save();
         });
       });
+      hydrateScratchpadPreviews(root, { autoCheckPaper: true });
       root.querySelectorAll('[data-sub-score]').forEach((sel) => {
         sel.addEventListener('change', () => {
           const score = Number(sel.value);
@@ -464,6 +552,129 @@ export function createExamHandlers(ctx) {
       return;
     }
 
+    // Detach persistent scratchpad before replacing root.innerHTML
+    unbindExamResizer?.();
+    unbindExamResizer = null;
+    if (examScratchpadPanel?.el?.parentNode) {
+      examScratchpadPanel.el.remove();
+    }
+
+    const spPrefs = loadScratchpadPrefs();
+    const savedStrokeCount = getSavedScratchpadStrokeCountSync(meta.id, x.id);
+    const hasSavedDraft = savedStrokeCount > 0;
+    const examQKey = `${meta.id}::${x.id}`;
+    if (examQKey !== lastExamDecidedKey) {
+      lastExamDecidedKey = examQKey;
+      examScratchpadOpen = shouldAutoOpenScratchpad({
+        subjectId: meta.id,
+        question: x,
+        prefs: spPrefs,
+        hasExistingNote: hasSavedDraft
+      });
+    }
+    setExamBodyScratchpadClass(examScratchpadOpen);
+
+    function ensureExamScratchpad() {
+      if (examScratchpadPanel) return examScratchpadPanel;
+      examScratchpadPanel = createScratchpadPanel({
+        subjectId: meta.id,
+        subjectName: meta.shortName || meta.name,
+        onNotify,
+        onClose: () => {
+          examScratchpadOpen = false;
+          saveScratchpadPrefs({ mode: 'closed' });
+          examScratchpadPanel?.flushSave();
+          examScratchpadPanel?.setFullscreen(false);
+          renderExamsView(false);
+        },
+        onSwapSide: () => renderExamsView(false),
+        onStrokesChanged: ({ questionId, strokeCount }) => {
+          if (strokeCount > 0 && db.exam && !db.exam.submitted) {
+            db.exam.paperAttempted = db.exam.paperAttempted || {};
+            if (!db.exam.paperAttempted[questionId]) {
+              db.exam.paperAttempted[questionId] = true;
+              save();
+            }
+            const answeredEl = root.querySelector('#examAnswered');
+            const answeredN = a.filter((t) => isExamItemAnswered(db.exam, t)).length;
+            if (answeredEl) answeredEl.textContent = `已答 ${answeredN} / ${a.length}`;
+            const sheetTrigger = root.querySelector('#btnExamSheetModal');
+            if (sheetTrigger) sheetTrigger.innerHTML = `${svgIcon('grid')}答题卡 ${answeredN}/${a.length}`;
+          }
+          const btn = root.querySelector('#btnExamScratchpad');
+          if (btn && x.id === questionId) {
+            btn.classList.toggle('hasDraftDot', strokeCount > 0);
+          }
+        }
+      });
+      return examScratchpadPanel;
+    }
+
+    function openExamSheetModal() {
+      const old = document.getElementById('examSheetDialog');
+      if (old) old.remove();
+      const dlg = document.createElement('dialog');
+      dlg.id = 'examSheetDialog';
+      dlg.className = 'cleanDialog mobileSheetDialog';
+      const answeredN = a.filter((t) => isExamItemAnswered(e, t)).length;
+      dlg.innerHTML = `
+        <div class="between" style="margin-bottom:12px">
+          <div>
+            <h2 style="margin:0;font-size:19px">模考答题卡</h2>
+            <small class="muted">已答 ${answeredN} / ${a.length} 题（* 表示主观题）</small>
+          </div>
+          <button type="button" class="iconBtn" id="esCloseBtn" aria-label="关闭">${svgIcon('close')}</button>
+        </div>
+        <div class="examNumbers">
+          ${a
+            .map(
+              (t, i) =>
+                `<button type="button" class="num ${
+                  e.pos === i ? 'on' : isExamItemAnswered(e, t) ? 'good' : ''
+                }" data-es-jump="${i}">${i + 1}${isSubjective(t) ? '*' : ''}</button>`
+            )
+            .join('')}
+        </div>
+        <div class="row" style="margin-top:16px;justify-content:space-between">
+          <button type="button" class="secondaryBtn" id="esFirstBlank">跳到首道未答题</button>
+          <button type="button" class="flatBtn" id="esDiscard" style="color:var(--bad)">放弃模考</button>
+        </div>
+      `;
+      dlg.querySelector('#esCloseBtn')?.addEventListener('click', () => dlg.close());
+      dlg.querySelectorAll('[data-es-jump]').forEach((b) => {
+        b.addEventListener('click', () => {
+          db.exam.pos = Number(b.dataset.esJump);
+          save();
+          dlg.close();
+          renderExamsView(true);
+        });
+      });
+      dlg.querySelector('#esFirstBlank')?.addEventListener('click', () => {
+        const index = a.findIndex((t) => !isExamItemAnswered(e, t));
+        if (index < 0) return;
+        db.exam.pos = index;
+        save();
+        dlg.close();
+        renderExamsView(true);
+      });
+      dlg.querySelector('#esDiscard')?.addEventListener('click', () => {
+        if (confirm('确定放弃本场仿真模考及答题草稿吗？')) {
+          dlg.close();
+          stopTimer();
+          cleanupScratchpad();
+          db.exam = null;
+          save();
+          renderExamsView(true);
+        }
+      });
+      dlg.addEventListener('click', (ev) => {
+        if (ev.target === dlg) dlg.close();
+      });
+      dlg.addEventListener('close', () => dlg.remove());
+      document.body.append(dlg);
+      dlg.showModal();
+    }
+
     const ua = e.a[x.id] || [];
     const mode = getMode(x);
     let ctrl = '';
@@ -499,16 +710,59 @@ export function createExamHandlers(ctx) {
         )
         .join('');
     } else {
-      ctrl = `<textarea id="exSubInput" placeholder="在此输入答题要点，或使用纸笔作答（交卷后对照参考答案自评）...">${esc(
-        ua[0] || ''
-      )}</textarea>`;
+      const spBigCalc = isPrimaryBigQuestion(meta.id, x);
+      const inlinePrompt = !examScratchpadOpen
+        ? `<div class="spInlinePrompt ${spBigCalc ? 'isFeatured' : ''}">
+            <div class="spInlinePromptMain">
+              <span class="spInlinePromptIcon">${svgIcon('stylus', false, 'ic-sm')}</span>
+              <div>
+                <strong>${hasSavedDraft ? `本题答题纸已有 ${savedStrokeCount} 笔草稿` : '模考专用自由答题纸'}</strong>
+                <small>在试卷旁用触控笔写出解题过程，交卷自评时自动附上手写过程对照打分</small>
+              </div>
+            </div>
+            <button type="button" class="miniBtn ${spBigCalc || hasSavedDraft ? 'primary' : ''}" id="btnExamScratchInline">
+              ${svgIcon('stylus', false, 'ic-xs')}${hasSavedDraft ? '展开答题纸' : '打开答题纸'}
+            </button>
+          </div>`
+        : '';
+      ctrl =
+        inlinePrompt +
+        (examScratchpadOpen
+          ? `<details class="spTextDraftFold" ${ua[0] ? 'open' : ''}>
+              <summary>补充文字结论（可选 · 右侧手写过程交卷后可对照自评）</summary>
+              <textarea id="exSubInput" class="subDraftArea isCompact" placeholder="可选：记录本题最终数值或结论...">${esc(
+                ua[0] || ''
+              )}</textarea>
+            </details>`
+          : `<textarea id="exSubInput" placeholder="在此输入答题要点，或点击上方打开自由答题纸手写推演（交卷后对照参考答案自评）...">${esc(
+              ua[0] || ''
+            )}</textarea>`);
     }
+
+    const answeredInit = a.filter((t) => isExamItemAnswered(e, t)).length;
 
     view(
       `
-      <div class="examDesk">
+      <div class="examDesk ${examScratchpadOpen ? `hasScratchpad ${spPrefs.side === 'left' ? 'isLeftSide' : ''}` : ''}" id="examDesk" ${
+        examScratchpadOpen ? `style="--sp-split:${Math.round((spPrefs.splitRatio || 0.5) * 100)}%"` : ''
+      }>
       <section class="studyPanel examPaper">
-        <div class="examTime"><h2>${esc(e.title)}</h2><div id="examClock" role="timer" class="timerBox"></div></div>
+        <div class="examTime">
+          <h2>${esc(e.title)}</h2>
+          <div class="row" style="gap:8px">
+            ${
+              examScratchpadOpen
+                ? `<button type="button" class="miniBtn" id="btnExamSheetModal">${svgIcon('grid')}答题卡 ${answeredInit}/${a.length}</button>`
+                : ''
+            }
+            <button type="button" class="miniBtn spToggleBtn ${examScratchpadOpen ? 'on' : ''} ${hasSavedDraft ? 'hasDraftDot' : ''}" id="btnExamScratchpad" aria-pressed="${examScratchpadOpen}">${svgIcon(
+              'stylus',
+              false,
+              'ic-xs'
+            )}<span>${examScratchpadOpen ? '收起答题纸' : '答题纸'}</span></button>
+            <div id="examClock" role="timer" class="timerBox"></div>
+          </div>
+        </div>
         <div class="between"><small>第 ${e.pos + 1} / ${a.length} 题 · 本题 ${examWeight(e, x)} 分</small><span class="pill">${esc(
           `${x.t} · ${x.chCode}`
         )}</span></div>
@@ -523,44 +777,92 @@ export function createExamHandlers(ctx) {
           <button type="button" id="exSubmit">交卷判分</button>
         </div>
       </section>
-      <aside class="studyPanel examSheet">
-        <div class="between"><h2>答题卡</h2><span id="examAnswered" aria-live="polite"></span></div>
-        <small>深色为当前题，浅色为已答题。* 表示主观题。</small>
-        <div class="examNumbers">
-          ${a
-            .map(
-              (t, i) =>
-                `<button type="button" class="num ${
-                  e.pos === i ? 'on' : isAnswered(t, e.a[t.id]) ? 'good' : ''
-                }" data-ex-jump="${i}" ${e.pos === i ? 'aria-current="step"' : ''}>${i + 1}${isSubjective(t) ? '*' : ''}</button>`
-            )
-            .join('')}
-        </div>
-        <button type="button" id="exFirstBlank">跳到首道未答题</button>
-        <small>草稿已自动保存在本机</small>
-        <button type="button" id="exDiscard">放弃本场模考</button>
-      </aside>
+      ${
+        examScratchpadOpen
+          ? `<div class="spSplitHandle" id="spExamHandle" role="separator" aria-orientation="vertical" aria-label="拖动调节试卷与答题纸宽度" title="拖动调节宽度，双击复位 50:50"><i></i></div>
+             <div class="spMountSlot" id="examScratchpadSlot"></div>`
+          : `<aside class="studyPanel examSheet">
+              <div class="between"><h2>答题卡</h2><span id="examAnswered" aria-live="polite"></span></div>
+              <small>深色为当前题，浅色为已答题。* 表示主观题。</small>
+              <div class="examNumbers">
+                ${a
+                  .map(
+                    (t, i) =>
+                      `<button type="button" class="num ${
+                        e.pos === i ? 'on' : isExamItemAnswered(e, t) ? 'good' : ''
+                      }" data-ex-jump="${i}" ${e.pos === i ? 'aria-current="step"' : ''}>${i + 1}${isSubjective(t) ? '*' : ''}</button>`
+                  )
+                  .join('')}
+              </div>
+              <button type="button" id="exFirstBlank">跳到首道未答题</button>
+              <small>草稿已自动保存在本机</small>
+              <button type="button" id="exDiscard">放弃本场模考</button>
+            </aside>`
+      }
       </div>
     `,
       top
     );
 
+    if (examScratchpadOpen) {
+      const slot = root.querySelector('#examScratchpadSlot');
+      const deskEl = root.querySelector('#examDesk');
+      const handleEl = root.querySelector('#spExamHandle');
+      const panel = ensureExamScratchpad();
+      if (slot) {
+        slot.append(panel.el);
+        panel.setQuestion({
+          subjectId: meta.id,
+          question: x,
+          questionLabel: `${x.t} · 第 ${e.pos + 1}/${a.length} 题`
+        });
+      }
+      if (deskEl && handleEl) {
+        unbindExamResizer = bindSplitResizer({
+          containerEl: deskEl,
+          handleEl,
+          side: spPrefs.side,
+          onRatioChange: (ratio, committed) => {
+            panel.syncSize();
+            if (committed) saveScratchpadPrefs({ splitRatio: ratio });
+          }
+        });
+      }
+    }
+
+    root.querySelector('#btnExamSheetModal')?.addEventListener('click', openExamSheetModal);
+    root.querySelector('#btnExamScratchpad')?.addEventListener('click', () => {
+      examScratchpadOpen = !examScratchpadOpen;
+      saveScratchpadPrefs({ mode: examScratchpadOpen ? 'open' : 'closed' });
+      if (!examScratchpadOpen) {
+        examScratchpadPanel?.flushSave();
+        examScratchpadPanel?.setFullscreen(false);
+      }
+      renderExamsView(false);
+    });
+    root.querySelector('#btnExamScratchInline')?.addEventListener('click', () => {
+      examScratchpadOpen = true;
+      saveScratchpadPrefs({ mode: 'open' });
+      renderExamsView(false);
+    });
+
     // Scroll only the answer grid. Scrolling the page would hide the question on mobile.
     const grid = root.querySelector('.examNumbers');
-    const current = grid.querySelector('[aria-current="step"]');
-    if (current) {
+    const current = grid?.querySelector('[aria-current="step"]');
+    if (grid && current) {
       const offset = current.getBoundingClientRect().top - grid.getBoundingClientRect().top;
       grid.scrollTop = Math.max(0, offset + current.offsetHeight - grid.clientHeight + 4);
     }
     const jumpBlank = root.querySelector('#exFirstBlank');
     function updateCount() {
-      const count = a.filter((t) => isAnswered(t, e.a[t.id])).length;
-      root.querySelector('#examAnswered').textContent = `已答 ${count} / ${a.length}`;
-      jumpBlank.disabled = count === a.length;
+      const count = a.filter((t) => isExamItemAnswered(e, t)).length;
+      const ansEl = root.querySelector('#examAnswered');
+      if (ansEl) ansEl.textContent = `已答 ${count} / ${a.length}`;
+      if (jumpBlank) jumpBlank.disabled = count === a.length;
     }
     updateCount();
-    jumpBlank.addEventListener('click', () => {
-      const index = a.findIndex((t) => !isAnswered(t, e.a[t.id]));
+    jumpBlank?.addEventListener('click', () => {
+      const index = a.findIndex((t) => !isExamItemAnswered(e, t));
       if (index < 0) return;
       e.pos = index;
       save();
@@ -626,7 +928,7 @@ export function createExamHandlers(ctx) {
       }
     });
     root.querySelector('#exSubmit')?.addEventListener('click', () => {
-      const blank = a.filter((t) => !isAnswered(t, db.exam.a[t.id])).length;
+      const blank = a.filter((t) => !isExamItemAnswered(db.exam, t)).length;
       if (
         !confirm(
           `${blank ? `还有 ${blank} 题未作答（含纸笔作答的主观题）。` : '全部题目已填写。'}交卷后不可修改客观题，确认交卷吗？`
@@ -635,6 +937,7 @@ export function createExamHandlers(ctx) {
         return;
       }
       stopTimer();
+      cleanupScratchpad();
       db.exam.submitted = true;
       for (const t of a) {
         if (!isSubjective(t)) {
@@ -655,5 +958,5 @@ export function createExamHandlers(ctx) {
     setExamTimer(setInterval(updateExamClock, 1000));
   }
 
-  return { beginExamTemplate, renderExamsView, renderExamReport };
+  return { beginExamTemplate, renderExamsView, renderExamReport, cleanupScratchpad };
 }

@@ -181,6 +181,7 @@ export function createSubjectController({
     remediationMeta: null,
     remediationHintOpen: false,
     remediationAttempts: {},
+    openScratchpadRequested: false,
     session: null
   };
 
@@ -673,6 +674,9 @@ export function createSubjectController({
     pState.inPractice = false;
     pState.inSummary = false;
     pState.cardMode = false;
+    pState.openScratchpadRequested = false;
+    practiceApi?.cleanupScratchpad?.();
+    if (nextTab !== 'exams') examApi?.cleanupScratchpad?.();
     // Detach runtime session pointer so mock exams or other tabs never mutate the paused practice session
     pState.session = null;
     pState.isRetention = false;
@@ -749,6 +753,7 @@ export function createSubjectController({
 
   function showSessionSummary(focusSnap = null) {
     stopTimer();
+    practiceApi?.cleanupScratchpad?.();
     const sess = pState.session;
     pState.inPractice = false;
     pState.inSummary = true;
@@ -1006,6 +1011,7 @@ export function createSubjectController({
     pState.remediationMeta = safeOpts.remediationMeta || null;
     pState.remediationHintOpen = false;
     pState.remediationAttempts = {};
+    pState.openScratchpadRequested = Boolean(safeOpts.openScratchpad);
 
     pState.session = createSessionRecord({
       subjectId: meta.id,
@@ -1358,6 +1364,13 @@ export function createSubjectController({
       return;
     }
 
+    // Shift+D toggles side-by-side freeform scratchpad
+    if (e.shiftKey && (e.key === 'D' || e.key === 'd') && !pState.cardMode) {
+      e.preventDefault();
+      practiceApi.toggleScratchpad?.();
+      return;
+    }
+
     if (!e.ctrlKey && !e.metaKey && !e.altKey && (e.key === 's' || e.key === 'S') && !pState.cardMode) {
       e.preventDefault();
       toggleStar(x.id);
@@ -1527,6 +1540,8 @@ export function createSubjectController({
     destroy() {
       flushPracticeSession();
       stopTimer();
+      practiceApi?.cleanupScratchpad?.();
+      examApi?.cleanupScratchpad?.();
       document.removeEventListener('keydown', onKeyDown);
       if (typeof document !== 'undefined') {
         document.removeEventListener('visibilitychange', onVisibilityChange);

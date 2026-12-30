@@ -5,6 +5,7 @@ import './styles/studyGroups.css';
 import './styles/studyPanels.css';
 import './styles/course.css';
 import './styles/motivationSkins.css';
+import './styles/scratchpad.css';
 import {
   COLLEGES,
   SUBJECTS,
@@ -671,7 +672,7 @@ function notify(msg) {
 getFocusManager(notify);
 
 function cleanupController() {
-  document.body.classList.remove('in-practice-view');
+  document.body.classList.remove('in-practice-view', 'has-scratchpad-split', 'scratchpad-fullscreen');
   if (activeController) {
     activeController.destroy();
     activeController = null;

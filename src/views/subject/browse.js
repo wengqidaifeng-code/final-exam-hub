@@ -502,6 +502,7 @@ export function renderSubjectiveView(ctx, top = true) {
                 ${x.ex ? `<span class="pill gold">★ ${esc(x.ex)}</span>` : ''}
               </div>
               <div class="row">
+                <button type="button" class="miniBtn" data-sub-scratch="${esc(x.id)}" title="在题目旁展开触控笔自由答题纸演算此题">✍️ 答题纸作答</button>
                 <button type="button" class="miniBtn starBtn ${starred ? 'starred' : ''}" data-star-q="${esc(x.id)}">${
                   starred ? '★' : '☆'
                 }</button>
@@ -538,6 +539,14 @@ export function renderSubjectiveView(ctx, top = true) {
     bindSummaryInteractions(ctx, wrap);
     bindBilingualFlip(wrap);
     bindClozeInteractions(wrap);
+    wrap.querySelectorAll('[data-sub-scratch]').forEach((b) => {
+      b.addEventListener('click', () => {
+        ctx.start([b.dataset.subScratch], 0, {
+          openScratchpad: true,
+          taskTitle: `${meta.shortName} · 大题自由答题纸演算`
+        });
+      });
+    });
     wrap.querySelectorAll('[data-sub-mark]').forEach((b) => {
       b.addEventListener('click', () => {
         const id = b.dataset.subMark;

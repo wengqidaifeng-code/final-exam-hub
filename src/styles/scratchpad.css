@@ -1,0 +1,776 @@
+/* ==========================================================================
+   TABLET FREEFORM SCRATCHPAD WORKBENCH
+   Side-by-side drafting sheet beside questions for Analog Electronics,
+   Probability, Signals & Systems, and all subjective / calculation problems.
+   ========================================================================== */
+
+/* Expand workspace container cleanly when side-by-side scratchpad is open */
+body.has-scratchpad-split main#root {
+  max-width: min(1760px, 100%);
+  width: calc(100% - 28px);
+}
+
+body.has-scratchpad-split .headerInner {
+  max-width: min(1760px, 100%);
+  width: calc(100% - 28px);
+}
+
+/* Keep the answer-sheet modal trigger visible when the right sidebar is replaced by scratchpad */
+body.has-scratchpad-split .mobileSheetTrigger {
+  display: inline-flex;
+}
+
+body.scratchpad-fullscreen {
+  overflow: hidden;
+}
+
+/* ---- Split-Pane Layouts (Practice & Mock Exam) ---- */
+.practiceWorkarea.hasScratchpad,
+.examDesk.hasScratchpad {
+  display: grid;
+  grid-template-columns: minmax(320px, var(--sp-split, 50%)) 14px minmax(360px, 1fr);
+  gap: 0;
+  align-items: start;
+}
+
+.practiceWorkarea.hasScratchpad.isLeftSide,
+.examDesk.hasScratchpad.isLeftSide {
+  grid-template-columns: minmax(360px, calc(100% - var(--sp-split, 50%) - 14px)) 14px minmax(320px, 1fr);
+}
+
+.practiceWorkarea.hasScratchpad.isLeftSide > .spMountSlot,
+.examDesk.hasScratchpad.isLeftSide > .spMountSlot {
+  order: 1;
+}
+
+.practiceWorkarea.hasScratchpad.isLeftSide > .spSplitHandle,
+.examDesk.hasScratchpad.isLeftSide > .spSplitHandle {
+  order: 2;
+}
+
+.practiceWorkarea.hasScratchpad.isLeftSide > .mainpaper,
+.examDesk.hasScratchpad.isLeftSide > .examPaper {
+  order: 3;
+}
+
+.practiceWorkarea.hasScratchpad > .mainpaper {
+  padding: 26px 28px 30px;
+}
+
+.examDesk.hasScratchpad > .examPaper {
+  padding: 22px 24px;
+}
+
+/* Draggable Split Handle */
+.spSplitHandle {
+  position: sticky;
+  top: 74px;
+  height: calc(100dvh - 96px);
+  min-height: 440px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: col-resize;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.spSplitHandle i {
+  display: block;
+  width: 4px;
+  height: 48px;
+  border-radius: 99px;
+  background: var(--border-strong);
+  transition: background var(--ease), height var(--ease), transform var(--ease);
+}
+
+.spSplitHandle:hover i,
+.spSplitHandle.isDragging i {
+  background: var(--brand);
+  height: 68px;
+  transform: scaleX(1.15);
+}
+
+/* Sticky Scratchpad Mount Container */
+.spMountSlot {
+  position: sticky;
+  top: 74px;
+  height: calc(100dvh - 90px);
+  min-height: 520px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+/* ---- Scratchpad Toggle Button & Draft Dot ---- */
+.spToggleBtn {
+  position: relative;
+}
+
+.spToggleBtn.hasDraftDot:not(.on)::after {
+  content: "";
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--brand);
+  box-shadow: 0 0 0 2px var(--paper);
+}
+
+/* ---- Inline Subjective Prompt Banner ---- */
+.spInlinePrompt {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+  padding: 13px 16px;
+  margin-bottom: 12px;
+  border-radius: var(--radius-card);
+  border: 1px solid var(--border-subtle);
+  background: color-mix(in srgb, var(--bg) 70%, var(--paper));
+}
+
+.spInlinePrompt.isFeatured {
+  border-color: color-mix(in srgb, var(--brand) 34%, var(--border-subtle));
+  background: linear-gradient(
+    96deg,
+    color-mix(in srgb, var(--brand) 8%, var(--paper)),
+    color-mix(in srgb, var(--bg) 55%, var(--paper))
+  );
+}
+
+.spInlinePromptMain {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  flex: 1;
+}
+
+.spInlinePromptIcon {
+  width: 38px;
+  height: 38px;
+  flex: none;
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  background: var(--tint);
+  color: var(--brand);
+  border: 1px solid color-mix(in srgb, var(--brand) 22%, transparent);
+}
+
+.spInlinePromptMain strong {
+  display: block;
+  font-size: 14.5px;
+  color: var(--ink);
+  line-height: 1.35;
+}
+
+.spInlinePromptMain small {
+  display: block;
+  margin-top: 2px;
+  font-size: 12.8px;
+  color: var(--muted);
+  line-height: 1.45;
+}
+
+.spTextDraftFold {
+  margin-top: 6px;
+  padding: 10px 14px;
+  border-radius: var(--radius-card);
+  border: 1px solid var(--border-subtle);
+  background: color-mix(in srgb, var(--bg) 65%, var(--paper));
+}
+
+.spTextDraftFold summary {
+  padding: 0;
+  min-height: 28px;
+  font-size: 13.5px;
+  font-weight: 560;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.subDraftArea.isCompact {
+  min-height: 82px;
+  margin-top: 10px;
+  font-size: 15px;
+}
+
+/* ---- Core Scratchpad Panel Shell ---- */
+.scratchpadPane {
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-panel);
+  background: var(--paper);
+  box-shadow: var(--specular-top), var(--elev-2);
+}
+
+.scratchpadPane.isFullscreen {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  width: 100vw;
+  height: 100dvh;
+  border-radius: 0;
+  border: 0;
+  padding-top: env(safe-area-inset-top);
+  padding-bottom: env(safe-area-inset-bottom);
+  box-shadow: none;
+}
+
+/* Panel Header */
+.spHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--border-subtle);
+  background: color-mix(in srgb, var(--paper) 94%, var(--bg));
+  flex: none;
+}
+
+.spTitleGroup {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+
+.spTitleIcon {
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  background: var(--tint);
+  color: var(--brand);
+}
+
+.spTitleText {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.spHeading {
+  font-size: 14.5px;
+  font-weight: 660;
+  color: var(--ink);
+  line-height: 1.25;
+}
+
+.spStatusText {
+  font-size: 12px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.spHeadActions {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex: none;
+}
+
+.spIconBtn {
+  min-height: 34px;
+  min-width: 34px;
+  padding: 0 8px;
+  border-radius: 9px;
+  border: 1px solid var(--border-subtle);
+  background: var(--paper);
+  color: var(--muted);
+  font-size: 12.5px;
+  font-weight: 560;
+  gap: 5px;
+}
+
+.spIconBtn:hover:enabled {
+  background: var(--tint);
+  color: var(--brand);
+  border-color: color-mix(in srgb, var(--brand) 36%, var(--border-subtle));
+}
+
+.spIconBtn.isActive {
+  background: var(--tint);
+  color: var(--brand);
+  border-color: color-mix(in srgb, var(--brand) 48%, var(--border-subtle));
+  font-weight: 650;
+}
+
+.spBtnLabel {
+  white-space: nowrap;
+}
+
+/* Fullscreen Stem Peek Drawer */
+.spPeekDrawer {
+  max-height: 38dvh;
+  overflow-y: auto;
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--border-strong);
+  background: color-mix(in srgb, var(--bg) 82%, var(--paper));
+  flex: none;
+}
+
+.spPeekHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.spPeekBody {
+  font-size: 15px;
+  line-height: 1.72;
+}
+
+/* ---- Pen & Paper Toolbar ---- */
+.spToolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--border-subtle);
+  background: color-mix(in srgb, var(--bg) 56%, var(--paper));
+  flex: none;
+}
+
+.spToolGroup,
+.spColorGroup,
+.spWidthGroup,
+.spActionGroup,
+.spSheetControls {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.spToolGroup {
+  padding: 3px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--bg) 88%, var(--line));
+  border: 1px solid var(--border-subtle);
+}
+
+.spToolSep {
+  width: 1px;
+  height: 20px;
+  background: var(--border-subtle);
+  margin: 0 2px;
+}
+
+.spToolBtn {
+  min-width: 34px;
+  min-height: 34px;
+  padding: 0;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--muted);
+}
+
+.spToolBtn:hover:enabled {
+  background: var(--paper);
+  color: var(--ink);
+  border-color: var(--border-subtle);
+}
+
+.spToolBtn.isActive {
+  background: var(--btn);
+  color: var(--btn-ink, #fff);
+  border-color: var(--btn);
+  box-shadow: 0 2px 6px color-mix(in srgb, var(--brand) 26%, transparent);
+}
+
+.spActionGroup .spToolBtn {
+  border-color: var(--border-subtle);
+  background: var(--paper);
+}
+
+.spActionGroup .spToolBtn:hover:enabled {
+  background: var(--tint);
+  color: var(--brand);
+  border-color: color-mix(in srgb, var(--brand) 36%, var(--border-subtle));
+}
+
+/* Ink Color Swatches */
+.spColorDot {
+  position: relative;
+  width: 28px;
+  height: 28px;
+  min-height: 28px;
+  padding: 0;
+  border-radius: 50%;
+  border: 2px solid transparent;
+  background: transparent;
+  display: grid;
+  place-items: center;
+}
+
+.spColorDot::before {
+  content: "";
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--swatch, #1d243c);
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.14);
+  transition: transform 0.14s var(--ease-spring);
+}
+
+.spColorDot:hover:enabled {
+  background: transparent;
+  border-color: color-mix(in srgb, var(--brand) 40%, transparent);
+}
+
+.spColorDot.isActive {
+  background: transparent;
+  border-color: var(--brand);
+  box-shadow: 0 0 0 2px var(--paper);
+}
+
+.spColorDot.isActive::before {
+  transform: scale(0.88);
+}
+
+.spColorDot[data-sp-color="ink"] { --swatch: #232a44; }
+.spColorDot[data-sp-color="blue"] { --swatch: #2563eb; }
+.spColorDot[data-sp-color="red"] { --swatch: #dc2626; }
+.spColorDot[data-sp-color="green"] { --swatch: #059669; }
+.spColorDot[data-sp-color="amber"] { --swatch: #d97706; }
+
+:root[data-color-mode="dark"] .spColorDot[data-sp-color="ink"],
+:root[data-skin-tone="dark"] .spColorDot[data-sp-color="ink"] {
+  --swatch: #eef2ff;
+}
+:root[data-color-mode="dark"] .spColorDot[data-sp-color="blue"],
+:root[data-skin-tone="dark"] .spColorDot[data-sp-color="blue"] {
+  --swatch: #6ba8ff;
+}
+:root[data-color-mode="dark"] .spColorDot[data-sp-color="red"],
+:root[data-skin-tone="dark"] .spColorDot[data-sp-color="red"] {
+  --swatch: #ff7d8e;
+}
+:root[data-color-mode="dark"] .spColorDot[data-sp-color="green"],
+:root[data-skin-tone="dark"] .spColorDot[data-sp-color="green"] {
+  --swatch: #4be0ad;
+}
+:root[data-color-mode="dark"] .spColorDot[data-sp-color="amber"],
+:root[data-skin-tone="dark"] .spColorDot[data-sp-color="amber"] {
+  --swatch: #fbbf49;
+}
+
+/* Stroke Width Selector */
+.spWidthBtn {
+  width: 30px;
+  height: 30px;
+  min-height: 30px;
+  padding: 0;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  background: transparent;
+  display: grid;
+  place-items: center;
+}
+
+.spWidthBtn i {
+  display: block;
+  width: var(--dot-sz, 6px);
+  height: var(--dot-sz, 6px);
+  border-radius: 50%;
+  background: var(--ink);
+}
+
+.spWidthBtn:hover:enabled {
+  background: var(--tint);
+  border-color: color-mix(in srgb, var(--brand) 28%, transparent);
+}
+
+.spWidthBtn.isActive {
+  background: var(--tint);
+  border-color: color-mix(in srgb, var(--brand) 52%, transparent);
+}
+
+.spWidthBtn.isActive i {
+  background: var(--brand);
+}
+
+/* Paper Style, Overlay & Zoom Controls */
+.spSheetControls {
+  margin-left: auto;
+  flex-wrap: wrap;
+}
+
+.spPaperSelect {
+  min-height: 32px;
+  padding: 2px 8px;
+  border-radius: 8px;
+  border: 1px solid var(--border-subtle);
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 12.5px;
+  font-weight: 560;
+  width: auto;
+}
+
+.spMiniChip {
+  min-height: 32px;
+  padding: 0 9px;
+  border-radius: 8px;
+  border: 1px solid var(--border-subtle);
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 12.5px;
+  font-weight: 560;
+  gap: 4px;
+}
+
+.spMiniChip:hover:enabled {
+  background: var(--tint);
+  color: var(--brand);
+  border-color: color-mix(in srgb, var(--brand) 36%, var(--border-subtle));
+}
+
+.spMiniChip.isActive {
+  background: var(--tint);
+  color: var(--brand);
+  border-color: var(--brand);
+}
+
+/* ---- Drafting Stage & Dual Canvas ---- */
+.spStageScroll {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  padding: 12px;
+  background: color-mix(in srgb, var(--bg) 84%, var(--line));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+
+.spPaperFrame {
+  position: relative;
+  flex: none;
+  border-radius: 10px;
+  overflow: hidden;
+  border: 1px solid var(--border-subtle);
+  box-shadow:
+    0 2px 6px rgba(15, 23, 42, 0.06),
+    0 10px 26px -10px rgba(15, 23, 42, 0.14);
+  background: var(--paper);
+}
+
+.spBaseCanvas,
+.spLiveCanvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.spBaseCanvas {
+  pointer-events: none;
+}
+
+.spLiveCanvas {
+  cursor: crosshair;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+/* Palm rejection active: fingers scroll/pinch natively while stylus pointerdown intercepts */
+.spLiveCanvas.isPalmReject {
+  touch-action: pan-x pan-y pinch-zoom;
+}
+
+.spLiveCanvas.isEraser {
+  cursor: cell;
+}
+
+.spBottomStrip {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 4px 0 12px;
+  width: 100%;
+}
+
+.spPageHint {
+  font-size: 12.5px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---- Exam Review & Report Handwritten Preview ---- */
+.examScratchPreviewHost:empty {
+  display: none;
+}
+
+.examScratchPreviewCard {
+  margin: 10px 0 14px;
+  padding: 12px 14px;
+  border-radius: var(--radius-card);
+  border: 1px solid var(--border-subtle);
+  background: color-mix(in srgb, var(--bg) 72%, var(--paper));
+}
+
+.examScratchImg {
+  margin: 4px auto 0;
+  max-height: 360px;
+  border-radius: 8px;
+  box-shadow: var(--elev-1);
+}
+
+/* ---- Dark Mode & Custom Skin Overrides (Zero-Clash) ---- */
+:root[data-color-mode="dark"] .spToolGroup,
+:root[data-skin-tone="dark"] .spToolGroup {
+  background: color-mix(in srgb, var(--bg) 82%, var(--paper));
+}
+
+:root[data-color-mode="dark"] .spToolBtn:not(.isActive),
+:root[data-skin-tone="dark"] .spToolBtn:not(.isActive),
+:root[data-color-mode="dark"] .spWidthBtn:not(.isActive),
+:root[data-skin-tone="dark"] .spWidthBtn:not(.isActive),
+:root[data-color-mode="dark"] .spColorDot,
+:root[data-skin-tone="dark"] .spColorDot {
+  background: transparent;
+}
+
+:root[data-color-mode="dark"] .spToolBtn.isActive,
+:root[data-skin-tone="dark"] .spToolBtn.isActive {
+  background: var(--btn);
+  color: var(--btn-ink, #fff);
+  border-color: var(--btn);
+}
+
+:root[data-color-mode="dark"] .spActionGroup .spToolBtn,
+:root[data-skin-tone="dark"] .spActionGroup .spToolBtn,
+:root[data-color-mode="dark"] .spIconBtn:not(.isActive),
+:root[data-skin-tone="dark"] .spIconBtn:not(.isActive),
+:root[data-color-mode="dark"] .spMiniChip:not(.isActive),
+:root[data-skin-tone="dark"] .spMiniChip:not(.isActive),
+:root[data-color-mode="dark"] .spPaperSelect,
+:root[data-skin-tone="dark"] .spPaperSelect {
+  background: var(--paper);
+  border-color: var(--border-subtle);
+  color: var(--ink);
+}
+
+:root[data-color-mode="dark"] .spIconBtn.isActive,
+:root[data-skin-tone="dark"] .spIconBtn.isActive,
+:root[data-color-mode="dark"] .spMiniChip.isActive,
+:root[data-skin-tone="dark"] .spMiniChip.isActive,
+:root[data-color-mode="dark"] .spWidthBtn.isActive,
+:root[data-skin-tone="dark"] .spWidthBtn.isActive {
+  background: var(--tint);
+  color: var(--brand);
+  border-color: var(--brand);
+}
+
+/* ---- Tablet Landscape Optimization (821px - 1180px, e.g. iPad 10.9" / 11" / 12.9") ---- */
+@media (max-width: 1180px) and (min-width: 821px) {
+  body.has-scratchpad-split main#root,
+  body.has-scratchpad-split .headerInner {
+    width: calc(100% - 20px);
+  }
+  .practiceWorkarea.hasScratchpad,
+  .examDesk.hasScratchpad {
+    grid-template-columns: minmax(290px, var(--sp-split, 46%)) 12px minmax(340px, 1fr);
+  }
+  .practiceWorkarea.hasScratchpad.isLeftSide,
+  .examDesk.hasScratchpad.isLeftSide {
+    grid-template-columns: minmax(340px, calc(100% - var(--sp-split, 46%) - 12px)) 12px minmax(290px, 1fr);
+  }
+  .practiceWorkarea.hasScratchpad > .mainpaper,
+  .examDesk.hasScratchpad > .examPaper {
+    padding: 20px 20px 24px;
+  }
+  .spMountSlot {
+    top: 68px;
+    height: calc(100dvh - 80px);
+  }
+  .spHeader {
+    padding: 8px 10px;
+  }
+  .spToolbar {
+    padding: 7px 10px;
+    gap: 5px 6px;
+  }
+}
+
+/* ---- Tablet Portrait & Mobile Stack Layout (<= 820px) ---- */
+@media (max-width: 820px) {
+  body.has-scratchpad-split main#root,
+  body.has-scratchpad-split .headerInner {
+    width: calc(100% - 24px);
+  }
+  .practiceWorkarea.hasScratchpad,
+  .practiceWorkarea.hasScratchpad.isLeftSide,
+  .examDesk.hasScratchpad,
+  .examDesk.hasScratchpad.isLeftSide {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+  }
+  .practiceWorkarea.hasScratchpad.isLeftSide > .spMountSlot,
+  .practiceWorkarea.hasScratchpad.isLeftSide > .mainpaper,
+  .examDesk.hasScratchpad.isLeftSide > .spMountSlot,
+  .examDesk.hasScratchpad.isLeftSide > .examPaper {
+    order: initial;
+  }
+  .spSplitHandle,
+  [data-sp-swap] {
+    display: none;
+  }
+  .spMountSlot {
+    position: static;
+    height: min(62dvh, 560px);
+    min-height: 400px;
+  }
+  .spSheetControls {
+    margin-left: 0;
+  }
+}
+
+@media (max-width: 520px) {
+  .spBtnLabel {
+    display: none;
+  }
+  .spToolSep {
+    display: none;
+  }
+  .spInlinePrompt {
+    padding: 11px 12px;
+  }
+}
+
+@media print {
+  .spMountSlot,
+  .spSplitHandle,
+  .spInlinePrompt,
+  .spToggleBtn {
+    display: none !important;
+  }
+}

@@ -43,6 +43,16 @@ import { openReportModal } from '../reportModal.js';
 import { openShareToGroupModal } from '../shareToGroupModal.js';
 import { renderVideoBannerHtml } from './specialAnalog.js';
 import { mountQuestionDiscussion, prefetchSubjectQuestionCounts } from '../../core/comments.js';
+import {
+  isScratchpadRecommended,
+  isPrimaryBigQuestion,
+  loadScratchpadPrefs,
+  saveScratchpadPrefs,
+  shouldAutoOpenScratchpad,
+  hasSavedScratchpadSync,
+  getSavedScratchpadStrokeCountSync
+} from '../../core/scratchpadStore.js';
+import { createScratchpadPanel, bindSplitResizer } from '../scratchpadPanel.js';
 
 export function createPracticeHandlers(ctx) {
   const {
@@ -74,6 +84,66 @@ export function createPracticeHandlers(ctx) {
   let lastMatText = '';
   let matCollapsed = false;
   let matScrollTop = 0;
+
+  // Persistent freeform scratchpad panel instance (preserved across same-question re-renders)
+  let scratchpadPanel = null;
+  let scratchpadOpen = false;
+  let unbindSplitResizer = null;
+  let lastScratchpadDecidedKey = '';
+
+  function setBodyScratchpadClass(open) {
+    if (typeof document === 'undefined' || !document.body?.classList) return;
+    document.body.classList.toggle('has-scratchpad-split', Boolean(open));
+    if (!open) document.body.classList.remove('scratchpad-fullscreen');
+  }
+
+  function cleanupScratchpad() {
+    unbindSplitResizer?.();
+    unbindSplitResizer = null;
+    if (scratchpadPanel) {
+      scratchpadPanel.flushSave();
+      scratchpadPanel.destroy();
+      scratchpadPanel = null;
+    }
+    scratchpadOpen = false;
+    lastScratchpadDecidedKey = '';
+    setBodyScratchpadClass(false);
+  }
+
+  function ensureScratchpadPanel() {
+    if (scratchpadPanel) return scratchpadPanel;
+    scratchpadPanel = createScratchpadPanel({
+      subjectId: meta.id,
+      subjectName: meta.shortName || meta.name,
+      onNotify,
+      onClose: () => setScratchpadOpen(false, { persistUserChoice: true }),
+      onSwapSide: () => renderPracticeView(false),
+      onStrokesChanged: ({ questionId, strokeCount }) => {
+        const btn = root.querySelector('#btnToggleScratchpad');
+        if (btn && pState.queue[pState.idx] === questionId) {
+          btn.classList.toggle('hasDraftDot', strokeCount > 0);
+        }
+      }
+    });
+    return scratchpadPanel;
+  }
+
+  function setScratchpadOpen(nextOpen, { persistUserChoice = false } = {}) {
+    scratchpadOpen = Boolean(nextOpen);
+    if (persistUserChoice) {
+      saveScratchpadPrefs({ mode: scratchpadOpen ? 'open' : 'closed' });
+    }
+    if (!scratchpadOpen) {
+      scratchpadPanel?.flushSave();
+      scratchpadPanel?.setFullscreen(false);
+    }
+    renderPracticeView(false);
+  }
+
+  function toggleScratchpad() {
+    if (pState.cardMode) return;
+    setScratchpadOpen(!scratchpadOpen, { persistUserChoice: true });
+  }
 
   function persistDraft() {
     if (pState.session) {
@@ -284,6 +354,37 @@ export function createPracticeHandlers(ctx) {
     const x = byId(pState.queue[pState.idx]);
     if (!x) return;
 
+    // Detach persistent scratchpad before replacing root.innerHTML so live canvas & undo stack survive!
+    unbindSplitResizer?.();
+    unbindSplitResizer = null;
+    if (scratchpadPanel?.el?.parentNode) {
+      scratchpadPanel.el.remove();
+    }
+
+    const spPrefs = loadScratchpadPrefs();
+    const savedStrokeCount = !pState.cardMode ? getSavedScratchpadStrokeCountSync(meta.id, x.id) : 0;
+    const hasSavedDraft = savedStrokeCount > 0;
+    const qScratchKey = `${meta.id}::${x.id}`;
+
+    if (pState.cardMode) {
+      scratchpadOpen = false;
+    } else if (pState.openScratchpadRequested) {
+      pState.openScratchpadRequested = false;
+      scratchpadOpen = true;
+      lastScratchpadDecidedKey = qScratchKey;
+    } else if (qScratchKey !== lastScratchpadDecidedKey) {
+      lastScratchpadDecidedKey = qScratchKey;
+      scratchpadOpen = shouldAutoOpenScratchpad({
+        subjectId: meta.id,
+        question: x,
+        prefs: spPrefs,
+        hasExistingNote: hasSavedDraft
+      });
+    }
+
+    const splitActive = Boolean(scratchpadOpen && !pState.cardMode);
+    setBodyScratchpadClass(splitActive);
+
     // Reset material scroll only when switching to a genuinely different passage
     const curMat = String(x.mat || '');
     if (curMat !== lastMatText) {
@@ -435,10 +536,50 @@ export function createPracticeHandlers(ctx) {
             )
             .join('')}</div>`;
       } else {
+        const spRecommended = isScratchpadRecommended(meta.id, x);
+        const spBigCalc = isPrimaryBigQuestion(meta.id, x);
+        const scratchBannerHtml = !splitActive
+          ? `<div class="spInlinePrompt ${spBigCalc ? 'isFeatured' : ''}">
+              <div class="spInlinePromptMain">
+                <span class="spInlinePromptIcon">${svgIcon('stylus', false, 'ic-sm')}</span>
+                <div>
+                  <strong>${
+                    hasSavedDraft
+                      ? `本题已有 ${savedStrokeCount} 笔手写草稿`
+                      : spBigCalc
+                        ? `${esc(meta.shortName)}大题 · 平板自由答题纸`
+                        : '自由手写草稿答题纸'
+                  }</strong>
+                  <small>${
+                    hasSavedDraft
+                      ? '在题目旁继续演算，或展开参考答案左右逐行核对'
+                      : spRecommended
+                        ? '在题目旁直接用触控笔打草稿、画电路/坐标图，支持防误触与自动保存'
+                        : '支持平板触控笔与鼠标在题目旁边随手写过程'
+                  }</small>
+                </div>
+              </div>
+              <button type="button" class="miniBtn ${spBigCalc || hasSavedDraft ? 'primary' : ''}" id="btnOpenScratchpadInline">
+                ${svgIcon('stylus', false, 'ic-xs')}${hasSavedDraft ? '展开草稿纸' : '在旁边写过程'}
+              </button>
+            </div>`
+          : '';
+
+        const hasTypedDraft = Boolean(pState.draft[0] && String(pState.draft[0]).trim());
+        const textAreaHtml = splitActive
+          ? `<details class="spTextDraftFold" ${hasTypedDraft ? 'open' : ''}>
+              <summary>补充文字要点或最终结论（可选，右侧答题纸内容会自动保存）</summary>
+              <textarea id="subDraftArea" class="subDraftArea isCompact" placeholder="可选：在这里记下最终结论、公式结果或关键要点…" ${
+                pState.shown ? 'readonly' : ''
+              }>${esc(pState.draft[0] || '')}</textarea>
+            </details>`
+          : `<textarea id="subDraftArea" class="subDraftArea" placeholder="先独立写出答题要点、译文或推导思路（或打开右侧答题纸用触控笔演算），完成后展开参考答案自评…" ${
+              pState.shown ? 'readonly' : ''
+            }>${esc(pState.draft[0] || '')}</textarea>`;
+
         ctrl =
-          `<textarea id="subDraftArea" class="subDraftArea" placeholder="先独立写出答题要点、译文或推导思路（或用纸笔作答），完成后展开参考答案自评…" ${
-            pState.shown ? 'readonly' : ''
-          }>${esc(pState.draft[0] || '')}</textarea>` +
+          scratchBannerHtml +
+          textAreaHtml +
           (!pState.shown && !hideClues && x.key
             ? `<div style="margin-top:10px">
                 ${
@@ -783,6 +924,15 @@ export function createPracticeHandlers(ctx) {
         </div>
         <div class="practiceTopTools">
           <button type="button" class="miniBtn mobileSheetTrigger" id="btnOpenMobileSheet">${svgIcon('grid')}答题卡 ${answeredCount}/${pState.queue.length}</button>
+          ${
+            !pState.cardMode
+              ? `<button type="button" class="miniBtn spToggleBtn ${splitActive ? 'on' : ''} ${hasSavedDraft ? 'hasDraftDot' : ''}" id="btnToggleScratchpad" title="在题目旁边展开/收起平板自由答题纸 (Shift+D)" aria-pressed="${splitActive}">${svgIcon(
+                  'stylus',
+                  false,
+                  'ic-xs'
+                )}<span>${splitActive ? '收起答题纸' : '答题纸'}</span></button>`
+              : ''
+          }
           ${!focusSnap.active ? `<button type="button" class="miniBtn" id="btnStartFocusPractice" title="开启专注计时与番茄钟">${svgIcon('clock')}专注计时</button>` : ''}
           ${!pState.cardMode && hasVariantGenerator(meta.id, x.id) ? `<button type="button" class="miniBtn" id="btnPracticeVariant">改数重算</button>` : ''}
           ${!pState.cardMode ? '<button type="button" class="miniBtn" id="btnShareQToGroup" title="将这道题作为错题卡片分享到私密学习群">分享到群</button>' : ''}
@@ -795,7 +945,9 @@ export function createPracticeHandlers(ctx) {
         </div>
       </div>
 
-      <div class="practiceWorkarea">
+      <div class="practiceWorkarea ${splitActive ? `hasScratchpad ${spPrefs.side === 'left' ? 'isLeftSide' : ''}` : ''}" id="practiceWorkarea" ${
+        splitActive ? `style="--sp-split:${Math.round((spPrefs.splitRatio || 0.5) * 100)}%"` : ''
+      }>
         <section class="sheet mainpaper">
           <div class="paperProgressTrack" aria-hidden="true">
             <div class="paperProgressFill" style="width:${pState.queue.length ? Math.round(((pState.idx + 1) / pState.queue.length) * 100) : 0}%"></div>
@@ -807,35 +959,66 @@ export function createPracticeHandlers(ctx) {
           ${notePanelHtml}
         </section>
 
-        <aside class="practiceAside">
-          <div class="sheet sideCard">
-            <div class="bookline">
-              ${renderBookCover(meta.id, 'sm')}
-              <div>
-                <h2>${esc(meta.shortName)}</h2>
-                <span class="subtle">${esc(pState.session?.taskTitle || '专项练习')}</span>
-              </div>
-            </div>
-            <hr class="sideHr">
-            <div class="spread">
-              <h3 style="margin:0">答题卡</h3>
-              <span class="subtle">已答 ${answeredCount} / ${pState.queue.length}</span>
-            </div>
-            <div class="jumpGrid">${renderAnswerSheetGridHtml()}</div>
-            <div class="jumpLegend">
-              <span><i class="jdot right"></i>正确</span>
-              <span><i class="jdot wrong"></i>错误</span>
-              <span><i class="jdot"></i>未答</span>
-            </div>
-            <hr class="sideHr">
-            <button type="button" class="miniLinkBtn" id="btnSideSummary">查看本轮小结 ${svgIcon('next')}</button>
-          </div>
-          <p class="hotkeyHint"><kbd>A–D</kbd> 选答案 · <kbd>Enter</kbd> 提交<br><kbd>S</kbd> 收藏 · <kbd>Shift+C</kbd> 速查表</p>
-        </aside>
+        ${
+          splitActive
+            ? `<div class="spSplitHandle" id="spPracticeHandle" role="separator" aria-orientation="vertical" aria-label="拖动调节题目与答题纸宽度" title="拖动调节宽度，双击复位 50:50"><i></i></div>
+               <div class="spMountSlot" id="practiceScratchpadSlot"></div>`
+            : `<aside class="practiceAside">
+                <div class="sheet sideCard">
+                  <div class="bookline">
+                    ${renderBookCover(meta.id, 'sm')}
+                    <div>
+                      <h2>${esc(meta.shortName)}</h2>
+                      <span class="subtle">${esc(pState.session?.taskTitle || '专项练习')}</span>
+                    </div>
+                  </div>
+                  <hr class="sideHr">
+                  <div class="spread">
+                    <h3 style="margin:0">答题卡</h3>
+                    <span class="subtle">已答 ${answeredCount} / ${pState.queue.length}</span>
+                  </div>
+                  <div class="jumpGrid">${renderAnswerSheetGridHtml()}</div>
+                  <div class="jumpLegend">
+                    <span><i class="jdot right"></i>正确</span>
+                    <span><i class="jdot wrong"></i>错误</span>
+                    <span><i class="jdot"></i>未答</span>
+                  </div>
+                  <hr class="sideHr">
+                  <button type="button" class="miniLinkBtn" id="btnSideSummary">查看本轮小结 ${svgIcon('next')}</button>
+                </div>
+                <p class="hotkeyHint"><kbd>A–D</kbd> 选答案 · <kbd>Enter</kbd> 提交<br><kbd>S</kbd> 收藏 · <kbd>Shift+C</kbd> 速查表 · <kbd>Shift+D</kbd> 答题纸</p>
+              </aside>`
+        }
       </div>
     `,
       top
     );
+
+    if (splitActive) {
+      const slot = root.querySelector('#practiceScratchpadSlot');
+      const workareaEl = root.querySelector('#practiceWorkarea');
+      const handleEl = root.querySelector('#spPracticeHandle');
+      const panel = ensureScratchpadPanel();
+      if (slot) {
+        slot.append(panel.el);
+        panel.setQuestion({
+          subjectId: meta.id,
+          question: x,
+          questionLabel: [qLabel(x), x.paperLabel].filter(Boolean).join(' · ')
+        });
+      }
+      if (workareaEl && handleEl) {
+        unbindSplitResizer = bindSplitResizer({
+          containerEl: workareaEl,
+          handleEl,
+          side: spPrefs.side,
+          onRatioChange: (ratio, committed) => {
+            panel.syncSize();
+            if (committed) saveScratchpadPrefs({ splitRatio: ratio });
+          }
+        });
+      }
+    }
 
     // Restore reading material scroll position if user toggled or switched sub-question within same passage
     const matBodyEl = root.querySelector('#readingMatBody');
@@ -953,6 +1136,10 @@ export function createPracticeHandlers(ctx) {
     root.querySelector('#btnFinishEarly')?.addEventListener('click', () => ctx.showSessionSummary());
     root.querySelector('#btnSideSummary')?.addEventListener('click', () => ctx.showSessionSummary());
     root.querySelector('#btnOpenMobileSheet')?.addEventListener('click', openMobileAnswerSheetModal);
+    root.querySelector('#btnToggleScratchpad')?.addEventListener('click', toggleScratchpad);
+    root.querySelector('#btnOpenScratchpadInline')?.addEventListener('click', () =>
+      setScratchpadOpen(true, { persistUserChoice: true })
+    );
     root.querySelector('#btnStartFocusPractice')?.addEventListener('click', () => {
       openFocusConfigModal({
         subjectId: meta.id,
@@ -1101,5 +1288,5 @@ export function createPracticeHandlers(ctx) {
     });
   }
 
-  return { toggleOpt, reveal, selfMark, flipMark, renderPracticeView };
+  return { toggleOpt, reveal, selfMark, flipMark, renderPracticeView, toggleScratchpad, cleanupScratchpad };
 }
