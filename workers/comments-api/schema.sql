@@ -12,7 +12,8 @@ CREATE TABLE IF NOT EXISTS course_comments (
   delete_token TEXT NOT NULL DEFAULT '',
   status TEXT NOT NULL DEFAULT 'approved',
   pinned INTEGER NOT NULL DEFAULT 0,
-  created_at TEXT NOT NULL
+  created_at TEXT NOT NULL,
+  client_id TEXT NOT NULL DEFAULT ''
 );
 
 CREATE INDEX IF NOT EXISTS idx_comments_subject_created
@@ -42,7 +43,9 @@ CREATE TABLE IF NOT EXISTS site_settings (
 INSERT OR IGNORE INTO site_settings (key, value, updated_at)
 VALUES
   ('comment_moderation_mode', 'post_review', '2026-12-27T00:00:00.000Z'),
-  ('show_public_online', 'true', '2026-12-27T00:00:00.000Z');
+  ('show_public_online', 'true', '2026-12-27T00:00:00.000Z'),
+  ('show_study_beacon', 'true', '2026-12-30T00:00:00.000Z'),
+  ('daily_pool_target_min', '6000', '2026-12-30T00:00:00.000Z');
 
 CREATE TABLE IF NOT EXISTS active_presence (
   client_id TEXT PRIMARY KEY,
@@ -81,11 +84,15 @@ CREATE TABLE IF NOT EXISTS wiki_submissions (
   status TEXT NOT NULL DEFAULT 'pending',
   review_note TEXT NOT NULL DEFAULT '',
   created_at TEXT NOT NULL,
-  reviewed_at TEXT NOT NULL DEFAULT ''
+  reviewed_at TEXT NOT NULL DEFAULT '',
+  client_id TEXT NOT NULL DEFAULT ''
 );
 
 CREATE INDEX IF NOT EXISTS idx_wiki_sub_status_created
   ON wiki_submissions(status, created_at DESC);
+
+CREATE INDEX IF NOT EXISTS idx_wiki_client_id
+  ON wiki_submissions(client_id);
 
 CREATE TABLE IF NOT EXISTS wiki_overrides (
   subject_id TEXT PRIMARY KEY,
@@ -105,7 +112,8 @@ CREATE TABLE IF NOT EXISTS question_reports (
   status TEXT NOT NULL DEFAULT 'open',
   review_note TEXT NOT NULL DEFAULT '',
   created_at TEXT NOT NULL,
-  reviewed_at TEXT NOT NULL DEFAULT ''
+  reviewed_at TEXT NOT NULL DEFAULT '',
+  client_id TEXT NOT NULL DEFAULT ''
 );
 
 CREATE INDEX IF NOT EXISTS idx_reports_status_created
@@ -113,6 +121,9 @@ CREATE INDEX IF NOT EXISTS idx_reports_status_created
 
 CREATE INDEX IF NOT EXISTS idx_reports_subject
   ON question_reports(subject_id, created_at DESC);
+
+CREATE INDEX IF NOT EXISTS idx_reports_client_id
+  ON question_reports(client_id);
 
 CREATE TABLE IF NOT EXISTS sync_vaults (
   vault_hash TEXT PRIMARY KEY,
@@ -261,3 +272,58 @@ CREATE TABLE IF NOT EXISTS room_images (
 
 CREATE INDEX IF NOT EXISTS idx_room_images_room
   ON room_images(room_id, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS study_profiles (
+  client_id TEXT PRIMARY KEY,
+  display_mode TEXT NOT NULL DEFAULT 'anon',
+  anon_alias TEXT NOT NULL DEFAULT '',
+  nickname TEXT NOT NULL DEFAULT '',
+  motto_id TEXT NOT NULL DEFAULT '',
+  equipped_title TEXT NOT NULL DEFAULT '',
+  equipped_skin TEXT NOT NULL DEFAULT '',
+  nickname_changed_day TEXT NOT NULL DEFAULT '',
+  nickname_changes_today INTEGER NOT NULL DEFAULT 0,
+  nickname_banned INTEGER NOT NULL DEFAULT 0,
+  crown_count INTEGER NOT NULL DEFAULT 0,
+  crown_total_sec INTEGER NOT NULL DEFAULT 0,
+  cheers_sent INTEGER NOT NULL DEFAULT 0,
+  cheers_received INTEGER NOT NULL DEFAULT 0,
+  created_at INTEGER NOT NULL DEFAULT 0,
+  updated_at INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE TABLE IF NOT EXISTS daily_study_leaderboard (
+  day_key TEXT NOT NULL,
+  client_id TEXT NOT NULL,
+  effective_sec INTEGER NOT NULL DEFAULT 0,
+  answered_count INTEGER NOT NULL DEFAULT 0,
+  conquered_count INTEGER NOT NULL DEFAULT 0,
+  active_subject_id TEXT NOT NULL DEFAULT '',
+  subject_sec_json TEXT NOT NULL DEFAULT '{}',
+  last_study_at INTEGER NOT NULL DEFAULT 0,
+  continuous_no_answer_sec INTEGER NOT NULL DEFAULT 0,
+  suspicious_flags INTEGER NOT NULL DEFAULT 0,
+  hidden_from_board INTEGER NOT NULL DEFAULT 0,
+  updated_at INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (day_key, client_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_daily_lb_rank
+  ON daily_study_leaderboard(day_key, hidden_from_board, effective_sec DESC, updated_at ASC);
+
+CREATE TABLE IF NOT EXISTS nickname_reports (
+  id TEXT PRIMARY KEY,
+  target_client_id TEXT NOT NULL,
+  reported_nickname TEXT NOT NULL,
+  reason TEXT NOT NULL DEFAULT '违规昵称',
+  reporter_client_id TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'open',
+  created_at TEXT NOT NULL,
+  reviewed_at TEXT NOT NULL DEFAULT ''
+);
+
+CREATE INDEX IF NOT EXISTS idx_nick_reports_status
+  ON nickname_reports(status, created_at DESC);
+
+CREATE INDEX IF NOT EXISTS idx_comments_client_id
+  ON course_comments(client_id);

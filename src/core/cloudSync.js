@@ -587,7 +587,8 @@ const IGNORED_SYNC_MUTATION_PREFIXES = [
   'feh-read-font-size-',
   'feh-sync-nudge-',
   'feh-domain-notice-',
-  'feh-offline-sync-meta-'
+  'feh-offline-sync-meta-',
+  'feh-motivation-reported-'
 ];
 
 function isSyncRelevantStorageKey(key) {

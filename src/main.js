@@ -2,6 +2,7 @@ import 'katex/dist/katex.min.css';
 import './styles/main.css';
 import './styles/redesign.css';
 import './styles/studyGroups.css';
+import './styles/motivationSkins.css';
 import {
   COLLEGES,
   SUBJECTS,
@@ -60,6 +61,29 @@ import {
   renderDomainNoticeBanner,
   openDomainNoticeModal
 } from './views/domainNoticeUI.js';
+import {
+  applySkinToDocument,
+  loadCosmeticsState,
+  getTitleMeta,
+  onSkinChange,
+  equipSkin,
+  cancelSkinPreview
+} from './core/skinsAndTitles.js';
+import {
+  startMotivationEngine,
+  onMotivationSnapshot,
+  onStudyCheer,
+  onStudyCheckinRequired,
+  getCachedMotivationSnapshot,
+  sendStudyCheer,
+  updateMotivationProfile,
+  reconcileReportedLedgerAfterSync
+} from './core/motivationApi.js';
+import {
+  renderBeaconBar,
+  openMotivationModal,
+  showAmbientCheerToast
+} from './views/motivationBeacon.js';
 
 // Clean one-time cache-bust query param after chunk recovery reload & guard Vite preload errors
 stripCacheBustParam();
@@ -103,6 +127,7 @@ const onlineBadge = document.getElementById('onlineBadge');
 const netStatus = document.getElementById('netStatus');
 const domainNoticeHost = document.getElementById('domainNoticeHost');
 const backupNudgeHost = document.getElementById('backupNudgeHost');
+const beaconBarHost = document.getElementById('beaconBarHost');
 const noticeEl = document.getElementById('notice');
 
 const BACKUP_NUDGE_DISMISS_KEY = 'feh-sync-nudge-dismissed-v1';
@@ -144,6 +169,7 @@ if (brandIcon) brandIcon.innerHTML = BRAND_LOGO_SVG;
 if (readSettingsBtn) readSettingsBtn.innerHTML = svgIcon('type');
 applyReadFontSize(getReadFontSize());
 applyColorMode(getColorMode());
+applySkinToDocument();
 
 groupsNavBtn?.addEventListener('click', () => {
   location.hash = '#/groups';
@@ -303,10 +329,22 @@ window.addEventListener('feh-storage-mutated', () => {
   refreshBackupNudgeBanner();
 });
 
+function resetSkinToBaseColorMode(nextMode) {
+  const curSkin = loadCosmeticsState().equippedSkin;
+  cancelSkinPreview({ restore: false });
+  if (curSkin && curSkin !== 'default') {
+    equipSkin('default');
+    updateMotivationProfile({ equipped_skin: 'default' }).catch(() => {});
+  }
+  const safe = setColorMode(nextMode);
+  applyColorMode(safe);
+  return safe;
+}
+
 readSettingsBtn?.addEventListener('click', () => {
   openReadingSettingsModal({
     onColorModeChange: (next) => {
-      applyColorMode(next);
+      resetSkinToBaseColorMode(next);
       const info = COLOR_MODES.find((m) => m.id === next);
       notify(`已切换至${info?.label || next}`);
     },
@@ -320,20 +358,66 @@ readSettingsBtn?.addEventListener('click', () => {
 
 themeToggleBtn?.addEventListener('click', () => {
   const cur = getColorMode();
-  const next = setColorMode(cur === 'dark' ? 'light' : 'dark');
-  applyColorMode(next);
+  const next = resetSkinToBaseColorMode(cur === 'dark' ? 'light' : 'dark');
   notify(next === 'dark' ? '已切换至夜间星空主题' : '已切换至明亮纸面主题');
 });
+
+function openWardrobeView() {
+  const profile = loadUserProfile();
+  const colId = activeCollegeId || profile.collegeId || loadLastCollegeId() || COLLEGES[0]?.id;
+  if (colId) {
+    openCollege(colId, 'achievements');
+    setTimeout(() => {
+      document.getElementById('wardrobeSkinsSection')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 220);
+  }
+}
+
+function refreshBeaconBar(snap = getCachedMotivationSnapshot()) {
+  if (!beaconBarHost) return;
+  const route = parseRoute();
+  const curSubjectId = route.view === 'subject' ? route.subjectId : '';
+  renderBeaconBar(beaconBarHost, {
+    snapshot: snap,
+    subjectId: curSubjectId,
+    routeView: route.view,
+    onOpenModal: (initialTab = 'board') => {
+      openMotivationModal({
+        initialTab,
+        snapshot: getCachedMotivationSnapshot(),
+        subjectId: curSubjectId,
+        onOpenWardrobe: openWardrobeView,
+        onNotify: notify,
+        onSnapshotUpdated: (nextSnap) => refreshBeaconBar(nextSnap)
+      });
+    },
+    onOpenWardrobe: openWardrobeView,
+    onSendCheer: async (kind = 'spark') => {
+      const res = await sendStudyCheer({ subjectId: curSubjectId, kind });
+      notify(res.ok ? '✨ 已向正在自习的同学送出一束加油微光！' : res.error || '送出微光失败');
+    }
+  });
+}
 
 function refreshIdentityBtn() {
   if (!identityBtn) return;
   const profile = loadUserProfile();
   const hasId = hasUserProfile(profile);
+  const cos = loadCosmeticsState();
+  const titleMeta = getTitleMeta(cos.equippedTitle);
+  const titleBadge = titleMeta
+    ? `<span class="headerTitleTag" title="佩戴称号：${esc(titleMeta.name)}">${esc(titleMeta.icon)}<span class="headerTitleText"> ${esc(titleMeta.name)}</span></span>`
+    : '';
   const label = hasId ? formatProfileShort(profile) : activeCollegeId ? getCollegeMeta(activeCollegeId)?.shortName || '选择身份' : '选择身份';
-  identityBtn.innerHTML = `<span class="identityBubble">${svgIcon('hat')}</span><span class="identityText">${esc(label)}</span>${svgIcon('down')}`;
+  identityBtn.innerHTML = `<span class="identityBubble">${svgIcon('hat')}</span>${titleBadge}<span class="identityText">${esc(label)}</span>${svgIcon('down')}`;
   identityBtn.classList.toggle('hasProfile', hasId);
   identityBtn.setAttribute('aria-label', `身份与工作区：${label}`);
 }
+
+onSkinChange(() => {
+  refreshIdentityBtn();
+  refreshBeaconBar();
+});
 
 async function triggerIdentityModal() {
   try {
@@ -1133,7 +1217,20 @@ async function renderRoute() {
           college,
           profile,
           onOpenIdentity: triggerIdentityModal,
-          onApplyThemeMode: applyColorMode,
+          onApplyThemeMode: (nextMode) => {
+            resetSkinToBaseColorMode(nextMode);
+          },
+          onOpenWardrobe: openWardrobeView,
+          onOpenBeacon: () => {
+            openMotivationModal({
+              initialTab: 'profile',
+              snapshot: getCachedMotivationSnapshot(),
+              subjectId: activeSubjectId || '',
+              onOpenWardrobe: openWardrobeView,
+              onNotify: notify,
+              onSnapshotUpdated: (nextSnap) => refreshBeaconBar(nextSnap)
+            });
+          },
           onOpenSync: () => openSync(null),
           onOpenDomainNotice: () => openDomainNoticeCenter(),
           onNotify: notify
@@ -1260,7 +1357,7 @@ async function renderRoute() {
       try {
         const { renderAchievementsView } = await loadLazyModule(() => import('./views/achievements.js'));
         if (seq !== routeSeq) return;
-        renderAchievementsView(root, { college, profile, subjectDataMap: dataMap });
+        renderAchievementsView(root, { college, profile, subjectDataMap: dataMap, onNotify: notify });
       } catch (err) {
         if (seq !== routeSeq) return;
         renderRouteLoadError('自律与成就加载失败', err, `#/college/${college.id}/today`);
@@ -1327,6 +1424,7 @@ async function renderRoute() {
       subjectDataMap: getLoadedDataMap(meta.collegeId),
       onNotify: notify,
       onOpenSync: () => openSync(meta.id),
+      onOpenWardrobe: openWardrobeView,
       onLaunchQuick5: (opts) => launchQuick5Flow(meta.collegeId, opts),
       onHashSynced: (h) => {
         lastNavHash = h;
@@ -1351,13 +1449,16 @@ async function openSync(subjectId = activeSubjectId, extraOptions = {}) {
       subjectId,
       ...extraOptions,
       onMerged: () => {
+        reconcileReportedLedgerAfterSync();
         const syncedProfile = loadUserProfile();
         if (syncedProfile.collegeId) {
           activeCollegeId = syncedProfile.collegeId;
           saveLastCollegeId(syncedProfile.collegeId);
         }
+        applySkinToDocument();
         refreshIdentityBtn();
         refreshSyncStatusBtn();
+        refreshBeaconBar();
         triggerAutoOfflineSync(2000, false);
         notify('学习进度已合并更新');
         if (activeController) {
@@ -1409,15 +1510,71 @@ const presenceHandle = startPresenceHeartbeat({
   onUpdate: updateOnlineBadge
 });
 
+const motivationHandle = startMotivationEngine({
+  getContext: () => {
+    const r = parseRoute();
+    return {
+      subjectId: r.view === 'subject' ? r.subjectId : '',
+      page: r.view === 'subject' ? r.tab : r.view
+    };
+  }
+});
+
+onMotivationSnapshot((snap, evalRes) => {
+  refreshBeaconBar(snap);
+  refreshIdentityBtn();
+  if (evalRes?.newlyUnlockedSkins?.length) {
+    notify(`🎨 新皮肤解锁：「${evalRes.newlyUnlockedSkins[0].name}」，可前往自律与成就衣柜穿戴！`);
+  } else if (evalRes?.newlyUnlockedTitles?.length) {
+    const t = evalRes.newlyUnlockedTitles[0];
+    notify(`🏅 新称号解锁：${t.icon} ${t.name}！`);
+  }
+});
+
+onStudyCheer((evt) => {
+  showAmbientCheerToast(evt, {
+    onCheerBack: async (kind) => {
+      const r = parseRoute();
+      const res = await sendStudyCheer({ subjectId: r.view === 'subject' ? r.subjectId : '', kind });
+      if (res.ok) notify('👏 已回敬隔空击掌！');
+    }
+  });
+});
+
+onStudyCheckinRequired(() => {
+  if (document.getElementById('fehStudyCheckinToast')) return;
+  const el = document.createElement('div');
+  el.id = 'fehStudyCheckinToast';
+  el.className = 'cheerToast';
+  el.setAttribute('role', 'status');
+  el.innerHTML = `
+    <span style="font-size:20px;line-height:1">🍅</span>
+    <div style="flex:1;min-width:0">
+      <div style="font-weight:600;font-size:13px">已连续专注 90 分钟未作答</div>
+      <div class="muted" style="font-size:12.5px">为防挂机误计，点一下确认即可继续累计灯塔榜时长</div>
+    </div>
+    <button type="button" class="miniBtn primary" id="btnAckStudyCheckin" style="min-height:30px;padding:0 10px;font-size:12px">仍在学习 ✓</button>
+  `;
+  el.querySelector('#btnAckStudyCheckin')?.addEventListener('click', async () => {
+    el.remove();
+    await motivationHandle.flushNow({ checkinAck: true });
+    notify('✓ 已确认专注状态，灯塔榜继续为你计分');
+  });
+  document.body.append(el);
+});
+
 startAutoCloudSync({
   onRemoteMerged: () => {
+    reconcileReportedLedgerAfterSync();
     const syncedProfile = loadUserProfile();
     if (syncedProfile.collegeId) {
       activeCollegeId = syncedProfile.collegeId;
       saveLastCollegeId(syncedProfile.collegeId);
     }
+    applySkinToDocument();
     refreshIdentityBtn();
     refreshSyncStatusBtn();
+    refreshBeaconBar();
     triggerAutoOfflineSync(2500, false);
     notify('已自动同步另一台设备的最新进度');
     if (activeController) {
@@ -1432,7 +1589,9 @@ function handleBrowserNavigation() {
   if (currentHash === lastNavHash) return;
   lastNavHash = currentHash;
   renderRoute();
+  refreshBeaconBar();
   presenceHandle.pingNow(false);
+  motivationHandle.refreshNow();
 }
 
 window.addEventListener('popstate', handleBrowserNavigation);
@@ -1533,8 +1692,11 @@ requestPersistentStorage();
 startAutoIdbMirror({
   onRestored: (res) => {
     migrateAllStorageIfNeeded();
+    reconcileReportedLedgerAfterSync();
+    applySkinToDocument();
     refreshIdentityBtn();
     refreshSyncStatusBtn();
+    refreshBeaconBar();
     refreshDomainNoticeBanner();
     refreshBackupNudgeBanner();
     notify(`已从本机安全镜像自动恢复 ${res.count} 项学习记录`);
@@ -1547,6 +1709,8 @@ startAutoIdbMirror({
 });
 initImageLightbox();
 initOfflineIndicator();
+refreshBeaconBar();
 renderRoute().finally(() => {
+  refreshBeaconBar();
   setTimeout(maybeShowInitialDomainNoticeModal, 180);
 });

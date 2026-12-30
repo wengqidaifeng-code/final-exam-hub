@@ -25,17 +25,31 @@ export function hasCloudApi() {
   return Boolean(getApiBase());
 }
 
+function generateSecureClientId() {
+  try {
+    if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
+      const bytes = new Uint8Array(12);
+      crypto.getRandomValues(bytes);
+      const hex = [...bytes].map((b) => b.toString(16).padStart(2, '0')).join('');
+      return `c_${hex}`;
+    }
+  } catch {
+    // fallback below
+  }
+  return `c_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
+}
+
 export function getPresenceClientId() {
   try {
     let cid = localStorage.getItem(CLIENT_ID_KEY);
     if (cid && /^[a-zA-Z0-9_-]{8,64}$/.test(cid)) return cid;
-    cid = fallbackPresenceClientId || `c_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
+    cid = fallbackPresenceClientId || generateSecureClientId();
     fallbackPresenceClientId = cid;
     localStorage.setItem(CLIENT_ID_KEY, cid);
     return cid;
   } catch {
     if (!fallbackPresenceClientId) {
-      fallbackPresenceClientId = `c_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
+      fallbackPresenceClientId = generateSecureClientId();
     }
     return fallbackPresenceClientId;
   }
@@ -224,7 +238,7 @@ export function mergeOfficialAndCloudWiki(officialWiki = {}, cloudWiki = null) {
 export async function submitWikiProposal({ subjectId, author, patch }) {
   return apiJson('/wiki/submissions', {
     method: 'POST',
-    body: { subject_id: subjectId, author, patch }
+    body: { subject_id: subjectId, author, patch, client_id: getPresenceClientId() }
   });
 }
 
@@ -247,7 +261,8 @@ export async function submitQuestionReport({
       question_snippet: questionSnippet,
       category,
       detail,
-      reporter
+      reporter,
+      client_id: getPresenceClientId()
     }
   });
 }

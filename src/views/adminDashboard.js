@@ -6,6 +6,7 @@ import {
   setStoredAdminToken,
   invalidateWikiOverrideCache
 } from '../core/cloudApi.js';
+import { adminMotivationApi } from '../core/motivationApi.js';
 
 function subjectName(sid) {
   if (!sid || sid === '_hub') return '学院大厅 / 总览';
@@ -72,11 +73,12 @@ export function renderAdminDashboard(root, { onNotify, onPresenceSettingChanged 
     authed: Boolean(getStoredAdminToken()),
     loading: false,
     error: '',
-    tab: 'comments', // 'comments' | 'wiki' | 'reports'
+    tab: 'comments', // 'comments' | 'wiki' | 'reports' | 'motivation'
     overview: null,
     comments: [],
     wikiSubs: [],
     reports: [],
+    motivation: null,
     cStatus: 'all',
     cSubject: '',
     cQuery: '',
@@ -123,6 +125,9 @@ export function renderAdminDashboard(root, { onNotify, onPresenceSettingChanged 
     } else if (state.tab === 'reports') {
       const r = await adminApi.listReports({ status: state.rStatus, subjectId: state.rSubject });
       if (r.ok) state.reports = Array.isArray(r.data) ? r.data : [];
+    } else if (state.tab === 'motivation') {
+      const r = await adminMotivationApi.getBoardAndReports();
+      if (r.ok) state.motivation = r.data;
     }
     if (redraw) draw();
   }
@@ -398,6 +403,112 @@ export function renderAdminDashboard(root, { onNotify, onPresenceSettingChanged 
     `;
   }
 
+  function renderMotivationTab() {
+    const m = state.motivation;
+    if (!m) return '<p class="muted" style="text-align:center;padding:24px 0">正在加载激励榜单与昵称举报记录…</p>';
+    const showBeacon = m.settings?.show_study_beacon !== false;
+    const targetHours = Math.round((Number(m.settings?.daily_pool_target_min) || 6000) / 60);
+    const reports = m.reports || [];
+    const board = m.board || [];
+    return `
+      <div class="adminToggleGrid" style="margin-bottom:14px">
+        <div class="adminToggleItem">
+          <div>
+            <b>全站「今日自习灯塔」与榜单展示</b>
+            <div class="muted" style="font-size:13px">${showBeacon ? '当前已开启全站展示' : '当前已隐藏，随时可重新开启'}</div>
+          </div>
+          <div class="segTabs">
+            <button type="button" class="miniBtn ${showBeacon ? 'on' : ''}" data-mot-beacon="1">开启展示</button>
+            <button type="button" class="miniBtn ${!showBeacon ? 'on' : ''}" data-mot-beacon="0">全站隐藏</button>
+          </div>
+        </div>
+        <div class="adminToggleItem">
+          <div>
+            <b>全站共学能量池每日目标（小时）</b>
+            <div class="muted" style="font-size:13px">当前目标：${targetHours} 小时/天</div>
+          </div>
+          <div class="row" style="gap:6px">
+            <input type="number" id="adminPoolHoursInput" min="1" max="1500" value="${targetHours}" style="width:92px">
+            <button type="button" class="miniBtn primary" id="btnSavePoolHours">保存</button>
+          </div>
+        </div>
+      </div>
+
+      <h3 style="margin:12px 0 8px">🚩 违规昵称举报队列 (${reports.filter((x) => x.status === 'open').length} 待处理)</h3>
+      ${
+        reports.length
+          ? `<div class="adminList" style="margin-bottom:16px">${reports
+              .map(
+                (r) => `
+              <article class="adminItemCard ${r.status === 'open' ? 'isPending' : ''}">
+                <div class="between" style="margin-bottom:6px">
+                  <div class="row">
+                    <span class="pill ${r.status === 'open' ? 'warn' : 'ok'}">${esc(r.status)}</span>
+                    <b>被举报昵称：${esc(r.reported_nickname)}</b>
+                    <small class="muted">设备 ${esc(r.target_client_id.slice(0, 12))}…</small>
+                  </div>
+                  <small class="muted">${esc(fmtDate(r.created_at))}</small>
+                </div>
+                <div class="muted" style="font-size:13.5px;margin-bottom:8px">${esc(r.reason)}</div>
+                <div class="row">
+                  <button type="button" class="miniBtn bad" data-mot-act="ban_nickname" data-cid="${esc(r.target_client_id)}">🚫 强制匿名并禁止自定义昵称</button>
+                  <button type="button" class="miniBtn" data-mot-act="reset_nickname" data-cid="${esc(r.target_client_id)}">重置为匿名</button>
+                  ${
+                    r.status === 'open'
+                      ? `<button type="button" class="miniBtn good" data-mot-act="resolve_report" data-rid="${esc(r.id)}">✓ 标记已处理</button>
+                         <button type="button" class="miniBtn" data-mot-act="ignore_report" data-rid="${esc(r.id)}">忽略</button>`
+                      : ''
+                  }
+                </div>
+              </article>`
+              )
+              .join('')}</div>`
+          : '<p class="muted" style="margin:6px 0 16px">当前暂无违规昵称举报。</p>'
+      }
+
+      <h3 style="margin:12px 0 8px">🏆 今日有效专注 Top ${board.length}（${esc(m.dayKey || '')}）</h3>
+      ${
+        board.length
+          ? `<div class="adminList">${board
+              .map(
+                (b, idx) => `
+              <article class="adminItemCard ${b.hidden_from_board ? 'isHidden' : b.suspicious_flags > 0 ? 'isPending' : ''}">
+                <div class="between" style="flex-wrap:wrap;gap:6px">
+                  <div class="row">
+                    <span class="pill ${idx === 0 ? 'gold' : 'blue'}">#${idx + 1}</span>
+                    <b>${esc(b.nickname || b.anon_alias || '匿名同学')}</b>
+                    <span class="pill">${b.display_mode === 'nickname' ? '自定义昵称' : '匿名'}</span>
+                    ${b.nickname_banned ? '<span class="pill bad">已禁昵称</span>' : ''}
+                    ${b.hidden_from_board ? '<span class="pill warn">已下榜</span>' : ''}
+                    ${b.suspicious_flags > 0 ? `<span class="pill warn">⚠️ 异常标记 ${b.suspicious_flags}</span>` : ''}
+                  </div>
+                  <span><b>${esc(fmtDuration(b.effective_sec))}</b> · ${b.answered_count} 题 · ${esc(subjectName(b.active_subject_id))}</span>
+                </div>
+                <div class="row" style="margin-top:8px">
+                  ${
+                    b.nickname
+                      ? `<button type="button" class="miniBtn" data-mot-act="reset_nickname" data-cid="${esc(b.client_id)}">强制匿名</button>`
+                      : ''
+                  }
+                  ${
+                    b.nickname_banned
+                      ? `<button type="button" class="miniBtn good" data-mot-act="unban_nickname" data-cid="${esc(b.client_id)}">解除禁名</button>`
+                      : `<button type="button" class="miniBtn bad" data-mot-act="ban_nickname" data-cid="${esc(b.client_id)}">禁自定义昵称</button>`
+                  }
+                  ${
+                    b.hidden_from_board
+                      ? `<button type="button" class="miniBtn good" data-mot-act="unhide_entry" data-cid="${esc(b.client_id)}">恢复上榜</button>`
+                      : `<button type="button" class="miniBtn" data-mot-act="hide_entry" data-cid="${esc(b.client_id)}">移出今日榜</button>`
+                  }
+                </div>
+              </article>`
+              )
+              .join('')}</div>`
+          : '<p class="muted">今日暂无上榜记录。</p>'
+      }
+    `;
+  }
+
   function draw() {
     if (!state.authed) {
       renderLogin();
@@ -667,6 +778,9 @@ export function renderAdminDashboard(root, { onNotify, onPresenceSettingChanged 
           <button type="button" class="${state.tab === 'reports' ? 'on' : ''}" data-admin-tab="reports">
             🚩 刷题勘误队列 (${ov.counts.reportsOpen})
           </button>
+          <button type="button" class="${state.tab === 'motivation' ? 'on' : ''}" data-admin-tab="motivation">
+            🏆 灯塔榜与昵称治理
+          </button>
         </div>
 
         ${
@@ -674,7 +788,9 @@ export function renderAdminDashboard(root, { onNotify, onPresenceSettingChanged 
             ? renderCommentsTab()
             : state.tab === 'wiki'
             ? renderWikiTab()
-            : renderReportsTab()
+            : state.tab === 'reports'
+            ? renderReportsTab()
+            : renderMotivationTab()
         }
       </section>
     `;
@@ -821,6 +937,39 @@ export function renderAdminDashboard(root, { onNotify, onPresenceSettingChanged 
         } catch {
           onNotify?.('复制失败');
         }
+      });
+    });
+
+    // Motivation moderation tab handlers
+    root.querySelectorAll('[data-mot-beacon]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const show = btn.dataset.motBeacon === '1';
+        const r = await adminMotivationApi.moderate({ action: 'update_settings', show_study_beacon: show });
+        if (!r.ok) return onNotify?.(r.error || '更新失败');
+        onNotify?.(show ? '已开启全站灯塔榜展示' : '已隐藏全站灯塔榜');
+        await refreshActiveTab(true);
+      });
+    });
+    root.querySelector('#btnSavePoolHours')?.addEventListener('click', async () => {
+      const h = Number(root.querySelector('#adminPoolHoursInput')?.value) || 100;
+      const r = await adminMotivationApi.moderate({
+        action: 'update_settings',
+        daily_pool_target_min: Math.round(h * 60)
+      });
+      if (!r.ok) return onNotify?.(r.error || '保存失败');
+      onNotify?.(`✓ 已更新每日共学目标为 ${h} 小时`);
+      await refreshActiveTab(true);
+    });
+    root.querySelectorAll('[data-mot-act]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const r = await adminMotivationApi.moderate({
+          action: btn.dataset.motAct,
+          client_id: btn.dataset.cid || '',
+          report_id: btn.dataset.rid || ''
+        });
+        if (!r.ok) return onNotify?.(r.error || '操作失败');
+        onNotify?.('✓ 已执行治理操作');
+        await refreshActiveTab(true);
       });
     });
   }

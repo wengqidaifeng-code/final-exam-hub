@@ -17,6 +17,7 @@ import {
   mergeEventsAndSummaries
 } from '../studyEvents.js';
 import { DISCIPLINE_KEY, mergeDisciplineState } from '../disciplineChallenge.js';
+import { COSMETICS_KEY, mergeCosmeticsState } from '../skinsAndTitles.js';
 import {
   loadSubjectDB,
   saveSubjectDBDetailed,
@@ -177,7 +178,8 @@ export function buildTransferBundle(scopeSubjectId = null) {
       lastCollegeId: scopeSubjectId ? null : safeGetItem(LAST_COLLEGE_KEY) || null,
       studyGroups: scopeSubjectId ? null : safeParseJson(safeGetItem(STUDY_GROUPS_STORAGE_KEY), null),
       studyGroupsLeft: scopeSubjectId ? null : safeParseJson(safeGetItem(STUDY_GROUPS_LEFT_STORAGE_KEY), null),
-      commentNickname: scopeSubjectId ? null : safeGetItem(COMMENT_NICK_STORAGE_KEY) || null
+      commentNickname: scopeSubjectId ? null : safeGetItem(COMMENT_NICK_STORAGE_KEY) || null,
+      cosmetics: scopeSubjectId ? null : safeParseJson(safeGetItem(COSMETICS_KEY), null)
     }
   };
 }
@@ -332,6 +334,14 @@ export function previewAndMergeBundle(bundle) {
         ? bundle.v3.commentNickname.trim().slice(0, 20)
         : null;
 
+    const localCosmetics = safeParseJson(safeGetItem(COSMETICS_KEY), null);
+    const mergedCosmetics =
+      !onlySubjectId && bundle.v3.cosmetics
+        ? mergeCosmeticsState(localCosmetics, bundle.v3.cosmetics)
+        : null;
+    const cosmeticsChanged =
+      Boolean(mergedCosmetics) && JSON.stringify(localCosmetics) !== JSON.stringify(mergedCosmetics);
+
     eventsChanged =
       mergedES.events.length !== localEvents.length ||
       JSON.stringify(mergedES.summaries) !== JSON.stringify(localSummaries) ||
@@ -341,7 +351,8 @@ export function previewAndMergeBundle(bundle) {
       profileChanged ||
       lastCollegeChanged ||
       groupsChanged ||
-      Boolean(mergedCommentNickname);
+      Boolean(mergedCommentNickname) ||
+      cosmeticsChanged;
 
     mergedV3 = {
       events: mergedES.events,
@@ -356,7 +367,8 @@ export function previewAndMergeBundle(bundle) {
       lastCollegeId: mergedLastCollegeId,
       studyGroups: mergedStudyGroups,
       studyGroupsLeft: mergedStudyGroupsLeft,
-      commentNickname: mergedCommentNickname
+      commentNickname: mergedCommentNickname,
+      cosmetics: mergedCosmetics
     };
   }
 
@@ -505,6 +517,13 @@ export function commitMergedBundle(bundle, mergedMap, mergedV3 = null) {
     }
     if (mergedV3.commentNickname) {
       safeSetItem(COMMENT_NICK_STORAGE_KEY, mergedV3.commentNickname);
+    }
+    if (mergedV3.cosmetics) {
+      const r11 = safeSetItem(COSMETICS_KEY, mergedV3.cosmetics);
+      if (!r11.ok) {
+        failedKeys.push('cosmetics');
+        lastError = r11.error;
+      }
     }
   }
 

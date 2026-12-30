@@ -710,8 +710,10 @@ export function applyTheme(theme = HUB_THEME) {
   root.setProperty('--ctx-soft', safe.brandSoft || HUB_THEME.brandSoft);
   root.setProperty('--ctx-border', safe.brandBorder || HUB_THEME.brandBorder);
 
-  const mode = document.documentElement.dataset.colorMode || 'light';
-  const themeColor = mode === 'dark' ? '#151829' : mode === 'warm' ? '#f7f4ec' : '#f7f8fc';
-  const meta = document.getElementById('themeColorMeta');
-  if (meta) meta.setAttribute('content', themeColor);
+  if (!document.documentElement.dataset.skin) {
+    const mode = document.documentElement.dataset.colorMode || 'light';
+    const themeColor = mode === 'dark' ? '#151829' : mode === 'warm' ? '#f7f4ec' : '#f7f8fc';
+    const meta = document.getElementById('themeColorMeta');
+    if (meta) meta.setAttribute('content', themeColor);
+  }
 }
