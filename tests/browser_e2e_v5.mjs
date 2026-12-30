@@ -737,7 +737,8 @@ async function runAll() {
       assert.equal(hasKatex, true, 'Probability special view must render KaTeX formulas');
 
       await client.goto(`${baseUrl}/#/subject/analog-electronics/home`);
-      await client.waitFor(`document.querySelector('.hero')`);
+      await client.waitFor(`document.querySelector('.practiceIntro #btnGoGuide')`);
+      assert.ok(await client.evalJs(`document.querySelector('.practiceIntro h1').textContent.trim().length > 0`));
 
       // Verify ZERO uncaught page errors across the entire run
       assert.deepEqual(client.pageErrors, [], `Uncaught page errors: ${client.pageErrors.join(' | ')}`);
