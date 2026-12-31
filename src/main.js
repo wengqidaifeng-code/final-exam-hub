@@ -6,6 +6,7 @@ import './styles/studyPanels.css';
 import './styles/course.css';
 import './styles/motivationSkins.css';
 import './styles/scratchpad.css';
+import './styles/scicalc.css';
 import {
   COLLEGES,
   SUBJECTS,
@@ -123,6 +124,8 @@ const backHubBtn = document.getElementById('backHubBtn');
 const brandLink = document.getElementById('brandLink');
 const brandIcon = document.getElementById('brandIcon');
 const brandTitle = document.getElementById('brandTitle');
+const calcToggleBtn = document.getElementById('calcToggleBtn');
+const calcEdgeTab = document.getElementById('calcEdgeTab');
 const readSettingsBtn = document.getElementById('readSettingsBtn');
 const syncStatusBtn = document.getElementById('syncStatusBtn');
 const groupsNavBtn = document.getElementById('groupsNavBtn');
@@ -171,10 +174,58 @@ function applyColorMode(mode) {
 
 // Initialize brand logo, reading typography size, and theme mode
 if (brandIcon) brandIcon.innerHTML = BRAND_LOGO_SVG;
+if (calcToggleBtn) calcToggleBtn.innerHTML = svgIcon('calculator');
+if (calcEdgeTab) {
+  calcEdgeTab.innerHTML = `${svgIcon('calculator', false, 'ic-sm')}<span class="scEdgeLabel">计算器</span>`;
+}
 if (readSettingsBtn) readSettingsBtn.innerHTML = svgIcon('type');
 applyReadFontSize(getReadFontSize());
 applyColorMode(getColorMode());
 applySkinToDocument();
+
+let sciCalcBusy = false;
+function syncSciCalcLauncherState(open) {
+  const isOpen = Boolean(open);
+  calcToggleBtn?.classList.toggle('isActive', isOpen);
+  calcToggleBtn?.setAttribute('aria-expanded', String(isOpen));
+  calcEdgeTab?.classList.toggle('isActive', isOpen);
+  calcEdgeTab?.setAttribute('aria-expanded', String(isOpen));
+  document.body?.classList?.toggle('scicalc-open', isOpen);
+}
+
+function toggleSciCalc() {
+  if (sciCalcBusy) return;
+  sciCalcBusy = true;
+  loadLazyModule(() => import('./views/scicalcDrawer.js'))
+    .then(({ getSciCalcDrawer }) => {
+      const drawer = getSciCalcDrawer({
+        onOpenChange: syncSciCalcLauncherState,
+        onNotify: notify
+      });
+      drawer.toggle();
+    })
+    .catch((err) => {
+      notify(err?.message ? `计算器加载失败：${err.message}` : '计算器加载失败，请重试');
+    })
+    .finally(() => {
+      sciCalcBusy = false;
+    });
+}
+
+calcToggleBtn?.addEventListener('click', toggleSciCalc);
+calcEdgeTab?.addEventListener('click', toggleSciCalc);
+
+document.addEventListener('keydown', (e) => {
+  if (e.ctrlKey || e.metaKey || e.altKey || !e.shiftKey) return;
+  if (e.key !== 'K' && e.key !== 'k') return;
+  if (document.querySelector('dialog[open]')) return;
+  const active = document.activeElement;
+  if (active && (['INPUT', 'TEXTAREA', 'SELECT'].includes(active.tagName) || active.isContentEditable)) {
+    return;
+  }
+  e.preventDefault();
+  toggleSciCalc();
+});
 
 groupsNavBtn?.addEventListener('click', () => {
   location.hash = '#/groups';
