@@ -139,6 +139,8 @@ test('P0/P1 Offline Hardening: SW cache aligns with offlineCache, manifest inclu
     'sw.js must accept same-origin cors responses for crossorigin module/stylesheet tags'
   );
   assert.ok(swSource.includes('isHashedAssetPath'), 'sw.js must serve hashed /assets/* cache-first');
+  assert.ok(swSource.includes('pruneStaleSubjectData'), 'sw.js must prune cached subject JSON when manifest version changes');
+  assert.ok(swSource.includes('notifyClientsAppUpdated'), 'sw.js must notify active clients on cache upgrade or manifest change');
   assert.ok(typeof manifestJson.version === 'string' && manifestJson.version.length >= 8, 'offline-manifest.json must include a deterministic version hash');
 });
 
