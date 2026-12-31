@@ -807,6 +807,13 @@
   color: var(--muted);
 }
 
+.reciteBarRight {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
 .reciteLayoutSwitch {
   display: inline-flex;
   align-items: center;
@@ -905,6 +912,116 @@
   font-size: var(--read);
   font-weight: 640;
   overflow-wrap: anywhere;
+}
+
+/* Inline filled blank pill right inside question stem */
+.reciteInlineBlank {
+  display: inline-flex;
+  align-items: baseline;
+  vertical-align: baseline;
+  padding: 1px 9px;
+  margin: 0 3px;
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--ok) 13%, var(--paper));
+  border: 1px solid color-mix(in srgb, var(--ok) 44%, var(--border-subtle));
+  color: var(--ok);
+  font-weight: 650;
+  line-height: 1.5;
+}
+.reciteInlineBlank .katex {
+  color: var(--ok);
+}
+
+/* Distinct true/false badges for judge questions in recite mode */
+.reciteJudgeBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 10px;
+  border-radius: var(--radius-pill);
+  font-size: 13.5px;
+  font-weight: 650;
+  line-height: 1.45;
+}
+.reciteJudgeBadge.isTrue {
+  background: color-mix(in srgb, var(--ok) 14%, var(--paper));
+  color: var(--ok);
+  border: 1px solid color-mix(in srgb, var(--ok) 40%, var(--border-subtle));
+}
+.reciteJudgeBadge.isFalse {
+  background: color-mix(in srgb, var(--bad) 13%, var(--paper));
+  color: var(--bad);
+  border: 1px solid color-mix(in srgb, var(--bad) 42%, var(--border-subtle));
+}
+
+/* Concealed active-recall (遮答案默背) states */
+.recitePeekPrompt {
+  margin-top: 18px;
+  display: flex;
+  justify-content: center;
+}
+.recitePeekPrompt button {
+  width: 100%;
+  min-height: 46px;
+  border-style: dashed;
+  border-color: color-mix(in srgb, var(--brand) 44%, var(--border-subtle));
+  background: color-mix(in srgb, var(--brand) 5%, var(--paper));
+  color: var(--brand);
+  font-weight: 600;
+}
+.recitePeekPrompt button:hover:enabled {
+  background: color-mix(in srgb, var(--brand) 10%, var(--paper));
+}
+
+.isReciteMasked .reciteInlineBlank,
+.reciteFillList.isMasked .reciteFillVal,
+.reciteListCard.isMasked:not(.isPeeked) .reciteInlineBlank,
+.reciteListCard.isMasked:not(.isPeeked) .reciteFillVal {
+  background: color-mix(in srgb, var(--brand) 8%, var(--paper));
+  border: 1px dashed color-mix(in srgb, var(--brand) 44%, var(--border-subtle));
+  border-radius: 7px;
+  min-width: 3.4em;
+}
+.isReciteMasked .reciteInlineBlank .reciteBlankText,
+.reciteFillList.isMasked .reciteBlankText,
+.reciteListCard.isMasked:not(.isPeeked) .reciteBlankText {
+  visibility: hidden;
+}
+.reciteListCard.isMasked:not(.isPeeked) .reciteListAnsPanel {
+  display: none;
+}
+.reciteListCard.isMasked:not(.isPeeked) .optItem.ansHit {
+  background: color-mix(in srgb, var(--bg) 72%, var(--paper));
+  border-color: var(--border-subtle);
+  font-weight: 400;
+}
+.reciteListCard.isMasked:not(.isPeeked) .optItem.ansHit b {
+  color: var(--brand-dark);
+}
+.reciteListCard.isMasked:not(.isPeeked) .reciteOptCheck {
+  display: none;
+}
+.reciteListCard.isMasked.isPeeked .reciteMaskRevealBtn {
+  display: none;
+}
+.reciteMaskRevealBtn {
+  margin-top: 10px;
+  border-style: dashed;
+  border-color: color-mix(in srgb, var(--brand) 42%, var(--border-subtle));
+  color: var(--brand);
+}
+
+.recitePageSelect {
+  width: auto;
+  min-width: 170px;
+  min-height: 40px;
+  padding: 6px 12px;
+  font-size: 13.5px;
+  font-weight: 560;
+  border-radius: var(--radius-control);
+  border: 1px solid var(--border-subtle);
+  background: var(--paper);
+  color: var(--ink);
 }
 
 /* Jump grid & legend recited indicator */
@@ -1010,16 +1127,29 @@
   border-color: var(--border-subtle);
   color: var(--ink);
 }
+.reciteListCard .optItem:not(.ansHit) {
+  opacity: 0.76;
+}
+.reciteListCard.isMasked:not(.isPeeked) .optItem:not(.ansHit) {
+  opacity: 1;
+}
 .reciteListCard .optItem > span:not(.reciteOptCheck) {
   flex: 1;
   min-width: 0;
   overflow-wrap: anywhere;
+  overflow-x: auto;
 }
-.reciteListCard .optItem.ansHit {
+.reciteListCard .optItem.ansHit,
+:root[data-color-mode="dark"] .reciteListCard .optItem.ansHit {
   background: color-mix(in srgb, var(--ok) 11%, var(--paper));
   border-color: color-mix(in srgb, var(--ok) 46%, var(--border-subtle));
   color: var(--ink);
   font-weight: 560;
+}
+:root[data-color-mode="dark"] .reciteListCard.isMasked:not(.isPeeked) .optItem.ansHit {
+  background: #191d32;
+  border-color: var(--line);
+  font-weight: 400;
 }
 .reciteListCard .optItem.ansHit b {
   color: var(--ok);
@@ -1035,6 +1165,9 @@
   border-radius: 50%;
   background: var(--ok);
   color: #fff;
+}
+:root[data-color-mode="dark"] .reciteOptCheck {
+  color: var(--bg);
 }
 
 .reciteListAnsPanel {
@@ -1064,7 +1197,20 @@
 .reciteAllList.isCompact .reciteStdAnsLine {
   margin-bottom: 0;
 }
-.reciteMatFold {
+.reciteMatFold,
+.reciteMatSame {
   margin: 6px 0 10px;
   padding-top: 4px;
+}
+.reciteMatSame summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13.5px;
+  color: var(--muted);
+  font-weight: 540;
+  cursor: pointer;
+}
+.reciteMatSame summary:hover {
+  color: var(--brand);
 }
