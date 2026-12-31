@@ -576,7 +576,7 @@ aside button.selected {
 
 /* ================= FLASHCARDS ================= */
 .flashCard {
-  background: #fff;
+  background: var(--paper);
   border: 1px solid var(--line);
   border-radius: 18px;
   padding: 26px 24px;

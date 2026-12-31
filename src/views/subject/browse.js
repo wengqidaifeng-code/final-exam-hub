@@ -167,6 +167,12 @@ export function renderTypesView(ctx) {
   const qInfo = buildTypesQueueInfo(list);
   const resumePos = qInfo.resumable ? Math.min((Number(qInfo.resumable.idx) || 0) + 1, qInfo.resumable.queue.length) : 1;
   const resumeAnswered = qInfo.resumable ? countSessionResolved(qInfo.resumable) : 0;
+  const resumeRecited = qInfo.resumable && Array.isArray(qInfo.resumable.recitedIds) ? qInfo.resumable.recitedIds.length : 0;
+  const resumeMetaText = qInfo.resumable
+    ? qInfo.resumable.reciteMode && resumeAnswered === 0
+      ? ` · 上次背诵到第 <b>${resumePos}/${qInfo.resumable.queue.length}</b> 题（已背览 ${resumeRecited} 题）`
+      : ` · 上次刷到第 <b>${resumePos}/${qInfo.resumable.queue.length}</b> 题（已答 ${resumeAnswered} 题）`
+    : '';
 
   const pageSize = 40;
   const pages = Math.max(1, Math.ceil(list.length / pageSize));
@@ -243,11 +249,7 @@ export function renderTypesView(ctx) {
         <input type="search" id="typeSearch" placeholder="搜题干、答案、页码、个人笔记..." value="${esc(s.q)}">
       </div>
       <div class="between" style="margin-top:12px">
-        <small id="typeCount">当前匹配 <b>${list.length}</b> 题${
-          qInfo.resumable
-            ? ` · 上次刷到第 <b>${resumePos}/${qInfo.resumable.queue.length}</b> 题（已答 ${resumeAnswered} 题）`
-            : ''
-        }</small>
+        <small id="typeCount">当前匹配 <b>${list.length}</b> 题${resumeMetaText}</small>
         <div class="row">
           <button type="button" id="btnConcealTypes" class="${s.conceal ? 'on' : ''}">${
             s.conceal ? '✓ 已遮住答案（点击展开）' : '遮住答案自测'
@@ -303,9 +305,12 @@ export function renderTypesView(ctx) {
     const curInfo = buildTypesQueueInfo(cur);
     const curPos = curInfo.resumable ? Math.min((Number(curInfo.resumable.idx) || 0) + 1, curInfo.resumable.queue.length) : 1;
     const curAns = curInfo.resumable ? countSessionResolved(curInfo.resumable) : 0;
+    const curRec = curInfo.resumable && Array.isArray(curInfo.resumable.recitedIds) ? curInfo.resumable.recitedIds.length : 0;
     root.querySelector('#typeCount').innerHTML = `当前匹配 <b>${cur.length}</b> 题${
       curInfo.resumable
-        ? ` · 上次刷到第 <b>${curPos}/${curInfo.resumable.queue.length}</b> 题（已答 ${curAns} 题）`
+        ? curInfo.resumable.reciteMode && curAns === 0
+          ? ` · 上次背诵到第 <b>${curPos}/${curInfo.resumable.queue.length}</b> 题（已背览 ${curRec} 题）`
+          : ` · 上次刷到第 <b>${curPos}/${curInfo.resumable.queue.length}</b> 题（已答 ${curAns} 题）`
         : ''
     }`;
     const startBtn = root.querySelector('#btnStartFiltered');

@@ -393,11 +393,13 @@ dialog.cleanDialog::backdrop {
   .practiceTopTools { gap: 6px; }
   .practiceTopTools .miniBtn { min-height: 40px; padding-inline: 9px; }
   .practiceModeSwitch button { min-height: 34px; padding: 0 10px; font-size: 13px; }
-  .reciteModeBar { padding: 10px 12px; margin: -4px 0 14px; }
-  .reciteHintText { font-size: 12.5px; }
+  .reciteModeBar { padding: 8px 10px; margin: -4px 0 12px; gap: 6px 8px; }
+  .reciteHintText { display: none; }
+  .reciteBarRight { gap: 6px; }
   .reciteAllControls { padding: 10px 12px; }
   .reciteListCard { padding: 14px 14px; }
   .reciteFoot { gap: 8px; }
+  .recitePageSelect { min-width: 140px; flex: 1; }
   .mainpaper .qmeta { gap: 4px 9px; }
   .mainpaper .qSourceMeta { flex-basis: 100%; order: 1; font-size: 13px; overflow-wrap: anywhere; }
   .mainpaper .qmetaRight .iconBtn { min-width: 40px; min-height: 40px; }
@@ -495,8 +497,12 @@ dialog.cleanDialog::backdrop {
     padding: 0;
   }
   .reciteListCard {
-    break-inside: avoid;
     box-shadow: none;
     border-color: #d8dce6;
+  }
+  .reciteListHead,
+  .reciteListCard .optItem,
+  .reciteFillItem {
+    break-inside: avoid;
   }
 }

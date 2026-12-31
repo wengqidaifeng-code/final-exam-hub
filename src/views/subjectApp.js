@@ -202,6 +202,8 @@ export function createSubjectController({
     reciteOnlyStarred: false,
     reciteCompact: false,
     reciteShowAll: false,
+    reciteMask: false,
+    recitePeeked: false,
     session: null
   };
 
@@ -713,6 +715,8 @@ export function createSubjectController({
     pState.recitePage = 1;
     pState.reciteOnlyStarred = false;
     pState.reciteShowAll = false;
+    pState.reciteMask = false;
+    pState.recitePeeked = false;
     practiceHistoryPushed = false;
 
     const resolvedHistoryMode =
@@ -1071,6 +1075,8 @@ export function createSubjectController({
     pState.reciteOnlyStarred = false;
     pState.reciteCompact = false;
     pState.reciteShowAll = false;
+    pState.reciteMask = false;
+    pState.recitePeeked = false;
 
     pState.session = createSessionRecord({
       subjectId: meta.id,
@@ -1197,6 +1203,8 @@ export function createSubjectController({
     pState.reciteOnlyStarred = false;
     pState.reciteCompact = false;
     pState.reciteShowAll = false;
+    pState.reciteMask = false;
+    pState.recitePeeked = false;
 
     const resolvedSlots =
       savedSession.resolvedSlots && typeof savedSession.resolvedSlots === 'object'
@@ -1307,6 +1315,7 @@ export function createSubjectController({
     pState.bilingualMode = false;
     pState.paceLeft = pState.paceSec;
     pState.recitePage = Math.floor(pState.idx / RECITE_PAGE_SIZE) + 1;
+    pState.recitePeeked = false;
 
     const cur = byId(curItemId);
     // Support mixed question + flashcard queues (e.g. 5-min quick start!)
@@ -1504,7 +1513,24 @@ export function createSubjectController({
         practiceApi.renderPracticeView(false);
         return;
       }
-      if (e.key === 'ArrowRight' || e.key === 'Enter' || e.key === ' ') {
+      const isInteractiveFocus =
+        active &&
+        (active.tagName === 'SUMMARY' ||
+          active.classList?.contains('clozeBlank') ||
+          active.classList?.contains('biRow'));
+      if (isInteractiveFocus && (e.key === 'Enter' || e.key === ' ')) {
+        return;
+      }
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        if (pState.reciteMask && !pState.recitePeeked) {
+          practiceApi.peekReciteAnswer?.();
+        } else {
+          move(pState.idx + 1, { skipCurrentOnLeave: false });
+        }
+        return;
+      }
+      if (e.key === 'ArrowRight') {
         e.preventDefault();
         move(pState.idx + 1, { skipCurrentOnLeave: false });
         return;

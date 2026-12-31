@@ -316,7 +316,7 @@ export function formatMonthDayZh(date = new Date()) {
 export function formatStructuredExplanation(text, renderRichFn, images = [], opts = {}) {
   const raw = String(text || '').trim();
   if (!raw) return '';
-  const openAttr = opts?.expandDetails ? ' open' : '';
+  const expandDetails = Boolean(opts?.expandDetails);
 
   // Detect Maogai-style structured sections: 【教材原文解析】【错项排雷】【顺口溜】
   const hasMaogaiMarkers = /【(?:教材原文解析|错项排雷|顺口溜|教材依据|易错提示|考点速记)】/.test(raw);
@@ -354,11 +354,11 @@ export function formatStructuredExplanation(text, renderRichFn, images = [], opt
       </div>`;
     });
 
-    // If very long (> 420 chars), show the first textbook conclusion block immediately and fold the remaining details
-    if (raw.length > 420 && renderedBlocks.length > 1) {
+    // If very long (> 420 chars) and not explicitly flattened, fold remaining segments
+    if (!expandDetails && raw.length > 420 && renderedBlocks.length > 1) {
       return `<div class="expStructured">
         ${renderedBlocks[0]}
-        <details class="expMoreDetails"${openAttr}>
+        <details class="expMoreDetails">
           <summary>展开逐项错因、教材原文与记忆提示（共 ${renderedBlocks.length - 1} 段）</summary>
           <div class="expMoreBody">${renderedBlocks.slice(1).join('')}</div>
         </details>
@@ -369,7 +369,7 @@ export function formatStructuredExplanation(text, renderRichFn, images = [], opt
 
   // Long general explanation: lead summary sentence + expandable full explanation (preserving 100% original text)
   // Guard against splitting inside an unclosed fenced code block or $$...$$ math block.
-  if (raw.length > 480) {
+  if (!expandDetails && raw.length > 480) {
     const splitIdx = raw.search(/\n\n|[。！？]\s*\n/);
     if (splitIdx > 60 && splitIdx < 240) {
       const head = raw.slice(0, splitIdx + 1).trim();
@@ -379,7 +379,7 @@ export function formatStructuredExplanation(text, renderRichFn, images = [], opt
       if (codeFencesBalanced && mathFencesBalanced && rest) {
         return `<div class="expStructured">
           <div class="expSegment isConclusion">${renderRichFn(head, images)}</div>
-          <details class="expMoreDetails"${openAttr}>
+          <details class="expMoreDetails">
             <summary>展开完整解析原文</summary>
             <div class="expMoreBody"><div class="ansText">${renderRichFn(rest, images)}</div></div>
           </details>
