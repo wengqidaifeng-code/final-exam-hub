@@ -116,42 +116,61 @@ export function bindBilingualFlip(container) {
  * Turn key phrases inside subjective reference answers into clickable cloze blanks
  * for high-efficiency active recall (especially effective for Maogai essays & short answers).
  */
-export function renderClozeAnswerHtml(ansText = '', keyText = '') {
+export function renderClozeAnswerHtml(ansText = '', keyText = '', images = []) {
   const raw = String(ansText || '');
   if (!raw) return '';
 
-  // Extract candidate key phrases from `key` plus Chinese quoted phrases in `ans`
+  // Protect fenced code, math blocks, inline math, inline code & image tags before keyword matching
+  // so KaTeX formulas ($...$, $$...$$) and 【图N】 are never corrupted into raw source!
+  const stashed = [];
+  const hold = (m) => {
+    const idx = stashed.length;
+    stashed.push(m);
+    return `@@CLZHOLD${idx}@@`;
+  };
+  const shielded = raw
+    .replace(/```[\s\S]*?```/g, hold)
+    .replace(/\$\$[\s\S]+?\$\$/g, hold)
+    .replace(/(?<!\\)\$(?!\s)([^$\n]+?)(?<!\s)\$/g, hold)
+    .replace(/`[^`\n]+`/g, hold)
+    .replace(/【图\d+】/g, hold);
+
+  // Extract candidate key phrases from `key` plus Chinese quoted phrases in plain text
   const candidates = new Set();
   String(keyText || '')
     .split(/[、；;，,+＋：:（()）\s→=]+/)
     .map((s) => s.trim())
-    .filter((s) => s.length >= 2 && s.length <= 24 && !/^\d+$/.test(s))
+    .filter((s) => s.length >= 2 && s.length <= 24 && !/^\d+$/.test(s) && !/[$`\\]/.test(s))
     .forEach((s) => candidates.add(s));
 
-  for (const m of raw.matchAll(/[“「《]([^”」》]{2,18})[”」》]/g)) {
-    candidates.add(m[1].trim());
+  for (const m of shielded.matchAll(/[“「《]([^”」》]{2,18})[”」》]/g)) {
+    const phrase = m[1].trim();
+    if (!phrase.includes('@@CLZHOLD')) candidates.add(phrase);
   }
 
   // Sort longest first to avoid nested partial replacements
   const phrases = [...candidates]
-    .filter((p) => raw.includes(p))
+    .filter((p) => shielded.includes(p))
     .sort((a, b) => b.length - a.length)
     .slice(0, 14);
 
   if (!phrases.length) {
-    return `<div class="ansText">${renderRich(raw)}</div><small class="muted">本题未提取到可挖空短语，已直接展示全文。</small>`;
+    return `<div class="ansText">${renderRich(raw, images)}</div><small class="muted">本题未提取到可挖空短语，已直接展示全文。</small>`;
   }
 
-  let escaped = esc(raw);
+  let marked = shielded;
   const blanks = [];
   for (const p of phrases) {
-    const ep = esc(p);
-    if (!escaped.includes(ep)) continue;
-    const token = `\u0000CLZ${blanks.length}\u0000`;
-    blanks.push(`<button type="button" class="clozeChip" data-cloze="1" title="点击显示/隐藏得分词">${ep}</button>`);
-    escaped = escaped.replaceAll(ep, token);
+    if (!marked.includes(p)) continue;
+    const token = `@@CLZBLANK${blanks.length}@@`;
+    blanks.push(`<button type="button" class="clozeChip" data-cloze="1" title="点击显示/隐藏得分词">${esc(p)}</button>`);
+    marked = marked.replaceAll(p, token);
   }
-  escaped = escaped.replace(/\u0000CLZ(\d+)\u0000/g, (_, i) => blanks[Number(i)]);
+  const restoredForRich = marked.replace(/@@CLZHOLD(\d+)@@/g, (_, idx) => stashed[Number(idx)]);
+  let rendered = renderRich(restoredForRich, images);
+  for (let i = 0; i < blanks.length; i++) {
+    rendered = rendered.replaceAll(`@@CLZBLANK${i}@@`, () => blanks[i]);
+  }
 
   return `
     <div class="clozeWrap">
@@ -159,7 +178,7 @@ export function renderClozeAnswerHtml(ansText = '', keyText = '') {
         <small><b>关键词挖空背诵</b> · 点击蓝色遮罩块逐个核对踩分词</small>
         <button type="button" class="miniBtn" data-cloze-all="1">全部显示 / 隐藏</button>
       </div>
-      <div class="ansText">${escaped}</div>
+      <div class="ansText">${rendered}</div>
     </div>
   `;
 }

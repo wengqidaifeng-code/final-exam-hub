@@ -22,6 +22,8 @@ import {
   DEFAULT_LOGICAL_HEIGHT,
   PAGE_EXTEND_STEP,
   MAX_LOGICAL_HEIGHT,
+  OVERLAY_TOP_Y,
+  OVERLAY_MAX_HEIGHT,
   PAPER_STYLES,
   INK_COLORS,
   PEN_WIDTHS,
@@ -38,6 +40,7 @@ import {
   snapLineEndpoint,
   strokeIntersectsPoint,
   computeNoteContentBounds,
+  computeSafeBackingDimensions,
   round1,
   round2
 } from '../core/scratchpadStore.js';
@@ -208,7 +211,8 @@ function drawStroke(ctx, stroke, isDark, yOffset = 0) {
   ctx.lineJoin = 'round';
 
   if (stroke.tool === 'highlighter') {
-    ctx.globalAlpha = isDark ? 0.3 : 0.24;
+    ctx.globalAlpha = isDark ? 0.28 : 0.26;
+    if (!isDark) ctx.globalCompositeOperation = 'multiply';
     ctx.lineWidth = baseW;
     ctx.lineCap = 'butt';
     ctx.beginPath();
@@ -283,27 +287,87 @@ function drawStroke(ctx, stroke, isDark, yOffset = 0) {
   ctx.restore();
 }
 
-function drawOverlayImage(ctx, imgEl, canvasWidth, opacity = 0.32, yOffset = 0) {
+function drawPenIncremental(ctx, stroke, fromIdx, isDark, yOffset = 0) {
+  const pts = stroke?.points;
+  if (!pts || !pts.length) return;
+  const color = resolveInkColor(stroke.colorId, isDark);
+  const baseW = Number(stroke.width || 2.6);
+
+  ctx.save();
+  ctx.strokeStyle = color;
+  ctx.fillStyle = color;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+
+  if (pts.length === 1) {
+    const p = pts[0][2] ?? 0.5;
+    const r = Math.max(0.75, baseW * (0.55 + p * 0.65) * 0.5);
+    ctx.beginPath();
+    ctx.arc(pts[0][0], pts[0][1] - yOffset, r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+    return;
+  }
+
+  const start = Math.max(1, fromIdx);
+  for (let i = start; i < pts.length; i++) {
+    const prev = pts[i - 1];
+    const curr = pts[i];
+    const p = ((prev[2] ?? 0.5) + (curr[2] ?? 0.5)) * 0.5;
+    ctx.lineWidth = Math.max(0.95, baseW * (0.6 + p * 0.76));
+    if (i === 1) {
+      const midX = (prev[0] + curr[0]) * 0.5;
+      const midY = (prev[1] + curr[1]) * 0.5 - yOffset;
+      ctx.beginPath();
+      ctx.moveTo(prev[0], prev[1] - yOffset);
+      ctx.lineTo(midX, midY);
+      ctx.stroke();
+    } else {
+      const prev2 = pts[i - 2];
+      const prevMidX = (prev2[0] + prev[0]) * 0.5;
+      const prevMidY = (prev2[1] + prev[1]) * 0.5 - yOffset;
+      const currMidX = (prev[0] + curr[0]) * 0.5;
+      const currMidY = (prev[1] + curr[1]) * 0.5 - yOffset;
+      ctx.beginPath();
+      ctx.moveTo(prevMidX, prevMidY);
+      ctx.quadraticCurveTo(prev[0], prev[1] - yOffset, currMidX, currMidY);
+      ctx.stroke();
+    }
+  }
+  ctx.restore();
+}
+
+function drawOverlayImage(ctx, imgEl, canvasWidth, opacity = 0.52, yOffset = 0, isDark = false) {
   if (!imgEl || !imgEl.complete || !imgEl.naturalWidth) return;
   const maxW = canvasWidth - 88;
-  const maxH = 380;
+  const maxH = OVERLAY_MAX_HEIGHT;
   const scale = Math.min(1, maxW / imgEl.naturalWidth, maxH / imgEl.naturalHeight);
   const drawW = imgEl.naturalWidth * scale;
   const drawH = imgEl.naturalHeight * scale;
   const x = (canvasWidth - drawW) * 0.5;
-  const y = 32 - yOffset;
+  const y = OVERLAY_TOP_Y - yOffset;
 
   ctx.save();
-  // Soft paper card plate behind diagram so circuit lines remain crisp in dark mode too
-  ctx.globalAlpha = Math.min(0.92, opacity + 0.45);
-  ctx.fillStyle = '#ffffff';
+  // Subtle frame behind schematic; in dark mode invert dark lines to luminous lines so light ink stays 100% visible!
+  ctx.fillStyle = isDark ? 'rgba(255, 255, 255, 0.045)' : 'rgba(255, 255, 255, 0.72)';
+  ctx.strokeStyle = isDark ? 'rgba(185, 195, 232, 0.22)' : 'rgba(81, 78, 214, 0.16)';
+  ctx.lineWidth = 1;
   ctx.beginPath();
   ctx.roundRect?.(x - 10, y - 10, drawW + 20, drawH + 20, 12);
   if (!ctx.roundRect) ctx.rect(x - 10, y - 10, drawW + 20, drawH + 20);
   ctx.fill();
+  ctx.stroke();
 
-  ctx.globalAlpha = opacity;
-  ctx.drawImage(imgEl, x, y, drawW, drawH);
+  if (isDark) {
+    ctx.globalAlpha = Math.max(0.56, Math.min(0.85, opacity + 0.16));
+    if ('filter' in ctx) {
+      ctx.filter = 'invert(0.92) hue-rotate(180deg) contrast(1.08)';
+    }
+    ctx.drawImage(imgEl, x, y, drawW, drawH);
+  } else {
+    ctx.globalAlpha = Math.max(0.46, Math.min(0.82, opacity));
+    ctx.drawImage(imgEl, x, y, drawW, drawH);
+  }
   ctx.restore();
 }
 
@@ -322,26 +386,30 @@ export async function renderScratchpadPreviewDataUrl(note, { subjectId = '', pap
   const yOffset = trimEmpty ? bounds.minY : 0;
   const h = bounds.height;
 
+  const safeDims = computeSafeBackingDimensions(w, h, scale);
   const canvas = document.createElement('canvas');
-  canvas.width = Math.round(w * scale);
-  canvas.height = Math.round(h * scale);
+  canvas.width = safeDims.width;
+  canvas.height = safeDims.height;
   const ctx = canvas.getContext('2d');
   if (!ctx) return '';
 
-  ctx.scale(scale, scale);
+  ctx.scale(safeDims.width / w, safeDims.height / h);
   drawPaperPattern(ctx, paperStyle, w, h, palette, yOffset);
 
   if (note.overlayImg) {
     try {
       const img = await loadImageAsync(note.overlayImg);
-      if (img) drawOverlayImage(ctx, img, w, note.overlayOpacity ?? 0.34, yOffset);
+      if (img) drawOverlayImage(ctx, img, w, note.overlayOpacity ?? 0.52, yOffset, palette.dark);
     } catch {
       // ignore failed image
     }
   }
 
   for (const s of note.strokes || []) {
-    drawStroke(ctx, s, palette.dark, yOffset);
+    if (s.tool === 'highlighter') drawStroke(ctx, s, palette.dark, yOffset);
+  }
+  for (const s of note.strokes || []) {
+    if (s.tool !== 'highlighter') drawStroke(ctx, s, palette.dark, yOffset);
   }
   return canvas.toDataURL('image/png');
 }
@@ -379,9 +447,10 @@ export function createScratchpadPanel({
 } = {}) {
   let prefs = loadScratchpadPrefs();
   let curSubjectId = String(subjectId || '');
+  let curScope = '';
   let curQuestion = null;
   let curQuestionLabel = '';
-  let note = createEmptyNote(curSubjectId, '');
+  let note = createEmptyNote(curSubjectId, '', { scope: curScope });
   let overlayImgEl = null;
   let loadSeq = 0;
 
@@ -393,7 +462,12 @@ export function createScratchpadPanel({
   let peekOpen = false;
   let destroyed = false;
 
-  // Active pointer stroke state
+  // Preserved scroll offsets across same-question DOM re-mounts (e.g. revealing answers / starring)
+  let savedScrollTop = 0;
+  let savedScrollLeft = 0;
+  let suppressScrollCapture = false;
+
+  // Active pointer stroke & two-finger scroll state
   let activePointerId = null;
   let activeAction = null; // 'draw' | 'erase'
   let liveStroke = null;
@@ -401,6 +475,7 @@ export function createScratchpadPanel({
   let erasedDuringDrag = false;
   let prevEraserSnapshot = null;
   let stylusBannerShown = false;
+  let twoFingerPan = null; // { midX, midY }
 
   // Build root DOM
   const el = document.createElement('section');
@@ -493,6 +568,11 @@ export function createScratchpadPanel({
         <select class="spPaperSelect" data-sp-paper aria-label="切换纸张底纹" title="切换纸张底纹">
           ${PAPER_STYLES.map((p) => `<option value="${p.id}">${p.label}</option>`).join('')}
         </select>
+        <select class="spPaperSelect" data-sp-mode aria-label="答题纸默认展开方式" title="答题纸默认展开策略（可随时切回大题自动展开）">
+          <option value="auto">大题自动</option>
+          <option value="open">常驻展开</option>
+          <option value="closed">仅手动开</option>
+        </select>
         <button type="button" class="spMiniChip" data-sp-overlay hidden title="将本题电路图/题图铺在纸面顶部，直接描图与标注">
           ${svgIcon('image', false, 'ic-xs')}
           <span data-sp-overlay-label>贴入题图</span>
@@ -531,6 +611,7 @@ export function createScratchpadPanel({
   const redoBtn = el.querySelector('[data-sp-redo]');
   const clearBtn = el.querySelector('[data-sp-clear]');
   const paperSelect = el.querySelector('[data-sp-paper]');
+  const modeSelect = el.querySelector('[data-sp-mode]');
   const overlayBtn = el.querySelector('[data-sp-overlay]');
   const overlayLabelEl = el.querySelector('[data-sp-overlay-label]');
   const zoomBtn = el.querySelector('[data-sp-zoom]');
@@ -543,6 +624,25 @@ export function createScratchpadPanel({
   const liveCanvas = el.querySelector('[data-sp-live]');
   const baseCtx = baseCanvas.getContext('2d');
   const liveCtx = liveCanvas.getContext('2d');
+
+  scrollEl.addEventListener(
+    'scroll',
+    () => {
+      if (suppressScrollCapture || !el.isConnected) return;
+      savedScrollTop = scrollEl.scrollTop;
+      savedScrollLeft = scrollEl.scrollLeft;
+    },
+    { passive: true }
+  );
+
+  function restoreScrollPosition() {
+    suppressScrollCapture = true;
+    scrollEl.scrollTop = savedScrollTop;
+    scrollEl.scrollLeft = savedScrollLeft;
+    requestAnimationFrame(() => {
+      suppressScrollCapture = false;
+    });
+  }
 
   // Observe theme/skin switches so paper & ink adapt live
   let themeObserver = null;
@@ -583,6 +683,7 @@ export function createScratchpadPanel({
 
     const effPaper = resolvePaperStyle(prefs.paper, curSubjectId);
     paperSelect.value = effPaper;
+    if (modeSelect) modeSelect.value = prefs.mode || 'auto';
 
     palmBtn.classList.toggle('isActive', prefs.palmRejection);
     palmBtn.setAttribute('aria-pressed', String(prefs.palmRejection));
@@ -648,8 +749,9 @@ export function createScratchpadPanel({
     frameEl.style.width = `${cssW}px`;
     frameEl.style.height = `${cssH}px`;
 
-    const targetW = Math.max(1, Math.round(cssW * dpr));
-    const targetH = Math.max(1, Math.round(cssH * dpr));
+    const safeDims = computeSafeBackingDimensions(cssW, cssH, dpr);
+    const targetW = safeDims.width;
+    const targetH = safeDims.height;
 
     if (baseCanvas.width !== targetW || baseCanvas.height !== targetH) {
       baseCanvas.width = targetW;
@@ -677,11 +779,14 @@ export function createScratchpadPanel({
     drawPaperPattern(baseCtx, paperStyle, logicalW, logicalH, palette, 0);
 
     if (note.overlayImg && overlayImgEl && overlayImgEl.complete && overlayImgEl.naturalWidth) {
-      drawOverlayImage(baseCtx, overlayImgEl, logicalW, note.overlayOpacity ?? 0.32, 0);
+      drawOverlayImage(baseCtx, overlayImgEl, logicalW, note.overlayOpacity ?? 0.52, 0, palette.dark);
     }
 
     for (const s of note.strokes) {
-      drawStroke(baseCtx, s, palette.dark, 0);
+      if (s.tool === 'highlighter') drawStroke(baseCtx, s, palette.dark, 0);
+    }
+    for (const s of note.strokes) {
+      if (s.tool !== 'highlighter') drawStroke(baseCtx, s, palette.dark, 0);
     }
   }
 
@@ -738,6 +843,7 @@ export function createScratchpadPanel({
     onStrokesChanged?.({
       subjectId: curSubjectId,
       questionId: curQuestion?.id || '',
+      scope: curScope,
       strokeCount: note.strokes.length
     });
 
@@ -777,31 +883,80 @@ export function createScratchpadPanel({
     }
   }
 
-  // ---- Pointer & iPadOS Stylus Touch Event Pipeline ----
+  // ---- Pointer & Multi-Platform Tablet Stylus / Touch Event Pipeline ----
 
   function onTouchStart(ev) {
-    // On iPadOS Safari, Apple Pencil touches report touchType === 'stylus'.
-    // Prevent default for stylus or when finger-drawing is enabled; allow native scroll when palmRejection is on for direct finger touches!
     const touches = Array.from(ev.touches || []);
     const hasStylusTouch = touches.some((t) => t.touchType === 'stylus');
-    if (hasStylusTouch || !prefs.palmRejection) {
-      if (touches.length <= 1 || hasStylusTouch) {
-        ev.preventDefault();
+
+    // In finger+pen mode (!palmRejection), 2 fingers pan/scroll the sheet cleanly without leaving ink!
+    if (!prefs.palmRejection && !hasStylusTouch && touches.length >= 2) {
+      ev.preventDefault();
+      // Discard accidental 1-3 point dot started just before the second finger touched down
+      if (activeAction === 'draw' && liveStroke && liveStroke.points.length <= 3) {
+        liveStroke = null;
+        activePointerId = null;
+        activeAction = null;
+        redrawLive();
       }
+      twoFingerPan = {
+        midX: (touches[0].clientX + touches[1].clientX) * 0.5,
+        midY: (touches[0].clientY + touches[1].clientY) * 0.5
+      };
+      return;
+    }
+
+    // Prevent native scroll/zoom for stylus touches or single-finger drawing
+    if (hasStylusTouch || (!prefs.palmRejection && touches.length === 1)) {
+      ev.preventDefault();
     }
   }
 
   function onTouchMove(ev) {
     const touches = Array.from(ev.touches || []);
     const hasStylusTouch = touches.some((t) => t.touchType === 'stylus');
+
+    if (twoFingerPan && touches.length >= 2) {
+      ev.preventDefault();
+      const midX = (touches[0].clientX + touches[1].clientX) * 0.5;
+      const midY = (touches[0].clientY + touches[1].clientY) * 0.5;
+      scrollEl.scrollLeft -= midX - twoFingerPan.midX;
+      scrollEl.scrollTop -= midY - twoFingerPan.midY;
+      twoFingerPan = { midX, midY };
+      return;
+    }
+
     if (activePointerId !== null || hasStylusTouch || (!prefs.palmRejection && touches.length === 1)) {
       ev.preventDefault();
     }
   }
 
+  function onTouchEnd(ev) {
+    if (!ev.touches || ev.touches.length < 2) {
+      twoFingerPan = null;
+    }
+  }
+
+  function onPointerEnterOrHover(ev) {
+    if (ev.pointerType === 'pen') {
+      liveCanvas.classList.add('isPenActive');
+    } else if (ev.pointerType === 'touch') {
+      liveCanvas.classList.remove('isPenActive');
+    }
+  }
+
+  function onPointerLeave(ev) {
+    if (ev.pointerType === 'pen' && activePointerId === null) {
+      liveCanvas.classList.remove('isPenActive');
+    }
+  }
+
   function onPointerDown(ev) {
+    if (twoFingerPan && ev.pointerType === 'touch') return;
+
     // Auto-recognize real stylus hardware & activate palm rejection gracefully
     if (ev.pointerType === 'pen') {
+      liveCanvas.classList.add('isPenActive');
       markStylusSeen();
       if (!prefs.palmRejection) {
         prefs = saveScratchpadPrefs({ palmRejection: true });
@@ -811,6 +966,8 @@ export function createScratchpadPanel({
           onNotify?.('已识别触控笔：已自动开启「仅笔写防误触」，手指可直接上下滑纸');
         }
       }
+    } else if (ev.pointerType === 'touch') {
+      liveCanvas.classList.remove('isPenActive');
     }
 
     const action = classifyPointerAction({
@@ -854,7 +1011,12 @@ export function createScratchpadPanel({
       width: resolveStrokeWidth(prefs.widthId, tool),
       points: [pt]
     };
-    redrawLive();
+    if (tool === 'pen') {
+      liveCtx.clearRect(0, 0, note.canvasWidth || LOGICAL_WIDTH, note.canvasHeight || DEFAULT_LOGICAL_HEIGHT);
+      drawPenIncremental(liveCtx, liveStroke, 0, isDarkSurface(), 0);
+    } else {
+      redrawLive();
+    }
   }
 
   function onPointerMove(ev) {
@@ -884,6 +1046,7 @@ export function createScratchpadPanel({
       return;
     }
 
+    const prevCount = liveStroke.points.length;
     for (const cev of sampleEvents) {
       const pt = toLogicalPoint(cev);
       const last = liveStroke.points[liveStroke.points.length - 1];
@@ -892,7 +1055,15 @@ export function createScratchpadPanel({
         liveStroke.points.push(pt);
       }
     }
-    redrawLive();
+
+    if (liveStroke.points.length === prevCount) return;
+
+    // O(1) incremental draw for pen strokes prevents O(N^2) frame drops on 120Hz/240Hz tablets
+    if (liveStroke.tool === 'pen') {
+      drawPenIncremental(liveCtx, liveStroke, prevCount, isDarkSurface(), 0);
+    } else {
+      redrawLive();
+    }
   }
 
   function finishPointer(ev) {
@@ -923,8 +1094,12 @@ export function createScratchpadPanel({
     if (liveStroke && liveStroke.points.length > 0) {
       pushUndoSnapshot(note.strokes);
       note.strokes.push(liveStroke);
-      // Fast incremental draw onto baseCanvas (no full-scene repaint needed!)
-      drawStroke(baseCtx, liveStroke, isDarkSurface(), 0);
+      if (liveStroke.tool === 'highlighter') {
+        // Keep highlighters layered cleanly beneath pen/line ink
+        redrawBase();
+      } else {
+        drawStroke(baseCtx, liveStroke, isDarkSurface(), 0);
+      }
       liveStroke = null;
       scheduleSave();
     }
@@ -935,12 +1110,43 @@ export function createScratchpadPanel({
     updateToolbarState();
   }
 
+  function cancelPointer(ev) {
+    if (activePointerId === null || (ev && ev.pointerId !== activePointerId)) return;
+    try {
+      if (ev && liveCanvas.hasPointerCapture?.(ev.pointerId)) {
+        liveCanvas.releasePointerCapture(ev.pointerId);
+      }
+    } catch {
+      // ignore
+    }
+    // CRITICAL: OS palm rejection fires pointercancel — discard accidental in-progress stroke!
+    if (activeAction === 'erase') {
+      eraserPos = null;
+      if (erasedDuringDrag && prevEraserSnapshot) {
+        pushUndoSnapshot(prevEraserSnapshot);
+        scheduleSave();
+      }
+      erasedDuringDrag = false;
+      prevEraserSnapshot = null;
+    } else {
+      liveStroke = null;
+    }
+    activePointerId = null;
+    activeAction = null;
+    redrawLive();
+    updateToolbarState();
+  }
+
   liveCanvas.addEventListener('touchstart', onTouchStart, { passive: false });
   liveCanvas.addEventListener('touchmove', onTouchMove, { passive: false });
+  liveCanvas.addEventListener('touchend', onTouchEnd, { passive: true });
+  liveCanvas.addEventListener('touchcancel', onTouchEnd, { passive: true });
+  liveCanvas.addEventListener('pointerenter', onPointerEnterOrHover);
+  liveCanvas.addEventListener('pointerleave', onPointerLeave);
   liveCanvas.addEventListener('pointerdown', onPointerDown);
   liveCanvas.addEventListener('pointermove', onPointerMove);
   liveCanvas.addEventListener('pointerup', finishPointer);
-  liveCanvas.addEventListener('pointercancel', finishPointer);
+  liveCanvas.addEventListener('pointercancel', cancelPointer);
 
   // ---- Toolbar Interactions ----
 
@@ -978,6 +1184,18 @@ export function createScratchpadPanel({
     prefs = saveScratchpadPrefs({ paper: paperSelect.value });
     redrawBase();
     updateToolbarState();
+  });
+
+  modeSelect?.addEventListener('change', () => {
+    const nextMode = modeSelect.value;
+    prefs = saveScratchpadPrefs({ mode: nextMode });
+    updateToolbarState();
+    const labelMap = {
+      auto: '已设为「大题自动展开」（平板或已有草稿自动弹出，单选/判断不打扰）',
+      open: '已设为「常驻展开」（每题默认打开答题纸）',
+      closed: '已设为「仅手动打开」（需点击答题纸按钮展开）'
+    };
+    onNotify?.(labelMap[nextMode] || '已更新答题纸展开偏好');
   });
 
   function applyOverlaySource(src) {
@@ -1184,12 +1402,14 @@ export function createScratchpadPanel({
     await saveScratchpadNote(note);
   }
 
-  async function setQuestion({ subjectId: nextSubjectId, question, questionLabel = '' }) {
+  async function setQuestion({ subjectId: nextSubjectId, question, questionLabel = '', scope = '' }) {
     const sid = String(nextSubjectId || curSubjectId || '');
     const qid = String(question?.id || '');
-    const isSame = sid === curSubjectId && qid === curQuestion?.id;
+    const sc = String(scope || '').trim();
+    const isSame = sid === curSubjectId && qid === curQuestion?.id && sc === curScope;
 
     curSubjectId = sid;
+    curScope = sc;
     curQuestion = question || null;
     curQuestionLabel = questionLabel;
     renderPeekContent();
@@ -1197,7 +1417,11 @@ export function createScratchpadPanel({
     if (isSame) {
       prefs = loadScratchpadPrefs();
       updateToolbarState();
-      requestAnimationFrame(() => syncCanvasBackingSize());
+      requestAnimationFrame(() => {
+        if (destroyed) return;
+        syncCanvasBackingSize();
+        restoreScrollPosition();
+      });
       return;
     }
 
@@ -1215,8 +1439,11 @@ export function createScratchpadPanel({
     eraserPos = null;
     activePointerId = null;
     activeAction = null;
+    twoFingerPan = null;
     overlayImgEl = null;
-    note = createEmptyNote(sid, qid);
+    savedScrollTop = 0;
+    savedScrollLeft = 0;
+    note = createEmptyNote(sid, qid, { scope: sc });
     saveState = 'idle';
     prefs = loadScratchpadPrefs();
     updateToolbarState();
@@ -1224,7 +1451,7 @@ export function createScratchpadPanel({
 
     if (!sid || !qid) return;
 
-    const loaded = await loadScratchpadNote(sid, qid);
+    const loaded = await loadScratchpadNote(sid, qid, { scope: sc });
     if (destroyed || seq !== loadSeq) return;
     note = loaded;
     if (note.overlayImg) {
@@ -1232,7 +1459,10 @@ export function createScratchpadPanel({
       if (destroyed || seq !== loadSeq) return;
     }
     saveState = 'idle';
+    savedScrollTop = 0;
+    savedScrollLeft = 0;
     scrollEl.scrollTop = 0;
+    scrollEl.scrollLeft = 0;
     syncCanvasBackingSize();
     updateToolbarState();
   }

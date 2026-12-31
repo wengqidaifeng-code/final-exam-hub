@@ -672,7 +672,7 @@ function notify(msg) {
 getFocusManager(notify);
 
 function cleanupController() {
-  document.body.classList.remove('in-practice-view', 'has-scratchpad-split', 'scratchpad-fullscreen');
+  document.body.classList.remove('in-practice-view', 'in-exam-view', 'has-scratchpad-split', 'scratchpad-fullscreen');
   if (activeController) {
     activeController.destroy();
     activeController = null;
@@ -1541,6 +1541,7 @@ onMotivationSnapshot((snap, evalRes) => {
 });
 
 onStudyCheer((evt) => {
+  if (document.body?.classList?.contains?.('in-exam-view')) return;
   showAmbientCheerToast(evt, {
     onCheerBack: async (kind) => {
       const r = parseRoute();
