@@ -3,7 +3,7 @@
  */
 import { SUBJECTS, getSubjectMeta } from '../../subjects/registry.js';
 import { getLocalDateKey, daysUntil } from '../dateUtils.js';
-import { loadSubjectDB, getExamDate } from '../storage.js';
+import { loadSubjectDB, getExamDate } from '../storage/subjectStore.js';
 import { buildRetentionQueue } from '../reviewScheduler.js';
 import { loadStudyEvents, getAverageItemDurationSec } from '../studyEvents.js';
 import { isMasteredStat } from '../mastery.js';

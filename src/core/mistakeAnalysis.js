@@ -7,7 +7,7 @@
  *   verified probability motifs, and real user stats (never fabricates fake relationships).
  */
 import { SUBJECTS } from '../subjects/registry.js';
-import { loadSubjectDB, saveSubjectDB } from './storage.js';
+import { loadSubjectDB, saveSubjectDB } from './storage/subjectStore.js';
 import { computeMasteryScore, computeIndependentAccuracy, isMasteredStat, isWeakStat } from './mastery.js';
 import { hasVariantGenerator } from './variantEngine.js';
 import { analyzeProbabilityMotifs } from './probabilityMotifs.js';

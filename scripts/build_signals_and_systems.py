@@ -1699,7 +1699,7 @@ def main():
             "desc": "覆盖全部 8 章（第 1–4、6–9 章）：8 单选 + 4 判断 + 4 填空 + 6 计算分析大题，贴近期末闭卷题量与分值分布。",
             "cardMin": 120,
             "rules": [
-                {"type": "单选题", "count": 8, "weight": 3},
+                {"type": "单选题", "count": 8, "weight": 2},
                 {"type": "判断题", "count": 4, "weight": 2},
                 {"type": "填空题", "count": 4, "weight": 4},
                 {"type": "计算与分析题", "count": 6, "weight": 10},

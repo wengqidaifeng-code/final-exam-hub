@@ -4,7 +4,7 @@
 import { SUBJECTS, getSubjectMeta } from '../../subjects/registry.js';
 import { loadUserProfile, getPlanScopeId } from '../userProfile.js';
 import { getLocalDateKey, shiftLocalDateKey, daysUntil } from '../dateUtils.js';
-import { loadSubjectDB, getExamDate } from '../storage.js';
+import { loadSubjectDB, getExamDate } from '../storage/subjectStore.js';
 import { loadStudyEvents, getAverageItemDurationSec } from '../studyEvents.js';
 import { isSubjective } from '../judge.js';
 import { isMasteredStat, isWeakStat } from '../mastery.js';

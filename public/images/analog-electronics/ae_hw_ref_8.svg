@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 380 310" width="380" height="310">
+  <rect width="380" height="310" fill="#ffffff"/>
+
+  <g stroke="#111827" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <!-- Top +12V terminal to Resistor R -->
+    <circle cx="170" cy="30" r="4" fill="#ffffff"/>
+    <line x1="170" y1="34" x2="170" y2="56"/>
+    <!-- IEC standard rectangular resistor 3 kOhm -->
+    <rect x="158" y="56" width="24" height="54" fill="#ffffff"/>
+    <line x1="170" y1="110" x2="170" y2="140"/>
+
+    <!-- Current arrow I down through R -->
+    <line x1="138" y1="64" x2="138" y2="102" stroke="#2563eb" stroke-width="1.8"/>
+    <polygon points="138,106 134,97 142,97" fill="#2563eb" stroke="none"/>
+
+    <!-- Node A horizontal rail & output terminal A -->
+    <line x1="110" y1="140" x2="295" y2="140"/>
+    <circle cx="170" cy="140" r="3.5" fill="#111827"/>
+    <circle cx="230" cy="140" r="3.5" fill="#111827"/>
+    <circle cx="299" cy="140" r="4" fill="#ffffff"/>
+
+    <!-- Branch 1 (left): D1 Anode at A (y=140), Cathode to GND -->
+    <line x1="110" y1="140" x2="110" y2="178"/>
+    <polygon points="96,178 124,178 110,204" fill="#ffffff"/>
+    <line x1="95" y1="204" x2="125" y2="204"/>
+    <line x1="110" y1="204" x2="110" y2="246"/>
+    <!-- Ground symbol -->
+    <line x1="92" y1="246" x2="128" y2="246"/>
+    <line x1="98" y1="253" x2="122" y2="253"/>
+    <line x1="104" y1="260" x2="116" y2="260"/>
+
+    <!-- Branch 2 (right): D2 Anode at A (y=140), Cathode to -6V -->
+    <line x1="230" y1="140" x2="230" y2="178"/>
+    <polygon points="216,178 244,178 230,204" fill="#ffffff"/>
+    <line x1="215" y1="204" x2="245" y2="204"/>
+    <line x1="230" y1="204" x2="230" y2="246"/>
+    <circle cx="230" cy="250" r="4" fill="#ffffff"/>
+  </g>
+
+  <!-- Labels -->
+  <g font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="14" fill="#111827">
+    <text x="182" y="35" font-weight="700">+12 V</text>
+    <text x="190" y="88" font-weight="600">3 kΩ</text>
+    <text x="125" y="88" text-anchor="end" fill="#1d4ed8" font-style="italic" font-weight="700">I</text>
+
+    <text x="310" y="145" font-weight="700">A (<tspan font-style="italic">U</tspan><tspan dy="3" font-size="11">A</tspan>)</text>
+
+    <text x="86" y="196" text-anchor="end" font-style="italic" font-weight="700">D<tspan dy="3" font-size="11" font-style="normal">1</tspan></text>
+    <text x="110" y="280" text-anchor="middle" font-size="12.5" fill="#4b5563">0 V (GND)</text>
+
+    <text x="252" y="196" font-style="italic" font-weight="700">D<tspan dy="3" font-size="11" font-style="normal">2</tspan></text>
+    <text x="230" y="276" text-anchor="middle" font-weight="700" fill="#b91c1c">−6 V</text>
+  </g>
+</svg>

@@ -1,4 +1,4 @@
-import { esc, renderRich } from '../core/render.js';
+import { esc, renderRich, renderImageGallery } from '../core/render.js';
 import { formatCorrectAnswer } from '../core/judge.js';
 
 /**
@@ -103,20 +103,23 @@ export function openCramPrintModal({ meta, data, db, isWrong, onNotify }) {
             ? `<div class="cramSheetCols">
                 ${pickedQs
                   .map((q, i) => {
+                    const qImgs = Array.isArray(q.img) ? q.img : q.img ? [q.img] : [];
                     const ans = formatCorrectAnswer(q);
                     const note = String(db.notes?.[q.id] || '').trim();
+                    const fallbackPoint = q.key || String(q.ans || '').slice(0, 140);
                     return `
                       <div class="cramItem">
-                        <div class="cramItemHead"><b>#${i + 1} [${esc(q.t)} · ${esc(q.chCode)}]</b>${
+                        <div class="cramItemHead"><b>#${i + 1} [${esc(q.t)} · ${esc(q.chCode || '')}]</b>${
                       db.starred?.[q.id] ? ' ★' : ''
                     }</div>
-                        <div class="cramStem">${renderRich(q.q)}</div>
+                        <div class="cramStem">${renderRich(q.q, qImgs)}</div>
+                        ${renderImageGallery(qImgs, q.q || '')}
                         ${
                           ans
-                            ? `<div class="cramAns"><b>答：</b>${renderRich(ans)}</div>`
-                            : `<div class="cramAns"><b>要点：</b>${renderRich(q.key || q.ans.slice(0, 140))}</div>`
+                            ? `<div class="cramAns"><b>答：</b>${renderRich(ans, qImgs)}</div>`
+                            : `<div class="cramAns"><b>要点：</b>${renderRich(fallbackPoint, qImgs)}</div>`
                         }
-                        ${q.key && ans ? `<div class="cramKey">速记：${renderRich(q.key)}</div>` : ''}
+                        ${q.key && ans ? `<div class="cramKey">速记：${renderRich(q.key, qImgs)}</div>` : ''}
                         ${note ? `<div class="cramNote">📝 笔记：${esc(note)}</div>` : ''}
                       </div>
                     `;

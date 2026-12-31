@@ -414,8 +414,12 @@ export function renderExamplesView(ctx) {
 
     ${
       EXAMPLES.length
-        ? EXAMPLES.map(
-            (ex) => `
+        ? EXAMPLES.map((ex) => {
+            const linkedQ = ex.linkId ? get(ex.linkId) : null;
+            const exImgs = Array.isArray(ex.img) && ex.img.length ? ex.img : Array.isArray(linkedQ?.img) ? linkedQ.img : [];
+            const subQText = ex.subQ || '';
+            const fullAnsText = ex.fullAns || ex.ans || linkedQ?.ans || '';
+            return `
             <section>
               <div class="between">
                 <div class="row">
@@ -424,33 +428,34 @@ export function renderExamplesView(ctx) {
                 </div>
                 <small>${esc(ex.source || '')}</small>
               </div>
-              <h2 style="margin-top:10px">${renderRich(ex.title)}</h2>
+              <h2 style="margin-top:10px">${renderRich(ex.title, exImgs)}</h2>
               ${
                 ex.teacherKeys
-                  ? `<div class="hint"><b>核心得分点 / 关键词</b><br>${renderRich(ex.teacherKeys)}</div>`
+                  ? `<div class="hint"><b>核心得分点 / 关键词</b><br>${renderRich(ex.teacherKeys, exImgs)}</div>`
                   : ''
               }
-              ${ex.material ? `<div class="matBox"><b>【材料 / 原文】</b>\n${renderRich(ex.material)}</div>` : ''}
-              ${ex.subQ ? `<div class="qStem"><b>【题目设问】</b>\n${renderRich(ex.subQ)}</div>` : ''}
+              ${ex.material ? `<div class="matBox"><b>【材料 / 原文】</b>\n${renderRich(ex.material, exImgs)}</div>` : ''}
+              ${subQText ? `<div class="qStem"><b>【题目设问】</b>\n${renderRich(subQText, exImgs)}</div>` : ''}
+              ${renderImageGallery(exImgs, `${ex.title || ''} ${ex.material || ''} ${subQText}`)}
               ${fold(
                 '展开完整参考答案与解析',
-                `<div class="ansPanel"><div class="ansText">${renderRich(ex.fullAns)}</div></div>`,
+                `<div class="ansPanel"><div class="ansText">${renderRich(fullAnsText, exImgs)}</div></div>`,
                 true
               )}
-              ${ex.tips ? `<div class="warn"><b>答题模板与技巧：</b>${renderRich(ex.tips)}</div>` : ''}
+              ${ex.tips ? `<div class="warn"><b>答题模板与技巧：</b>${renderRich(ex.tips, exImgs)}</div>` : ''}
               ${fold(
                 '考前手打默写（本页临时练习）',
                 '<textarea placeholder="试着按核心得分点默写或试译，再对照上方参考答案检查遗漏..."></textarea>'
               )}
               ${
-                ex.linkId && get(ex.linkId)
+                linkedQ
                   ? `<div style="margin-top:12px"><button type="button" class="primary" data-solo-ex="${esc(
                       ex.linkId
                     )}">进入本题交互练习 →</button></div>`
                   : ''
               }
-            </section>`
-          ).join('')
+            </section>`;
+          }).join('')
         : `<section><p class="muted">本科目重点例题持续整理扩充中，可先前往「章节要点」与「分题型汇总」刷题。</p></section>`
     }
   `);

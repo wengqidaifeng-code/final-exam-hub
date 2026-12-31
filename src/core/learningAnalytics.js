@@ -6,7 +6,8 @@
 import { SUBJECTS, getSubjectMeta } from '../subjects/registry.js';
 import { getLocalDateKey, getDayRangeKeys, getWeekRangeKeys, shiftLocalDateKey, daysUntil } from './dateUtils.js';
 import { loadDailySummaries, emptyDailySummary } from './studyEvents.js';
-import { loadSubjectDB, getExamDate, getSubjectProgressSummary } from './storage.js';
+import { loadSubjectDB, getExamDate } from './storage/subjectStore.js';
+import { getSubjectProgressSummary } from './storage/progressSummary.js';
 import { getMistakeReasonMeta, buildKnowledgeMap } from './mistakeAnalysis.js';
 import { loadPlannerConfig } from './studyPlanner.js';
 

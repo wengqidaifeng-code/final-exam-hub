@@ -70,47 +70,6 @@ function formatMsgTime(ts) {
       d.getDate() === now.getDate();
     return sameDay ? hhmm : `${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${hhmm}`;
   } catch {
-    if (msg.msg_type === 'pk') {
-      const ended = p.endsAt && Date.now() >= Number(p.endsAt);
-      return `
-        <div class="sgMistakeCard sgPkCard">
-          <div class="sgMistakeHead">
-            <span class="sgMistakeSubTag">⚔️ 限时刷题 PK · ${esc(p.subjectName || p.subjectId)}</span>
-            <small class="muted">${Number(p.questionCount || 0)} 题 · ${Math.round(Number(p.durationSec || 300) / 60)} 分钟</small>
-          </div>
-          <strong style="font-size:15px">${esc(p.title || '群内限时 PK')}</strong>
-          <div class="sgCardActions">
-            <button type="button" class="primary miniBtn" data-open-pk="${esc(p.pkId || '')}">${ended ? '🏆 查看榜单与阵亡率' : '⚔️ 加入抢答 / 看战况'}</button>
-          </div>
-        </div>
-      `;
-    }
-
-    if (msg.msg_type === 'focus_report') {
-      return `
-        <div class="sgMistakeCard sgFocusCard">
-          <div class="sgMistakeHead">
-            <span class="sgMistakeSubTag">🍅 云端自习战报 · ${esc(p.subjectName || '自主复习')}</span>
-            <small class="muted">专注 ${Number(p.actualMin || 25)} 分钟</small>
-          </div>
-          <div class="row" style="gap:10px;font-size:13px">
-            <span>本轮刷题 <strong>${Number(p.doneDelta || 0)}</strong> 题</span>
-            <span>攻克错题 <strong>${Number(p.masteredDelta || 0)}</strong> 题</span>
-          </div>
-        </div>
-      `;
-    }
-
-    if (msg.msg_type === 'image' && p.url) {
-      const fullUrl = resolveGroupImageUrl(p.url);
-      return `
-        <div class="sgImgCard">
-          <img src="${esc(fullUrl)}" alt="${esc(p.caption || '群聊图片')}" loading="lazy" class="sgChatImg" data-lightbox-src="${esc(fullUrl)}">
-          ${p.caption ? `<small class="muted">${esc(p.caption)}</small>` : ''}
-        </div>
-      `;
-    }
-
     return '';
   }
 }
@@ -363,11 +322,43 @@ export function renderStudyGroupsView(
           }
 
           if (evt.type === 'group:pk_updated') {
+            if (evt.pk && evt.pk.id) {
+              const p = evt.pk;
+              const summaryEntry = {
+                id: p.id,
+                title: p.title,
+                subject_id: p.subject_id,
+                subject_name: p.subject_name,
+                creator_name: p.creator_name,
+                question_count: Array.isArray(p.question_ids) ? p.question_ids.length : Number(p.question_count || 0),
+                duration_sec: Number(p.duration_sec || 300),
+                status: p.status === 'ended' ? 'ended' : 'active',
+                started_at: Number(p.started_at),
+                ends_at: Number(p.ends_at),
+                remaining_sec: Number(p.remaining_sec || 0),
+                participant_count: Number(p.participant_count || 0)
+              };
+              const idx = state.activePks.findIndex((x) => x.id === p.id);
+              if (idx >= 0) state.activePks[idx] = summaryEntry;
+              else state.activePks = [summaryEntry, ...state.activePks].slice(0, 5);
+
+              if (p.status === 'ended') {
+                for (const m of state.messages) {
+                  if (m.msg_type === 'pk' && m.payload?.pkId === p.id) {
+                    m.payload = { ...m.payload, endsAt: Number(p.ends_at || Date.now()) };
+                  }
+                }
+              }
+              if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
+                window.dispatchEvent(new CustomEvent('feh:pk-updated', { detail: p }));
+              }
+            }
             if (evt.message) {
               mergeMessages([evt.message]);
               state.latestId = Math.max(state.latestId, Number(evt.message.id || 0));
               markGroupRead(roomId, state.latestId);
             }
+            persistActiveRoomCache();
             render();
             return;
           }

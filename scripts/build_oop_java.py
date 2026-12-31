@@ -614,7 +614,8 @@ def build():
                     'cardMin': 120,
                     'rules': [
                         {'type': '单选题', 'count': 15, 'weight': 2},
-                        {'type': '填空题', 'count': 3, 'weight': 7},
+                        {'type': '填空题', 'count': 2, 'weight': 7},
+                        {'type': '填空题', 'count': 1, 'weight': 6},
                         {'type': '阅读程序题', 'count': 4, 'weight': 5},
                         {'type': '程序设计题', 'count': 3, 'weight': 10}
                     ]

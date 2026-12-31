@@ -289,12 +289,16 @@ def build_computer_networks(input_dir: pathlib.Path):
         })
 
     # 4. AP (22)
+    CN_AP_DIAGRAMS = {
+        5: ('如下图所示', '如【图1】所示', './images/computer-networks/cn_ap_5.svg'),
+        15: ('如图所示', '如【图1】所示', './images/computer-networks/cn_ap_15.svg'),
+    }
     for idx, item in enumerate(qd.get('ap', []), 1):
         ch_idx = max(0, min(6, int(item.get('ch', 1)) - 1))
         q_txt = clean_text_safe(html_fragment_to_text(item.get('qHtml', '') or item.get('q', '')))
         ans_txt = clean_text_safe(html_fragment_to_text(item.get('answerHtml', '')))
         hint = clean_text_safe(item.get('hint', '') or item.get('kp', ''))
-        questions.append({
+        q_obj = {
             'id': f'cn-ap-{idx}',
             'ch': ch_idx,
             'chCode': f'第{ch_idx + 1}章',
@@ -310,7 +314,12 @@ def build_computer_networks(input_dir: pathlib.Path):
             'a': [],
             'ans': ans_txt,
             'key': hint or f'第{ch_idx + 1}章经典综合应用题'
-        })
+        }
+        if idx in CN_AP_DIAGRAMS:
+            old_phrase, new_phrase, img_path = CN_AP_DIAGRAMS[idx]
+            q_obj['q'] = q_obj['q'].replace(old_phrase, new_phrase, 1)
+            q_obj['img'] = [img_path]
+        questions.append(q_obj)
 
     # --- D. Curated Examples linked to real AP questions ---
     ap_qs = [q for q in questions if q['t'] == '综合应用题']
@@ -427,8 +436,8 @@ def build_computer_networks(input_dir: pathlib.Path):
                 {
                     'id': 'cn-calc-drill',
                     'badge': '大题突破 · 60 分钟',
-                    'title': '综合计算与协议分析专训（6 大题）',
-                    'desc': '集中演练 IP 分片、子网划分、CRC、交换机自学习、RIP 更新与 TCP 拥塞控制。',
+                    'title': '综合计算与协议分析专训（8 题 · 100 分）',
+                    'desc': '集中演练 6 道综合计算（IP 分片、子网划分、CRC、交换机自学习、RIP、TCP 拥塞控制）+ 2 道核心简答。',
                     'cardMin': 60,
                     'rules': [
                         {'type': '综合应用题', 'count': 6, 'weight': 15},
@@ -668,7 +677,8 @@ def build_linux_os(input_dir: pathlib.Path):
                 if id_suffix.startswith('s'):
                     q_type, orig_type, weight = '简答题', '简答题', 6
                 elif id_suffix.startswith('c'):
-                    q_type, orig_type, weight = '代码题', '代码阅读/编程题', 8
+                    c_weight = {'p3-c1': 6, 'p3-c2': 7, 'p3-c3': 7}.get(qid_raw, 8)
+                    q_type, orig_type, weight = '代码题', '代码阅读/编程题', c_weight
                 else:
                     q_type, orig_type, weight = '综合应用题', '综合应用题', 10
 

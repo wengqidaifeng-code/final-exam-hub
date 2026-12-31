@@ -12,6 +12,7 @@ const UUID_RE = /^[a-f0-9-]{16,64}$/i;
 const ALLOWED_IMAGE_TYPES = new Set(['image/jpeg', 'image/webp', 'image/png']);
 const MAX_IMAGE_BASE64_LEN = 360 * 1024; // ~260 KB binary after client-side compression
 const MAX_PK_QUESTIONS = 25;
+const PK_SUBMIT_GRACE_MS = 15 * 1000; // Allow 15s network grace for 00:00 countdown auto-submits
 
 function decodeBase64ToBytes(b64) {
   const clean = String(b64 || '').replace(/\s+/g, '');
@@ -553,6 +554,35 @@ export async function handleGroupExtraRoutes(request, env, room, member, subPath
       .first();
     if (!pkRow) return jsonResponse(request, { error: 'PK 场次不存在' }, 404);
 
+    const now = Date.now();
+    const { results: existingRows } = await env.DB.prepare(
+      'SELECT * FROM room_pk_submissions WHERE pk_id = ? ORDER BY score DESC, elapsed_sec ASC, submitted_at ASC'
+    )
+      .bind(pkId)
+      .all();
+
+    if (pkRow.status === 'ended' || now > Number(pkRow.ends_at || 0) + PK_SUBMIT_GRACE_MS) {
+      return jsonResponse(
+        request,
+        {
+          error: '本场 PK 已结束，无法继续交卷',
+          pk: buildPkReport({ ...pkRow, status: 'ended' }, existingRows || [], now)
+        },
+        409
+      );
+    }
+
+    if ((existingRows || []).some((r) => r.member_id === member.id)) {
+      return jsonResponse(
+        request,
+        {
+          error: '你已完成本场 PK 交卷，不能重复刷榜',
+          pk: buildPkReport(pkRow, existingRows || [], now)
+        },
+        409
+      );
+    }
+
     const parsed = await readJsonLimited(request, 12 * 1024);
     if (parsed.error) return jsonResponse(request, { error: parsed.error }, parsed.status);
     const data = parsed.data || {};
@@ -575,25 +605,18 @@ export async function handleGroupExtraRoutes(request, env, room, member, subPath
     }
 
     const totalCount = questionIds.length;
-    const elapsedSec = Math.min(3600, Math.max(1, Math.round(Number(data.elapsed_sec) || 1)));
+    const maxWallSec = Math.max(1, Math.ceil((now - Number(pkRow.started_at || now)) / 1000) + 5);
+    const claimedElapsed = Math.min(3600, Math.max(1, Math.round(Number(data.elapsed_sec) || 1)));
+    const elapsedSec = Math.min(claimedElapsed, maxWallSec);
     const accuracyScore = totalCount > 0 ? Math.round((correctCount / totalCount) * 100) : 0;
     const speedBonus = Math.max(0, Math.round(((Number(pkRow.duration_sec) - elapsedSec) / Math.max(1, Number(pkRow.duration_sec))) * 15));
     const score = accuracyScore * 10 + (correctCount > 0 ? speedBonus : 0);
-    const now = Date.now();
     const subId = crypto.randomUUID();
 
     await env.DB.prepare(
-      `INSERT INTO room_pk_submissions
+      `INSERT OR IGNORE INTO room_pk_submissions
         (id, pk_id, room_id, member_id, nickname, correct_count, total_count, score, elapsed_sec, results_json, submitted_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-       ON CONFLICT(pk_id, member_id) DO UPDATE SET
-         nickname = excluded.nickname,
-         correct_count = excluded.correct_count,
-         total_count = excluded.total_count,
-         score = excluded.score,
-         elapsed_sec = excluded.elapsed_sec,
-         results_json = excluded.results_json,
-         submitted_at = excluded.submitted_at`
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     )
       .bind(
         subId,
@@ -651,9 +674,20 @@ export async function handleGroupExtraRoutes(request, env, room, member, subPath
       .bind(pkId)
       .all();
 
+    const updatedPk = buildPkReport(
+      { ...pkRow, status: 'ended', ends_at: Math.min(Number(pkRow.ends_at), now) },
+      subRows || [],
+      now
+    );
+    await broadcastToChannel(env, `group:${roomId}`, {
+      type: 'group:pk_updated',
+      room_id: roomId,
+      pk: updatedPk
+    });
+
     return jsonResponse(request, {
       ok: true,
-      pk: buildPkReport({ ...pkRow, status: 'ended', ends_at: Math.min(Number(pkRow.ends_at), now) }, subRows || [], now)
+      pk: updatedPk
     });
   }
 
