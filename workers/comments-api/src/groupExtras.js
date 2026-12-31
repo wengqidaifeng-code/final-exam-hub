@@ -555,15 +555,23 @@ export async function handleGroupExtraRoutes(request, env, room, member, subPath
     if (!pkRow) return jsonResponse(request, { error: 'PK 场次不存在' }, 404);
 
     const now = Date.now();
-    if (pkRow.status === 'ended' || now > Number(pkRow.ends_at || 0) + PK_SUBMIT_GRACE_MS) {
-      return jsonResponse(request, { error: '本场 PK 已结束，无法继续交卷' }, 409);
-    }
-
     const { results: existingRows } = await env.DB.prepare(
       'SELECT * FROM room_pk_submissions WHERE pk_id = ? ORDER BY score DESC, elapsed_sec ASC, submitted_at ASC'
     )
       .bind(pkId)
       .all();
+
+    if (pkRow.status === 'ended' || now > Number(pkRow.ends_at || 0) + PK_SUBMIT_GRACE_MS) {
+      return jsonResponse(
+        request,
+        {
+          error: '本场 PK 已结束，无法继续交卷',
+          pk: buildPkReport({ ...pkRow, status: 'ended' }, existingRows || [], now)
+        },
+        409
+      );
+    }
+
     if ((existingRows || []).some((r) => r.member_id === member.id)) {
       return jsonResponse(
         request,
@@ -606,17 +614,9 @@ export async function handleGroupExtraRoutes(request, env, room, member, subPath
     const subId = crypto.randomUUID();
 
     await env.DB.prepare(
-      `INSERT INTO room_pk_submissions
+      `INSERT OR IGNORE INTO room_pk_submissions
         (id, pk_id, room_id, member_id, nickname, correct_count, total_count, score, elapsed_sec, results_json, submitted_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-       ON CONFLICT(pk_id, member_id) DO UPDATE SET
-         nickname = excluded.nickname,
-         correct_count = excluded.correct_count,
-         total_count = excluded.total_count,
-         score = excluded.score,
-         elapsed_sec = excluded.elapsed_sec,
-         results_json = excluded.results_json,
-         submitted_at = excluded.submitted_at`
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     )
       .bind(
         subId,

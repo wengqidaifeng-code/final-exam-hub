@@ -294,6 +294,7 @@ export async function openPkArenaModal({
   let startedAtLocal = Date.now();
   const answers = {}; // qid -> selected array or boolean for subjective
   let timer = null;
+  let submitting = false;
 
   function stopTimer() {
     if (timer) {
@@ -334,31 +335,50 @@ export async function openPkArenaModal({
   }
 
   async function submitNow() {
+    if (submitting) return;
+    submitting = true;
     stopTimer();
-    const results = {};
-    for (const qid of pk.question_ids) {
-      const q = qMap.get(qid);
-      const ans = answers[qid];
-      if (!q) {
-        results[qid] = false;
-      } else if (isSubjective(q)) {
-        results[qid] = Boolean(ans);
-      } else {
-        const draft = Array.isArray(ans) ? ans : ans ? [ans] : [];
-        const hasInput = draft.some((v) => String(v ?? '').trim().length > 0);
-        results[qid] = hasInput && Boolean(judgeObjective(q, draft));
+    const btn = dlg.querySelector('#pkSubmitBtn');
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = '交卷中…';
+    }
+    try {
+      const results = {};
+      for (const qid of pk.question_ids) {
+        const q = qMap.get(qid);
+        const ans = answers[qid];
+        if (!q) {
+          results[qid] = false;
+        } else if (isSubjective(q)) {
+          results[qid] = Boolean(ans);
+        } else {
+          const draft = Array.isArray(ans) ? ans : ans ? [ans] : [];
+          const hasInput = draft.some((v) => String(v ?? '').trim().length > 0);
+          results[qid] = hasInput && Boolean(judgeObjective(q, draft));
+        }
       }
+      const elapsedSec = Math.max(1, Math.round((Date.now() - startedAtLocal) / 1000));
+      const res = await submitGroupPk(roomId, pkId, { results, elapsedSec });
+      if (!res.ok) {
+        onNotify(res.error || '交卷失败');
+        if (res.status === 409) {
+          if (res.data?.pk) pk = res.data.pk;
+          else await loadPk();
+          mode = 'board';
+          render();
+          return;
+        }
+        render();
+        return;
+      }
+      pk = res.data.pk;
+      mode = 'board';
+      onNotify('已交卷！快看看你的排名和全群阵亡率');
+      render();
+    } finally {
+      submitting = false;
     }
-    const elapsedSec = Math.max(1, Math.round((Date.now() - startedAtLocal) / 1000));
-    const res = await submitGroupPk(roomId, pkId, { results, elapsedSec });
-    if (!res.ok) {
-      onNotify(res.error || '交卷失败');
-      return;
-    }
-    pk = res.data.pk;
-    mode = 'board';
-    onNotify('已交卷！快看看你的排名和全群阵亡率');
-    render();
   }
 
   function renderPlay() {

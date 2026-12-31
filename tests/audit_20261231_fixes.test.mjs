@@ -38,6 +38,14 @@ test('Audit #2 & #3 & #4: PK Arena multi-blank/judge/image rendering, Secret Pap
   const fmtMatch = viewSrc.match(/function formatMsgTime\(ts\)\s*\{[\s\S]*?\n\}/);
   assert.ok(fmtMatch, 'formatMsgTime function found');
   assert.ok(!fmtMatch[0].includes('msg.msg_type'), 'formatMsgTime catch block must not reference undefined msg');
+
+  // 5. PK submitNow has re-entry lock and recovers to leaderboard on 409
+  assert.ok(modalSrc.includes('if (submitting) return;'), 'submitNow must guard against double submission');
+  assert.ok(modalSrc.includes('res.status === 409'), 'submitNow must handle 409 by switching to leaderboard');
+  assert.ok(
+    modalSrc.includes("mode = 'board';") && modalSrc.includes('res.data?.pk'),
+    'submitNow must update pk from 409 response and switch to board mode'
+  );
 });
 
 test('Audit #5: Worker PK endpoint rejects duplicate and post-end submissions and broadcasts on early end', async () => {
@@ -115,9 +123,12 @@ test('Audit #5: Worker PK endpoint rejects duplicate and post-end submissions an
           } else if (s.startsWith('INSERT INTO room_pk_sessions')) {
             const [id, room_id, creator_member_id, creator_name, title, subject_id, subject_name, question_ids_json, duration_sec, started_at, ends_at, message_id] = params;
             pkSessions.set(id, { id, room_id, creator_member_id, creator_name, title, subject_id, subject_name, question_ids_json, duration_sec, status: 'active', started_at, ends_at, message_id });
-          } else if (s.startsWith('INSERT INTO room_pk_submissions')) {
+          } else if (s.startsWith('INSERT OR IGNORE INTO room_pk_submissions')) {
             const [id, pk_id, room_id, member_id, nickname, correct_count, total_count, score, elapsed_sec, results_json, submitted_at] = params;
-            pkSubmissions.set(`${pk_id}:${member_id}`, { id, pk_id, room_id, member_id, nickname, correct_count, total_count, score, elapsed_sec, results_json, submitted_at });
+            const k = `${pk_id}:${member_id}`;
+            if (!pkSubmissions.has(k)) {
+              pkSubmissions.set(k, { id, pk_id, room_id, member_id, nickname, correct_count, total_count, score, elapsed_sec, results_json, submitted_at });
+            }
           } else if (s.startsWith("UPDATE room_pk_sessions SET status = 'ended'")) {
             const p = pkSessions.get(params[1]);
             if (p) {
@@ -188,13 +199,19 @@ test('Audit #5: Worker PK endpoint rejects duplicate and post-end submissions an
   assert.equal(broadcasted[0].body.event.type, 'group:pk_updated');
   assert.equal(broadcasted[0].body.event.pk.status, 'ended');
 
-  // Post-end submission is rejected with 409
+  // Post-end submission is rejected with 409 and returns ended pk report
   pkSubmissions.clear();
   const subAfterEnd = await api('POST', `/groups/${roomId}/pk/${pkId}/submit`, {
     token,
     body: { results: { q1: true, q2: true }, elapsed_sec: 20 }
   });
   assert.equal(subAfterEnd.status, 409);
+  assert.equal(subAfterEnd.data.pk?.status, 'ended');
+
+  // Worker uses INSERT OR IGNORE instead of ON CONFLICT DO UPDATE for concurrent safety
+  const extrasSrc = fs.readFileSync(path.join(ROOT, 'workers/comments-api/src/groupExtras.js'), 'utf8');
+  assert.ok(extrasSrc.includes('INSERT OR IGNORE INTO room_pk_submissions'), 'groupExtras must use INSERT OR IGNORE');
+  assert.ok(!extrasSrc.includes('ON CONFLICT(pk_id, member_id) DO UPDATE'), 'groupExtras must not overwrite existing PK submissions');
 });
 
 test('Audit #6 & #7 & #9: Missing diagrams attached, 6 exam templates match declared totals & cramPrintModal renders images', () => {
@@ -255,4 +272,8 @@ test('Audit #6 & #7 & #9: Missing diagrams attached, 6 exam templates match decl
   const cramSrc = fs.readFileSync(path.join(ROOT, 'src/views/cramPrintModal.js'), 'utf8');
   assert.ok(cramSrc.includes('renderImageGallery(qImgs'), 'cramPrintModal renders question images');
   assert.ok(cramSrc.includes("String(q.ans || '').slice"), 'cramPrintModal guards missing q.ans safely');
+
+  const cnBuilderSrc = fs.readFileSync(path.join(ROOT, 'scripts/build_math_info_html_subjects.py'), 'utf8');
+  assert.ok(cnBuilderSrc.includes('cn_ap_5.svg'), 'build_math_info_html_subjects.py must preserve cn_ap_5.svg');
+  assert.ok(cnBuilderSrc.includes('cn_ap_15.svg'), 'build_math_info_html_subjects.py must preserve cn_ap_15.svg');
 });

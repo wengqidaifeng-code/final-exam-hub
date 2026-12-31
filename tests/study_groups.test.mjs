@@ -439,7 +439,7 @@ function createGroupsD1Mock() {
             });
             return { success: true };
           }
-          if (s.startsWith('INSERT INTO room_pk_submissions')) {
+          if (s.startsWith('INSERT OR IGNORE INTO room_pk_submissions')) {
             const [
               id,
               pk_id,
@@ -453,19 +453,22 @@ function createGroupsD1Mock() {
               results_json,
               submitted_at
             ] = params;
-            pkSubmissions.set(`${pk_id}:${member_id}`, {
-              id,
-              pk_id,
-              room_id,
-              member_id,
-              nickname,
-              correct_count,
-              total_count,
-              score,
-              elapsed_sec,
-              results_json,
-              submitted_at
-            });
+            const k = `${pk_id}:${member_id}`;
+            if (!pkSubmissions.has(k)) {
+              pkSubmissions.set(k, {
+                id,
+                pk_id,
+                room_id,
+                member_id,
+                nickname,
+                correct_count,
+                total_count,
+                score,
+                elapsed_sec,
+                results_json,
+                submitted_at
+              });
+            }
             return { success: true };
           }
           if (s.startsWith("UPDATE room_pk_sessions SET status = 'ended'")) {

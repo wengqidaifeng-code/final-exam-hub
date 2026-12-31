@@ -289,12 +289,16 @@ def build_computer_networks(input_dir: pathlib.Path):
         })
 
     # 4. AP (22)
+    CN_AP_DIAGRAMS = {
+        5: ('如下图所示', '如【图1】所示', './images/computer-networks/cn_ap_5.svg'),
+        15: ('如图所示', '如【图1】所示', './images/computer-networks/cn_ap_15.svg'),
+    }
     for idx, item in enumerate(qd.get('ap', []), 1):
         ch_idx = max(0, min(6, int(item.get('ch', 1)) - 1))
         q_txt = clean_text_safe(html_fragment_to_text(item.get('qHtml', '') or item.get('q', '')))
         ans_txt = clean_text_safe(html_fragment_to_text(item.get('answerHtml', '')))
         hint = clean_text_safe(item.get('hint', '') or item.get('kp', ''))
-        questions.append({
+        q_obj = {
             'id': f'cn-ap-{idx}',
             'ch': ch_idx,
             'chCode': f'第{ch_idx + 1}章',
@@ -310,7 +314,12 @@ def build_computer_networks(input_dir: pathlib.Path):
             'a': [],
             'ans': ans_txt,
             'key': hint or f'第{ch_idx + 1}章经典综合应用题'
-        })
+        }
+        if idx in CN_AP_DIAGRAMS:
+            old_phrase, new_phrase, img_path = CN_AP_DIAGRAMS[idx]
+            q_obj['q'] = q_obj['q'].replace(old_phrase, new_phrase, 1)
+            q_obj['img'] = [img_path]
+        questions.append(q_obj)
 
     # --- D. Curated Examples linked to real AP questions ---
     ap_qs = [q for q in questions if q['t'] == '综合应用题']
