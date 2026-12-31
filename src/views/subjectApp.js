@@ -1475,6 +1475,7 @@ export function createSubjectController({
     if (document.body?.classList?.contains?.('scratchpad-fullscreen')) return;
     if (document.querySelector('dialog[open]')) return;
     const active = document.activeElement;
+    if (active && active.closest?.('#scicalcDrawer')) return;
     if (active && (['INPUT', 'TEXTAREA', 'SELECT'].includes(active.tagName) || active.isContentEditable)) {
       return;
     }

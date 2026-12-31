@@ -1,0 +1,1619 @@
+/* ==========================================================================
+   SCICALC · CASIO fx-991CN X SIDEBAR DRAWER
+   Strictly namespaced under .scicalcEdgeTab, .scicalcScrim, .scicalcDrawer,
+   and .sc-* so zero styles ever leak into the host application.
+   ========================================================================== */
+
+/* ---- Right-Edge Floating Launcher Tab ---- */
+.scicalcEdgeTab {
+  position: fixed;
+  right: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 82;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 0;
+  width: 34px;
+  padding: 12px 4px;
+  margin: 0;
+  border: 1px solid var(--border-strong);
+  border-right: 0;
+  border-radius: 12px 0 0 12px;
+  background: color-mix(in srgb, var(--paper) 94%, var(--brand) 6%);
+  color: var(--ink);
+  box-shadow: var(--specular-top), -2px 6px 18px rgba(15, 20, 42, 0.14);
+  cursor: pointer;
+  transition: transform 0.2s var(--ease-spring), background 0.16s ease, color 0.16s ease, width 0.16s ease, opacity 0.2s ease;
+}
+
+.scicalcEdgeTab:hover:enabled {
+  width: 39px;
+  background: var(--tint);
+  color: var(--brand);
+  border-color: color-mix(in srgb, var(--brand) 44%, var(--border-strong));
+}
+
+.scicalcEdgeTab.isActive {
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(-50%) translateX(100%);
+}
+
+.scicalcEdgeTab .scEdgeLabel {
+  writing-mode: vertical-rl;
+  text-orientation: upright;
+  font-size: 11.5px;
+  font-weight: 620;
+  letter-spacing: 0.12em;
+  line-height: 1;
+}
+
+/* ---- Narrow-Screen Backdrop Scrim ---- */
+.scicalcScrim {
+  display: none;
+  position: fixed;
+  inset: 0;
+  z-index: 84;
+  background: rgba(11, 14, 28, 0.38);
+  backdrop-filter: blur(2px);
+  -webkit-backdrop-filter: blur(2px);
+}
+
+/* ---- Right-Edge Drawer Shell ---- */
+.scicalcDrawer {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: min(432px, 100vw);
+  z-index: 86;
+  display: flex;
+  flex-direction: column;
+  background: var(--paper);
+  color: var(--ink);
+  border-left: 1px solid var(--border-strong);
+  box-shadow: -8px 0 36px rgba(11, 14, 28, 0.22);
+  transform: translateX(100%);
+  visibility: hidden;
+  transition: transform 0.24s var(--ease-spring), width 0.22s var(--ease), visibility 0.24s ease;
+  outline: none;
+  font: 13.5px/1.45 var(--font-ui);
+  box-sizing: border-box;
+}
+
+.scicalcDrawer *,
+.scicalcDrawer *::before,
+.scicalcDrawer *::after {
+  box-sizing: border-box;
+}
+
+.scicalcDrawer.isOpen {
+  transform: translateX(0);
+  visibility: visible;
+}
+
+/* Explicit reset to isolate from host global button { min-height: 42px } & dark-skin fallbacks */
+.scicalcDrawer button {
+  min-height: 0;
+  padding: 0;
+  margin: 0;
+  border-radius: 6px;
+  font-family: inherit;
+  box-shadow: none;
+  cursor: pointer;
+}
+
+.scicalcDrawer input,
+.scicalcDrawer select,
+.scicalcDrawer textarea {
+  font-family: inherit;
+  box-shadow: none;
+}
+
+/* ---- Drawer Header ---- */
+.scicalcDrawer .sc-hd {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 10px;
+  border-bottom: 1px solid var(--border-subtle);
+  background: color-mix(in srgb, var(--bg) 55%, var(--paper));
+}
+
+.scicalcDrawer .sc-hd-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+}
+
+.scicalcDrawer .sc-hd-logo {
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+  background: linear-gradient(135deg, #3a5cff, #7d5cff);
+  color: #ffffff;
+  display: grid;
+  place-items: center;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.scicalcDrawer .sc-hd-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink);
+  white-space: nowrap;
+}
+
+.scicalcDrawer .sc-tabs {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin: 0 auto 0 4px;
+  padding: 2px;
+  border-radius: 8px;
+  background: var(--bg);
+  border: 1px solid var(--border-subtle);
+  min-width: 0;
+}
+
+.scicalcDrawer .sc-tab {
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.scicalcDrawer .sc-tab:hover:enabled {
+  color: var(--ink);
+}
+
+.scicalcDrawer .sc-tab.isActive {
+  background: var(--paper);
+  color: var(--brand);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+}
+
+.scicalcDrawer .sc-hd-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+}
+
+.scicalcDrawer .sc-hd-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  height: 28px;
+  padding: 0 7px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 7px;
+  background: var(--paper);
+  color: var(--muted);
+  font-size: 11.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.scicalcDrawer .sc-hd-btn:hover:enabled,
+.scicalcDrawer .sc-hd-btn.isActive {
+  color: var(--brand);
+  background: var(--tint);
+  border-color: color-mix(in srgb, var(--brand) 38%, var(--border-subtle));
+}
+
+.scicalcDrawer .sc-close-btn {
+  width: 28px;
+  padding: 0;
+}
+
+.scicalcDrawer .sc-expand-btn {
+  display: none;
+}
+
+/* ---- Drawer Body ---- */
+.scicalcDrawer .sc-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 10px 12px 16px;
+  background: color-mix(in srgb, var(--bg) 72%, var(--paper));
+}
+
+.scicalcDrawer .sc-body[data-active-tab="calc"] .sc-auxPane {
+  display: none;
+}
+
+.scicalcDrawer .sc-body:not([data-active-tab="calc"]) .sc-calcPane {
+  display: none;
+}
+
+.scicalcDrawer .sc-aux-section {
+  display: none;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.scicalcDrawer .sc-body[data-active-tab="latex"] [data-sc-panel="latex"],
+.scicalcDrawer .sc-body[data-active-tab="hist"] [data-sc-panel="hist"],
+.scicalcDrawer .sc-body[data-active-tab="adv"] [data-sc-panel="adv"] {
+  display: flex;
+}
+
+/* Desktop dual-column expanded view */
+@media (min-width: 960px) {
+  .scicalcDrawer .sc-expand-btn {
+    display: inline-flex;
+  }
+
+  .scicalcDrawer.isExpanded {
+    width: min(848px, calc(100vw - 24px));
+  }
+
+  .scicalcDrawer.isExpanded .sc-body {
+    display: grid;
+    grid-template-columns: 404px minmax(0, 1fr);
+    gap: 12px;
+    align-items: start;
+  }
+
+  .scicalcDrawer.isExpanded .sc-body .sc-calcPane,
+  .scicalcDrawer.isExpanded .sc-body .sc-auxPane {
+    display: block;
+    min-width: 0;
+  }
+
+  .scicalcDrawer.isExpanded .sc-body[data-active-tab="calc"] [data-sc-panel="latex"] {
+    display: flex;
+  }
+
+  .scicalcDrawer.isExpanded .sc-tab[data-sc-tab="calc"] {
+    display: none;
+  }
+}
+
+/* ---- Casio fx-991CN X Chassis ---- */
+.scicalcDrawer .sc-casio {
+  width: 100%;
+  max-width: 404px;
+  margin: 0 auto;
+  background:
+    radial-gradient(circle at 30% 10%, rgba(255, 255, 255, 0.06), transparent 40%),
+    repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.012) 0 2px, transparent 2px 4px),
+    linear-gradient(160deg, #3a3d42 0%, #2b2e33 40%, #23262b 100%);
+  border-radius: 26px 26px 32px 32px;
+  box-shadow:
+    0 2px 3px rgba(0, 0, 0, 0.48),
+    0 14px 30px rgba(0, 0, 0, 0.32),
+    inset 0 2px 2px rgba(255, 255, 255, 0.12),
+    inset 0 -3px 6px rgba(0, 0, 0, 0.4);
+  padding: 14px 15px 16px;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid #17191c;
+  color: #f0f1f3;
+}
+
+.scicalcDrawer .sc-casio-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  margin-bottom: 9px;
+  min-height: 44px;
+}
+
+.scicalcDrawer .sc-brand {
+  color: #e8eaed;
+  font-family: Georgia, serif;
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  line-height: 1;
+}
+
+.scicalcDrawer .sc-brand small {
+  display: block;
+  font: 600 10.5px/1.35 -apple-system, BlinkMacSystemFont, sans-serif;
+  letter-spacing: 0.4px;
+  margin-top: 2px;
+  color: #b8bcc4;
+}
+
+.scicalcDrawer .sc-brand .sc-cls {
+  display: block;
+  color: #ff6fae;
+  font: 700 9.5px/1.2 -apple-system, BlinkMacSystemFont, sans-serif;
+  letter-spacing: 2px;
+  margin-top: 2px;
+}
+
+.scicalcDrawer .sc-solar {
+  width: 44%;
+  height: 36px;
+  border-radius: 5px;
+  background: repeating-linear-gradient(90deg, #5a2e2e 0 6px, #6b3737 6px 7px, #4a2525 7px 13px);
+  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.6), 0 1px 0 rgba(255, 255, 255, 0.08);
+  border: 1px solid #241414;
+}
+
+/* ---- LCD Screen ---- */
+.scicalcDrawer .sc-lcd {
+  background: linear-gradient(160deg, #c9d6b4, #bccca6);
+  border-radius: 7px;
+  padding: 6px 10px 8px;
+  position: relative;
+  box-shadow: inset 0 3px 8px rgba(40, 55, 30, 0.35), inset 0 -1px 0 rgba(255, 255, 255, 0.4), 0 1px 0 rgba(255, 255, 255, 0.1);
+  border: 2px solid #1c201c;
+  color: #20281c;
+  min-height: 92px;
+  overflow: hidden;
+}
+
+.scicalcDrawer .sc-lcd::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: repeating-linear-gradient(0deg, transparent 0 3px, rgba(60, 80, 40, 0.035) 3px 4px);
+}
+
+.scicalcDrawer .sc-memory-dots {
+  position: absolute;
+  top: 5px;
+  left: 10px;
+  display: flex;
+  gap: 3px;
+  flex-wrap: wrap;
+  width: 66px;
+  pointer-events: none;
+}
+
+.scicalcDrawer .sc-memory-dots i {
+  font: 700 8px/1 monospace;
+  color: transparent;
+  font-style: normal;
+}
+
+.scicalcDrawer .sc-memory-dots i.on {
+  color: #20281c;
+}
+
+.scicalcDrawer .sc-lcd-status {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font: 700 9.5px/1.3 ui-monospace, Consolas, monospace;
+  color: #3a4730;
+  letter-spacing: 0.4px;
+  margin-top: 8px;
+  margin-bottom: 2px;
+}
+
+.scicalcDrawer .sc-lcd-status .sc-mode {
+  background: #20281c;
+  color: #c9d6b4;
+  padding: 1px 5px;
+  border-radius: 2px;
+  font-size: 9px;
+}
+
+.scicalcDrawer .sc-lcd-chip,
+.scicalcDrawer .sc-lcd-copy {
+  background: rgba(32, 40, 28, 0.12);
+  border: 1px solid rgba(32, 40, 28, 0.25);
+  color: #20281c;
+  border-radius: 3px;
+  padding: 1px 5px;
+  font: 700 9px/1.25 ui-monospace, Consolas, monospace;
+  cursor: pointer;
+}
+
+.scicalcDrawer .sc-lcd-chip:hover:enabled,
+.scicalcDrawer .sc-lcd-copy:hover:enabled {
+  background: rgba(32, 40, 28, 0.24);
+}
+
+.scicalcDrawer .sc-lcd-spacer {
+  flex: 1;
+}
+
+.scicalcDrawer .sc-lcd-status .sc-mod-ind {
+  background: #c99a00;
+  color: #20281c;
+  padding: 1px 5px;
+  border-radius: 2px;
+  font-size: 9px;
+  line-height: 1.2;
+}
+
+.scicalcDrawer .sc-lcd-status .sc-mod-ind.alpha {
+  background: #d24b8a;
+  color: #ffffff;
+}
+
+.scicalcDrawer .sc-lcd-status .sc-mod-ind[hidden] {
+  display: none;
+}
+
+.scicalcDrawer .sc-lcd-expr {
+  min-height: 27px;
+  font: 500 14.5px/1.5 "SF Mono", ui-monospace, Consolas, monospace;
+  text-align: right;
+  overflow-x: auto;
+  overflow-y: hidden;
+  white-space: nowrap;
+  scrollbar-width: none;
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 2px;
+  color: #20281c;
+}
+
+.scicalcDrawer .sc-lcd-expr::-webkit-scrollbar,
+.scicalcDrawer .sc-lcd-result::-webkit-scrollbar {
+  display: none;
+}
+
+.scicalcDrawer .sc-cur {
+  display: inline-block;
+  width: 1.5px;
+  height: 15px;
+  background: #20281c;
+  animation: scBlink 1s step-end infinite;
+  vertical-align: -2px;
+  flex: none;
+}
+
+@keyframes scBlink {
+  50% { opacity: 0; }
+}
+
+.scicalcDrawer .sc-lcd-expr .katex {
+  font-size: 1.05em;
+  color: #20281c;
+}
+
+.scicalcDrawer .sc-lcd-result {
+  min-height: 30px;
+  font: 600 20px/1.35 "SF Mono", ui-monospace, Consolas, monospace;
+  text-align: right;
+  overflow-x: auto;
+  white-space: nowrap;
+  scrollbar-width: none;
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  color: #20281c;
+}
+
+.scicalcDrawer .sc-lcd-result .katex {
+  font-size: 1.25em;
+  color: #20281c;
+}
+
+.scicalcDrawer .sc-lcd-result.err {
+  color: #8a2020;
+  font-size: 14.5px;
+}
+
+.scicalcDrawer .sc-lcd-sub {
+  font: 600 10.5px/1.35 ui-monospace, monospace;
+  color: #4f5e3f;
+  text-align: right;
+  min-height: 14px;
+}
+
+/* ---- Inline Micro-Tool Bar (STO / RCL / ∫ / d/dx) ---- */
+.scicalcDrawer .sc-inlineTool {
+  margin-top: 8px;
+  padding: 7px 8px;
+  border-radius: 7px;
+  background: #1d2024;
+  border: 1px solid #444952;
+  color: #e8eaed;
+  font-size: 11.5px;
+}
+
+.scicalcDrawer .sc-inlineTool[hidden] {
+  display: none;
+}
+
+.scicalcDrawer .sc-it-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.scicalcDrawer .sc-it-lbl {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: #cfd4dc;
+}
+
+.scicalcDrawer .sc-it-row label {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  color: #b8bcc4;
+  font-weight: 600;
+}
+
+.scicalcDrawer .sc-it-inp {
+  width: 52px;
+  padding: 3px 5px;
+  border: 1px solid #525864;
+  border-radius: 4px;
+  background: #2b2f36;
+  color: #ffffff;
+  font: 600 12px/1.2 ui-monospace, monospace;
+}
+
+.scicalcDrawer .sc-it-go {
+  padding: 3px 9px;
+  border: 1px solid #4a7eff;
+  border-radius: 4px;
+  background: #3a5cff;
+  color: #ffffff;
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+.scicalcDrawer .sc-it-close {
+  width: 22px;
+  height: 22px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: #aeb4be;
+  font-size: 15px;
+  line-height: 1;
+}
+
+.scicalcDrawer .sc-it-close:hover:enabled {
+  background: rgba(255, 255, 255, 0.12);
+  color: #ffffff;
+}
+
+.scicalcDrawer .sc-it-chips {
+  display: grid;
+  grid-template-columns: repeat(9, 1fr);
+  gap: 4px;
+  margin-top: 6px;
+}
+
+.scicalcDrawer .sc-it-chip {
+  height: 26px;
+  border: 1px solid #4f5560;
+  border-radius: 4px;
+  background: #343840;
+  color: #e8eaed;
+  font: 700 11.5px/1 ui-monospace, monospace;
+}
+
+.scicalcDrawer .sc-it-chip.hasVal {
+  border-color: #f5c33b;
+  color: #f5c33b;
+}
+
+.scicalcDrawer .sc-it-chip:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+/* ---- Keypad ---- */
+.scicalcDrawer .sc-keys {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding-top: 9px;
+}
+
+.scicalcDrawer .sc-krow {
+  display: grid;
+  gap: 5px;
+}
+
+.scicalcDrawer .sc-krow.ctrl {
+  grid-template-columns: 1fr 1fr 2.2fr 1fr 1fr;
+}
+
+.scicalcDrawer .sc-krow.optn,
+.scicalcDrawer .sc-krow.fn {
+  grid-template-columns: repeat(6, 1fr);
+}
+
+.scicalcDrawer .sc-krow.num {
+  grid-template-columns: repeat(5, 1fr);
+}
+
+.scicalcDrawer .sc-key-gap {
+  display: block;
+}
+
+.scicalcDrawer .sc-key-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.scicalcDrawer .sc-k-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2px;
+  height: 14px;
+  padding: 0 2px;
+  overflow: hidden;
+  font: 600 8.5px/1 "SF Mono", ui-monospace, monospace;
+}
+
+.scicalcDrawer .sc-k-shift,
+.scicalcDrawer .sc-k-alpha {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.scicalcDrawer .sc-k-shift {
+  color: #f5c33b;
+}
+
+.scicalcDrawer .sc-k-alpha {
+  color: #ff77b0;
+  margin-left: auto;
+}
+
+.scicalcDrawer .sc-k-top .blue {
+  color: #5aa9ff;
+}
+
+.scicalcDrawer .sc-k-sub-mk {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: inherit;
+  line-height: 1;
+}
+
+.scicalcDrawer .sc-k-sub-mk .katex {
+  color: inherit;
+  font-size: 0.95em;
+  line-height: 1;
+}
+
+.scicalcDrawer .sc-k-ico-sub {
+  width: 12px;
+  height: 13px;
+  display: block;
+  color: inherit;
+}
+
+.scicalcDrawer .sc-k-ico-inline {
+  display: inline-block;
+  width: 8px;
+  height: 11px;
+  vertical-align: middle;
+  margin-left: 2px;
+}
+
+.scicalcDrawer .sc-k-colon {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  line-height: 1;
+}
+
+.scicalcDrawer .sc-k-colon i {
+  display: block;
+  width: 3.5px;
+  height: 3.5px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.scicalcDrawer .sc-krow.num .sc-k-shift {
+  color: #e2b838;
+}
+
+.scicalcDrawer .sc-krow.num .sc-k-alpha {
+  color: #f06ba6;
+}
+
+.scicalcDrawer .sc-key {
+  position: relative;
+  border: 1px solid #14161a;
+  border-radius: 3px;
+  background: linear-gradient(180deg, #4a4d53, #33363b);
+  box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, 0.28), inset 0 -2px 3px rgba(0, 0, 0, 0.4), 0 2px 2px rgba(0, 0, 0, 0.4);
+  color: #f0f1f3;
+  min-height: 35px;
+  padding: 2px 2px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  font: 500 11.5px/1.1 -apple-system, "PingFang SC", sans-serif;
+  user-select: none;
+  -webkit-user-select: none;
+  transition: transform 0.05s, filter 0.1s;
+}
+
+.scicalcDrawer .sc-key:hover:enabled {
+  filter: brightness(1.08);
+}
+
+.scicalcDrawer .sc-key:active:enabled {
+  transform: translateY(1.5px);
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.45);
+  filter: brightness(0.9);
+}
+
+.scicalcDrawer .sc-key .sc-k-main {
+  font-size: 11.5px;
+  line-height: 1.1;
+  font-weight: 500;
+}
+
+.scicalcDrawer .sc-key .sc-k-main-mk {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: inherit;
+  font-size: 13px;
+}
+
+.scicalcDrawer .sc-key .sc-k-main-mk .katex {
+  color: inherit;
+  font-size: 1em;
+}
+
+.scicalcDrawer .sc-key .sc-k-main-mk .katex .sqrt {
+  font-size: 0.85em;
+}
+
+.scicalcDrawer .sc-k-ico {
+  width: 17px;
+  height: 18px;
+  display: block;
+  color: inherit;
+}
+
+.scicalcDrawer .sc-key.num {
+  min-height: 38px;
+  background: linear-gradient(180deg, #fbfbfb, #dfe1e4);
+  color: #1a1c20;
+  border-color: #b9bcc2;
+  box-shadow: inset 0 1px 0 #fff, inset 0 -2px 3px rgba(0, 0, 0, 0.12), 0 2px 2px rgba(0, 0, 0, 0.4);
+}
+
+.scicalcDrawer .sc-krow.num .sc-key .sc-k-main {
+  font-size: 16.5px;
+  font-weight: 600;
+}
+
+.scicalcDrawer .sc-key.blue {
+  background: linear-gradient(180deg, #2f6fe0, #1d4fae);
+  color: #ffffff;
+  border-color: #12347a;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), inset 0 -2px 3px rgba(0, 0, 0, 0.3), 0 2px 2px rgba(0, 0, 0, 0.4);
+}
+
+.scicalcDrawer .sc-key.blue .sc-k-main {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.scicalcDrawer .sc-key.op {
+  background: linear-gradient(180deg, #eceef1, #d3d6db);
+  color: #15181c;
+  border-color: #b9bcc2;
+}
+
+.scicalcDrawer .sc-key.op .sc-k-main {
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.scicalcDrawer .sc-key.shiftkey {
+  border: 2px solid #f5c33b;
+  color: #f5c33b;
+  background: linear-gradient(180deg, #3b3a30, #28271f);
+}
+
+.scicalcDrawer .sc-key.shiftkey.on {
+  background: #f5c33b;
+  color: #26230f;
+  box-shadow: 0 0 12px rgba(245, 195, 59, 0.6);
+}
+
+.scicalcDrawer .sc-key.alphakey {
+  border: 2px solid #ff77b0;
+  color: #ff77b0;
+  background: linear-gradient(180deg, #3b2b34, #281d24);
+}
+
+.scicalcDrawer .sc-key.alphakey.on {
+  background: #ff77b0;
+  color: #2a0d1a;
+  box-shadow: 0 0 12px rgba(255, 119, 176, 0.6);
+}
+
+.scicalcDrawer .sc-keys.shift-active .sc-k-shift,
+.scicalcDrawer .sc-keys.alpha-active .sc-k-alpha {
+  background: rgba(245, 195, 59, 0.28);
+  border-radius: 3px;
+  padding: 0 2px;
+  box-shadow: 0 0 0 1px rgba(245, 195, 59, 0.55);
+  animation: scModPulse 1.1s ease-in-out infinite;
+}
+
+.scicalcDrawer .sc-keys.alpha-active .sc-k-alpha {
+  background: rgba(255, 119, 176, 0.3);
+  box-shadow: 0 0 0 1px rgba(255, 119, 176, 0.65);
+}
+
+@keyframes scModPulse {
+  50% { filter: brightness(1.45); }
+}
+
+.scicalcDrawer .sc-dpad {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  grid-template-rows: repeat(2, 1fr);
+  gap: 3px;
+}
+
+.scicalcDrawer .sc-dpad .sc-k-top {
+  display: none;
+}
+
+.scicalcDrawer .sc-dpad .sc-key {
+  min-height: 18px;
+  border-radius: 5px;
+  font-size: 10px;
+  background: linear-gradient(180deg, #55585e, #34373c);
+}
+
+.scicalcDrawer .sc-dpad .sc-key .sc-k-main {
+  font-size: 9.5px;
+}
+
+.scicalcDrawer .sc-dpad .d-up { grid-column: 2; grid-row: 1; }
+.scicalcDrawer .sc-dpad .d-left { grid-column: 1; grid-row: 2; }
+.scicalcDrawer .sc-dpad .d-ok { grid-column: 2; grid-row: 2; }
+.scicalcDrawer .sc-dpad .d-right { grid-column: 3; grid-row: 2; }
+
+.scicalcDrawer .sc-key.menu {
+  border-color: #5a9cff;
+  color: #9cc4ff;
+}
+
+.scicalcDrawer .sc-key.onkey {
+  border-color: #69d07a;
+  color: #8fe09a;
+}
+
+.scicalcDrawer .sc-casio-foot {
+  text-align: center;
+  color: #9aa0a8;
+  font: 600 8.5px/1.3 -apple-system, BlinkMacSystemFont, sans-serif;
+  letter-spacing: 1.4px;
+  margin-top: 8px;
+}
+
+/* ---- Auxiliary Panels (LaTeX / History / Advanced) ---- */
+.scicalcDrawer .sc-card {
+  background: var(--paper);
+  border: 1px solid var(--border-subtle);
+  border-radius: 12px;
+  padding: 12px 13px;
+  box-shadow: var(--elev-1);
+}
+
+.scicalcDrawer .sc-card-h {
+  margin: 0 0 8px;
+  font-size: 13.5px;
+  font-weight: 650;
+  color: var(--ink);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.scicalcDrawer .sc-card-h .sc-badge {
+  margin-left: auto;
+  font-size: 10px;
+  font-weight: 700;
+  color: #ffffff;
+  background: var(--brand);
+  border-radius: 99px;
+  padding: 2px 8px;
+}
+
+.scicalcDrawer .sc-card-h .sc-minibtn {
+  margin-left: auto;
+}
+
+.scicalcDrawer .sc-minibtn {
+  border: 1px solid var(--border-subtle);
+  background: transparent;
+  color: var(--muted);
+  border-radius: 6px;
+  padding: 2px 8px;
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+.scicalcDrawer .sc-minibtn:hover:enabled {
+  color: var(--brand);
+  border-color: var(--brand);
+}
+
+.scicalcDrawer .sc-tip-sm {
+  margin: 0 0 7px;
+  font-size: 11.5px;
+  color: var(--muted);
+  line-height: 1.5;
+}
+
+.scicalcDrawer .sc-tip-sm code {
+  background: var(--bg);
+  border: 1px solid var(--border-subtle);
+  border-radius: 4px;
+  padding: 0 3px;
+  font-size: 11px;
+  color: var(--ink);
+}
+
+.scicalcDrawer .sc-tip {
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1.7;
+}
+
+.scicalcDrawer .sc-tip b {
+  color: var(--ink);
+}
+
+.scicalcDrawer .sc-tip kbd {
+  background: var(--bg);
+  border: 1px solid var(--border-subtle);
+  border-bottom-width: 2px;
+  border-radius: 4px;
+  padding: 0 4px;
+  font: 600 10.5px/1.4 ui-monospace, monospace;
+  color: var(--ink);
+}
+
+.scicalcDrawer .sc-latex-input,
+.scicalcDrawer .sc-textarea {
+  width: 100%;
+  min-height: 66px;
+  resize: vertical;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg);
+  color: var(--ink);
+  border-radius: 8px;
+  padding: 8px 10px;
+  font: 12.5px/1.5 ui-monospace, Consolas, monospace;
+  outline: none;
+}
+
+.scicalcDrawer .sc-latex-input:focus,
+.scicalcDrawer .sc-textarea:focus {
+  border-color: var(--brand);
+}
+
+.scicalcDrawer .sc-latex-preview-box {
+  margin-top: 8px;
+  border: 1px dashed var(--border-strong);
+  border-radius: 8px;
+  padding: 7px 9px;
+  background: var(--bg);
+}
+
+.scicalcDrawer .sc-lp-label {
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--muted);
+  letter-spacing: 0.4px;
+  margin-bottom: 3px;
+}
+
+.scicalcDrawer .sc-latex-preview {
+  min-height: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 16px;
+  color: var(--ink);
+  overflow-x: auto;
+  padding: 2px;
+}
+
+.scicalcDrawer .sc-latex-answer {
+  margin-top: 8px;
+  border: 1px solid var(--brand);
+  background: color-mix(in srgb, var(--brand) 7%, var(--paper));
+  border-radius: 8px;
+  padding: 8px 11px;
+  text-align: right;
+  font-size: 15px;
+  color: var(--ink);
+}
+
+.scicalcDrawer .sc-latex-answer.err {
+  border-color: #d64545;
+  color: #d64545;
+  font-size: 12.5px;
+  text-align: left;
+}
+
+.scicalcDrawer .sc-latex-answer .ans-label {
+  display: block;
+  text-align: left;
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--brand);
+  margin-bottom: 2px;
+}
+
+.scicalcDrawer .sc-latex-answer .ans-approx {
+  color: var(--muted);
+  text-align: right;
+  margin-top: 3px;
+}
+
+.scicalcDrawer .sc-latex-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.scicalcDrawer .sc-btn {
+  flex: 1;
+  padding: 7px 12px;
+  border: 1px solid var(--brand);
+  background: var(--brand);
+  color: #ffffff;
+  border-radius: 8px;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.scicalcDrawer .sc-btn:hover:enabled {
+  background: var(--brand-dark);
+  border-color: var(--brand-dark);
+}
+
+.scicalcDrawer .sc-btn.ghost {
+  background: transparent;
+  color: var(--brand);
+}
+
+.scicalcDrawer .sc-btn.ghost:hover:enabled {
+  background: var(--tint);
+}
+
+.scicalcDrawer .sc-latex-samples {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  align-items: center;
+  margin-top: 8px;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.scicalcDrawer .sc-latex-samples button {
+  border: 1px solid var(--border-subtle);
+  background: transparent;
+  color: var(--muted);
+  border-radius: 6px;
+  padding: 2px 7px;
+  font-size: 11px;
+}
+
+.scicalcDrawer .sc-latex-samples button:hover:enabled {
+  border-color: var(--brand);
+  color: var(--brand);
+}
+
+/* ---- History & Variables ---- */
+.scicalcDrawer .sc-hist {
+  max-height: 260px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.scicalcDrawer .sc-hist-item {
+  width: 100%;
+  text-align: left;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg);
+  color: var(--ink);
+  border-radius: 8px;
+  padding: 6px 9px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.scicalcDrawer .sc-hist-item:hover:enabled {
+  border-color: var(--brand);
+  background: var(--tint);
+}
+
+.scicalcDrawer .sc-hist-item .he {
+  font: 12px/1.35 ui-monospace, Consolas, monospace;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.scicalcDrawer .sc-hist-item .hr {
+  font: 600 14px/1.35 ui-monospace, Consolas, monospace;
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.scicalcDrawer .sc-hist-empty {
+  color: var(--muted);
+  font-size: 12.5px;
+  text-align: center;
+  padding: 16px 0;
+}
+
+.scicalcDrawer .sc-var-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 5px;
+}
+
+.scicalcDrawer .sc-var-chip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  padding: 5px 7px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 7px;
+  background: var(--bg);
+  color: var(--muted);
+  font: 11.5px/1.2 ui-monospace, monospace;
+}
+
+.scicalcDrawer .sc-var-chip.hasVal {
+  border-color: color-mix(in srgb, var(--brand) 44%, var(--border-subtle));
+  color: var(--ink);
+}
+
+.scicalcDrawer .sc-var-chip.hasVal b {
+  color: var(--brand);
+}
+
+.scicalcDrawer .sc-var-chip:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+/* ---- Advanced Tools ---- */
+.scicalcDrawer .sc-adv-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.scicalcDrawer .sc-adv-pill {
+  padding: 4px 10px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 99px;
+  background: var(--paper);
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.scicalcDrawer .sc-adv-pill.isActive {
+  background: var(--brand);
+  border-color: var(--brand);
+  color: #ffffff;
+}
+
+.scicalcDrawer .sc-adv-pane[hidden] {
+  display: none;
+}
+
+.scicalcDrawer .sc-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-bottom: 9px;
+}
+
+.scicalcDrawer .sc-row label,
+.scicalcDrawer .sc-eq-coefs label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.scicalcDrawer .sc-adv-card input,
+.scicalcDrawer .sc-adv-card select {
+  padding: 5px 8px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 7px;
+  background: var(--bg);
+  color: var(--ink);
+  font-size: 12.5px;
+  outline: none;
+}
+
+.scicalcDrawer .sc-adv-card input:focus,
+.scicalcDrawer .sc-adv-card select:focus {
+  border-color: var(--brand);
+}
+
+.scicalcDrawer .sc-eq-coefs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.scicalcDrawer .sc-sys-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+}
+
+.scicalcDrawer .sc-sys-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.scicalcDrawer .sc-sys-inp {
+  width: 50px;
+  text-align: center;
+}
+
+.scicalcDrawer .sc-out {
+  margin-top: 9px;
+  padding: 9px 11px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--ink);
+  font-size: 13px;
+}
+
+.scicalcDrawer .sc-table-wrap {
+  max-height: 280px;
+  overflow: auto;
+}
+
+.scicalcDrawer .sc-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.5px;
+  margin-top: 6px;
+}
+
+.scicalcDrawer .sc-table th,
+.scicalcDrawer .sc-table td {
+  border-bottom: 1px solid var(--border-subtle);
+  padding: 5px 7px;
+  text-align: left;
+  color: var(--ink);
+}
+
+.scicalcDrawer .sc-basegrid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 7px;
+}
+
+.scicalcDrawer .sc-basebox {
+  border: 1px solid var(--border-subtle);
+  border-radius: 8px;
+  padding: 7px 9px;
+  background: var(--bg);
+}
+
+.scicalcDrawer .sc-basebox b {
+  display: block;
+  font-size: 10.5px;
+  color: var(--muted);
+  margin-bottom: 3px;
+}
+
+.scicalcDrawer .sc-basebox .sc-bv {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  font: 600 15px/1.3 ui-monospace, monospace;
+  color: var(--ink);
+}
+
+.scicalcDrawer .sc-conv-out {
+  margin-top: 6px;
+  font-size: 15px;
+  font-weight: 650;
+  color: var(--brand);
+}
+
+.scicalcDrawer .sc-const-list {
+  max-height: 300px;
+  overflow-y: auto;
+  border: 1px solid var(--border-subtle);
+  border-radius: 8px;
+  margin-top: 6px;
+}
+
+.scicalcDrawer .sc-const-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 9px;
+  border: 0;
+  border-bottom: 1px solid var(--border-subtle);
+  border-radius: 0;
+  background: transparent;
+  color: var(--ink);
+  font-size: 12px;
+  text-align: left;
+}
+
+.scicalcDrawer .sc-const-item:last-child {
+  border-bottom: 0;
+}
+
+.scicalcDrawer .sc-const-item:hover:enabled {
+  background: var(--tint);
+}
+
+.scicalcDrawer .sc-const-item b {
+  flex: 0 0 112px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.scicalcDrawer .sc-const-item .cv {
+  flex: 1;
+  color: var(--brand);
+  font-family: ui-monospace, monospace;
+  font-size: 11.5px;
+}
+
+.scicalcDrawer .sc-const-item .cu {
+  color: var(--muted);
+  font-size: 10.5px;
+  white-space: nowrap;
+}
+
+/* ---- In-Drawer MENU Overlay ---- */
+.scicalcDrawer .sc-menuMask {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(11, 14, 28, 0.54);
+  backdrop-filter: blur(2px);
+}
+
+.scicalcDrawer .sc-menuMask.isShow {
+  display: flex;
+}
+
+.scicalcDrawer .sc-menuSheet {
+  width: 100%;
+  max-width: 360px;
+  background: var(--paper);
+  color: var(--ink);
+  border: 1px solid var(--border-strong);
+  border-radius: 14px;
+  padding: 15px;
+  box-shadow: var(--elev-3);
+}
+
+.scicalcDrawer .sc-menuSheet h3 {
+  margin: 0 0 2px;
+  font-size: 15px;
+  color: var(--ink);
+}
+
+.scicalcDrawer .sc-menu-sub {
+  font-size: 11.5px;
+  color: var(--muted);
+  margin-bottom: 10px;
+}
+
+.scicalcDrawer .sc-setting-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.scicalcDrawer .sc-seg {
+  display: inline-flex;
+  border: 1px solid var(--border-subtle);
+  border-radius: 7px;
+  padding: 2px;
+  background: var(--bg);
+  gap: 2px;
+}
+
+.scicalcDrawer .sc-seg button {
+  padding: 3px 8px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 650;
+}
+
+.scicalcDrawer .sc-seg button.isActive {
+  background: var(--brand);
+  color: #ffffff;
+}
+
+.scicalcDrawer .sc-mode-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 7px;
+  margin-top: 10px;
+}
+
+.scicalcDrawer .sc-mode-item {
+  border: 1px solid var(--border-subtle);
+  border-radius: 9px;
+  padding: 10px 6px;
+  background: var(--bg);
+  color: var(--ink);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+}
+
+.scicalcDrawer .sc-mode-item:hover:enabled {
+  border-color: var(--brand);
+  color: var(--brand);
+}
+
+.scicalcDrawer .sc-mode-item.on {
+  border-color: var(--brand);
+  background: var(--tint);
+  color: var(--brand);
+}
+
+.scicalcDrawer .sc-mode-item .mi {
+  font-size: 18px;
+  line-height: 1.1;
+}
+
+.scicalcDrawer .sc-mode-item .mn {
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+.scicalcDrawer .sc-menu-close {
+  margin-top: 11px;
+  width: 100%;
+  padding: 7px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg);
+  color: var(--ink);
+  border-radius: 8px;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.scicalcDrawer .sc-menu-close:hover:enabled {
+  background: var(--tint);
+  color: var(--brand);
+}
+
+/* ---- In-Drawer Toast ---- */
+.scicalcDrawer .sc-toast {
+  position: absolute;
+  bottom: 14px;
+  left: 50%;
+  transform: translateX(-50%) translateY(10px);
+  max-width: calc(100% - 28px);
+  padding: 6px 12px;
+  border-radius: 8px;
+  background: rgba(20, 24, 34, 0.92);
+  color: #f4f6fa;
+  font-size: 12px;
+  font-weight: 500;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s ease, transform 0.2s ease;
+  z-index: 12;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.scicalcDrawer .sc-toast.isShow {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+
+/* ---- Mobile Responsive ---- */
+@media (max-width: 760px) {
+  .scicalcScrim.isOpen {
+    display: block;
+  }
+
+  .scicalcEdgeTab {
+    top: auto;
+    bottom: calc(92px + env(safe-area-inset-bottom));
+    transform: none;
+    width: 32px;
+    padding: 10px 3px;
+  }
+
+  .scicalcEdgeTab.isActive {
+    transform: translateX(100%);
+  }
+
+  .scicalcDrawer .sc-hd-title {
+    display: none;
+  }
+}
+
+@media print {
+  .scicalcEdgeTab,
+  .scicalcScrim,
+  .scicalcDrawer {
+    display: none !important;
+  }
+}
