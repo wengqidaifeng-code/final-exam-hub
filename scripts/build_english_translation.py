@@ -1363,7 +1363,8 @@ def main():
                     "desc": "抽取 2 篇英译汉与 1 篇汉译英，专注练习长难句拆译与汉译英高分句型。",
                     "cardMin": 45,
                     "rules": [
-                        {"type": "英译汉", "count": 2, "weight": 12},
+                        {"type": "英译汉", "count": 1, "weight": 15, "onlyHighlight": True},
+                        {"type": "英译汉", "count": 1, "weight": 10, "excludeHighlight": True},
                         {"type": "汉译英", "count": 1, "weight": 20}
                     ]
                 }

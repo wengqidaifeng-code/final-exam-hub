@@ -135,8 +135,13 @@
           },
           {
             "type": "综合应用题",
-            "count": 3,
+            "count": 2,
             "weight": 9
+          },
+          {
+            "type": "综合应用题",
+            "count": 1,
+            "weight": 8
           }
         ]
       }

@@ -2,7 +2,8 @@
  * Subject Priority Scoring, Time-Budgeted Item Selection & Task Assembly.
  */
 import { daysUntil, diffDateKeys } from '../dateUtils.js';
-import { loadSubjectDB, getExamDate, getSubjectProgressSummary } from '../storage.js';
+import { loadSubjectDB, getExamDate } from '../storage/subjectStore.js';
+import { getSubjectProgressSummary } from '../storage/progressSummary.js';
 import { partitionSubjectReviewBuckets } from '../reviewScheduler.js';
 import { isWeakStat } from '../mastery.js';
 import { estimateQuestionMinutes } from './configAndStore.js';

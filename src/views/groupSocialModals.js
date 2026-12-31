@@ -6,8 +6,9 @@
  * 4. Client-Side Image Compression for Handwritten Solutions / Exam Photos
  */
 import { esc } from '../core/escape.js';
-import { renderRich } from '../core/render.js';
-import { getMode, isSubjective, judgeObjective, formatCorrectAnswer } from '../core/judge.js';
+import { renderRich, renderImageGallery } from '../core/render.js';
+import { getMode, isSubjective, judgeObjective, formatCorrectAnswer, isAnswered } from '../core/judge.js';
+import { formatStructuredExplanation } from '../core/uiAssets.js';
 import { SUBJECTS, getSubjectMeta } from '../subjects/registry.js';
 import { loadSubjectDB } from '../core/storage.js';
 import { isWeakStat } from '../core/mastery.js';
@@ -324,6 +325,14 @@ export async function openPkArenaModal({
     return true;
   }
 
+  function isPkQuestionAnswered(qid) {
+    const q = qMap.get(qid);
+    const a = answers[qid];
+    if (!q) return Array.isArray(a) ? a.some((v) => String(v ?? '').trim().length > 0) : typeof a === 'boolean';
+    if (isSubjective(q)) return typeof a === 'boolean';
+    return isAnswered(q, Array.isArray(a) ? a : a ? [a] : []);
+  }
+
   async function submitNow() {
     stopTimer();
     const results = {};
@@ -336,7 +345,8 @@ export async function openPkArenaModal({
         results[qid] = Boolean(ans);
       } else {
         const draft = Array.isArray(ans) ? ans : ans ? [ans] : [];
-        results[qid] = draft.length > 0 && judgeObjective(q, draft);
+        const hasInput = draft.some((v) => String(v ?? '').trim().length > 0);
+        results[qid] = hasInput && Boolean(judgeObjective(q, draft));
       }
     }
     const elapsedSec = Math.max(1, Math.round((Date.now() - startedAtLocal) / 1000));
@@ -361,48 +371,89 @@ export async function openPkArenaModal({
     let bodyHtml = '<p class="muted">题目加载中…</p>';
     if (q) {
       const qMode = getMode(q);
+      const qImgs = Array.isArray(q.img) ? q.img : q.img ? [q.img] : [];
+      const matHtml = q.mat
+        ? `<div class="matBox" style="margin-bottom:8px"><b>【材料 / 原文】</b>\n${renderRich(q.mat, qImgs)}</div>`
+        : '';
+      const stemHtml = `<div class="sgPkStem">${renderRich(q.q || '', qImgs)}</div>${renderImageGallery(
+        qImgs,
+        `${q.mat || ''} ${q.q || ''}`
+      )}`;
+
       if (isSubjective(q)) {
+        const refAnsHtml = q.ans
+          ? formatStructuredExplanation(q.ans, renderRich, qImgs)
+          : renderRich(formatCorrectAnswer(q), qImgs);
         bodyHtml = `
-          <div class="sgPkStem">${renderRich(q.q || '')}</div>
-          <details style="margin-top:8px"><summary>查看参考答案并自评</summary><div style="margin-top:6px">${renderRich(formatCorrectAnswer(q))}</div></details>
+          ${matHtml}
+          ${stemHtml}
+          <details style="margin-top:8px"><summary>查看参考答案并自评</summary><div style="margin-top:6px">${refAnsHtml}</div></details>
           <div class="row" style="gap:8px;margin-top:10px">
             <button type="button" class="miniBtn ${draft === true ? 'on' : ''}" data-pk-sub="1">✅ 我会做 / 做对了</button>
             <button type="button" class="miniBtn ${draft === false ? 'on' : ''}" data-pk-sub="0">❌ 卡住了 / 做错了</button>
           </div>
         `;
+      } else if (qMode === 'judge') {
+        const selected = Array.isArray(draft) ? draft : [];
+        bodyHtml = `
+          ${matHtml}
+          ${stemHtml}
+          <div class="sgPkOpts">
+            ${[
+              ['对', '✓ 正确（对）'],
+              ['错', '✕ 错误（错）']
+            ]
+              .map(([val, label]) => {
+                const isOn = selected[0] === val;
+                return `<button type="button" class="sgPkOptBtn ${isOn ? 'isSelected' : ''}" data-pk-opt="${val}" data-pk-multi="0"><strong>${label}</strong></button>`;
+              })
+              .join('')}
+          </div>
+        `;
       } else if (Array.isArray(q.o) && q.o.length) {
         const selected = Array.isArray(draft) ? draft : [];
         bodyHtml = `
-          <div class="sgPkStem">${renderRich(q.q || '')}</div>
+          ${matHtml}
+          ${stemHtml}
+          ${qMode === 'multi' ? '<small class="muted" style="display:block;margin-top:6px">多选题：点击可勾选多项</small>' : ''}
           <div class="sgPkOpts">
             ${q.o
               .map((opt, oi) => {
                 const key = String.fromCharCode(65 + oi);
                 const isOn = selected.includes(key);
-                return `<button type="button" class="sgPkOptBtn ${isOn ? 'isSelected' : ''}" data-pk-opt="${key}" data-pk-multi="${qMode === 'multi' ? '1' : '0'}"><strong>${key}.</strong> <span>${renderRich(opt)}</span></button>`;
+                return `<button type="button" class="sgPkOptBtn ${isOn ? 'isSelected' : ''}" data-pk-opt="${key}" data-pk-multi="${qMode === 'multi' ? '1' : '0'}"><strong>${key}.</strong> <span>${renderRich(opt, qImgs)}</span></button>`;
               })
               .join('')}
           </div>
         `;
       } else {
-        const val = Array.isArray(draft) ? draft[0] || '' : '';
+        const blankCount = Math.max(1, Array.isArray(q.a) ? q.a.length : 1);
+        const vals = Array.isArray(draft) ? draft : [];
         bodyHtml = `
-          <div class="sgPkStem">${renderRich(q.q || '')}</div>
-          <input id="pkFillInput" value="${esc(val)}" placeholder="输入你的答案…" style="width:100%;padding:9px;border:1px solid var(--line);border-radius:10px;margin-top:8px">
+          ${matHtml}
+          ${stemHtml}
+          <div class="sgPkFillList" style="display:flex;flex-direction:column;gap:8px;margin-top:8px">
+            ${Array.from({ length: blankCount }, (_, bi) => {
+              const val = vals[bi] || '';
+              const label = blankCount > 1 ? `第 ${bi + 1} 空` : '';
+              const ph = blankCount > 1 ? `输入第 ${bi + 1} 空答案…` : '输入你的答案…';
+              return `<label style="display:flex;align-items:center;gap:8px">
+                ${label ? `<span class="muted" style="min-width:52px;font-size:13px">${label}</span>` : ''}
+                <input id="${bi === 0 ? 'pkFillInput' : `pkFillInput_${bi}`}" data-pk-fill="${bi}" value="${esc(val)}" placeholder="${ph}" style="flex:1;width:100%;padding:9px;border:1px solid var(--line);border-radius:10px">
+              </label>`;
+            }).join('')}
+          </div>
         `;
       }
     }
 
-    const answeredCnt = pk.question_ids.filter((id) => {
-      const a = answers[id];
-      return Array.isArray(a) ? a.length > 0 && Boolean(a[0]) : typeof a === 'boolean';
-    }).length;
+    const answeredCnt = pk.question_ids.filter(isPkQuestionAnswered).length;
 
     dlg.innerHTML = `
       <div class="between">
         <div>
           <h2 style="margin:0;font-size:18px">⚔️ ${esc(pk.title)}</h2>
-          <small class="muted">${esc(pk.subject_name)} · 第 ${curIdx + 1} / ${total} 题 · 已答 ${answeredCnt}/${total}</small>
+          <small class="muted" id="pkProgressMeta">${esc(pk.subject_name)} · 第 ${curIdx + 1} / ${total} 题 · 已答 ${answeredCnt}/${total}</small>
         </div>
         <div class="row" style="gap:8px">
           <span class="sgOnlinePill" id="pkClock">⏱ ${formatSecClock(rem)}</span>
@@ -459,12 +510,31 @@ export async function openPkArenaModal({
         render();
       });
     });
-    dlg.querySelector('#pkFillInput')?.addEventListener('input', (e) => {
-      answers[qid] = [e.target.value];
+    dlg.querySelectorAll('[data-pk-fill]').forEach((inp) => {
+      inp.addEventListener('input', (e) => {
+        const bi = Number(inp.dataset.pkFill) || 0;
+        const blankCount = Math.max(1, Array.isArray(q?.a) ? q.a.length : 1);
+        const cur = Array.isArray(answers[qid])
+          ? [...answers[qid]]
+          : Array.from({ length: blankCount }, () => '');
+        while (cur.length < blankCount) cur.push('');
+        cur[bi] = e.target.value;
+        answers[qid] = cur;
+        const nextCnt = pk.question_ids.filter(isPkQuestionAnswered).length;
+        const metaEl = dlg.querySelector('#pkProgressMeta');
+        if (metaEl) {
+          metaEl.textContent = `${pk.subject_name} · 第 ${curIdx + 1} / ${total} 题 · 已答 ${nextCnt}/${total}`;
+        }
+        const subBtn = dlg.querySelector('#pkSubmitBtn');
+        if (subBtn) {
+          subBtn.textContent = `交卷看排名 (${nextCnt}/${total})`;
+        }
+      });
     });
   }
 
   function renderBoard() {
+    const alreadySubmitted = pk.leaderboard.some((r) => r.member_id === me?.id);
     const canEnd = pk.status === 'active' && (me?.role === 'owner' || me?.id === pk.creator_member_id);
     const hardest = pk.hardest_question;
     const hardestQ = hardest ? qMap.get(hardest.question_id) : null;
@@ -476,7 +546,7 @@ export async function openPkArenaModal({
           <small class="muted">${esc(pk.subject_name)} · ${pk.question_ids.length} 题 · ${pk.status === 'ended' ? '已结束' : `剩余 ${formatSecClock(pk.remaining_sec)}`} · ${pk.participant_count} 人交卷</small>
         </div>
         <div class="row" style="gap:6px">
-          ${pk.status === 'active' ? '<button type="button" class="primary miniBtn" id="pkPlayBtn">加入 / 重刷 PK</button>' : ''}
+          ${pk.status === 'active' && !alreadySubmitted ? '<button type="button" class="primary miniBtn" id="pkPlayBtn">⚔️ 加入抢答</button>' : ''}
           ${canEnd ? '<button type="button" class="secondaryBtn miniBtn" id="pkEndBtn">提前结束</button>' : ''}
           <button type="button" class="miniBtn" id="pkRefreshBtn">刷新</button>
           <button type="button" class="miniBtn" id="pkArenaClose">关闭</button>
@@ -575,8 +645,30 @@ export async function openPkArenaModal({
     else renderBoard();
   }
 
+  function onLivePkUpdate(ev) {
+    const nextPk = ev?.detail;
+    if (!nextPk || nextPk.id !== pkId) return;
+    const wasPlaying = mode === 'play';
+    pk = nextPk;
+    if (nextPk.status === 'ended' && wasPlaying) {
+      stopTimer();
+      mode = 'board';
+      onNotify('本场 PK 已结束，正在展示最新战报榜单');
+      render();
+    } else if (mode === 'board') {
+      render();
+    }
+  }
+
+  if (typeof window !== 'undefined') {
+    window.addEventListener('feh:pk-updated', onLivePkUpdate);
+  }
+
   dlg.addEventListener('close', () => {
     stopTimer();
+    if (typeof window !== 'undefined') {
+      window.removeEventListener('feh:pk-updated', onLivePkUpdate);
+    }
     dlg.remove();
   });
 
@@ -700,33 +792,101 @@ export function openSecretPaperModal({
         const rowsHtml = list
           .map((item, idx) => {
             const q = (dataBySub[item.subjectId]?.questions || []).find((x) => x.id === item.questionId);
+            const qImgs = Array.isArray(q?.img) ? q.img : q?.img ? [q.img] : [];
             const stem = q ? q.q : item.questionPreview || item.questionId;
-            const opts = Array.isArray(q?.o)
-              ? `<ol type="A" style="margin:6px 0 0 20px">${q.o.map((o) => `<li>${esc(o)}</li>`).join('')}</ol>`
+            const matHtml = q?.mat
+              ? `<div class="matBox" style="margin:6px 0;padding:8px 10px;background:#f8f9fc;border-left:3px solid #6366f1;border-radius:4px;font-size:13px"><strong>【材料 / 原文】</strong><br>${renderRich(
+                  q.mat,
+                  qImgs
+                )}</div>`
+              : '';
+            const galleryHtml = renderImageGallery(qImgs, `${q?.mat || ''} ${stem}`);
+            const opts = Array.isArray(q?.o) && q.o.length
+              ? `<ol type="A" style="margin:6px 0 0 22px">${q.o
+                  .map((o) => `<li style="margin-bottom:2px">${renderRich(o, qImgs)}</li>`)
+                  .join('')}</ol>`
               : '';
             const ans = q ? formatCorrectAnswer(q) : '';
-            const note = item.notes[0] ? `<div style="color:#9a6518;font-size:12px;margin-top:4px">群友避坑笔记：${esc(item.notes[0])}</div>` : '';
-            return `<div style="margin-bottom:16px;page-break-inside:avoid">
-              <div><strong>${idx + 1}. [${esc(item.subjectName)}]</strong> ${esc(stem)}</div>
+            const explainHtml = q?.ans ? formatStructuredExplanation(q.ans, renderRich, qImgs) : '';
+            const note = item.notes[0]
+              ? `<div style="color:#9a6518;font-size:12px;margin-top:4px">📝 群友避坑笔记：${esc(item.notes[0])}</div>`
+              : '';
+            return `<div class="spQuestionItem" style="margin-bottom:16px;page-break-inside:avoid;break-inside:avoid">
+              ${matHtml}
+              <div><strong>${idx + 1}. [${esc(item.subjectName)}${q?.t ? ` · ${esc(q.t)}` : ''}]</strong> ${renderRich(
+                stem,
+                qImgs
+              )}</div>
+              ${galleryHtml}
               ${opts}
               ${note}
-              ${ans ? `<div class="ansBlock" style="margin-top:6px;padding:6px 10px;background:#f4f5fa;border-radius:6px;font-size:12.5px"><strong>参考答案：</strong>${esc(ans)}</div>` : ''}
+              ${
+                ans || explainHtml
+                  ? `<div class="ansBlock" style="margin-top:6px;padding:8px 10px;background:#f4f5fa;border-radius:6px;font-size:12.5px">
+                      ${ans ? `<div><strong>参考答案：</strong>${renderRich(ans, qImgs)}</div>` : ''}
+                      ${explainHtml ? `<div style="margin-top:4px">${explainHtml}</div>` : ''}
+                    </div>`
+                  : ''
+              }
             </div>`;
           })
           .join('');
 
+        const baseHref = typeof document !== 'undefined' && document.baseURI ? document.baseURI : location.href;
+        const styleLinksHtml =
+          typeof document !== 'undefined'
+            ? [...document.head.querySelectorAll('link[rel="stylesheet"], style')]
+                .map((el) => el.outerHTML)
+                .join('\n')
+            : '';
+
         const win = window.open('', '_blank');
         if (!win) {
-          onNotify('请允许浏览器弹窗以导出打印版 PDF');
+          // Graceful fallback when popup is blocked (e.g. mobile WeChat / PWA standalone WebView)
+          let sheet = document.getElementById('cramPrintSheet');
+          if (sheet) sheet.remove();
+          sheet = document.createElement('div');
+          sheet.id = 'cramPrintSheet';
+          sheet.className = 'cramPrintSheet';
+          sheet.innerHTML = `
+            <div class="cramSheetHeader">
+              <h1>《${esc(roomName)}》考前高频坑题绝密卷</h1>
+              <small>共 ${list.length} 题 · 自动汇总自本群高频分享与 ❓/🔥 投票 · 期末自习室生成</small>
+            </div>
+            <div>${rowsHtml}</div>
+          `;
+          document.body.append(sheet);
+          document.body.classList.add('printingCram');
+          dlg.close();
+          const cleanup = () => {
+            document.body.classList.remove('printingCram');
+            sheet.remove();
+            window.removeEventListener('afterprint', cleanup);
+          };
+          window.addEventListener('afterprint', cleanup);
+          setTimeout(() => {
+            window.print();
+            setTimeout(cleanup, 1500);
+          }, 80);
+          onNotify('已打开系统打印面板，可选择“另存为 PDF”');
           return;
         }
-        win.document.write(`<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><title>${esc(roomName)} 考前绝密卷</title>
-          <style>body{font-family:"PingFang SC","Microsoft YaHei",sans-serif;max-width:780px;margin:24px auto;padding:0 16px;color:#111;line-height:1.65}
-          .noPrint{margin-bottom:18px;padding:10px 14px;background:#eef0ff;border-radius:10px;display:flex;gap:10px;align-items:center}
-          @media print{.noPrint{display:none!important}}</style></head><body>
+        win.document.write(`<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><base href="${esc(baseHref)}"><title>${esc(roomName)} 考前绝密卷</title>
+          ${styleLinksHtml}
+          <style>
+            html,body{background:#fff!important;color:#111!important;font-family:"PingFang SC","Microsoft YaHei",sans-serif;line-height:1.65;height:auto!important;overflow:visible!important}
+            body{max-width:780px;margin:24px auto!important;padding:0 16px!important}
+            .noPrint{margin-bottom:18px;padding:10px 14px;background:#eef0ff;border-radius:10px;display:flex;gap:12px;align-items:center}
+            .qImg{max-width:380px;max-height:240px;width:auto;height:auto;display:block;margin:8px 0;border-radius:6px}
+            .imgGallery{display:flex;flex-wrap:wrap;gap:12px;margin:8px 0}
+            .imgGallery figure{margin:0}
+            .imgGallery figcaption{font-size:11.5px;color:#666}
+            .codeBlock{background:#f6f8fa;padding:8px 10px;border-radius:6px;overflow-x:auto;font-size:12.5px}
+            @media print{.noPrint{display:none!important}}
+          </style></head><body>
           <div class="noPrint">
             <button onclick="window.print()" style="padding:6px 14px;cursor:pointer">🖨️ 打印 / 另存为 PDF</button>
-            <label style="cursor:pointer"><input type="checkbox" checked onchange="document.querySelectorAll('.ansBlock').forEach(e=>e.style.display=this.checked?'block':'none')"> 显示参考答案</label>
+            <label style="cursor:pointer"><input type="checkbox" checked onchange="document.querySelectorAll('.ansBlock').forEach(e=>e.style.display=this.checked?'block':'none')"> 显示参考答案与解析</label>
           </div>
           <h1 style="margin:0 0 6px;font-size:22px">《${esc(roomName)}》考前高频坑题绝密卷</h1>
           <p style="color:#555;font-size:13px;margin:0 0 20px">共 ${list.length} 题 · 自动汇总自本群高频分享与 ❓/🔥 投票 · 期末自习室生成</p>

@@ -102,6 +102,15 @@ export function judgeObjective(q, userAnswers = []) {
     return a.length > 0 && a === b;
   }
   if (mode === 'single' || mode === 'judge') {
+    if (mode === 'judge') {
+      const normJudge = (v) => {
+        const s = String(v ?? '').trim().toUpperCase();
+        if (['对', '正确', 'T', 'TRUE', '√', '1', 'YES', 'Y'].includes(s)) return '对';
+        if (['错', '错误', 'F', 'FALSE', '×', '✕', 'X', '0', 'NO', 'N'].includes(s)) return '错';
+        return String(v ?? '').trim();
+      };
+      return Boolean(userAnswers[0]) && normJudge(userAnswers[0]) === normJudge(q.a[0]);
+    }
     return Boolean(userAnswers[0]) && userAnswers[0] === q.a[0];
   }
   if (mode === 'fill') {

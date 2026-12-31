@@ -427,8 +427,8 @@ def build_computer_networks(input_dir: pathlib.Path):
                 {
                     'id': 'cn-calc-drill',
                     'badge': '大题突破 · 60 分钟',
-                    'title': '综合计算与协议分析专训（6 大题）',
-                    'desc': '集中演练 IP 分片、子网划分、CRC、交换机自学习、RIP 更新与 TCP 拥塞控制。',
+                    'title': '综合计算与协议分析专训（8 题 · 100 分）',
+                    'desc': '集中演练 6 道综合计算（IP 分片、子网划分、CRC、交换机自学习、RIP、TCP 拥塞控制）+ 2 道核心简答。',
                     'cardMin': 60,
                     'rules': [
                         {'type': '综合应用题', 'count': 6, 'weight': 15},
@@ -668,7 +668,8 @@ def build_linux_os(input_dir: pathlib.Path):
                 if id_suffix.startswith('s'):
                     q_type, orig_type, weight = '简答题', '简答题', 6
                 elif id_suffix.startswith('c'):
-                    q_type, orig_type, weight = '代码题', '代码阅读/编程题', 8
+                    c_weight = {'p3-c1': 6, 'p3-c2': 7, 'p3-c3': 7}.get(qid_raw, 8)
+                    q_type, orig_type, weight = '代码题', '代码阅读/编程题', c_weight
                 else:
                     q_type, orig_type, weight = '综合应用题', '综合应用题', 10
 

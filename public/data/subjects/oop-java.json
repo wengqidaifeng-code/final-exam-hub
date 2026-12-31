@@ -121,8 +121,13 @@
           },
           {
             "type": "填空题",
-            "count": 3,
+            "count": 2,
             "weight": 7
+          },
+          {
+            "type": "填空题",
+            "count": 1,
+            "weight": 6
           },
           {
             "type": "阅读程序题",

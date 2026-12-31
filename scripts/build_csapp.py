@@ -587,7 +587,8 @@ def build():
                         {'type': '单选题', 'count': 15, 'weight': 2},
                         {'type': '填空题', 'count': 2, 'weight': 10},
                         {'type': '计算题', 'count': 3, 'weight': 8},
-                        {'type': '综合应用题', 'count': 3, 'weight': 9}
+                        {'type': '综合应用题', 'count': 2, 'weight': 9},
+                        {'type': '综合应用题', 'count': 1, 'weight': 8}
                     ]
                 }
             ],

@@ -133,8 +133,15 @@
         "rules": [
           {
             "type": "英译汉",
-            "count": 2,
-            "weight": 12
+            "count": 1,
+            "weight": 15,
+            "onlyHighlight": true
+          },
+          {
+            "type": "英译汉",
+            "count": 1,
+            "weight": 10,
+            "excludeHighlight": true
           },
           {
             "type": "汉译英",
