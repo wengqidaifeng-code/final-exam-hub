@@ -6,6 +6,10 @@ import path from 'node:path';
 import {
   LOGICAL_WIDTH,
   DEFAULT_LOGICAL_HEIGHT,
+  MAX_LOGICAL_HEIGHT,
+  MAX_CANVAS_EDGE,
+  MAX_CANVAS_PIXELS,
+  makeNoteKey,
   isCalcHeavySubject,
   isScratchpadRecommended,
   isPrimaryBigQuestion,
@@ -19,14 +23,18 @@ import {
   loadScratchpadNote,
   saveScratchpadNote,
   deleteScratchpadNote,
+  getScratchpadStorageStats,
+  clearAllScratchpadNotes,
   hasSavedScratchpadSync,
   getSavedScratchpadStrokeCountSync,
   clearMemoryScratchpadCache,
+  computeSafeBackingDimensions,
   classifyPointerAction,
   snapLineEndpoint,
   strokeIntersectsPoint,
   computeNoteContentBounds
 } from '../src/core/scratchpadStore.js';
+import { renderClozeAnswerHtml } from '../src/core/studyTools.js';
 
 async function withMockLocalStorage(fn) {
   const map = new Map();
@@ -317,5 +325,114 @@ test('Scratchpad stylesheet has balanced braces and responsive tablet rules', ()
   assert.match(css, /\.practiceWorkarea\.hasScratchpad/);
   assert.match(css, /\.examDesk\.hasScratchpad/);
   assert.match(css, /\.spLiveCanvas\.isPalmReject/);
+  assert.match(css, /\.spLiveCanvas\.isPenActive/);
+  assert.match(css, /align-items:\s*safe center/);
+  assert.match(css, /body\.focus-mode-active:not\(\.focus-mode-strict\)\s*\.spMountSlot/);
   assert.match(css, /@media\s*\(max-width:\s*820px\)/);
+  assert.doesNotMatch(css, /touch-action:\s*pan-x pan-y pinch-zoom/);
+});
+
+test('Audit fixes: exam vs practice scratchpad isolation, safe canvas cap, overlay bounds & storage cleanup', async () => {
+  await withMockLocalStorage(async () => {
+    const qId = 'ae-hw-12';
+    const examScope = 'exam:ex-test-1';
+
+    assert.notEqual(makeNoteKey('analog-electronics', qId), makeNoteKey('analog-electronics', qId, examScope));
+
+    // Save practice solution strokes
+    await saveScratchpadNote(
+      {
+        subjectId: 'analog-electronics',
+        questionId: qId,
+        strokes: [{ id: 'p1', tool: 'pen', colorId: 'ink', width: 2.7, points: [[100, 100, 0.5], [200, 150, 0.5]] }]
+      },
+      { idbFactory: null }
+    );
+
+    // Practice note must NOT bleed into mock exam scope or mark exam item answered!
+    assert.equal(hasSavedScratchpadSync('analog-electronics', qId), true);
+    assert.equal(hasSavedScratchpadSync('analog-electronics', qId, { scope: examScope }), false);
+    const examLoaded = await loadScratchpadNote('analog-electronics', qId, { scope: examScope, idbFactory: null });
+    assert.equal(examLoaded.strokes.length, 0);
+
+    // Drawing & deleting in mock exam must NEVER delete practice note!
+    await saveScratchpadNote(
+      {
+        subjectId: 'analog-electronics',
+        questionId: qId,
+        scope: examScope,
+        strokes: [{ id: 'e1', tool: 'pen', colorId: 'blue', width: 2.7, points: [[80, 520, 0.5], [220, 620, 0.5]] }],
+        overlayImg: './images/ae/circuit-1.png'
+      },
+      { idbFactory: null }
+    );
+    assert.equal(hasSavedScratchpadSync('analog-electronics', qId, { scope: examScope }), true);
+
+    // Overlay diagram must never be cropped out by computeNoteContentBounds even when strokes are below y=500
+    const examWithOverlay = await loadScratchpadNote('analog-electronics', qId, { scope: examScope, idbFactory: null });
+    const bounds = computeNoteContentBounds(examWithOverlay);
+    assert.equal(bounds.minY, 0);
+    assert.ok(bounds.maxY >= 620);
+
+    await deleteScratchpadNote('analog-electronics', qId, { scope: examScope, idbFactory: null });
+    assert.equal(hasSavedScratchpadSync('analog-electronics', qId, { scope: examScope }), false);
+    assert.equal(hasSavedScratchpadSync('analog-electronics', qId), true);
+
+    // Safe backing dimensions never exceed WebKit edge or pixel area caps even at max height + 150% zoom + dpr=2.5
+    const safeDims = computeSafeBackingDimensions(1650, Math.round((1650 * MAX_LOGICAL_HEIGHT) / LOGICAL_WIDTH), 2.5);
+    assert.ok(safeDims.width <= MAX_CANVAS_EDGE);
+    assert.ok(safeDims.height <= MAX_CANVAS_EDGE);
+    assert.ok(safeDims.width * safeDims.height <= MAX_CANVAS_PIXELS + 50000);
+
+    // Storage stats & clearAll wipe everything cleanly
+    const statsBefore = await getScratchpadStorageStats({ idbFactory: null });
+    assert.equal(statsBefore.count, 1);
+    await clearAllScratchpadNotes({ idbFactory: null });
+    assert.equal(hasSavedScratchpadSync('analog-electronics', qId), false);
+    const statsAfter = await getScratchpadStorageStats({ idbFactory: null });
+    assert.equal(statsAfter.count, 0);
+  });
+});
+
+test('Audit fixes: renderClozeAnswerHtml preserves KaTeX math formulas & images while blanking plain keywords', () => {
+  const ans = '利用「叠加定理」求解静态工作点：$U_{BEQ} = 0.7\\text{V}$，并按【图1】计算 $$A_u = -\\beta \\frac{R_L\'}{r_{be}}$$。';
+  const html = renderClozeAnswerHtml(ans, '叠加定理、静态工作点', ['./images/ae/fig1.png']);
+  assert.match(html, /class="clozeChip"/);
+  assert.match(html, /叠加定理/);
+  assert.match(html, /class="katex"/);
+  assert.match(html, /class="qImg"/);
+  assert.doesNotMatch(html, /\$U_\{BEQ\}/);
+  assert.doesNotMatch(html, /【图1】/);
+});
+
+test('Audit fixes: responsive breakpoints, dark-mode conceal, toast z-index & practice UX guards', () => {
+  const css04 = fs.readFileSync(path.resolve('src/styles/modules/04-practice-and-exam.css'), 'utf8');
+  const css05 = fs.readFileSync(path.resolve('src/styles/modules/05-themes-and-workbenches.css'), 'utf8');
+  const cssSkins = fs.readFileSync(path.resolve('src/styles/motivationSkins.css'), 'utf8');
+  const cssCourse = fs.readFileSync(path.resolve('src/styles/course.css'), 'utf8');
+  const cssHeader = fs.readFileSync(path.resolve('src/styles/redesign/01-primitives-and-header.css'), 'utf8');
+  const practiceJs = fs.readFileSync(path.resolve('src/views/subject/practice.js'), 'utf8');
+  const subjectAppJs = fs.readFileSync(path.resolve('src/views/subjectApp.js'), 'utf8');
+
+  // 1. Legacy <=960px rule scoped strictly to .bookLayout > aside (never hides .examSheet / .practiceAside / .readerSidebar!)
+  assert.match(css04, /\.bookLayout > aside \{ display: none; \}/);
+  assert.doesNotMatch(css04, /\n\s+aside \{ display: none; \}/);
+  assert.match(cssCourse, /\.examSheet \{ display: block; position: static; \}/);
+
+  // 2. Dark mode & dark skins highlight .optItem.ansHit cleanly and hide it in .conceal without white-on-white spoiler
+  assert.match(css05, /:root\[data-color-mode="dark"\] \.optItem\.ansHit/);
+  assert.match(css05, /:root\[data-color-mode="dark"\] \.conceal \.qCard:not\(\.peek\) \.optItem\.ansHit/);
+  assert.match(cssSkins, /:root\[data-skin-tone="dark"\] \.conceal \.qCard:not\(\.peek\) \.optItem\.ansHit/);
+
+  // 3. Toast #notice stacks above fullscreen scratchpad (z-index: 80) & mock exam hides distracting chrome
+  assert.match(cssHeader, /#notice[\s\S]*?z-index:\s*95/);
+  assert.match(cssHeader, /body\.in-exam-view \.beaconHost/);
+  assert.match(cssHeader, /body\.in-exam-view \.subNav/);
+
+  // 4. Fullscreen scratchpad guards quiz hotkeys & Space never spoils regular questions
+  assert.match(subjectAppJs, /scratchpad-fullscreen/);
+  assert.match(subjectAppJs, /e\.key === ' ' && !pState\.shown && pState\.cardMode/);
+
+  // 5. Discussion thread renders AFTER footerBarHtml / notePanelHtml so self-mark & next-question stay reachable
+  assert.match(practiceJs, /\$\{footerBarHtml\}\$\{notePanelHtml\}\$\{discussHtml\}/);
 });

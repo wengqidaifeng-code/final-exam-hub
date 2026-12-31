@@ -52,7 +52,8 @@
   .lightboxDialog, .bookTools, aside, .cleanDialog, .sheet, .studyPanel,
   .summaryKpi, .dayDetailPanel, .achCard, .discDayCard, .adminItemCard,
   .wikiFieldCard, .wikiTipCard, .wikiEmptyBox, .portalModBtn, .quickDockTile,
-  .planTaskCard, .dashSubCard, .kmCard, .mistakeDriveCard, .mistakeQuickBox
+  .planTaskCard, .dashSubCard, .kmCard, .mistakeDriveCard, .mistakeQuickBox,
+  .reciteListCard
 ) {
   background: var(--paper);
   border-color: var(--border-subtle, var(--line));
@@ -88,7 +89,10 @@
   .mobileBottomNav,
   .summaryKpi,
   .dayDetailPanel,
-  .mistakeQuickBox
+  .mistakeQuickBox,
+  .matBox,
+  .reciteListAnsPanel,
+  .reciteFillItem
 ) {
   background: var(--skin-elevated, var(--bg));
   border-color: var(--border-subtle, var(--line));
@@ -226,6 +230,24 @@
   background: color-mix(in srgb, var(--bad) 16%, var(--paper));
   border-color: color-mix(in srgb, var(--bad) 44%, transparent);
   color: var(--bad);
+}
+:root[data-skin-tone="dark"] .jumpGrid button.recited {
+  background: color-mix(in srgb, var(--brand) 16%, var(--paper));
+  border-color: color-mix(in srgb, var(--brand) 44%, transparent);
+  color: var(--brand);
+}
+:root[data-skin-tone="dark"] .reciteOptCheck {
+  color: var(--bg);
+}
+:root[data-skin-tone="dark"] .optItem.ansHit {
+  background: var(--ok-soft);
+  border-color: color-mix(in srgb, var(--ok) 48%, var(--line));
+  color: var(--ok);
+}
+:root[data-skin-tone="dark"] .conceal .qCard:not(.peek) .optItem.ansHit {
+  background: var(--skin-elevated, var(--bg));
+  border-color: var(--border-subtle, var(--line));
+  color: var(--ink);
 }
 :root[data-skin-tone="dark"] .jumpGrid button.now {
   background: var(--tint);

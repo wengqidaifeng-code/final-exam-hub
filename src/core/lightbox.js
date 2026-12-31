@@ -21,15 +21,16 @@ export function initImageLightbox() {
     dlg.className = 'lightboxDialog';
     dlg.innerHTML = `
       <div class="between lightboxBar">
-        <small>${esc(img.alt || '原图预览')} · 支持滚轮缩放与画笔标注</small>
+        <small>${esc(img.alt || '原图预览')} · 支持 Ctrl+滚轮缩放与画笔标注</small>
         <div class="row">
           <button type="button" class="miniBtn" id="lbZoomOut">−</button>
           <span class="pill" id="lbZoomVal">100%</span>
           <button type="button" class="miniBtn" id="lbZoomIn">+</button>
           <button type="button" class="miniBtn" id="lbZoomReset">重置</button>
           <button type="button" class="miniBtn" id="lbDrawToggle">✏️ 画笔标注</button>
-          <button type="button" class="miniBtn" id="lbPenRed" hidden style="color:#e11d48">● 红</button>
-          <button type="button" class="miniBtn" id="lbPenBlue" hidden style="color:#2563eb">● 蓝</button>
+          <button type="button" class="miniBtn" id="lbPenRed" hidden><span class="lbDot" style="background:#e11d48"></span>红</button>
+          <button type="button" class="miniBtn" id="lbPenBlue" hidden><span class="lbDot" style="background:#2563eb"></span>蓝</button>
+          <button type="button" class="miniBtn" id="lbUndo" hidden disabled>撤销</button>
           <button type="button" class="miniBtn" id="lbClear" hidden>清屏</button>
           <button type="button" class="closeBtn">关闭</button>
         </div>
@@ -47,6 +48,8 @@ export function initImageLightbox() {
     let penColor = '#e11d48';
     let drawing = false;
     let canvasReady = false;
+    let strokes = [];
+    let currentStroke = null;
 
     const stage = dlg.querySelector('#lbStage');
     const lbImg = dlg.querySelector('#lbImg');
@@ -56,13 +59,43 @@ export function initImageLightbox() {
     const drawBtn = dlg.querySelector('#lbDrawToggle');
     const redBtn = dlg.querySelector('#lbPenRed');
     const blueBtn = dlg.querySelector('#lbPenBlue');
+    const undoBtn = dlg.querySelector('#lbUndo');
     const clearBtn = dlg.querySelector('#lbClear');
+
+    function redrawAll() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      const list = currentStroke ? [...strokes, currentStroke] : strokes;
+      for (const s of list) {
+        if (!s.points.length) continue;
+        ctx.save();
+        ctx.strokeStyle = s.color;
+        ctx.fillStyle = s.color;
+        ctx.lineWidth = s.width;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        if (s.points.length === 1) {
+          ctx.beginPath();
+          ctx.arc(s.points[0].x, s.points[0].y, s.width * 0.5, 0, Math.PI * 2);
+          ctx.fill();
+        } else {
+          ctx.beginPath();
+          ctx.moveTo(s.points[0].x, s.points[0].y);
+          for (let i = 1; i < s.points.length; i++) {
+            ctx.lineTo(s.points[i].x, s.points[i].y);
+          }
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+      if (undoBtn) undoBtn.disabled = strokes.length === 0;
+    }
 
     function syncCanvasSize() {
       if (canvasReady || !lbImg.naturalWidth) return;
       canvas.width = lbImg.naturalWidth;
       canvas.height = lbImg.naturalHeight;
       canvasReady = true;
+      redrawAll();
     }
 
     function applyZoom(next) {
@@ -77,10 +110,11 @@ export function initImageLightbox() {
     dlg.querySelector('#lbZoomOut').addEventListener('click', () => applyZoom(scale - 0.25));
     dlg.querySelector('#lbZoomIn').addEventListener('click', () => applyZoom(scale + 0.25));
     dlg.querySelector('#lbZoomReset').addEventListener('click', () => applyZoom(1));
+    // Only hijack wheel when Ctrl/Meta is held so scrolling tall zoomed schematics still works natively!
     dlg.querySelector('#lbBody').addEventListener(
       'wheel',
       (ev) => {
-        if (ev.ctrlKey || !drawOn) {
+        if (ev.ctrlKey || ev.metaKey) {
           ev.preventDefault();
           applyZoom(scale + (ev.deltaY < 0 ? 0.15 : -0.15));
         }
@@ -95,6 +129,7 @@ export function initImageLightbox() {
       canvas.classList.toggle('active', drawOn);
       redBtn.hidden = !drawOn;
       blueBtn.hidden = !drawOn;
+      undoBtn.hidden = !drawOn;
       clearBtn.hidden = !drawOn;
       redBtn.classList.toggle('on', penColor === '#e11d48');
       blueBtn.classList.toggle('on', penColor === '#2563eb');
@@ -110,8 +145,15 @@ export function initImageLightbox() {
       blueBtn.classList.add('on');
       redBtn.classList.remove('on');
     });
+    undoBtn.addEventListener('click', () => {
+      if (!strokes.length) return;
+      strokes.pop();
+      redrawAll();
+    });
     clearBtn.addEventListener('click', () => {
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      strokes = [];
+      currentStroke = null;
+      redrawAll();
     });
 
     function toCanvasXY(ev) {
@@ -122,33 +164,55 @@ export function initImageLightbox() {
       };
     }
 
+    canvas.addEventListener(
+      'touchstart',
+      (ev) => {
+        if (drawOn && ev.touches.length === 1) ev.preventDefault();
+      },
+      { passive: false }
+    );
+    canvas.addEventListener(
+      'touchmove',
+      (ev) => {
+        if (drawOn && (drawing || ev.touches.length === 1)) ev.preventDefault();
+      },
+      { passive: false }
+    );
+
     canvas.addEventListener('pointerdown', (ev) => {
-      if (!drawOn) return;
+      if (!drawOn || !ev.isPrimary) return;
       ev.preventDefault();
-      canvas.setPointerCapture(ev.pointerId);
+      try { canvas.setPointerCapture(ev.pointerId); } catch { /* ignore */ }
       drawing = true;
-      const pt = toCanvasXY(ev);
-      ctx.strokeStyle = penColor;
-      ctx.lineWidth = Math.max(2.5, canvas.width / 260);
-      ctx.lineCap = 'round';
-      ctx.lineJoin = 'round';
-      ctx.beginPath();
-      ctx.moveTo(pt.x, pt.y);
+      currentStroke = {
+        color: penColor,
+        width: Math.max(2.5, canvas.width / 260),
+        points: [toCanvasXY(ev)]
+      };
+      redrawAll();
     });
 
     canvas.addEventListener('pointermove', (ev) => {
-      if (!drawing || !drawOn) return;
+      if (!drawing || !drawOn || !currentStroke) return;
       ev.preventDefault();
-      const pt = toCanvasXY(ev);
-      ctx.lineTo(pt.x, pt.y);
-      ctx.stroke();
+      currentStroke.points.push(toCanvasXY(ev));
+      redrawAll();
     });
 
-    const stopDraw = () => {
+    canvas.addEventListener('pointerup', () => {
+      if (!drawing) return;
       drawing = false;
-    };
-    canvas.addEventListener('pointerup', stopDraw);
-    canvas.addEventListener('pointercancel', stopDraw);
+      if (currentStroke && currentStroke.points.length) {
+        strokes.push(currentStroke);
+      }
+      currentStroke = null;
+      redrawAll();
+    });
+    canvas.addEventListener('pointercancel', () => {
+      drawing = false;
+      currentStroke = null;
+      redrawAll();
+    });
 
     dlg.querySelector('.closeBtn').addEventListener('click', () => dlg.close());
     dlg.addEventListener('click', (ev) => {

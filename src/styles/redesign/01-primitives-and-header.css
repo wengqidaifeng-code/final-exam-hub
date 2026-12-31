@@ -293,8 +293,10 @@ a:focus-visible {
   z-index: 30;
 }
 
-/* Hide top beacon strip during active practice for calm distraction-free focus */
-body.in-practice-view .beaconHost {
+/* Hide top beacon strip during active practice & timed mock exam for calm distraction-free focus */
+body.in-practice-view .beaconHost,
+body.in-exam-view .beaconHost,
+body.in-exam-view .subNav {
   display: none;
 }
 
@@ -312,9 +314,15 @@ nav[hidden],
   display: none;
 }
 
-/* Prevent sticky focus timer bar from sliding under fixed header */
+/* Prevent sticky focus timer bar from sliding under fixed header or overlapping sidebars */
 body:not(.focus-mode-strict) .focusActiveBar {
   top: 74px;
+}
+body.focus-mode-active:not(.focus-mode-strict) .practiceAside {
+  top: 142px;
+}
+body.focus-mode-strict .practiceAside {
+  top: 76px;
 }
 
 .headerInner {
@@ -946,7 +954,7 @@ dialog.domainNoticeDialog {
   border: 1px solid color-mix(in srgb, var(--brand) 30%, transparent);
   border-radius: 12px;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), var(--elev-3);
-  z-index: 60;
+  z-index: 95;
 }
 :root[data-color-mode="dark"] #notice {
   background: color-mix(in srgb, var(--paper) 94%, var(--brand));

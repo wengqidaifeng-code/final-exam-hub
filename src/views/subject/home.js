@@ -170,7 +170,13 @@ export function renderHomeView(ctx) {
               <div>
                 <span class="pill gold">中断学习可恢复</span>
                 <b style="margin-left:6px">${esc(resumable.taskTitle || '上次未完成的练习队列')}</b>
-                <div class="muted" style="font-size:13.5px">进度：第 ${resumable.idx + 1} / ${resumable.queue.length} 题 · 已有效作答 ${resumable.ledger?.answered || 0} 题</div>
+                <div class="muted" style="font-size:13.5px">${
+                  resumable.reciteMode
+                    ? `背诵模式 · 第 ${resumable.idx + 1} / ${resumable.queue.length} 题 · 已背览 ${(resumable.recitedIds || []).length} 题${
+                        resumable.ledger?.answered ? ` · 已答 ${resumable.ledger.answered} 题` : ''
+                      }`
+                    : `进度：第 ${resumable.idx + 1} / ${resumable.queue.length} 题 · 已有效作答 ${resumable.ledger?.answered || 0} 题`
+                }</div>
               </div>
               <div class="row">
                 <button type="button" class="primary" id="btnResumeSubSession">继续上次学习 →</button>

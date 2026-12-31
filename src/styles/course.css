@@ -217,6 +217,8 @@
 .examPaper .practiceActions button { min-height: 44px; }
 .examPaper #exSubmit { margin-left: auto; color: var(--brand); }
 .examSheet { position: sticky; top: 92px; padding: 20px; }
+body.focus-mode-active:not(.focus-mode-strict) .examSheet { top: 146px; }
+body.focus-mode-strict .examSheet { top: 76px; }
 .examSheet small { display: block; color: var(--muted); font-size: 13px; line-height: 1.6; margin: 10px 0; }
 #examAnswered { color: var(--brand); font-size: 14px; font-weight: 600; }
 .examNumbers {
@@ -259,7 +261,7 @@
 @media (max-width: 960px) {
   .courseTools { grid-template-columns: repeat(2, minmax(0,1fr)); }
   .examDesk { grid-template-columns: minmax(0,1fr); }
-  .examSheet { position: static; }
+  .examSheet { display: block; position: static; }
   .examNumbers { grid-template-columns: repeat(auto-fill,minmax(38px,1fr)); }
   .resultsPage .summaryBreakdownStrip { grid-template-columns: repeat(3,auto); }
 }

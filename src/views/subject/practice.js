@@ -110,13 +110,17 @@ export function createPracticeHandlers(ctx) {
     setBodyScratchpadClass(false);
   }
 
+  function flushScratchpad() {
+    return scratchpadPanel?.flushSave?.();
+  }
+
   function ensureScratchpadPanel() {
     if (scratchpadPanel) return scratchpadPanel;
     scratchpadPanel = createScratchpadPanel({
       subjectId: meta.id,
       subjectName: meta.shortName || meta.name,
       onNotify,
-      onClose: () => setScratchpadOpen(false, { persistUserChoice: true }),
+      onClose: () => setScratchpadOpen(false),
       onSwapSide: () => renderPracticeView(false),
       onStrokesChanged: ({ questionId, strokeCount }) => {
         const btn = root.querySelector('#btnToggleScratchpad');
@@ -128,11 +132,8 @@ export function createPracticeHandlers(ctx) {
     return scratchpadPanel;
   }
 
-  function setScratchpadOpen(nextOpen, { persistUserChoice = false } = {}) {
+  function setScratchpadOpen(nextOpen) {
     scratchpadOpen = Boolean(nextOpen);
-    if (persistUserChoice) {
-      saveScratchpadPrefs({ mode: scratchpadOpen ? 'open' : 'closed' });
-    }
     if (!scratchpadOpen) {
       scratchpadPanel?.flushSave();
       scratchpadPanel?.setFullscreen(false);
@@ -148,6 +149,87 @@ export function createPracticeHandlers(ctx) {
     return Boolean(pState.reciteMode && canUseReciteMode());
   }
 
+  function peekReciteAnswer() {
+    if (!isReciteActive() || !pState.reciteMask || pState.recitePeeked) return;
+    pState.recitePeeked = true;
+    renderPracticeView(false);
+  }
+
+  function toggleReciteMask() {
+    if (!isReciteActive()) return;
+    pState.reciteMask = !pState.reciteMask;
+    pState.recitePeeked = false;
+    renderPracticeView(false);
+  }
+
+  function normalizeTextForDupCheck(str) {
+    return String(str || '').replace(/[\s，。、；：！？,.;:!?【】（）()「」""'']/g, '');
+  }
+
+  function shouldShowKeyTag(item, explainDisplayed) {
+    if (!item?.key || !String(item.key).trim()) return false;
+    if (!explainDisplayed || !item.ans) return true;
+    const normKey = normalizeTextForDupCheck(item.key);
+    if (!normKey) return false;
+    const normAns = normalizeTextForDupCheck(item.ans);
+    return !normAns.includes(normKey);
+  }
+
+  function isLongChoiceList(options = []) {
+    return options.some((o) => {
+      const s = String(o || '');
+      return s.length > 22 || /[\n`]|\\frac|\\sum|\\int|\$\$/.test(s);
+    });
+  }
+
+  function renderReciteJudgeBadgeHtml(item) {
+    const isTrue = item?.a?.[0] === '对';
+    return `<span class="reciteJudgeBadge ${isTrue ? 'isTrue' : 'isFalse'}">${
+      isTrue ? `${svgIcon('check', false, 'ic-xs')}<span>正确（对）</span>` : `${svgIcon('close', false, 'ic-xs')}<span>错误（错）</span>`
+    }</span>`;
+  }
+
+  function renderReciteFillStemHtml(stemText, item) {
+    const answers = Array.isArray(item?.a) ? item.a : [];
+    const raw = String(stemText || '');
+    if (!answers.length || !raw || raw.includes('@@RECITEBLANK')) {
+      return { html: renderRich(raw, item?.img), inlineFilled: false };
+    }
+
+    // Protect fenced code, math blocks, inline math & inline code before scanning blanks
+    const stashed = [];
+    const hold = (m) => {
+      const idx = stashed.length;
+      stashed.push(m);
+      return `@@RECITEHOLD${idx}@@`;
+    };
+    const shielded = raw
+      .replace(/```[\s\S]*?```/g, hold)
+      .replace(/\$\$[\s\S]+?\$\$/g, hold)
+      .replace(/(?<!\\)\$(?!\s)([^$\n]+?)(?<!\s)\$/g, hold)
+      .replace(/`[^`\n]+`/g, hold);
+
+    const blanks = shielded.match(/(?:_{2,}|＿{2,})/g) || [];
+    if (blanks.length !== answers.length) {
+      return { html: renderRich(raw, item?.img), inlineFilled: false };
+    }
+
+    let blankCursor = 0;
+    const withSentinels = shielded
+      .replace(/(?:_{2,}|＿{2,})/g, () => `@@RECITEBLANK${blankCursor++}@@`)
+      .replace(/@@RECITEHOLD(\d+)@@/g, (_, idx) => stashed[Number(idx)]);
+
+    let rendered = renderRich(withSentinels, item?.img);
+    for (let i = 0; i < answers.length; i++) {
+      const pillHtml = `<mark class="reciteInlineBlank" data-blank-idx="${i + 1}"><span class="reciteBlankText">${renderRich(
+        answers[i],
+        item?.img
+      )}</span></mark>`;
+      rendered = rendered.replace(`@@RECITEBLANK${i}@@`, () => pillHtml);
+    }
+    return { html: rendered, inlineFilled: true };
+  }
+
   function setReciteMode(nextRecite, { silent = false } = {}) {
     const next = Boolean(nextRecite);
     if (next && !canUseReciteMode()) {
@@ -157,6 +239,7 @@ export function createPracticeHandlers(ctx) {
     if (Boolean(pState.reciteMode) === next) return;
 
     pState.reciteMode = next;
+    pState.recitePeeked = false;
     const pageSize = ctx.RECITE_PAGE_SIZE || 30;
     pState.recitePage = Math.floor(pState.idx / pageSize) + 1;
 
@@ -177,13 +260,14 @@ export function createPracticeHandlers(ctx) {
     if (!silent) {
       onNotify(next ? '已开启背诵模式：统一直接显示答案与解析（不计入正确率）' : '已切回做题模式');
     }
-    renderPracticeView(false);
+    renderPracticeView(next && pState.reciteLayout === 'all');
   }
 
   function setReciteLayout(nextLayout) {
     const safe = nextLayout === 'all' ? 'all' : 'single';
     if (pState.reciteLayout === safe) return;
     pState.reciteLayout = safe;
+    pState.recitePeeked = false;
     ctx.savePreferredReciteLayout?.(safe);
     const pageSize = ctx.RECITE_PAGE_SIZE || 30;
     pState.recitePage = Math.floor(pState.idx / pageSize) + 1;
@@ -196,11 +280,14 @@ export function createPracticeHandlers(ctx) {
       saveActiveSession(pState.session);
     }
     renderPracticeView(true);
+    if (safe === 'all') {
+      root.querySelector('.reciteListCard.isCurrent')?.scrollIntoView?.({ block: 'nearest' });
+    }
   }
 
   function toggleScratchpad() {
     if (pState.cardMode || (isReciteActive() && pState.reciteLayout === 'all')) return;
-    setScratchpadOpen(!scratchpadOpen, { persistUserChoice: true });
+    setScratchpadOpen(!scratchpadOpen);
   }
 
   function persistDraft() {
@@ -416,7 +503,7 @@ export function createPracticeHandlers(ctx) {
         ${isRecite ? '<span><i class="jdot recited"></i>已背览</span>' : ''}
         <span><i class="jdot right"></i>正确</span>
         <span><i class="jdot wrong"></i>错误</span>
-        <span><i class="jdot"></i>未读</span>
+        <span><i class="jdot"></i>${isRecite ? '未读' : '未答'}</span>
       </div>
       <div class="row" style="margin-top:18px;justify-content:space-between">
         <button type="button" class="secondaryBtn" id="masSummaryBtn">${isRecite && answeredN === 0 ? '完成背诵' : '本轮小结'}</button>
@@ -446,12 +533,13 @@ export function createPracticeHandlers(ctx) {
     dlg.showModal();
   }
 
-  function renderReciteAllCardHtml(item, seqNum, origIdx) {
+  function renderReciteAllCardHtml(item, seqNum, origIdx, { sameMatAsPrev = false } = {}) {
     const isCard = !get(item.id);
     const isCurrent = origIdx === pState.idx;
+    const isMasked = Boolean(pState.reciteMask);
     if (isCard) {
       return `
-        <article class="reciteListCard ${isCurrent ? 'isCurrent' : ''}" data-recite-idx="${origIdx}">
+        <article class="reciteListCard ${isCurrent ? 'isCurrent' : ''} ${isMasked ? 'isMasked' : ''}" data-recite-idx="${origIdx}">
           <div class="reciteListHead">
             <div class="row" style="gap:8px;flex-wrap:wrap">
               <span class="tag">速记闪卡</span>
@@ -468,6 +556,7 @@ export function createPracticeHandlers(ctx) {
             <div class="reciteStdAnsLine"><b>记忆答案：</b><span>${renderRich(item.back)}</span></div>
             ${!pState.reciteCompact && item.tip ? `<div class="hint" style="margin:8px 0 0">${renderRich(item.tip)}</div>` : ''}
           </div>
+          ${isMasked ? '<button type="button" class="miniBtn reciteMaskRevealBtn noPrint" data-recite-peek="1">点击揭晓本题答案</button>' : ''}
         </article>
       `;
     }
@@ -483,7 +572,9 @@ export function createPracticeHandlers(ctx) {
     const curMat = String(item.mat || '');
     const stem = questionStem(item);
     const isChoice = (mode === 'single' || mode === 'multi') && Array.isArray(item.o) && item.o.length > 0;
-    const longOpt = isChoice && item.o.some((o) => String(o).length > 26);
+    const longOpt = isChoice && isLongChoiceList(item.o);
+
+    const fillStemRes = mode === 'fill' ? renderReciteFillStemHtml(stem, item) : { html: renderRich(stem, item.img), inlineFilled: false };
 
     let bodyCtrlHtml = '';
     if (isChoice) {
@@ -496,7 +587,7 @@ export function createPracticeHandlers(ctx) {
           }</div>`;
         })
         .join('')}</div>`;
-    } else if (mode === 'fill') {
+    } else if (mode === 'fill' && !fillStemRes.inlineFilled) {
       bodyCtrlHtml = `
         <div class="reciteFillGrid isInline">
           ${(item.a || [])
@@ -504,7 +595,7 @@ export function createPracticeHandlers(ctx) {
               (val, i) => `
               <div class="reciteFillItem">
                 <span class="reciteFillIdx">第 ${i + 1} 空</span>
-                <strong class="reciteFillVal">${renderRich(val, item.img)}</strong>
+                <strong class="reciteFillVal"><span class="reciteBlankText">${renderRich(val, item.img)}</span></strong>
               </div>`
             )
             .join('')}
@@ -516,11 +607,54 @@ export function createPracticeHandlers(ctx) {
       showExplainBody && item.ans
         ? formatStructuredExplanation(item.ans, renderRich, item.img, { expandDetails: true })
         : '';
+    const showKeyTag = shouldShowKeyTag(item, Boolean(explainBodyHtml));
+
+    let stdAnsLineHtml = '';
+    if (mode === 'judge') {
+      stdAnsLineHtml = `<div class="reciteStdAnsLine"><b>标准答案：</b>${renderReciteJudgeBadgeHtml(item)}${
+        item.jNote ? ` <span class="pill warn">${esc(item.jNote)}</span>` : ''
+      }</div>`;
+    } else if (mode === 'fill') {
+      // Fill answers are already displayed inline in stem or in reciteFillGrid — never duplicate them!
+      if (item.any || item.jNote) {
+        stdAnsLineHtml = `<div class="reciteStdAnsLine">${
+          item.any ? '<span class="subtleTag">各空可乱序</span>' : ''
+        }${item.jNote ? ` <span class="pill warn">${esc(item.jNote)}</span>` : ''}</div>`;
+      }
+    } else if (ansLabel) {
+      stdAnsLineHtml = `<div class="reciteStdAnsLine"><b>标准答案：</b><span>${renderRich(ansLabel)}</span>${
+        item.jNote ? ` <span class="pill warn">${esc(item.jNote)}</span>` : ''
+      }</div>`;
+    } else if (mode === 'subjective') {
+      stdAnsLineHtml = `<div class="reciteStdAnsLine"><b>参考答案与解析</b></div>`;
+    }
+
+    const videoHtml = !pState.reciteCompact ? renderVideoBannerHtml(item.video) : '';
+    const walkHtml = !pState.reciteCompact ? renderWalkthrough(item.walk, fold, true) : '';
+    const keyHtml = showKeyTag ? `<div class="keyTag">记忆关键词：${renderRich(item.key)}</div>` : '';
+    const hasAnsPanelContent = Boolean(stdAnsLineHtml || explainBodyHtml || videoHtml || walkHtml || keyHtml);
+
+    let matBlockHtml = '';
+    if (curMat) {
+      if (sameMatAsPrev) {
+        matBlockHtml = `<details class="reciteMatSame"><summary>${svgIcon('file', false, 'ic-xs')}<span>同上阅读材料 / 原文（点击展开查看）</span></summary><div class="matBox" style="margin-top:8px">${renderRich(
+          curMat,
+          item.img
+        )}</div></details>`;
+      } else if (curMat.length > 280) {
+        matBlockHtml = `<details class="reciteMatFold" ${pState.reciteCompact ? '' : 'open'}><summary>阅读材料 / 原文</summary><div class="matBox" style="margin-top:8px">${renderRich(
+          curMat,
+          item.img
+        )}</div></details>`;
+      } else {
+        matBlockHtml = `<div class="matBox"><b>【材料 / 原文】</b>\n${renderRich(curMat, item.img)}</div>`;
+      }
+    }
 
     return `
       <article class="reciteListCard ${item.ex ? 'isEx' : ''} ${starred ? 'isStarred' : ''} ${
         isCurrent ? 'isCurrent' : ''
-      }" data-recite-idx="${origIdx}">
+      } ${isMasked ? 'isMasked' : ''}" data-recite-idx="${origIdx}">
         <div class="reciteListHead">
           <div class="row" style="gap:7px;flex-wrap:wrap">
             <span class="tag">${esc(item.t)}</span>
@@ -537,36 +671,24 @@ export function createPracticeHandlers(ctx) {
             <button type="button" class="miniBtn" data-recite-quiz="${origIdx}">做这题</button>
           </div>
         </div>
-        ${
-          curMat
-            ? curMat.length > 280
-              ? `<details class="reciteMatFold" ${pState.reciteCompact ? '' : 'open'}><summary>阅读材料 / 原文</summary><div class="matBox" style="margin-top:8px">${renderRich(
-                  curMat,
-                  item.img
-                )}</div></details>`
-              : `<div class="matBox"><b>【材料 / 原文】</b>\n${renderRich(curMat, item.img)}</div>`
-            : ''
-        }
-        <div class="reciteListStem">${renderRich(stem, item.img)}</div>
+        ${matBlockHtml}
+        <div class="reciteListStem">${fillStemRes.html}</div>
         ${renderImageGallery(item.img, `${curMat} ${item.q || ''}`)}
         ${bodyCtrlHtml}
         ${item.warn ? `<div class="warn" style="margin:8px 0"><b>勘误提醒：</b>${renderRich(item.warn)}</div>` : ''}
         ${note ? `<div class="personalNotePill">📝 我的避坑笔记：${esc(note)}</div>` : ''}
-        <div class="reciteListAnsPanel">
-          ${
-            ansLabel
-              ? `<div class="reciteStdAnsLine"><b>标准答案：</b><span>${renderRich(ansLabel)}</span>${
-                  item.jNote ? ` <span class="pill warn">${esc(item.jNote)}</span>` : ''
-                }</div>`
-              : mode === 'subjective'
-                ? `<div class="reciteStdAnsLine"><b>参考答案与解析</b></div>`
-                : ''
-          }
-          ${explainBodyHtml}
-          ${!pState.reciteCompact ? renderVideoBannerHtml(item.video) : ''}
-          ${!pState.reciteCompact ? renderWalkthrough(item.walk, fold, true) : ''}
-          ${item.key ? `<div class="keyTag">记忆关键词：${renderRich(item.key)}</div>` : ''}
-        </div>
+        ${
+          hasAnsPanelContent
+            ? `<div class="reciteListAnsPanel">
+                ${stdAnsLineHtml}
+                ${explainBodyHtml}
+                ${videoHtml}
+                ${walkHtml}
+                ${keyHtml}
+              </div>`
+            : ''
+        }
+        ${isMasked ? '<button type="button" class="miniBtn reciteMaskRevealBtn noPrint" data-recite-peek="1">点击揭晓本题答案</button>' : ''}
       </article>
     `;
   }
@@ -635,15 +757,18 @@ export function createPracticeHandlers(ctx) {
     // Build unified all-questions recite list when in full-list recite layout
     let reciteAllHtml = '';
     let reciteAllTotalPages = 1;
+    let reciteAllFilteredEntries = [];
+    let recitePageSize = ctx.RECITE_PAGE_SIZE || 30;
     if (isReciteAll) {
       const allEntries = pState.queue
         .map((id, origIdx) => ({ id, origIdx, item: byId(id) }))
         .filter((e) => Boolean(e.item));
       const starredInQueueCount = allEntries.filter((e) => !get(e.id) ? false : isStarred(e.id)).length;
-      const filteredEntries = pState.reciteOnlyStarred
+      reciteAllFilteredEntries = pState.reciteOnlyStarred
         ? allEntries.filter((e) => get(e.id) && isStarred(e.id))
         : allEntries;
-      const pageSize = ctx.RECITE_PAGE_SIZE || 30;
+      const filteredEntries = reciteAllFilteredEntries;
+      const pageSize = recitePageSize;
       const canShowAll = filteredEntries.length > pageSize && filteredEntries.length <= 100;
       const showAll = Boolean(pState.reciteShowAll && filteredEntries.length <= 100);
       reciteAllTotalPages = showAll ? 1 : Math.max(1, Math.ceil(filteredEntries.length / pageSize));
@@ -657,13 +782,31 @@ export function createPracticeHandlers(ctx) {
         ctx.markRecitedIds?.(visibleEntries.map((e) => e.id));
       }
 
+      let prevMatText = '';
       const cardsMarkup = visibleEntries.length
-        ? visibleEntries.map((e) => renderReciteAllCardHtml(e.item, e.origIdx + 1, e.origIdx)).join('')
+        ? visibleEntries
+            .map((e) => {
+              const curEntryMat = String(e.item?.mat || '');
+              const sameMatAsPrev = Boolean(curEntryMat && curEntryMat === prevMatText);
+              prevMatText = curEntryMat;
+              return renderReciteAllCardHtml(e.item, e.origIdx + 1, e.origIdx, { sameMatAsPrev });
+            })
+            .join('')
         : `<div class="emptySheetState" style="padding:28px 12px">
             <h3>当前筛选下暂无题目</h3>
             <p class="muted">可以关闭「仅看收藏」查看本组全部题目。</p>
             <button type="button" class="miniBtn primary" id="btnReciteResetFilter">显示全部题目</button>
           </div>`;
+
+      const pageOptionsHtml =
+        reciteAllTotalPages > 1
+          ? Array.from({ length: reciteAllTotalPages }, (_, idx) => {
+              const p = idx + 1;
+              const startNum = idx * pageSize + 1;
+              const endNum = Math.min(filteredEntries.length, (idx + 1) * pageSize);
+              return `<option value="${p}" ${p === pState.recitePage ? 'selected' : ''}>第 ${p} / ${reciteAllTotalPages} 页（${startNum}–${endNum} 题）</option>`;
+            }).join('')
+          : '';
 
       const pagerMarkup =
         reciteAllTotalPages > 1
@@ -671,7 +814,7 @@ export function createPracticeHandlers(ctx) {
               <button type="button" class="secondaryBtn" id="btnRecitePrevPage" ${
                 pState.recitePage <= 1 ? 'disabled' : ''
               }>${svgIcon('back')}上一页</button>
-              <small class="muted">第 ${pState.recitePage} / ${reciteAllTotalPages} 页（共 ${filteredEntries.length} 题）</small>
+              <select id="selRecitePage" class="recitePageSelect" aria-label="快速跳转页码">${pageOptionsHtml}</select>
               <button type="button" class="secondaryBtn" id="btnReciteNextPage" ${
                 pState.recitePage >= reciteAllTotalPages ? 'disabled' : ''
               }>下一页${svgIcon('next')}</button>
@@ -683,12 +826,19 @@ export function createPracticeHandlers(ctx) {
           <div class="reciteAllSummary">
             <b>共 ${filteredEntries.length} 题</b>
             <span class="subtle">${
-              pState.reciteOnlyStarred
-                ? '仅显示本组已收藏题目'
-                : '已统一给出全部参考答案与解析'
+              pState.reciteMask
+                ? '已开启遮答案默背（点击单题揭晓）'
+                : pState.reciteOnlyStarred
+                  ? '仅显示本组已收藏题目'
+                  : '已统一给出全部参考答案与解析'
             }</span>
           </div>
           <div class="row" style="gap:7px;flex-wrap:wrap">
+            <button type="button" class="miniBtn ${pState.reciteMask ? 'on' : ''}" id="btnReciteMask" aria-pressed="${Boolean(
+              pState.reciteMask
+            )}" title="临时遮住答案默背检验，点击单题揭晓（不影响统计）">
+              ${svgIcon(pState.reciteMask ? 'eyeOff' : 'eye', false, 'ic-xs')}${pState.reciteMask ? '✓ 遮答案默背中' : '遮答案默背'}
+            </button>
             <button type="button" class="miniBtn ${pState.reciteCompact ? 'on' : ''}" id="btnReciteCompact" title="隐藏客观题详细解析，仅保留题目、高亮答案与记忆关键词">
               ${pState.reciteCompact ? '✓ 极速仅看答案' : '极速仅看答案'}
             </button>
@@ -721,6 +871,9 @@ export function createPracticeHandlers(ctx) {
     }
 
     const recitedCount = countRecitedItems();
+    const isSingleReciteMasked = Boolean(isRecite && !isReciteAll && pState.reciteMask && !pState.recitePeeked);
+    const singleShowAnswer = Boolean(pState.shown || (isRecite && !isSingleReciteMasked));
+    let singleInlineFilled = false;
 
     let body = '';
 
@@ -736,11 +889,15 @@ export function createPracticeHandlers(ctx) {
         <div class="flashCard">
           <div class="qtext" style="margin:0">${renderRich(x.ask)}</div>
           ${
-            answerVisible
+            singleShowAnswer
               ? `<div class="flashBack"><b>记忆答案：</b>\n${renderRich(x.back)}</div>${
                   x.tip ? `<div class="hint">${renderRich(x.tip)}</div>` : ''
                 }`
-              : '<p class="muted" style="margin-top:16px">先在心里回想一遍，按 <code>Space</code> 或点击下方「翻转看答案」</p>'
+              : isSingleReciteMasked
+                ? `<div class="recitePeekPrompt">
+                    <button type="button" class="secondaryBtn" id="btnRecitePeek">${svgIcon('eye', false, 'ic-xs')}点击或按 Space 揭晓答案</button>
+                  </div>`
+                : '<p class="muted" style="margin-top:16px">先在心里回想一遍，按 <code>Space</code> 或点击下方「翻转看答案」</p>'
           }
         </div>
       `;
@@ -755,6 +912,11 @@ export function createPracticeHandlers(ctx) {
         : [qLabel(x), x.paperLabel, ...alsoFromList.map((s) => `另见 ${s}`)].filter(Boolean).join(' · ');
 
       const stem = questionStem(x);
+      const singleFillRes =
+        isRecite && mode === 'fill'
+          ? renderReciteFillStemHtml(stem, x)
+          : { html: renderRich(stem, x.img), inlineFilled: false };
+      singleInlineFilled = singleFillRes.inlineFilled;
       const qmetaHtml = `
         <div class="qmeta">
           <span class="tag">${esc(x.t)}</span>
@@ -778,7 +940,11 @@ export function createPracticeHandlers(ctx) {
         const isMulti = mode === 'multi';
         ctrl =
           (isMulti && isRecite
-            ? `<div class="multiHint">${svgIcon('layers', false, 'ic-xs')}<span>多选题 · 共 ${(x.a || []).length} 个正确选项（已高亮标出）</span></div>`
+            ? `<div class="multiHint">${svgIcon('layers', false, 'ic-xs')}<span>${
+                isSingleReciteMasked
+                  ? `多选题 · 先在心里选出正确项，点击下方揭晓（共 ${(x.a || []).length} 项）`
+                  : `多选题 · 共 ${(x.a || []).length} 个正确选项（已高亮标出）`
+              }</span></div>`
             : isMulti && !pState.shown
               ? `<div class="multiHint">${svgIcon('layers', false, 'ic-xs')}<span>多选题 · 可选择多个选项，全部选对得分</span></div>`
               : '') +
@@ -790,11 +956,13 @@ export function createPracticeHandlers(ctx) {
               let cls = sel ? 'sel' : '';
               let statusBadge = '';
               if (isRecite) {
-                if (isRight) {
-                  cls = 'pass';
-                  statusBadge = `<span class="optStatus pass">${svgIcon('checkCircle', false, 'ic-sm')}<span>正确答案</span></span>`;
-                } else {
-                  cls = 'isOther';
+                if (!isSingleReciteMasked) {
+                  if (isRight) {
+                    cls = 'pass';
+                    statusBadge = `<span class="optStatus pass">${svgIcon('checkCircle', false, 'ic-sm')}<span>正确答案</span></span>`;
+                  } else {
+                    cls = 'isOther';
+                  }
                 }
               } else if (pState.shown) {
                 if (isRight && sel) {
@@ -818,7 +986,7 @@ export function createPracticeHandlers(ctx) {
               }
               const checkboxHtml = isMulti
                 ? `<span class="pickCheckbox" aria-hidden="true">${
-                    sel || (answerVisible && isRight) ? svgIcon('check', false, 'ic-xs') : ''
+                    sel || (singleShowAnswer && isRight) ? svgIcon('check', false, 'ic-xs') : ''
                   }</span>`
                 : '';
               const className = ['pick', cls, isMulti ? 'isMulti' : ''].filter(Boolean).join(' ');
@@ -838,11 +1006,13 @@ export function createPracticeHandlers(ctx) {
             let cls = sel ? 'sel' : '';
             let statusBadge = '';
             if (isRecite) {
-              if (isRight) {
-                cls = 'pass';
-                statusBadge = `<span class="optStatus pass">${svgIcon('checkCircle', false, 'ic-sm')}<span>正确答案</span></span>`;
-              } else {
-                cls = 'isOther';
+              if (!isSingleReciteMasked) {
+                if (isRight) {
+                  cls = 'pass';
+                  statusBadge = `<span class="optStatus pass">${svgIcon('checkCircle', false, 'ic-sm')}<span>正确答案</span></span>`;
+                } else {
+                  cls = 'isOther';
+                }
               }
             } else if (pState.shown) {
               if (isRight) {
@@ -866,8 +1036,12 @@ export function createPracticeHandlers(ctx) {
           .join('')}</div>`;
       } else if (mode === 'fill') {
         if (isRecite) {
-          ctrl = `
-            <div class="reciteFillList" aria-label="参考填空答案">
+          ctrl = singleInlineFilled
+            ? x.any
+              ? '<div class="multiHint">各空答案已直接回填高亮（本题各空可乱序）</div>'
+              : ''
+            : `
+            <div class="reciteFillList ${isSingleReciteMasked ? 'isMasked' : ''}" aria-label="参考填空答案">
               <div class="reciteFillHead">
                 <span class="reciteFillTag">${svgIcon('checkCircle', false, 'ic-xs')}<span>参考填空答案</span></span>
                 ${x.any ? '<span class="subtleTag">各空可乱序</span>' : ''}
@@ -878,7 +1052,7 @@ export function createPracticeHandlers(ctx) {
                     (ansVal, i) => `
                     <div class="reciteFillItem">
                       <span class="reciteFillIdx">第 ${i + 1} 空</span>
-                      <strong class="reciteFillVal">${renderRich(ansVal, x.img)}</strong>
+                      <strong class="reciteFillVal"><span class="reciteBlankText">${renderRich(ansVal, x.img)}</span></strong>
                     </div>`
                   )
                   .join('')}
@@ -1068,9 +1242,16 @@ export function createPracticeHandlers(ctx) {
         ${qmetaHtml}
         ${remediationCardHtml}
         ${matHtml}
-        <div class="qtext">${renderRich(stem, x.img)}</div>
+        <div class="qtext ${isSingleReciteMasked ? 'isReciteMasked' : ''}">${singleFillRes.html}</div>
         ${renderImageGallery(x.img, `${curMat} ${x.q || ''}`)}
         ${ctrl}
+        ${
+          isSingleReciteMasked
+            ? `<div class="recitePeekPrompt">
+                <button type="button" class="secondaryBtn" id="btnRecitePeek">${svgIcon('eye', false, 'ic-xs')}点击或按 Space 揭晓本题答案与解析</button>
+              </div>`
+            : ''
+        }
       `;
     }
 
@@ -1170,7 +1351,7 @@ export function createPracticeHandlers(ctx) {
 
     // Verdict & Structured Explanation panel
     let explainHtml = '';
-    if (!isReciteAll && answerVisible && !pState.cardMode) {
+    if (!isReciteAll && singleShowAnswer && !pState.cardMode) {
       const mode = getMode(x);
       let fillNote = '';
       if (!isRecite && mode === 'fill' && isAnswered(x, pState.draft)) {
@@ -1217,8 +1398,26 @@ export function createPracticeHandlers(ctx) {
       if (canBilingual && pState.bilingualMode) {
         ansBodyHtml = renderBilingualFlipHtml(curMat, x.ans, x.id);
       } else if (canCloze && pState.clozeMode) {
-        ansBodyHtml = renderClozeAnswerHtml(x.ans, x.key);
+        ansBodyHtml = renderClozeAnswerHtml(x.ans, x.key, x.img);
       }
+
+      let singleStdAnsHtml = '';
+      if (isRecite && mode === 'judge') {
+        singleStdAnsHtml = `<div class="stdAnsLine isReciteStd"><b>标准答案：</b>${renderReciteJudgeBadgeHtml(x)}${
+          x.jNote ? ` <span class="pill warn">${esc(x.jNote)}</span>` : ''
+        }</div>`;
+      } else if (isRecite && mode === 'fill') {
+        // Fill answers are already shown inline in stem or in reciteFillList — avoid duplication!
+        if (x.jNote) {
+          singleStdAnsHtml = `<div class="stdAnsLine isReciteStd"><span class="pill warn">${esc(x.jNote)}</span></div>`;
+        }
+      } else if (ansLabel) {
+        singleStdAnsHtml = `<div class="stdAnsLine ${isRecite ? 'isReciteStd' : ''}"><b>标准答案：</b>${renderRich(ansLabel)}${
+          x.jNote ? ` <span class="pill warn">${esc(x.jNote)}</span>` : ''
+        }</div>`;
+      }
+
+      const showSingleKey = isRecite ? shouldShowKeyTag(x, Boolean(ansBodyHtml)) : Boolean(x.key);
 
       explainHtml = `
         <div class="answerBox ${isRecite ? 'isReciteBox' : ''}" id="answerBox">
@@ -1234,15 +1433,19 @@ export function createPracticeHandlers(ctx) {
           </div>
           ${x.warn ? `<div class="warn" style="margin:0 0 12px"><b>勘误提醒：</b>${renderRich(x.warn)}</div>` : ''}
           ${fillNote}
-          ${ansLabel ? `<div class="stdAnsLine ${isRecite ? 'isReciteStd' : ''}"><b>标准答案：</b>${renderRich(ansLabel)}${x.jNote ? ` <span class="pill warn">${esc(x.jNote)}</span>` : ''}</div>` : ''}
+          ${singleStdAnsHtml}
           ${ansBodyHtml}
           ${renderVideoBannerHtml(x.video)}
           ${renderWalkthrough(x.walk, fold, isRecite)}
-          ${x.key ? `<div class="keyTag">记忆关键词：${renderRich(x.key)}</div>` : ''}
+          ${showSingleKey ? `<div class="keyTag">记忆关键词：${renderRich(x.key)}</div>` : ''}
         </div>
-        <div id="questionDiscussionMount" class="qDiscussHost noPrint"></div>
       `;
     }
+
+    const discussHtml =
+      !isReciteAll && singleShowAnswer && !pState.cardMode
+        ? '<div id="questionDiscussionMount" class="qDiscussHost noPrint"></div>'
+        : '';
 
     // Optional Quick Mistake Reason Panel (disabled in recite mode)
     const showMistakeBox =
@@ -1314,11 +1517,26 @@ export function createPracticeHandlers(ctx) {
       ? `<div class="reciteModeBar noPrint">
           <div class="reciteModeInfo">
             <span class="reciteBadge">${svgIcon('eye', false, 'ic-xs')}背诵模式</span>
-            <span class="reciteHintText">直接统一显示答案与解析 · 不计入独立正确率</span>
+            <span class="reciteHintText">${
+              pState.reciteMask ? '已遮答案默背 · 点击或按 Space 揭晓' : '直接统一显示答案与解析 · 不计入独立正确率'
+            }</span>
           </div>
-          <div class="reciteLayoutSwitch" role="group" aria-label="背诵视图切换">
-            <button type="button" id="btnReciteSingle" aria-pressed="${!isReciteAll}">逐题背诵</button>
-            <button type="button" id="btnReciteAll" aria-pressed="${isReciteAll}">全览通背</button>
+          <div class="reciteBarRight">
+            ${
+              !isReciteAll
+                ? `<button type="button" class="miniBtn ${pState.reciteMask ? 'on' : ''}" id="btnReciteMask" aria-pressed="${Boolean(
+                    pState.reciteMask
+                  )}" title="遮住答案先在心里回想，按 Space 揭晓（不计错题）">${svgIcon(
+                    pState.reciteMask ? 'eyeOff' : 'eye',
+                    false,
+                    'ic-xs'
+                  )}<span>${pState.reciteMask ? '取消遮挡' : '遮答案默背'}</span></button>`
+                : ''
+            }
+            <div class="reciteLayoutSwitch" role="group" aria-label="背诵视图切换">
+              <button type="button" id="btnReciteSingle" aria-pressed="${!isReciteAll}">逐题背诵</button>
+              <button type="button" id="btnReciteAll" aria-pressed="${isReciteAll}">全览通背</button>
+            </div>
           </div>
         </div>`
       : '';
@@ -1389,7 +1607,7 @@ export function createPracticeHandlers(ctx) {
             }%"></div>
           </div>
           ${reciteBarHtml}
-          ${isReciteAll ? reciteAllHtml : `${body}${explainHtml}${mistakeHtml}${footerBarHtml}${notePanelHtml}`}
+          ${isReciteAll ? reciteAllHtml : `${body}${explainHtml}${mistakeHtml}${footerBarHtml}${notePanelHtml}${discussHtml}`}
         </section>
 
         ${
@@ -1478,7 +1696,7 @@ export function createPracticeHandlers(ctx) {
 
     if (!pState.cardMode && !isReciteAll) {
       prefetchSubjectQuestionCounts(meta.id);
-      if (answerVisible) {
+      if (singleShowAnswer) {
         const qDiscussEl = root.querySelector('#questionDiscussionMount');
         if (qDiscussEl) {
           mountQuestionDiscussion(qDiscussEl, {
@@ -1511,10 +1729,32 @@ export function createPracticeHandlers(ctx) {
       }
     };
 
+    const goRecitePage = (targetPage) => {
+      const nextPage = Math.max(1, Math.min(reciteAllTotalPages, Math.floor(Number(targetPage) || 1)));
+      if (nextPage === pState.recitePage) return;
+      pState.recitePage = nextPage;
+      // Sync pState.idx & session checkpoint to first item of new page so resume & mode switches stay in place!
+      if (!pState.reciteOnlyStarred && reciteAllFilteredEntries.length) {
+        const firstEntry = reciteAllFilteredEntries[(nextPage - 1) * recitePageSize];
+        if (firstEntry && Number.isFinite(firstEntry.origIdx)) {
+          pState.idx = firstEntry.origIdx;
+          pState.cardMode = !get(pState.queue[pState.idx]);
+          if (pState.session) {
+            pState.session.idx = pState.idx;
+            pState.session.cardMode = pState.cardMode;
+            saveActiveSession(pState.session);
+          }
+        }
+      }
+      renderPracticeView(true);
+    };
+
     root.querySelector('#btnModeQuiz')?.addEventListener('click', () => setReciteMode(false));
     root.querySelector('#btnModeRecite')?.addEventListener('click', () => setReciteMode(true));
     root.querySelector('#btnReciteSingle')?.addEventListener('click', () => setReciteLayout('single'));
     root.querySelector('#btnReciteAll')?.addEventListener('click', () => setReciteLayout('all'));
+    root.querySelector('#btnReciteMask')?.addEventListener('click', toggleReciteMask);
+    root.querySelector('#btnRecitePeek')?.addEventListener('click', peekReciteAnswer);
     root.querySelector('#btnReciteTryQuiz')?.addEventListener('click', () => setReciteMode(false));
     root.querySelector('#btnReciteFooterStar')?.addEventListener('click', () => {
       toggleStar(x.id);
@@ -1540,17 +1780,13 @@ export function createPracticeHandlers(ctx) {
       renderPracticeView(true);
     });
     root.querySelector('#btnRecitePrint')?.addEventListener('click', () => window.print());
-    root.querySelector('#btnRecitePrevPage')?.addEventListener('click', () => {
-      if (pState.recitePage > 1) {
-        pState.recitePage--;
-        renderPracticeView(true);
-      }
-    });
-    root.querySelector('#btnReciteNextPage')?.addEventListener('click', () => {
-      if (pState.recitePage < reciteAllTotalPages) {
-        pState.recitePage++;
-        renderPracticeView(true);
-      }
+    root.querySelector('#btnRecitePrevPage')?.addEventListener('click', () => goRecitePage(pState.recitePage - 1));
+    root.querySelector('#btnReciteNextPage')?.addEventListener('click', () => goRecitePage(pState.recitePage + 1));
+    root.querySelector('#selRecitePage')?.addEventListener('change', (e) => goRecitePage(Number(e.target.value)));
+    root.querySelectorAll('[data-recite-peek]').forEach((b) => {
+      b.addEventListener('click', () => {
+        b.closest('.reciteListCard')?.classList.add('isPeeked');
+      });
     });
     root.querySelector('#btnReciteAllToQuiz')?.addEventListener('click', () => setReciteMode(false));
     root.querySelector('#btnReciteAllFinish')?.addEventListener('click', () => ctx.showSessionSummary());
@@ -1670,7 +1906,7 @@ export function createPracticeHandlers(ctx) {
     root.querySelector('#btnOpenMobileSheet')?.addEventListener('click', openMobileAnswerSheetModal);
     root.querySelector('#btnToggleScratchpad')?.addEventListener('click', toggleScratchpad);
     root.querySelector('#btnOpenScratchpadInline')?.addEventListener('click', () =>
-      setScratchpadOpen(true, { persistUserChoice: true })
+      setScratchpadOpen(true)
     );
     root.querySelector('#btnStartFocusPractice')?.addEventListener('click', () => {
       openFocusConfigModal({
@@ -1827,8 +2063,11 @@ export function createPracticeHandlers(ctx) {
     flipMark,
     setReciteMode,
     setReciteLayout,
+    peekReciteAnswer,
+    toggleReciteMask,
     renderPracticeView,
     toggleScratchpad,
+    flushScratchpad,
     cleanupScratchpad
   };
 }

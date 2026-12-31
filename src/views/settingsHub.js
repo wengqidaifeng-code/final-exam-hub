@@ -16,6 +16,12 @@ import { getStorageHealth } from '../core/dataMigration.js';
 import { formatExamCountdown } from '../core/dateUtils.js';
 import { precacheAllResources, getOfflineCacheStatus } from '../core/offlineCache.js';
 import { detectDomainMode, NEW_DOMAIN_URL, LEGACY_DOMAIN_URL } from '../core/domainNotice.js';
+import {
+  loadScratchpadPrefs,
+  saveScratchpadPrefs,
+  getScratchpadStorageStats,
+  clearAllScratchpadNotes
+} from '../core/scratchpadStore.js';
 
 export function renderSettingsHubView(
   root,
@@ -135,12 +141,27 @@ export function renderSettingsHubView(
         </section>
 
         <section>
-          <h2>💾 本地存储健康监控</h2>
+          <h2>💾 本地存储与答题纸草稿管理</h2>
           <p class="muted">已用约 <b>${health.usedKB} KB</b> / ${health.softLimitKB} KB（${health.pct}%）${
             health.nearLimit ? ' · <span style="color:var(--bad)">接近上限，建议导出备份</span>' : ' · 空间充裕'
           }</p>
           <div class="bar"><div style="width:${health.pct}%"></div></div>
           <small class="muted">学习事件采用自动滚动归档 + 按日增量汇总缓存，确保长期使用不卡顿。</small>
+          <hr>
+          <div class="between" style="flex-wrap:wrap;gap:8px">
+            <div>
+              <b style="font-size:14.5px">✍️ 自由答题纸（本机独立存储）</b>
+              <div><small class="muted" id="settingsScratchStats">正在校验本机草稿数量…</small></div>
+            </div>
+            <div class="row" style="gap:8px">
+              <select id="selSettingsScratchMode" aria-label="答题纸默认展开策略" style="width:auto;min-height:36px;padding:4px 10px;font-size:13.5px">
+                <option value="auto" ${loadScratchpadPrefs().mode === 'auto' ? 'selected' : ''}>大题自动展开</option>
+                <option value="open" ${loadScratchpadPrefs().mode === 'open' ? 'selected' : ''}>始终展开</option>
+                <option value="closed" ${loadScratchpadPrefs().mode === 'closed' ? 'selected' : ''}>仅手动打开</option>
+              </select>
+              <button type="button" class="miniBtn" id="btnSettingsClearScratch">清空本机草稿</button>
+            </div>
+          </div>
         </section>
       </div>
 
@@ -207,6 +228,28 @@ export function renderSettingsHubView(
         onNotify?.(inp.value ? `已设定考试日期：${inp.value}` : '已清除考试日期');
         draw();
       });
+    });
+
+    const spStatsEl = root.querySelector('#settingsScratchStats');
+    getScratchpadStorageStats().then(({ count, totalStrokes }) => {
+      if (!spStatsEl) return;
+      spStatsEl.textContent = count
+        ? `当前本机已保存 ${count} 页手写草稿（共 ${totalStrokes} 笔 · 不占 5MB 刷题存储额度，不随云同步）`
+        : '当前本机暂无已保存的手写草稿（草稿仅存本机，不随云同步）';
+    });
+
+    root.querySelector('#selSettingsScratchMode')?.addEventListener('change', (ev) => {
+      saveScratchpadPrefs({ mode: ev.target.value });
+      onNotify?.('已更新自由答题纸默认展开策略');
+    });
+
+    root.querySelector('#btnSettingsClearScratch')?.addEventListener('click', async () => {
+      if (!confirm('确定清空本机所有科目的自由答题纸手写草稿吗？此操作不可撤销（不影响做题进度与错题记录）。')) {
+        return;
+      }
+      await clearAllScratchpadNotes();
+      onNotify?.('已清空本机全部手写草稿纸');
+      draw();
     });
 
     const offEl = root.querySelector('#settingsOfflineHint');

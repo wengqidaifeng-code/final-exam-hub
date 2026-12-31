@@ -1,4 +1,4 @@
-const CACHE_NAME = 'final-exam-hub-v6';
+const CACHE_NAME = 'final-exam-hub-v7';
 const OFFLINE_MANIFEST_PATH = './offline-manifest.json';
 const CORE_SHELL_URLS = ['./', './index.html', './manifest.webmanifest', './icon.svg'];
 const NETWORK_TIMEOUT_MS = 5000;
