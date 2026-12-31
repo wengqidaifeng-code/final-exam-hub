@@ -297,7 +297,7 @@ async function runOfflineSync({
     const res = await fetch('./', { cache: 'no-cache' });
     const html = await res.clone().text();
     const refs = [...html.matchAll(/(?:src|href)=["'](\.\/assets\/[^"'?]+\.(?:js|css))["']/g)].map((m) => m[1]);
-    if (!res.ok || !refs.some((ref) => ref.endsWith('.js')) || !refs.every((ref) => manifestAssets.includes(ref))) {
+    if (res.redirected || !res.ok || !refs.some((ref) => ref.endsWith('.js')) || !refs.every((ref) => manifestAssets.includes(ref))) {
       throw new Error('HTML and asset manifest do not match');
     }
     await Promise.all(shellList.map((url) => cache.put(url, res.clone())));

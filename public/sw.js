@@ -182,7 +182,7 @@ async function syncAppShellFromManifest(cache, freshHtmlRes = null) {
     // An edge may serve HTML and the manifest from different releases.
     // Never retire the cached entry bundle until its replacement HTML also matches.
     if (!freshHtmlRes) freshHtmlRes = await fetch(resolveScopeUrl('./'), { cache: 'no-cache' });
-    if (!isCacheableResponse(resolveScopeUrl('./'), freshHtmlRes)) return;
+    if (freshHtmlRes.redirected || !isCacheableResponse(resolveScopeUrl('./'), freshHtmlRes)) return;
     const html = await freshHtmlRes.clone().text();
     const refs = [...html.matchAll(/(?:src|href)=["'](\.\/assets\/[^"'?]+\.(?:js|css))["']/g)].map((m) => m[1]);
     if (!refs.some((ref) => ref.endsWith('.js')) || !refs.every((ref) => manifestAssets.includes(ref))) return;
@@ -251,12 +251,19 @@ self.addEventListener('message', (event) => {
 });
 
 async function matchNavigateFallback(cache, req) {
-  return (
+  const cached = (
     (await cache.match(req)) ||
     (await cache.match(req, { ignoreSearch: true })) ||
-    (await cache.match(resolveScopeUrl('./index.html'))) ||
-    (await cache.match(resolveScopeUrl('./')))
+    (await cache.match(resolveScopeUrl('./'))) ||
+    (await cache.match(resolveScopeUrl('./index.html')))
   );
+  // v7 could cache the followed /index.html -> / response under both keys.
+  // A navigation uses redirect: manual. Chrome rejects that response with
+  // ERR_FAILED even when its final status is 200. Reuse only the local HTML.
+  if (!cached?.redirected) return cached;
+  if (cached.status !== 200 || new URL(cached.url).origin !== self.location.origin ||
+      !cached.headers.get('content-type')?.includes('text/html')) return undefined;
+  return new Response(cached.body, { status: cached.status, headers: cached.headers });
 }
 
 self.addEventListener('fetch', (event) => {
@@ -267,8 +274,8 @@ self.addEventListener('fetch', (event) => {
 
   // Background offline sync validates these together. Do not cache its individual
   // fetches in the generic GET handler before it has checked the full release.
-  if (req.mode !== 'navigate' && [resolveScopeUrl('./'), resolveScopeUrl('./index.html'),
-    resolveScopeUrl(OFFLINE_MANIFEST_PATH)].includes(url.href)) return;
+  if (req.mode !== 'navigate' && (url.href === resolveScopeUrl('./') ||
+      url.href === resolveScopeUrl('./index.html') || url.href === resolveScopeUrl(OFFLINE_MANIFEST_PATH))) return;
 
   // 1. Hashed immutable Vite build assets (/assets/*): Cache-First for instant offline/online loads
   if (isHashedAssetPath(url.pathname) || url.pathname.includes('/assets/')) {
@@ -292,11 +299,11 @@ self.addEventListener('fetch', (event) => {
 
   // 2. Navigation requests (HTML): Stale-While-Revalidate for instant cold start even on slow campus networks
   //    (Falls back to Network-First when cache-busting `?_v=` is present so chunk recovery always gets latest HTML)
-  if (req.mode === 'navigate' || url.pathname.endsWith('/index.html')) {
+  if (req.mode === 'navigate') {
     event.respondWith(
       caches.open(CACHE_NAME).then(async (cache) => {
         const forceNetwork = url.searchParams.has('_v');
-        const cached = await matchNavigateFallback(cache, req);
+        const cached = await matchNavigateFallback(cache, req).catch(() => undefined);
 
         const revalidate = async () => {
           const res = await fetchWithTimeout(req, cached ? NETWORK_TIMEOUT_MS : 0, { cache: 'no-cache' });

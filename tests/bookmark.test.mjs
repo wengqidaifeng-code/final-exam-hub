@@ -53,6 +53,28 @@ test('entry failure retries once, without dropping the route or looping', () => 
   assert.equal(first.listeners.error, undefined);
 });
 
+test('Chrome manual navigation can reuse v7 HTML that followed /index.html to /', async () => {
+  const base = 'https://20268686.xyz/';
+  const ctx = vm.createContext({
+    URL, Response, self: { location: new URL('sw.js', base), addEventListener() {} }
+  });
+  vm.runInContext(fs.readFileSync(new URL('../public/sw.js', import.meta.url), 'utf8'), ctx);
+  function redirected(url) {
+    const res = new Response('<html>saved</html>', { headers: { 'Content-Type': 'text/html; charset=utf-8' } });
+    Object.defineProperties(res, { redirected: { value: true }, url: { value: url } });
+    return res;
+  }
+  const req = new Request(base, { redirect: 'manual' });
+  for (const key of [base, base + 'index.html']) {
+    const cache = { match: async (k) => (k.url || k) === key ? redirected(base) : undefined };
+    const res = await ctx.matchNavigateFallback(cache, req);
+    assert.equal(res.redirected, false);
+    assert.equal(await res.text(), '<html>saved</html>');
+  }
+  const external = { match: async () => redirected('https://other.invalid/') };
+  assert.equal(await ctx.matchNavigateFallback(external, req), undefined);
+});
+
 test('SW keeps the working bookmark shell when a deploy is incomplete or mixed', async () => {
   const code = fs.readFileSync(new URL('../public/sw.js', import.meta.url), 'utf8');
   const base = 'https://20268686.xyz/';
