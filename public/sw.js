@@ -1,4 +1,4 @@
-const CACHE_NAME = 'final-exam-hub-v5';
+const CACHE_NAME = 'final-exam-hub-v6';
 const OFFLINE_MANIFEST_PATH = './offline-manifest.json';
 const CORE_SHELL_URLS = ['./', './index.html', './manifest.webmanifest', './icon.svg'];
 const NETWORK_TIMEOUT_MS = 5000;
@@ -86,6 +86,38 @@ async function pruneStaleHashedAssets(cache, manifestAssets) {
   }
 }
 
+async function pruneStaleSubjectData(cache) {
+  try {
+    const keys = await cache.keys();
+    await Promise.all(
+      keys.map((req) => {
+        try {
+          const url = new URL(req.url);
+          if (isSubjectDataPath(url.pathname)) {
+            return cache.delete(req);
+          }
+        } catch {
+          // ignore
+        }
+        return Promise.resolve();
+      })
+    );
+  } catch {
+    // ignore cleanup failures
+  }
+}
+
+async function notifyClientsAppUpdated(version) {
+  try {
+    const clients = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    for (const client of clients) {
+      client.postMessage({ type: 'FEH_APP_UPDATED', version });
+    }
+  } catch {
+    // ignore client broadcast errors
+  }
+}
+
 /**
  * Fetch offline-manifest.json and ensure every JS/CSS/woff2 bundle chunk is cached.
  * If freshHtmlRes is provided, only commit it to ./index.html and ./ after all critical
@@ -162,14 +194,8 @@ async function syncAppShellFromManifest(cache, freshHtmlRes = null) {
       await pruneStaleHashedAssets(cache, manifestAssets);
     }
     if (nextManifestVersion && prevManifestVersion && nextManifestVersion !== prevManifestVersion) {
-      try {
-        const clients = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
-        for (const client of clients) {
-          client.postMessage({ type: 'FEH_APP_UPDATED', version: nextManifestVersion });
-        }
-      } catch {
-        // ignore client broadcast errors
-      }
+      await pruneStaleSubjectData(cache);
+      await notifyClientsAppUpdated(nextManifestVersion);
     }
   }
 }
@@ -201,8 +227,16 @@ self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches
       .keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k))))
-      .then(() => self.clients.claim())
+      .then((keys) => {
+        const staleKeys = keys.filter((k) => k !== CACHE_NAME);
+        return Promise.all(staleKeys.map((k) => caches.delete(k))).then(() => staleKeys.length > 0);
+      })
+      .then(async (deletedOldCache) => {
+        await self.clients.claim();
+        if (deletedOldCache) {
+          await notifyClientsAppUpdated(CACHE_NAME);
+        }
+      })
   );
 });
 
