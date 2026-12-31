@@ -1,14 +1,14 @@
 const CACHE_NAME = 'final-exam-hub-v7';
 const OFFLINE_MANIFEST_PATH = './offline-manifest.json';
-const CORE_SHELL_URLS = ['./', './index.html', './manifest.webmanifest', './icon.svg'];
+const SHELL_EXTRAS = ['./manifest.webmanifest', './icon.svg'];
 const NETWORK_TIMEOUT_MS = 5000;
 
 function isCacheableResponse(url, res) {
   if (!res || res.status !== 200 || !(res.type === 'basic' || res.type === 'cors')) return false;
   const ct = (res.headers.get('content-type') || '').toLowerCase();
-  const pathname = typeof url === 'string' ? url : url?.pathname || '';
+  const pathname = typeof url === 'string' ? new URL(url, self.location.href).pathname : url?.pathname || '';
   // Never poison JS/CSS cache entries with an HTML fallback/404 response
-  if (/\.(?:m?js|css)$/i.test(pathname) && ct.includes('text/html')) {
+  if (/\.(?:m?js|css|json)$/i.test(pathname) && ct.includes('text/html')) {
     return false;
   }
   return true;
@@ -145,12 +145,12 @@ async function syncAppShellFromManifest(cache, freshHtmlRes = null) {
 
     const manifestRes = await fetch(manifestUrl, { cache: 'no-cache' });
     if (isCacheableResponse(manifestUrl, manifestRes)) {
-      manifestCopy = manifestRes.clone();
-      const manifest = await manifestRes.json();
+      const manifest = await manifestRes.clone().json();
       nextManifestVersion = String(manifest?.version || '');
       manifestAssets = Array.isArray(manifest?.assets) ? manifest.assets : null;
 
-      if (manifestAssets && manifestAssets.length > 0) {
+      if (manifestAssets?.some((a) => typeof a === 'string' && a.endsWith('.js'))) {
+        manifestCopy = manifestRes;
         const essential = manifestAssets.filter((a) => isEssentialManifestAsset(a) && a !== './index.html');
         for (let i = 0; i < essential.length; i += 6) {
           const batch = essential.slice(i, i + 6);
@@ -159,7 +159,7 @@ async function syncAppShellFromManifest(cache, freshHtmlRes = null) {
               const absUrl = resolveScopeUrl(asset);
               try {
                 const existing = await cache.match(absUrl);
-                if (existing) return;
+                if (isCacheableResponse(absUrl, existing)) return;
                 const res = await fetch(absUrl, { cache: 'no-cache' });
                 if (isCacheableResponse(absUrl, res)) {
                   await cache.put(absUrl, res);
@@ -178,21 +178,20 @@ async function syncAppShellFromManifest(cache, freshHtmlRes = null) {
     // Dev server or offline environment without offline-manifest.json
   }
 
-  if (criticalFailures === 0) {
-    if (freshHtmlRes) {
-      const indexUrl = resolveScopeUrl('./index.html');
-      const rootUrl = resolveScopeUrl('./');
-      await Promise.all([
-        cache.put(indexUrl, freshHtmlRes.clone()).catch(() => {}),
-        cache.put(rootUrl, freshHtmlRes.clone()).catch(() => {})
-      ]);
-    }
-    if (manifestCopy) {
-      await cache.put(resolveScopeUrl(OFFLINE_MANIFEST_PATH), manifestCopy).catch(() => {});
-    }
-    if (manifestAssets) {
-      await pruneStaleHashedAssets(cache, manifestAssets);
-    }
+  if (criticalFailures === 0 && manifestCopy) {
+    // An edge may serve HTML and the manifest from different releases.
+    // Never retire the cached entry bundle until its replacement HTML also matches.
+    if (!freshHtmlRes) freshHtmlRes = await fetch(resolveScopeUrl('./'), { cache: 'no-cache' });
+    if (freshHtmlRes.redirected || !isCacheableResponse(resolveScopeUrl('./'), freshHtmlRes)) return;
+    const html = await freshHtmlRes.clone().text();
+    const refs = [...html.matchAll(/(?:src|href)=["'](\.\/assets\/[^"'?]+\.(?:js|css))["']/g)].map((m) => m[1]);
+    if (!refs.some((ref) => ref.endsWith('.js')) || !refs.every((ref) => manifestAssets.includes(ref))) return;
+    await Promise.all([
+      cache.put(resolveScopeUrl('./index.html'), freshHtmlRes.clone()),
+      cache.put(resolveScopeUrl('./'), freshHtmlRes.clone())
+    ]);
+    await cache.put(resolveScopeUrl(OFFLINE_MANIFEST_PATH), manifestCopy);
+    await pruneStaleHashedAssets(cache, manifestAssets);
     if (nextManifestVersion && prevManifestVersion && nextManifestVersion !== prevManifestVersion) {
       await pruneStaleSubjectData(cache);
       await notifyClientsAppUpdated(nextManifestVersion);
@@ -203,7 +202,7 @@ async function syncAppShellFromManifest(cache, freshHtmlRes = null) {
 async function precacheInitialShell() {
   const cache = await caches.open(CACHE_NAME);
   await Promise.all(
-    CORE_SHELL_URLS.map(async (rel) => {
+    SHELL_EXTRAS.map(async (rel) => {
       const absUrl = resolveScopeUrl(rel);
       try {
         const res = await fetch(absUrl, { cache: 'no-cache' });
@@ -252,12 +251,19 @@ self.addEventListener('message', (event) => {
 });
 
 async function matchNavigateFallback(cache, req) {
-  return (
+  const cached = (
     (await cache.match(req)) ||
     (await cache.match(req, { ignoreSearch: true })) ||
-    (await cache.match(resolveScopeUrl('./index.html'))) ||
-    (await cache.match(resolveScopeUrl('./')))
+    (await cache.match(resolveScopeUrl('./'))) ||
+    (await cache.match(resolveScopeUrl('./index.html')))
   );
+  // v7 could cache the followed /index.html -> / response under both keys.
+  // A navigation uses redirect: manual. Chrome rejects that response with
+  // ERR_FAILED even when its final status is 200. Reuse only the local HTML.
+  if (!cached?.redirected) return cached;
+  if (cached.status !== 200 || new URL(cached.url).origin !== self.location.origin ||
+      !cached.headers.get('content-type')?.includes('text/html')) return undefined;
+  return new Response(cached.body, { status: cached.status, headers: cached.headers });
 }
 
 self.addEventListener('fetch', (event) => {
@@ -266,12 +272,17 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
 
+  // Background offline sync validates these together. Do not cache its individual
+  // fetches in the generic GET handler before it has checked the full release.
+  if (req.mode !== 'navigate' && (url.href === resolveScopeUrl('./') ||
+      url.href === resolveScopeUrl('./index.html') || url.href === resolveScopeUrl(OFFLINE_MANIFEST_PATH))) return;
+
   // 1. Hashed immutable Vite build assets (/assets/*): Cache-First for instant offline/online loads
   if (isHashedAssetPath(url.pathname) || url.pathname.includes('/assets/')) {
     event.respondWith(
       caches.open(CACHE_NAME).then(async (cache) => {
         const cached = (await cache.match(req)) || (await cache.match(url.href));
-        if (cached) return cached;
+        if (isCacheableResponse(url, cached)) return cached;
         try {
           const res = await fetch(req);
           if (isCacheableResponse(url, res)) {
@@ -288,17 +299,17 @@ self.addEventListener('fetch', (event) => {
 
   // 2. Navigation requests (HTML): Stale-While-Revalidate for instant cold start even on slow campus networks
   //    (Falls back to Network-First when cache-busting `?_v=` is present so chunk recovery always gets latest HTML)
-  if (req.mode === 'navigate' || url.pathname.endsWith('/index.html')) {
+  if (req.mode === 'navigate') {
     event.respondWith(
       caches.open(CACHE_NAME).then(async (cache) => {
         const forceNetwork = url.searchParams.has('_v');
-        const cached = await matchNavigateFallback(cache, req);
+        const cached = await matchNavigateFallback(cache, req).catch(() => undefined);
 
         const revalidate = async () => {
           const res = await fetchWithTimeout(req, cached ? NETWORK_TIMEOUT_MS : 0, { cache: 'no-cache' });
           if (isCacheableResponse(url, res)) {
             const copy = res.clone();
-            event.waitUntil(syncAppShellFromManifest(cache, copy));
+            event.waitUntil(syncAppShellFromManifest(cache, copy).catch(() => {}));
             return res;
           }
           return res;
