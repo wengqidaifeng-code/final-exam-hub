@@ -53,7 +53,8 @@ function isCriticalBundleAsset(u) {
 async function hasCachedEntry(cache, url) {
   if (typeof cache?.match !== 'function') return false;
   try {
-    return Boolean(await cache.match(url));
+    const res = await cache.match(url);
+    return Boolean(res) && !/text\/html/i.test(res.headers.get('content-type') || '');
   } catch {
     return false;
   }
@@ -148,12 +149,12 @@ async function runOfflineSync({
   try {
     const manifestRes = await fetch(OFFLINE_MANIFEST_URL, { cache: 'no-cache' });
     if (manifestRes.ok) {
-      manifestCopy = manifestRes.clone();
-      const manifest = await manifestRes.json();
+      const manifest = await manifestRes.clone().json();
       manifestVersion = typeof manifest?.version === 'string' ? manifest.version : '';
       manifestAssets = Array.isArray(manifest?.assets)
         ? manifest.assets.filter((a) => typeof a === 'string' && a.startsWith('./'))
         : [];
+      if (manifestAssets.some((a) => a.endsWith('.js'))) manifestCopy = manifestRes;
     }
   } catch {
     // Dev server or offline environments without a build manifest can still cache shell + data
@@ -272,7 +273,7 @@ async function runOfflineSync({
           if (skipHashed || skipUnchangedImage) return;
 
           const res = await fetch(u, { cache: 'no-cache' });
-          if (res.ok) {
+          if (res.ok && !(isCriticalBundleAsset(u) && /text\/html/i.test(res.headers.get('content-type') || ''))) {
             await cache.put(u, res);
           } else {
             failed++;
@@ -290,22 +291,22 @@ async function runOfflineSync({
   }
 
   // 3. Commit index.html, ./, offline-manifest.json & prune stale assets ONLY when all critical JS/CSS succeeded
-  for (const u of shellList) {
-    try {
-      if (criticalFailures === 0) {
-        const res = await fetch(u, { cache: 'no-cache' });
-        if (res.ok) await cache.put(u, res);
-        else failed++;
-      } else {
-        failed++;
-      }
-    } catch {
-      failed++;
-    } finally {
-      done++;
-      onProgress({ done, total: list.length, failed });
+  try {
+    if (!manifestCopy || criticalFailures) throw new Error('Incomplete app bundle');
+    // Fetch the HTML once. Both navigation keys must refer to the same release.
+    const res = await fetch('./', { cache: 'no-cache' });
+    const html = await res.clone().text();
+    const refs = [...html.matchAll(/(?:src|href)=["'](\.\/assets\/[^"'?]+\.(?:js|css))["']/g)].map((m) => m[1]);
+    if (!res.ok || !refs.some((ref) => ref.endsWith('.js')) || !refs.every((ref) => manifestAssets.includes(ref))) {
+      throw new Error('HTML and asset manifest do not match');
     }
+    await Promise.all(shellList.map((url) => cache.put(url, res.clone())));
+  } catch {
+    criticalFailures++;
+    failed += shellList.length;
   }
+  done += shellList.length;
+  onProgress({ done, total: list.length, failed });
 
   if (manifestCopy && criticalFailures === 0) {
     await cache.put(OFFLINE_MANIFEST_URL, manifestCopy);

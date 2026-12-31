@@ -95,6 +95,7 @@ test('P0/P1 Offline Hardening: SW cache aligns with offlineCache, manifest inclu
           headers: { 'Content-Type': 'application/json' }
         });
       }
+      if (url === './') return new Response('<script type="module" src="./assets/index-abc.js"></script>');
       return new Response('ok', { status: 200 });
     };
 
@@ -293,6 +294,7 @@ test('Mobile Offline Auto-Sync: skips already-cached hashed assets, prunes stale
       if (String(url).endsWith('.json')) {
         return new Response(JSON.stringify({ questions: [] }), { status: 200 });
       }
+      if (url === './') return new Response('<script type="module" src="./assets/index-new.js"></script>');
       return new Response('ok', { status: 200 });
     };
 

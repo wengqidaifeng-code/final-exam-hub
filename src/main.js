@@ -90,6 +90,7 @@ import {
 } from './views/motivationBeacon.js';
 
 // Clean one-time cache-bust query param after chunk recovery reload & guard Vite preload errors
+window.dispatchEvent(new Event('feh:boot'));
 stripCacheBustParam();
 installVitePreloadErrorHandler();
 
