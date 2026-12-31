@@ -28,14 +28,14 @@ body.scratchpad-fullscreen {
 .practiceWorkarea.hasScratchpad,
 .examDesk.hasScratchpad {
   display: grid;
-  grid-template-columns: minmax(320px, var(--sp-split, 50%)) 14px minmax(360px, 1fr);
+  grid-template-columns: minmax(280px, var(--sp-split, 50%)) 14px minmax(0, 1fr);
   gap: 0;
   align-items: start;
 }
 
 .practiceWorkarea.hasScratchpad.isLeftSide,
 .examDesk.hasScratchpad.isLeftSide {
-  grid-template-columns: minmax(360px, calc(100% - var(--sp-split, 50%) - 14px)) 14px minmax(320px, 1fr);
+  grid-template-columns: minmax(0, calc(100% - var(--sp-split, 50%) - 14px)) 14px minmax(280px, 1fr);
 }
 
 .practiceWorkarea.hasScratchpad.isLeftSide > .spMountSlot,
@@ -97,10 +97,23 @@ body.scratchpad-fullscreen {
   position: sticky;
   top: 74px;
   height: calc(100dvh - 90px);
-  min-height: 520px;
+  min-height: 460px;
   min-width: 0;
   display: flex;
   flex-direction: column;
+}
+
+/* Prevent sticky Focus Timer bar from covering scratchpad header/toolbar while scrolling */
+body.focus-mode-active:not(.focus-mode-strict) .spMountSlot,
+body.focus-mode-active:not(.focus-mode-strict) .spSplitHandle {
+  top: 138px;
+  height: calc(100dvh - 152px);
+}
+
+body.focus-mode-strict .spMountSlot,
+body.focus-mode-strict .spSplitHandle {
+  top: 72px;
+  height: calc(100dvh - 86px);
 }
 
 /* ---- Scratchpad Toggle Button & Draft Dot ---- */
@@ -376,8 +389,8 @@ body.scratchpad-fullscreen {
 }
 
 .spToolBtn {
-  min-width: 34px;
-  min-height: 34px;
+  min-width: 36px;
+  min-height: 36px;
   padding: 0;
   border-radius: 8px;
   border: 1px solid transparent;
@@ -412,9 +425,9 @@ body.scratchpad-fullscreen {
 /* Ink Color Swatches */
 .spColorDot {
   position: relative;
-  width: 28px;
-  height: 28px;
-  min-height: 28px;
+  width: 32px;
+  height: 32px;
+  min-height: 32px;
   padding: 0;
   border-radius: 50%;
   border: 2px solid transparent;
@@ -425,8 +438,8 @@ body.scratchpad-fullscreen {
 
 .spColorDot::before {
   content: "";
-  width: 18px;
-  height: 18px;
+  width: 19px;
+  height: 19px;
   border-radius: 50%;
   background: var(--swatch, #1d243c);
   box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.14);
@@ -477,9 +490,9 @@ body.scratchpad-fullscreen {
 
 /* Stroke Width Selector */
 .spWidthBtn {
-  width: 30px;
-  height: 30px;
-  min-height: 30px;
+  width: 34px;
+  height: 34px;
+  min-height: 34px;
   padding: 0;
   border-radius: 8px;
   border: 1px solid transparent;
@@ -563,13 +576,15 @@ body.scratchpad-fullscreen {
   background: color-mix(in srgb, var(--bg) 84%, var(--line));
   display: flex;
   flex-direction: column;
-  align-items: center;
+  align-items: flex-start;
+  align-items: safe center;
   gap: 12px;
 }
 
 .spPaperFrame {
   position: relative;
   flex: none;
+  margin-inline: auto;
   border-radius: 10px;
   overflow: hidden;
   border: 1px solid var(--border-subtle);
@@ -600,9 +615,14 @@ body.scratchpad-fullscreen {
   -webkit-touch-callout: none;
 }
 
-/* Palm rejection active: fingers scroll/pinch natively while stylus pointerdown intercepts */
+/* Palm rejection active: fingers pan natively (no page pinch-zoom that breaks split panes) */
 .spLiveCanvas.isPalmReject {
-  touch-action: pan-x pan-y pinch-zoom;
+  touch-action: pan-x pan-y;
+}
+
+/* Stylus hover/down overrides touch-action on Android/HarmonyOS Chromium so pen strokes never hijack scroll */
+.spLiveCanvas.isPenActive {
+  touch-action: none;
 }
 
 .spLiveCanvas.isEraser {
@@ -698,11 +718,11 @@ body.scratchpad-fullscreen {
   }
   .practiceWorkarea.hasScratchpad,
   .examDesk.hasScratchpad {
-    grid-template-columns: minmax(290px, var(--sp-split, 46%)) 12px minmax(340px, 1fr);
+    grid-template-columns: minmax(0, var(--sp-split, 46%)) 12px minmax(0, 1fr);
   }
   .practiceWorkarea.hasScratchpad.isLeftSide,
   .examDesk.hasScratchpad.isLeftSide {
-    grid-template-columns: minmax(340px, calc(100% - var(--sp-split, 46%) - 12px)) 12px minmax(290px, 1fr);
+    grid-template-columns: minmax(0, calc(100% - var(--sp-split, 46%) - 12px)) 12px minmax(0, 1fr);
   }
   .practiceWorkarea.hasScratchpad > .mainpaper,
   .examDesk.hasScratchpad > .examPaper {
@@ -711,13 +731,55 @@ body.scratchpad-fullscreen {
   .spMountSlot {
     top: 68px;
     height: calc(100dvh - 80px);
+    min-height: 360px;
   }
   .spHeader {
     padding: 8px 10px;
   }
   .spToolbar {
-    padding: 7px 10px;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    padding: 6px 10px;
     gap: 5px 6px;
+  }
+  .spToolbar::-webkit-scrollbar {
+    display: none;
+  }
+  .spToolGroup,
+  .spColorGroup,
+  .spWidthGroup,
+  .spActionGroup,
+  .spSheetControls {
+    flex: none;
+    flex-wrap: nowrap;
+  }
+}
+
+/* Short-height landscape tablets (e.g. Android/HarmonyOS with browser chrome ~460-640px height): preserve vertical writing room */
+@media (max-height: 640px) and (min-width: 821px) {
+  .spToolbar {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    padding: 5px 10px;
+  }
+  .spToolbar::-webkit-scrollbar {
+    display: none;
+  }
+  .spToolGroup,
+  .spColorGroup,
+  .spWidthGroup,
+  .spActionGroup,
+  .spSheetControls {
+    flex: none;
+    flex-wrap: nowrap;
+  }
+  .spHeader {
+    padding: 6px 10px;
+  }
+  .spMountSlot {
+    min-height: 320px;
   }
 }
 

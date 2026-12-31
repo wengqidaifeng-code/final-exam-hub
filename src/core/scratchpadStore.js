@@ -24,6 +24,11 @@ export const DEFAULT_LOGICAL_HEIGHT = 1120;
 export const PAGE_EXTEND_STEP = 580;
 export const MAX_LOGICAL_HEIGHT = 5200;
 
+export const MAX_CANVAS_EDGE = 8192;
+export const MAX_CANVAS_PIXELS = 12_000_000;
+export const OVERLAY_TOP_Y = 32;
+export const OVERLAY_MAX_HEIGHT = 380;
+
 /**
  * Subjects where calculation / circuit sketching / derivation is core to problem solving.
  */
@@ -81,9 +86,31 @@ export const DEFAULT_PREFS = Object.freeze({
 });
 
 const memoryNotes = new Map();
+const keyVersions = new Map();
+const deletedKeys = new Set();
+const pendingWrites = new Map();
 
-export function makeNoteKey(subjectId, questionId) {
-  return `${String(subjectId || '')}::${String(questionId || '')}`;
+function bumpKeyVersion(key) {
+  const next = (keyVersions.get(key) || 0) + 1;
+  keyVersions.set(key, next);
+  return next;
+}
+
+function enqueueKeyWrite(key, workFn) {
+  const prev = pendingWrites.get(key) || Promise.resolve();
+  const next = prev.catch(() => {}).then(workFn);
+  pendingWrites.set(key, next);
+  next.finally(() => {
+    if (pendingWrites.get(key) === next) pendingWrites.delete(key);
+  });
+  return next;
+}
+
+export function makeNoteKey(subjectId, questionId, scope = '') {
+  const sc = String(scope || '').trim();
+  return sc
+    ? `${String(subjectId || '')}::${sc}::${String(questionId || '')}`
+    : `${String(subjectId || '')}::${String(questionId || '')}`;
 }
 
 export function isCalcHeavySubject(subjectId) {
@@ -262,9 +289,9 @@ function saveNoteIndex(idx) {
   }
 }
 
-function updateNoteIndex(subjectId, questionId, strokeCount) {
+function updateNoteIndex(subjectId, questionId, strokeCount, scope = '') {
   const idx = loadNoteIndex();
-  const key = makeNoteKey(subjectId, questionId);
+  const key = makeNoteKey(subjectId, questionId, scope);
   if (strokeCount > 0) {
     idx[key] = { count: strokeCount, updatedAt: Date.now() };
   } else {
@@ -273,16 +300,18 @@ function updateNoteIndex(subjectId, questionId, strokeCount) {
   saveNoteIndex(idx);
 }
 
-export function hasSavedScratchpadSync(subjectId, questionId) {
-  const key = makeNoteKey(subjectId, questionId);
+export function hasSavedScratchpadSync(subjectId, questionId, { scope = '' } = {}) {
+  const key = makeNoteKey(subjectId, questionId, scope);
+  if (deletedKeys.has(key)) return false;
   const mem = memoryNotes.get(key);
   if (mem) return Array.isArray(mem.strokes) && mem.strokes.length > 0;
   const idx = loadNoteIndex();
   return Boolean(idx[key]?.count > 0);
 }
 
-export function getSavedScratchpadStrokeCountSync(subjectId, questionId) {
-  const key = makeNoteKey(subjectId, questionId);
+export function getSavedScratchpadStrokeCountSync(subjectId, questionId, { scope = '' } = {}) {
+  const key = makeNoteKey(subjectId, questionId, scope);
+  if (deletedKeys.has(key)) return 0;
   const mem = memoryNotes.get(key);
   if (mem) return Array.isArray(mem.strokes) ? mem.strokes.length : 0;
   const idx = loadNoteIndex();
@@ -326,23 +355,26 @@ function openScratchpadDb(idbFactory = null) {
   });
 }
 
-export function createEmptyNote(subjectId, questionId) {
+export function createEmptyNote(subjectId, questionId, { scope = '' } = {}) {
+  const cleanScope = String(scope || '').trim();
   return {
-    id: makeNoteKey(subjectId, questionId),
+    id: makeNoteKey(subjectId, questionId, cleanScope),
     subjectId: String(subjectId || ''),
     questionId: String(questionId || ''),
+    scope: cleanScope,
     version: 1,
     canvasWidth: LOGICAL_WIDTH,
     canvasHeight: DEFAULT_LOGICAL_HEIGHT,
     overlayImg: '',
-    overlayOpacity: 0.32,
+    overlayOpacity: 0.52,
     strokes: [],
     updatedAt: 0
   };
 }
 
-export function normalizeNote(raw, subjectId, questionId) {
-  const base = createEmptyNote(subjectId, questionId);
+export function normalizeNote(raw, subjectId, questionId, { scope = '' } = {}) {
+  const cleanScope = String(scope || raw?.scope || '').trim();
+  const base = createEmptyNote(subjectId, questionId, { scope: cleanScope });
   if (!raw || typeof raw !== 'object') return base;
   const strokes = Array.isArray(raw.strokes)
     ? raw.strokes
@@ -367,18 +399,27 @@ export function normalizeNote(raw, subjectId, questionId) {
     canvasWidth: clampNumber(Number(raw.canvasWidth), 400, 2000, LOGICAL_WIDTH),
     canvasHeight: clampNumber(Number(raw.canvasHeight), 600, MAX_LOGICAL_HEIGHT, DEFAULT_LOGICAL_HEIGHT),
     overlayImg: typeof raw.overlayImg === 'string' ? raw.overlayImg : '',
-    overlayOpacity: clampNumber(Number(raw.overlayOpacity), 0.1, 0.9, 0.32),
+    overlayOpacity: clampNumber(Number(raw.overlayOpacity), 0.15, 0.9, 0.52),
     strokes,
     updatedAt: Number(raw.updatedAt || 0)
   };
 }
 
-export async function loadScratchpadNote(subjectId, questionId, { idbFactory = null } = {}) {
-  const key = makeNoteKey(subjectId, questionId);
+export async function loadScratchpadNote(subjectId, questionId, { scope = '', idbFactory = null } = {}) {
+  const cleanScope = String(scope || '').trim();
+  const key = makeNoteKey(subjectId, questionId, cleanScope);
+  const inflight = pendingWrites.get(key);
+  if (inflight) {
+    try { await inflight; } catch { /* ignore */ }
+  }
+  const verBefore = keyVersions.get(key) || 0;
+  if (deletedKeys.has(key)) {
+    return createEmptyNote(subjectId, questionId, { scope: cleanScope });
+  }
   const db = await openScratchpadDb(idbFactory);
   if (!db) {
     const cached = memoryNotes.get(key);
-    return normalizeNote(cached, subjectId, questionId);
+    return normalizeNote(cached, subjectId, questionId, { scope: cleanScope });
   }
   return new Promise((resolve) => {
     try {
@@ -386,74 +427,186 @@ export async function loadScratchpadNote(subjectId, questionId, { idbFactory = n
       const store = tx.objectStore(SCRATCHPAD_STORE_NAME);
       const req = store.get(key);
       req.onsuccess = () => {
-        const note = normalizeNote(req.result || memoryNotes.get(key), subjectId, questionId);
-        memoryNotes.set(key, note);
-        updateNoteIndex(subjectId, questionId, note.strokes.length);
         try { db.close(); } catch { /* ignore */ }
+        // Guard against stale async read overwriting a newer in-memory save or delete
+        if ((keyVersions.get(key) || 0) !== verBefore) {
+          if (deletedKeys.has(key)) {
+            resolve(createEmptyNote(subjectId, questionId, { scope: cleanScope }));
+            return;
+          }
+          resolve(normalizeNote(memoryNotes.get(key), subjectId, questionId, { scope: cleanScope }));
+          return;
+        }
+        const idbVal = req.result || null;
+        const memVal = memoryNotes.get(key) || null;
+        const chosen =
+          idbVal && memVal
+            ? Number(memVal.updatedAt || 0) >= Number(idbVal.updatedAt || 0)
+              ? memVal
+              : idbVal
+            : idbVal || memVal;
+        const note = normalizeNote(chosen, subjectId, questionId, { scope: cleanScope });
+        if (chosen) {
+          memoryNotes.set(key, note);
+        } else {
+          memoryNotes.delete(key);
+        }
+        // Self-heal stale localStorage index if IndexedDB was purged by browser ITP/cleanup
+        updateNoteIndex(subjectId, questionId, note.strokes.length, cleanScope);
         resolve(note);
       };
       req.onerror = () => {
         try { db.close(); } catch { /* ignore */ }
-        resolve(normalizeNote(memoryNotes.get(key), subjectId, questionId));
+        resolve(normalizeNote(memoryNotes.get(key), subjectId, questionId, { scope: cleanScope }));
       };
     } catch {
       try { db.close(); } catch { /* ignore */ }
-      resolve(normalizeNote(memoryNotes.get(key), subjectId, questionId));
+      resolve(normalizeNote(memoryNotes.get(key), subjectId, questionId, { scope: cleanScope }));
     }
   });
 }
 
 export async function saveScratchpadNote(note, { idbFactory = null } = {}) {
   if (!note || !note.subjectId || !note.questionId) return { ok: false };
-  const clean = normalizeNote(note, note.subjectId, note.questionId);
+  const cleanScope = String(note.scope || '').trim();
+  const clean = normalizeNote(note, note.subjectId, note.questionId, { scope: cleanScope });
   clean.updatedAt = Date.now();
   const key = clean.id;
 
   if (!clean.strokes.length && !clean.overlayImg) {
-    return deleteScratchpadNote(clean.subjectId, clean.questionId, { idbFactory });
+    return deleteScratchpadNote(clean.subjectId, clean.questionId, { scope: cleanScope, idbFactory });
   }
 
+  bumpKeyVersion(key);
+  deletedKeys.delete(key);
   memoryNotes.set(key, clean);
-  updateNoteIndex(clean.subjectId, clean.questionId, clean.strokes.length);
+  updateNoteIndex(clean.subjectId, clean.questionId, clean.strokes.length, cleanScope);
 
+  return enqueueKeyWrite(key, async () => {
+    const db = await openScratchpadDb(idbFactory);
+    if (!db) return { ok: true, fallback: 'memory', note: clean };
+
+    return new Promise((resolve) => {
+      try {
+        const tx = db.transaction(SCRATCHPAD_STORE_NAME, 'readwrite');
+        tx.objectStore(SCRATCHPAD_STORE_NAME).put(clean);
+        tx.oncomplete = () => {
+          try { db.close(); } catch { /* ignore */ }
+          resolve({ ok: true, note: clean });
+        };
+        tx.onerror = () => {
+          try { db.close(); } catch { /* ignore */ }
+          resolve({ ok: false, note: clean });
+        };
+        tx.onabort = () => {
+          try { db.close(); } catch { /* ignore */ }
+          resolve({ ok: false, note: clean });
+        };
+      } catch {
+        try { db.close(); } catch { /* ignore */ }
+        resolve({ ok: false, note: clean });
+      }
+    });
+  });
+}
+
+export async function deleteScratchpadNote(subjectId, questionId, { scope = '', idbFactory = null } = {}) {
+  const cleanScope = String(scope || '').trim();
+  const key = makeNoteKey(subjectId, questionId, cleanScope);
+  bumpKeyVersion(key);
+  deletedKeys.add(key);
+  memoryNotes.delete(key);
+  updateNoteIndex(subjectId, questionId, 0, cleanScope);
+
+  return enqueueKeyWrite(key, async () => {
+    const db = await openScratchpadDb(idbFactory);
+    if (!db) return { ok: true, fallback: 'memory' };
+
+    return new Promise((resolve) => {
+      try {
+        const tx = db.transaction(SCRATCHPAD_STORE_NAME, 'readwrite');
+        tx.objectStore(SCRATCHPAD_STORE_NAME).delete(key);
+        tx.oncomplete = () => {
+          try { db.close(); } catch { /* ignore */ }
+          resolve({ ok: true });
+        };
+        tx.onerror = () => {
+          try { db.close(); } catch { /* ignore */ }
+          resolve({ ok: false });
+        };
+      } catch {
+        try { db.close(); } catch { /* ignore */ }
+        resolve({ ok: false });
+      }
+    });
+  });
+}
+
+export async function getScratchpadStorageStats({ idbFactory = null } = {}) {
   const db = await openScratchpadDb(idbFactory);
-  if (!db) return { ok: true, fallback: 'memory', note: clean };
-
+  if (!db) {
+    const idx = loadNoteIndex();
+    const entries = Object.values(idx).filter((v) => Number(v?.count || 0) > 0);
+    return {
+      count: entries.length,
+      totalStrokes: entries.reduce((sum, v) => sum + Number(v?.count || 0), 0),
+      source: 'index'
+    };
+  }
   return new Promise((resolve) => {
     try {
-      const tx = db.transaction(SCRATCHPAD_STORE_NAME, 'readwrite');
-      tx.objectStore(SCRATCHPAD_STORE_NAME).put(clean);
-      tx.oncomplete = () => {
+      const tx = db.transaction(SCRATCHPAD_STORE_NAME, 'readonly');
+      const req = tx.objectStore(SCRATCHPAD_STORE_NAME).getAll();
+      req.onsuccess = () => {
         try { db.close(); } catch { /* ignore */ }
-        resolve({ ok: true, note: clean });
+        const all = Array.isArray(req.result) ? req.result : [];
+        const rebuiltIdx = {};
+        let totalStrokes = 0;
+        let count = 0;
+        for (const item of all) {
+          const strokesLen = Array.isArray(item?.strokes) ? item.strokes.length : 0;
+          if (strokesLen > 0 || item?.overlayImg) {
+            count++;
+            totalStrokes += strokesLen;
+            if (item?.id && strokesLen > 0) {
+              rebuiltIdx[item.id] = { count: strokesLen, updatedAt: Number(item.updatedAt || Date.now()) };
+            }
+          }
+        }
+        saveNoteIndex(rebuiltIdx);
+        resolve({ count, totalStrokes, source: 'idb' });
       };
-      tx.onerror = () => {
+      req.onerror = () => {
         try { db.close(); } catch { /* ignore */ }
-        resolve({ ok: false, note: clean });
-      };
-      tx.onabort = () => {
-        try { db.close(); } catch { /* ignore */ }
-        resolve({ ok: false, note: clean });
+        const idx = loadNoteIndex();
+        const entries = Object.values(idx).filter((v) => Number(v?.count || 0) > 0);
+        resolve({
+          count: entries.length,
+          totalStrokes: entries.reduce((sum, v) => sum + Number(v?.count || 0), 0),
+          source: 'index'
+        });
       };
     } catch {
       try { db.close(); } catch { /* ignore */ }
-      resolve({ ok: false, note: clean });
+      resolve({ count: 0, totalStrokes: 0, source: 'error' });
     }
   });
 }
 
-export async function deleteScratchpadNote(subjectId, questionId, { idbFactory = null } = {}) {
-  const key = makeNoteKey(subjectId, questionId);
-  memoryNotes.delete(key);
-  updateNoteIndex(subjectId, questionId, 0);
+export async function clearAllScratchpadNotes({ idbFactory = null } = {}) {
+  for (const k of memoryNotes.keys()) {
+    bumpKeyVersion(k);
+    deletedKeys.add(k);
+  }
+  memoryNotes.clear();
+  saveNoteIndex({});
 
   const db = await openScratchpadDb(idbFactory);
   if (!db) return { ok: true, fallback: 'memory' };
-
   return new Promise((resolve) => {
     try {
       const tx = db.transaction(SCRATCHPAD_STORE_NAME, 'readwrite');
-      tx.objectStore(SCRATCHPAD_STORE_NAME).delete(key);
+      tx.objectStore(SCRATCHPAD_STORE_NAME).clear();
       tx.oncomplete = () => {
         try { db.close(); } catch { /* ignore */ }
         resolve({ ok: true });
@@ -471,6 +624,28 @@ export async function deleteScratchpadNote(subjectId, questionId, { idbFactory =
 
 export function clearMemoryScratchpadCache() {
   memoryNotes.clear();
+  keyVersions.clear();
+  deletedKeys.clear();
+  pendingWrites.clear();
+}
+
+/**
+ * Clamp physical canvas backing dimensions safely below iOS/iPadOS WebKit GPU limits
+ * (16384px max edge / 16.7M pixel area limit) so extending & zooming never causes blank canvases.
+ */
+export function computeSafeBackingDimensions(cssW, cssH, dpr = 1) {
+  const safeCssW = Math.max(1, Number(cssW) || 1);
+  const safeCssH = Math.max(1, Number(cssH) || 1);
+  const rawDpr = Math.max(0.5, Math.min(2.5, Number(dpr) || 1));
+  const edgeScaleW = MAX_CANVAS_EDGE / safeCssW;
+  const edgeScaleH = MAX_CANVAS_EDGE / safeCssH;
+  const areaScale = Math.sqrt(MAX_CANVAS_PIXELS / (safeCssW * safeCssH));
+  const effectiveDpr = Math.max(0.5, Math.min(rawDpr, edgeScaleW, edgeScaleH, areaScale));
+  return {
+    width: Math.max(1, Math.min(MAX_CANVAS_EDGE, Math.round(safeCssW * effectiveDpr))),
+    height: Math.max(1, Math.min(MAX_CANVAS_EDGE, Math.round(safeCssH * effectiveDpr))),
+    effectiveDpr: round2(effectiveDpr)
+  };
 }
 
 // ---- Pure Geometry & Stylus Input Helpers (Fully Unit-Testable) ----
@@ -566,22 +741,24 @@ export function strokeIntersectsPoint(stroke, x, y, radius = 16) {
  */
 export function computeNoteContentBounds(note) {
   const strokes = Array.isArray(note?.strokes) ? note.strokes : [];
-  if (!strokes.length) {
+  const hasOverlay = Boolean(note?.overlayImg);
+  if (!strokes.length && !hasOverlay) {
     return { minY: 0, maxY: 420, height: 420 };
   }
-  let minY = Infinity;
-  let maxY = 0;
+  let minY = hasOverlay ? Math.max(0, OVERLAY_TOP_Y - 16) : Infinity;
+  let maxY = hasOverlay ? OVERLAY_TOP_Y + OVERLAY_MAX_HEIGHT + 24 : 0;
   for (const s of strokes) {
     for (const pt of s.points || []) {
       if (pt[1] < minY) minY = pt[1];
       if (pt[1] > maxY) maxY = pt[1];
     }
   }
-  const topPad = Math.max(0, Math.floor(minY - 48));
-  const bottomY = Math.min(note.canvasHeight || DEFAULT_LOGICAL_HEIGHT, Math.ceil(maxY + 72));
+  const topPad = hasOverlay ? 0 : Math.max(0, Math.floor(minY - 48));
+  const bottomY = Math.min(note?.canvasHeight || DEFAULT_LOGICAL_HEIGHT, Math.ceil(maxY + 72));
+  const clampedMaxY = Math.max(topPad + 260, bottomY);
   return {
     minY: topPad,
-    maxY: Math.max(topPad + 260, bottomY),
-    height: Math.max(260, Math.max(topPad + 260, bottomY) - topPad)
+    maxY: clampedMaxY,
+    height: Math.max(260, clampedMaxY - topPad)
   };
 }

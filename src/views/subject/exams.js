@@ -40,6 +40,16 @@ export function createExamHandlers(ctx) {
     if (!open) document.body.classList.remove('scratchpad-fullscreen');
   }
 
+  function setExamActiveBodyClass(active) {
+    if (typeof document === 'undefined' || !document.body?.classList) return;
+    document.body.classList.toggle('in-exam-view', Boolean(active));
+  }
+
+  function examScratchScope(e) {
+    if (!e) return 'exam:cur';
+    return `exam:${e.examId || e.time || 'cur'}`;
+  }
+
   function cleanupScratchpad() {
     unbindExamResizer?.();
     unbindExamResizer = null;
@@ -51,16 +61,22 @@ export function createExamHandlers(ctx) {
     examScratchpadOpen = false;
     lastExamDecidedKey = '';
     setExamBodyScratchpadClass(false);
+    setExamActiveBodyClass(false);
+  }
+
+  function flushScratchpad() {
+    return examScratchpadPanel?.flushSave?.();
   }
 
   function isExamItemAnswered(e, t) {
+    const scope = examScratchScope(e);
     return (
       isAnswered(t, e.a?.[t.id]) ||
-      (isSubjective(t) && (Boolean(e.paperAttempted?.[t.id]) || hasSavedScratchpadSync(meta.id, t.id)))
+      (isSubjective(t) && (Boolean(e.paperAttempted?.[t.id]) || hasSavedScratchpadSync(meta.id, t.id, { scope })))
     );
   }
 
-  async function hydrateScratchpadPreviews(container, { autoCheckPaper = false } = {}) {
+  async function hydrateScratchpadPreviews(container, { autoCheckPaper = false, scope = '' } = {}) {
     if (!container) return;
     const hosts = [...container.querySelectorAll('[data-exam-sp-preview]')];
     if (!hosts.length) return;
@@ -70,7 +86,7 @@ export function createExamHandlers(ctx) {
       hosts.map(async (host) => {
         const qid = host.dataset.examSpPreview;
         if (!qid) return;
-        const note = await loadScratchpadNote(meta.id, qid);
+        const note = await loadScratchpadNote(meta.id, qid, { scope });
         if (!note.strokes.length && !note.overlayImg) return;
         const dataUrl = await renderScratchpadPreviewDataUrl(note, {
           subjectId: meta.id,
@@ -179,7 +195,9 @@ export function createExamHandlers(ctx) {
     }
 
     warned10Min = false;
+    const now = Date.now();
     db.exam = {
+      examId: `ex-${now.toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
       title,
       q: ids(qs),
       weights,
@@ -188,7 +206,7 @@ export function createExamHandlers(ctx) {
       pos: 0,
       submitted: false,
       marks: {},
-      time: Date.now(),
+      time: now,
       cardMin
     };
     save();
@@ -307,7 +325,7 @@ export function createExamHandlers(ctx) {
     `);
 
     root.querySelector('#btnBackExams')?.addEventListener('click', () => go('exams'));
-    hydrateScratchpadPreviews(root);
+    hydrateScratchpadPreviews(root, { scope: examScratchScope(e) });
     root.querySelector('#btnRetryLost')?.addEventListener('click', () => start(ids(lost)));
     root.querySelector('#btnStarLost')?.addEventListener('click', () => {
       const now = Date.now();
@@ -494,7 +512,7 @@ export function createExamHandlers(ctx) {
           save();
         });
       });
-      hydrateScratchpadPreviews(root, { autoCheckPaper: true });
+      hydrateScratchpadPreviews(root, { autoCheckPaper: true, scope: examScratchScope(e) });
       root.querySelectorAll('[data-sub-score]').forEach((sel) => {
         sel.addEventListener('change', () => {
           const score = Number(sel.value);
@@ -559,10 +577,11 @@ export function createExamHandlers(ctx) {
       examScratchpadPanel.el.remove();
     }
 
+    const curExamScope = examScratchScope(e);
     const spPrefs = loadScratchpadPrefs();
-    const savedStrokeCount = getSavedScratchpadStrokeCountSync(meta.id, x.id);
+    const savedStrokeCount = getSavedScratchpadStrokeCountSync(meta.id, x.id, { scope: curExamScope });
     const hasSavedDraft = savedStrokeCount > 0;
-    const examQKey = `${meta.id}::${x.id}`;
+    const examQKey = `${meta.id}::${curExamScope}::${x.id}`;
     if (examQKey !== lastExamDecidedKey) {
       lastExamDecidedKey = examQKey;
       examScratchpadOpen = shouldAutoOpenScratchpad({
@@ -572,6 +591,7 @@ export function createExamHandlers(ctx) {
         hasExistingNote: hasSavedDraft
       });
     }
+    setExamActiveBodyClass(true);
     setExamBodyScratchpadClass(examScratchpadOpen);
 
     function ensureExamScratchpad() {
@@ -582,27 +602,37 @@ export function createExamHandlers(ctx) {
         onNotify,
         onClose: () => {
           examScratchpadOpen = false;
-          saveScratchpadPrefs({ mode: 'closed' });
           examScratchpadPanel?.flushSave();
           examScratchpadPanel?.setFullscreen(false);
           renderExamsView(false);
         },
         onSwapSide: () => renderExamsView(false),
         onStrokesChanged: ({ questionId, strokeCount }) => {
-          if (strokeCount > 0 && db.exam && !db.exam.submitted) {
-            db.exam.paperAttempted = db.exam.paperAttempted || {};
-            if (!db.exam.paperAttempted[questionId]) {
-              db.exam.paperAttempted[questionId] = true;
+          const curDb = getDb();
+          const curExam = curDb?.exam;
+          if (!curExam || curExam.submitted) return;
+          const curList = curExam.q.map(get).filter(Boolean);
+          const curQ = curList[Math.min(curExam.pos, Math.max(0, curList.length - 1))];
+          const targetQ = get(questionId);
+          curExam.paperAttempted = curExam.paperAttempted || {};
+          if (strokeCount > 0) {
+            if (!curExam.paperAttempted[questionId]) {
+              curExam.paperAttempted[questionId] = true;
               save();
             }
-            const answeredEl = root.querySelector('#examAnswered');
-            const answeredN = a.filter((t) => isExamItemAnswered(db.exam, t)).length;
-            if (answeredEl) answeredEl.textContent = `已答 ${answeredN} / ${a.length}`;
-            const sheetTrigger = root.querySelector('#btnExamSheetModal');
-            if (sheetTrigger) sheetTrigger.innerHTML = `${svgIcon('grid')}答题卡 ${answeredN}/${a.length}`;
+          } else if (curExam.paperAttempted[questionId] && targetQ && !isAnswered(targetQ, curExam.a?.[questionId])) {
+            delete curExam.paperAttempted[questionId];
+            save();
           }
+          const answeredN = curList.filter((t) => isExamItemAnswered(curExam, t)).length;
+          const answeredEl = root.querySelector('#examAnswered');
+          if (answeredEl) answeredEl.textContent = `已答 ${answeredN} / ${curList.length}`;
+          const sheetTrigger = root.querySelector('#btnExamSheetModal');
+          if (sheetTrigger) sheetTrigger.innerHTML = `${svgIcon('grid')}答题卡 ${answeredN}/${curList.length}`;
+          const jumpBlankBtn = root.querySelector('#exFirstBlank');
+          if (jumpBlankBtn) jumpBlankBtn.disabled = answeredN === curList.length;
           const btn = root.querySelector('#btnExamScratchpad');
-          if (btn && x.id === questionId) {
+          if (btn && curQ?.id === questionId) {
             btn.classList.toggle('hasDraftDot', strokeCount > 0);
           }
         }
@@ -748,13 +778,12 @@ export function createExamHandlers(ctx) {
       }>
       <section class="studyPanel examPaper">
         <div class="examTime">
-          <h2>${esc(e.title)}</h2>
+          <div class="row" style="gap:8px;min-width:0">
+            <button type="button" class="flatBtn compact" id="btnExamPauseExit" title="暂存答卷与草稿并返回刷题总览">${svgIcon('back')}暂存离开</button>
+            <h2>${esc(e.title)}</h2>
+          </div>
           <div class="row" style="gap:8px">
-            ${
-              examScratchpadOpen
-                ? `<button type="button" class="miniBtn" id="btnExamSheetModal">${svgIcon('grid')}答题卡 ${answeredInit}/${a.length}</button>`
-                : ''
-            }
+            <button type="button" class="miniBtn ${examScratchpadOpen ? '' : 'mobileSheetTrigger'}" id="btnExamSheetModal">${svgIcon('grid')}答题卡 ${answeredInit}/${a.length}</button>
             <button type="button" class="miniBtn spToggleBtn ${examScratchpadOpen ? 'on' : ''} ${hasSavedDraft ? 'hasDraftDot' : ''}" id="btnExamScratchpad" aria-pressed="${examScratchpadOpen}">${svgIcon(
               'stylus',
               false,
@@ -814,7 +843,8 @@ export function createExamHandlers(ctx) {
         panel.setQuestion({
           subjectId: meta.id,
           question: x,
-          questionLabel: `${x.t} · 第 ${e.pos + 1}/${a.length} 题`
+          questionLabel: `${x.t} · 第 ${e.pos + 1}/${a.length} 题`,
+          scope: curExamScope
         });
       }
       if (deskEl && handleEl) {
@@ -830,10 +860,15 @@ export function createExamHandlers(ctx) {
       }
     }
 
+    root.querySelector('#btnExamPauseExit')?.addEventListener('click', () => {
+      flushScratchpad();
+      save();
+      onNotify('模考答卷与手写草稿已暂存，随时可在「仿真模考」继续作答');
+      go('home');
+    });
     root.querySelector('#btnExamSheetModal')?.addEventListener('click', openExamSheetModal);
     root.querySelector('#btnExamScratchpad')?.addEventListener('click', () => {
       examScratchpadOpen = !examScratchpadOpen;
-      saveScratchpadPrefs({ mode: examScratchpadOpen ? 'open' : 'closed' });
       if (!examScratchpadOpen) {
         examScratchpadPanel?.flushSave();
         examScratchpadPanel?.setFullscreen(false);
@@ -842,7 +877,6 @@ export function createExamHandlers(ctx) {
     });
     root.querySelector('#btnExamScratchInline')?.addEventListener('click', () => {
       examScratchpadOpen = true;
-      saveScratchpadPrefs({ mode: 'open' });
       renderExamsView(false);
     });
 
@@ -958,5 +992,5 @@ export function createExamHandlers(ctx) {
     setExamTimer(setInterval(updateExamClock, 1000));
   }
 
-  return { beginExamTemplate, renderExamsView, renderExamReport, cleanupScratchpad };
+  return { beginExamTemplate, renderExamsView, renderExamReport, cleanupScratchpad, flushScratchpad };
 }

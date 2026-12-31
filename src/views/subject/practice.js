@@ -110,13 +110,17 @@ export function createPracticeHandlers(ctx) {
     setBodyScratchpadClass(false);
   }
 
+  function flushScratchpad() {
+    return scratchpadPanel?.flushSave?.();
+  }
+
   function ensureScratchpadPanel() {
     if (scratchpadPanel) return scratchpadPanel;
     scratchpadPanel = createScratchpadPanel({
       subjectId: meta.id,
       subjectName: meta.shortName || meta.name,
       onNotify,
-      onClose: () => setScratchpadOpen(false, { persistUserChoice: true }),
+      onClose: () => setScratchpadOpen(false),
       onSwapSide: () => renderPracticeView(false),
       onStrokesChanged: ({ questionId, strokeCount }) => {
         const btn = root.querySelector('#btnToggleScratchpad');
@@ -128,11 +132,8 @@ export function createPracticeHandlers(ctx) {
     return scratchpadPanel;
   }
 
-  function setScratchpadOpen(nextOpen, { persistUserChoice = false } = {}) {
+  function setScratchpadOpen(nextOpen) {
     scratchpadOpen = Boolean(nextOpen);
-    if (persistUserChoice) {
-      saveScratchpadPrefs({ mode: scratchpadOpen ? 'open' : 'closed' });
-    }
     if (!scratchpadOpen) {
       scratchpadPanel?.flushSave();
       scratchpadPanel?.setFullscreen(false);
@@ -286,7 +287,7 @@ export function createPracticeHandlers(ctx) {
 
   function toggleScratchpad() {
     if (pState.cardMode || (isReciteActive() && pState.reciteLayout === 'all')) return;
-    setScratchpadOpen(!scratchpadOpen, { persistUserChoice: true });
+    setScratchpadOpen(!scratchpadOpen);
   }
 
   function persistDraft() {
@@ -1397,7 +1398,7 @@ export function createPracticeHandlers(ctx) {
       if (canBilingual && pState.bilingualMode) {
         ansBodyHtml = renderBilingualFlipHtml(curMat, x.ans, x.id);
       } else if (canCloze && pState.clozeMode) {
-        ansBodyHtml = renderClozeAnswerHtml(x.ans, x.key);
+        ansBodyHtml = renderClozeAnswerHtml(x.ans, x.key, x.img);
       }
 
       let singleStdAnsHtml = '';
@@ -1438,9 +1439,13 @@ export function createPracticeHandlers(ctx) {
           ${renderWalkthrough(x.walk, fold, isRecite)}
           ${showSingleKey ? `<div class="keyTag">记忆关键词：${renderRich(x.key)}</div>` : ''}
         </div>
-        <div id="questionDiscussionMount" class="qDiscussHost noPrint"></div>
       `;
     }
+
+    const discussHtml =
+      !isReciteAll && singleShowAnswer && !pState.cardMode
+        ? '<div id="questionDiscussionMount" class="qDiscussHost noPrint"></div>'
+        : '';
 
     // Optional Quick Mistake Reason Panel (disabled in recite mode)
     const showMistakeBox =
@@ -1602,7 +1607,7 @@ export function createPracticeHandlers(ctx) {
             }%"></div>
           </div>
           ${reciteBarHtml}
-          ${isReciteAll ? reciteAllHtml : `${body}${explainHtml}${mistakeHtml}${footerBarHtml}${notePanelHtml}`}
+          ${isReciteAll ? reciteAllHtml : `${body}${explainHtml}${mistakeHtml}${footerBarHtml}${notePanelHtml}${discussHtml}`}
         </section>
 
         ${
@@ -1901,7 +1906,7 @@ export function createPracticeHandlers(ctx) {
     root.querySelector('#btnOpenMobileSheet')?.addEventListener('click', openMobileAnswerSheetModal);
     root.querySelector('#btnToggleScratchpad')?.addEventListener('click', toggleScratchpad);
     root.querySelector('#btnOpenScratchpadInline')?.addEventListener('click', () =>
-      setScratchpadOpen(true, { persistUserChoice: true })
+      setScratchpadOpen(true)
     );
     root.querySelector('#btnStartFocusPractice')?.addEventListener('click', () => {
       openFocusConfigModal({
@@ -2062,6 +2067,7 @@ export function createPracticeHandlers(ctx) {
     toggleReciteMask,
     renderPracticeView,
     toggleScratchpad,
+    flushScratchpad,
     cleanupScratchpad
   };
 }

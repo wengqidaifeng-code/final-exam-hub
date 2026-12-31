@@ -529,7 +529,7 @@ export function renderSubjectiveView(ctx, top = true) {
                 ? renderBilingualFlipHtml(x.mat, x.ans, x.id)
                 : `<div class="ansPanel">
                     <b>完整参考答案</b>
-                    ${showCloze ? renderClozeAnswerHtml(x.ans, x.key) : `<div class="ansText">${renderRich(x.ans, x.img)}</div>`}
+                    ${showCloze ? renderClozeAnswerHtml(x.ans, x.key, x.img) : `<div class="ansText">${renderRich(x.ans, x.img)}</div>`}
                     ${renderWalkthrough(x.walk, fold)}
                   </div>
                   <button type="button" class="peekBtn noPrint" data-peek="1">展开参考答案</button>`
