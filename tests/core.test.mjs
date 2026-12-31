@@ -751,7 +751,7 @@ test('Sprint Planner: smart advice, ROI ordering, student self-authoring & sync 
   mockDb.stats[ch1Qs[1].id] = { tries: 1, errors: 1, streak: 0, due: nowMs - 1000, lastAt: nowMs - 5000 };
 
   const diag = buildSubjectDiagnostics({ subjectMeta: { id: 'analog-electronics', name: '模拟电子技术' }, subjectData: aeData, subjectDb: mockDb });
-  assert.equal(diag.totalQ, 200);
+  assert.equal(diag.totalQ, 201);
   assert.equal(diag.wrongCount, 2);
 
   const plan = generateSprintPlan({
@@ -951,9 +951,20 @@ test('Analog Electronics: blue-circle ordering, contiguous n, safe rich snippets
     fs.readFileSync(new URL('../public/data/subjects/analog-electronics.json', import.meta.url), 'utf8')
   );
 
-  // 1. All 66 HW-BLUE questions in JSON are already sorted in canonical textbook order
+  // 1. All 67 HW-BLUE questions in JSON are already sorted in canonical textbook order
   const hw = ae.questions.filter((q) => q.paper === 'HW-BLUE');
-  assert.equal(hw.length, 66);
+  assert.equal(hw.length, 67);
+  const assigned = hw.filter((q) => q.alsoFrom?.includes('本次蓝圈作业'));
+  const independent = hw.filter((q) => q.alsoFrom?.includes('第4章自练'));
+  assert.deepEqual(ae.chapters.map((c) => assigned.filter((q) => q.ch === c.ch).length), [10, 6, 5, 0, 14, 8, 11, 0]);
+  assert.deepEqual(independent.map((q) => q.id), ['ae-hw-14', 'ae-hw-15', 'ae-hw-17', 'ae-hw-18']);
+  assert.equal(hw.filter((q) => !q.bluePages).length, 9);
+  for (const q of [...assigned, ...independent]) {
+    assert.ok(q.bluePages.split('–').every((page) => Number(page) >= 4 && Number(page) <= 43));
+  }
+  const fet = assigned.find((q) => q.id === 'ae-hw-1-fet');
+  assert.equal(fet.o[fet.a[0].charCodeAt(0) - 65], '增大');
+  assert.ok(!assigned.some((q) => q.id === 'ae-hw-39'));
   const sortedHw = sortBlueQuestions(hw);
   assert.deepEqual(
     hw.map((q) => q.id),
@@ -985,9 +996,9 @@ test('Analog Electronics: blue-circle ordering, contiguous n, safe rich snippets
     }
   }
 
-  // 4. HANDBOOK_ROUTE covers all 66 HW-BLUE questions
+  // 4. HANDBOOK_ROUTE covers all 67 HW-BLUE questions
   const specialSrc = fs.readFileSync(new URL('../src/views/subject/specialAnalog.js', import.meta.url), 'utf8');
-  const routeIds = new Set([...specialSrc.matchAll(/'(ae-(?:hw|hb)-\d+)'/g)].map((m) => m[1]));
+  const routeIds = new Set([...specialSrc.matchAll(/'(ae-(?:hw|hb)-\d+(?:-[a-z]+)?)'/g)].map((m) => m[1]));
   for (const q of hw) {
     assert.ok(routeIds.has(q.id), `HANDBOOK_ROUTE must include HW-BLUE question ${q.id}`);
   }

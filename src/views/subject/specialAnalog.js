@@ -131,7 +131,7 @@ export function parseBlueSortKey(q) {
     return [ch, 1, parseCnOrDigit(mSelf[1]), 0, sub, q.t === '单选题' ? 0 : q.t === '填空题' ? 1 : 2];
   }
 
-  // Standard textbook exercise numbers: e.g. 习题 1.1③, 1.1①, 习题 2.4, 3.4 · 第20页蓝圈, 习题 6.1 & 6.3, 5.13④及接法
+  // Standard textbook exercise numbers: e.g. 习题 1.1③, 1.1①, 习题 2.4, 习题 6.1 & 6.3, 5.13④及接法
   const mEx = tag.match(/^(?:习题\s*)?(\d+)\.(\d+)/);
   if (mEx) {
     const major = Number(mEx[1]);
@@ -197,10 +197,10 @@ export function truncateRichSnippet(text, maxLen = 120) {
 }
 
 const HANDBOOK_ROUTE = [
-  { id: 's1', badge: 'S1', step: '第1次', title: '第1章 器件基础', desc: '全部作业题（自测二/五、1.1①～④、1.2、1.4、1.6、1.10）；重点看 1.6、1.10 和自测五（T1.5）。', target: '能判断二极管、稳压管和三极管的工作状态', qIds: ['ae-hw-2', 'ae-hb-1', 'ae-hw-37', 'ae-hw-38', 'ae-hw-1', 'ae-hw-39', 'ae-hb-2', 'ae-hw-3', 'ae-hw-4', 'ae-hb-3'] },
+  { id: 's1', badge: 'S1', step: '第1次', title: '第1章 器件基础', desc: '全部作业题（自测二/五、1.1①～④、1.2、1.4、1.6、1.10）；重点看 1.6、1.10 和自测五（T1.5）。', target: '能判断二极管、稳压管和三极管的工作状态', qIds: ['ae-hw-2', 'ae-hb-1', 'ae-hw-37', 'ae-hw-38', 'ae-hw-1', 'ae-hw-1-fet', 'ae-hw-39', 'ae-hb-2', 'ae-hw-3', 'ae-hw-4', 'ae-hb-3'] },
   { id: 's2', badge: 'S2', step: '第2次', title: '第2章 放大电路（一）', desc: '2.4、2.6、2.7；Q 点、直接耦合戴维南图解法与偏置故障。', target: '能画负载线并准确求 Q 点', qIds: ['ae-hb-4', 'ae-hw-5', 'ae-hb-5'] },
   { id: 's3', badge: 'S3', step: '第3次', title: '第2章 放大电路（二）', desc: '2.12、2.16、2.18；共集射随、场效应管与复合管。', target: '能认组态并写 $A_u, R_i, R_o$', qIds: ['ae-hw-6', 'ae-hw-7', 'ae-hw-8'] },
-  { id: 's4', badge: 'S4', step: '第4次', title: '第3章 集成运放与差分', desc: '自测二（含⑧）、3.3、3.4、3.6、作业 7.2.7；差分与多级放大。', target: '分清差模/共模和单端/双端输出', qIds: ['ae-hw-9', 'ae-hw-10', 'ae-hw-44', 'ae-hw-11', 'ae-hw-45', 'ae-hw-12', 'ae-hw-13'] },
+  { id: 's4', badge: 'S4', step: '第4次', title: '第3章 集成运放与差分', desc: '自测二（含⑧）、3.3、3.4、3.6、作业 7.2.7；差分与多级放大。', target: '分清差模/共模和单端/双端输出', qIds: ['ae-hw-10', 'ae-hw-9', 'ae-hw-44', 'ae-hw-11', 'ae-hw-45', 'ae-hw-12', 'ae-hw-13'] },
   { id: 's5', badge: 'S5', step: '第5次', title: '第4章 频率响应', desc: '自测一(2)(3)(4)、自测三、4.2；截止频率、相位与波特图反推传函。', target: '能读波特图并写传递函数表达式', qIds: ['ae-hw-16', 'ae-hw-14', 'ae-hw-15', 'ae-hw-17', 'ae-hw-18'] },
   { id: 's6', badge: 'S6', step: '第6次', title: '第5章 反馈（一）', desc: '5.1（含①②）、5.2、5.3①～④、5.4、5.7；直流/交流、正/负反馈与四种组态判别。', target: '秒判电压/电流、串联/并联负反馈', qIds: ['ae-hw-46', 'ae-hb-6', 'ae-hb-7', 'ae-hw-49', 'ae-hw-19', 'ae-hw-50', 'ae-hw-51', 'ae-hb-8', 'ae-hb-9'] },
   { id: 's7', badge: 'S7', step: '第7次', title: '第5章 反馈（二）', desc: '5.9～5.11、5.13（含④及接法）；深度负反馈估算、故障分析与电路选型。', target: '能写 $F$、$A_{uf}$ 并分析开短路故障', qIds: ['ae-hb-10', 'ae-hw-21', 'ae-hw-22', 'ae-hw-20', 'ae-hw-55'] },
@@ -272,7 +272,16 @@ export function renderAnalogSpecialView(ctx) {
   const db = getDb();
   const hwQs = sortBlueQuestions(Q.filter((q) => q.paper === 'HW-BLUE'));
   const hwMastered = hwQs.filter(mastered).length;
-  const hwWrong = hwQs.filter(wrong);
+  const scopes = [
+    { title: '本次蓝圈作业', items: hwQs.filter((q) => q.alsoFrom?.includes('本次蓝圈作业')), note: '第 1–3、5–7 章。页码对应新版作业 PDF，合并题和拆分小问按本站练习计数。' },
+    { title: '第4章自练', items: hwQs.filter((q) => q.alsoFrom?.includes('第4章自练')), note: '自测一③④、自测三和习题 4.2，按清单自行练习。' },
+    { title: '拓展', items: hwQs.filter((q) => !q.bluePages), note: '保留旧版补充题、综合练习与第 8 章重点。' },
+    { title: '全部重点', items: hwQs, note: '第 1–8 章全部蓝圈、自练和拓展，共用作答记录。' }
+  ].filter((group) => group.items.length);
+  const scope = scopes.find((group) => group.title === specialState.blueScope) || scopes[0];
+  const selected = scope.items;
+  const hwWrong = selected.filter(wrong);
+  const selectedCalc = selected.filter((q) => q.t === '电路分析题');
   const hwCalc = hwQs.filter((q) => q.t === '电路分析题');
   const bonusQs = Q.filter((q) => q.paper === '2022-REVIEW' || q.paper === '2017');
   const variantKeys = listVariantKeys('analog-electronics');
@@ -291,7 +300,7 @@ export function renderAnalogSpecialView(ctx) {
 
   const byCh = CHAPTERS.map((c) => ({
     c,
-    items: hwQs.filter((q) => q.ch === c.ch)
+    items: selected.filter((q) => q.ch === c.ch)
   })).filter((g) => g.items.length > 0);
 
   const varMastered = variantKeys.filter((k) => (db.variantStats?.[k]?.correct || 0) >= 2).length;
@@ -304,8 +313,8 @@ export function renderAnalogSpecialView(ctx) {
     <div class="bookTop">
       <div class="between" style="width:100%">
         <div>
-          <span class="pill gold">蓝圈全覆盖 ${hwQs.length} 题 + 姬清影本地精讲笔记 ${hwQs.filter((q) => q.video?.notes).length}/${hwQs.length}（免跳 B 站）</span>
-          <h1>模电蓝圈必考作业 · 专项通关工作台</h1>
+          <span class="pill gold">蓝圈与章节重点 ${hwQs.length} 题 · 含 ${hwQs.filter((q) => q.video?.notes).length} 份姬清影精讲笔记</span>
+          <h1>模电蓝圈作业与章节重点</h1>
           <p>原题已掌握 <b>${hwMastered}/${hwQs.length}</b> · 手册路线打卡 <b>${routeDoneCnt}/${HANDBOOK_ROUTE.length}</b> · 改数变式独立掌握 <b>${varMastered}/${variantKeys.length}</b>（累计算对 ${varTotalCorrect} 次）</p>
         </div>
       </div>
@@ -324,15 +333,22 @@ export function renderAnalogSpecialView(ctx) {
           <section class="dailyPlanCard">
             <div class="between">
               <div>
-                <h2 style="margin:0 0 4px">🎯 三步通关模电期末（已融合复习手册与蓝圈补遗共 ${hwQs.length} 题）</h2>
-                <small>① 按教材顺序啃透 ${hwQs.length} 道蓝圈母题（含自测题与姬清影分 P） → ② 用「改数重算」验证真实计算能力 → ③ 按 11 轮路线回看错题与 10 大避坑</small>
+                <h2>第五版教材 · 作业清单</h2>
+                <div class="row" aria-label="选择练习范围">
+                  ${scopes.map(({ title, items }) => `<button type="button" class="${title === scope.title ? 'primary' : ''}" aria-pressed="${title === scope.title}" data-blue-scope="${title}">${title} · ${items.length}</button>`).join('')}
+                </div>
+                <p>${scope.note}</p>
+                <small>已练 ${selected.filter(done).length} / ${selected.length} · 已掌握 ${selected.filter(mastered).length} 题</small>
               </div>
             </div>
-            ${bar(hwMastered, hwQs.length)}
+            ${bar(selected.filter(done).length, selected.length)}
             <div class="row" style="margin-top:10px">
-              <button type="button" class="primary" id="btnHwAll">顺序通关全部 ${hwQs.length} 道蓝圈题 →</button>
-              <button type="button" id="btnHwCalc">专攻蓝圈 ${hwCalc.length} 道电路计算大题</button>
-              <button type="button" id="btnHwWrong" ${!hwWrong.length ? 'disabled' : ''}>重刷蓝圈错题 (${hwWrong.length})</button>
+              <button type="button" class="primary" id="btnHwAll">按顺序练 ${selected.length} 题 →</button>
+              <button type="button" id="btnHwCalc" ${!selectedCalc.length ? 'disabled' : ''}>电路分析题 (${selectedCalc.length})</button>
+              <button type="button" id="btnHwWrong" ${!hwWrong.length ? 'disabled' : ''}>重练错题 (${hwWrong.length})</button>
+            </div>
+            <div class="row" style="margin-top:10px">
+              <small>其他练习</small>
               <button type="button" id="btnHwExam">⏱️ 电信科蓝圈+2道拓展仿真卷</button>
               <button type="button" id="btnHwBonus">2022重点 & 2017真题 (${bonusQs.length})</button>
             </div>
@@ -359,7 +375,7 @@ export function renderAnalogSpecialView(ctx) {
 
           <section>
             <div class="between">
-              <h2>📺 蓝圈全覆盖对照清单（第 1–8 章 · 共 ${hwQs.length} 题）</h2>
+              <h2>${scope.title} · 题目与讲解（${selected.length} 题）</h2>
               <a class="extLinkBtn" href="https://www.bilibili.com/video/BV1XGSkYBESb/" target="_blank" rel="noopener noreferrer">打开姬清影 200P 合集 ↗</a>
             </div>
             ${byCh
@@ -368,7 +384,7 @@ export function renderAnalogSpecialView(ctx) {
                 <div class="specialChGroup">
                   <div class="between" style="margin:14px 0 8px">
                     <h3>${esc(c.code)} · ${esc(c.title)}（${items.length} 题）</h3>
-                    <button type="button" class="miniBtn" data-hw-ch="${c.ch}">专刷本章蓝圈</button>
+                    <button type="button" class="miniBtn" data-hw-ch="${c.ch}">练本章 ${items.length} 题</button>
                   </div>
                   <div class="hwList">
                     ${items
@@ -386,6 +402,7 @@ export function renderAnalogSpecialView(ctx) {
                             <div class="between">
                               <div class="row">
                                 <span class="pill gold">${esc(q.t)}</span>
+                                ${q.bluePages ? `<span class="pill blue">PDF 第 ${esc(q.bluePages)} 页</span>` : '<span class="pill">拓展</span>'}
                                 ${st}
                                 ${varBadge}
                                 <b>${esc(q.q.match(/（([^）]+)）/)?.[1] || q.id)}</b>
@@ -606,13 +623,20 @@ export function renderAnalogSpecialView(ctx) {
       renderAnalogSpecialView(ctx);
     });
   });
-  root.querySelector('#btnHwAll')?.addEventListener('click', () => start(ids(hwQs)));
-  root.querySelector('#btnHwCalc')?.addEventListener('click', () => start(ids(hwCalc)));
+  root.querySelectorAll('[data-blue-scope]').forEach((b) => {
+    b.addEventListener('click', () => {
+      specialState.blueScope = b.dataset.blueScope;
+      renderAnalogSpecialView(ctx);
+      root.querySelector('[data-blue-scope][aria-pressed="true"]')?.focus({ preventScroll: true });
+    });
+  });
+  root.querySelector('#btnHwAll')?.addEventListener('click', () => start(ids(selected)));
+  root.querySelector('#btnHwCalc')?.addEventListener('click', () => start(ids(selectedCalc)));
   root.querySelector('#btnHwWrong')?.addEventListener('click', () => start(ids(hwWrong)));
   root.querySelector('#btnHwExam')?.addEventListener('click', () => beginExamTemplate('ae-telecom-blue'));
   root.querySelector('#btnHwBonus')?.addEventListener('click', () => start(ids(bonusQs)));
   root.querySelectorAll('[data-hw-ch]').forEach((b) => {
-    b.addEventListener('click', () => start(ids(hwQs.filter((q) => q.ch === Number(b.dataset.hwCh)))));
+    b.addEventListener('click', () => start(ids(selected.filter((q) => q.ch === Number(b.dataset.hwCh)))));
   });
   root.querySelectorAll('[data-hw-solo]').forEach((b) => {
     b.addEventListener('click', () => start([b.dataset.hwSolo]));
