@@ -29,6 +29,8 @@ export function renderStudySummaryView(
     scopeId = null,
     subjectDataMap = {},
     onRetryWrong,
+    onSelfTestQueue,
+    onReciteAgain,
     onContinueExtra,
     onQuick5More,
     onSwitchSubject,
@@ -108,6 +110,10 @@ export function renderStudySummaryView(
     todayPlan
   });
 
+  const recitedCount = Number(summary?.recitedCount) || 0;
+  const isPureRecite = ledger.answered === 0 && recitedCount > 0;
+  const queueIds = Array.isArray(summary?.queueIds) ? summary.queueIds : [];
+
   // Truthful headline strictly aligned with real session mode & outcomes
   let headline = '本轮学习结算';
   if (summary?.isRemediation && remStats) {
@@ -123,6 +129,8 @@ export function renderStudySummaryView(
     } else {
       headline = `今天已订正 ${remStats.fixedCount} 题，明天闭卷再试`;
     }
+  } else if (isPureRecite) {
+    headline = `本轮背诵浏览 ${recitedCount} 题`;
   } else if (ledger.answered === 0 && ledger.skipped > 0) {
     headline = '本轮未产生有效作答';
   } else if (ledger.answered === 0 && ledger.revealed > 0) {
@@ -187,6 +195,7 @@ export function renderStudySummaryView(
     coverageNote = `独立首答 ${cohort.accuracyDisplay}`;
   }
   let sessionKind = '本轮小结';
+  if (isPureRecite) sessionKind = '背诵浏览';
   if (summary?.isQuick5) sessionKind = '5 分钟热身';
   if (summary?.isRetention) sessionKind = '隔日闭卷复测';
   if (correction) sessionKind = '短订正 · 仍需隔日验证';
@@ -201,7 +210,11 @@ export function renderStudySummaryView(
       <h1>${esc(headline)}</h1>
       <dl class="measureStrip">
         ${measure('有效学习', formatDurationCompact(sessionEffSec), '今日累计 ' + formatDurationCompact(todaySum.effectiveSec))}
-        ${measure('有效作答', ledger.answered + ' 题', '独立答对 ' + ledger.independentCorrect + (answers ? ' · 自评对 ' + answers : ''))}
+        ${
+          isPureRecite
+            ? measure('背诵浏览', recitedCount + ' 题', '直接统一看答案，不计入掌握度')
+            : measure('有效作答', ledger.answered + ' 题', '独立答对 ' + ledger.independentCorrect + (answers ? ' · 自评对 ' + answers : ''))
+        }
         ${correction
           ? measure('改对 / 尝试', remStats.fixedCount + ' / ' + remStats.attemptedCount, `仍卡住 ${remStats.stillStuckCount} · 受助改对 ${remStats.assistedFixedCount}`)
           : measure('独立首答正确率', indAcc === null ? '—' : indAcc + '%', `答错 ${ledger.wrong} · 蒙对 ${ledger.guessed}`)}
@@ -211,6 +224,10 @@ export function renderStudySummaryView(
         ${correction ? `
           <button class="primary" id="btnSumHome" type="button">回到原计划</button>
           <button id="btnSumSwitchSub" type="button">先换一科</button>
+        ` : isPureRecite ? `
+          ${queueIds.length && onSelfTestQueue ? `<button type="button" class="primary" id="btnSumSelfTest">${svgIcon('play', true)}切回做题自测（${queueIds.length} 题）</button>` : ''}
+          ${queueIds.length && onReciteAgain ? `<button type="button" id="btnSumReciteAgain">${svgIcon('eye', false, 'ic-sm')}再背一遍</button>` : ''}
+          <button type="button" id="btnSumHome">回到今日学习</button>
         ` : summary?.isQuick5 ? `
           <button class="primary" id="btnSumEnterFull" type="button">进入今日计划</button>
           <button id="btnSumQuick5More" type="button">再学 5 分钟</button>
@@ -237,6 +254,7 @@ export function renderStudySummaryView(
         <span>蒙对 <b>${ledger.guessed}</b></span>
         <span>用提示 <b>${ledger.hinted}</b></span>
         <span>仅看答案 <b>${ledger.revealed}</b></span>
+        ${recitedCount > 0 ? `<span>背诵浏览 <b>${recitedCount}</b></span>` : ''}
         <span>跳过（不计完成） <b>${ledger.skipped}</b></span>
       </div>
     </section>
@@ -326,6 +344,8 @@ export function renderStudySummaryView(
   root.querySelector('#btnSumFinish')?.addEventListener('click', () => (onFinishToday ? onFinishToday() : (location.hash = fallbackTodayHash)));
   root.querySelector('#btnSumQuick5More')?.addEventListener('click', () => onQuick5More?.());
   root.querySelector('#btnSumRetryWrong')?.addEventListener('click', () => onRetryWrong?.(ledger.wrongIds || []));
+  root.querySelector('#btnSumSelfTest')?.addEventListener('click', () => onSelfTestQueue?.(queueIds));
+  root.querySelector('#btnSumReciteAgain')?.addEventListener('click', () => onReciteAgain?.(queueIds));
   root.querySelector('#btnSumExtra')?.addEventListener('click', () => onContinueExtra?.());
   root.querySelector('#btnSumTomorrow')?.addEventListener('click', () => (onGoTomorrowPlan ? onGoTomorrowPlan() : (location.hash = fallbackTomorrowHash)));
   root.querySelector('#btnSumBackSub')?.addEventListener('click', () => onBackSubject?.());

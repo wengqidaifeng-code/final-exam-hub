@@ -137,6 +137,7 @@ export function renderHomeView(ctx) {
         </div>
         <div class="courseActions">
           ${next ? `<button type="button" class="primary" id="btnContinueNext" title="${esc(next.chCode)} ${esc(next.t)}">${svgIcon('play', true)}<span>${n ? '继续顺序练习' : '开始顺序练习'}</span></button>` : ''}
+          ${Q.length ? `<button type="button" id="btnStartReciteAll" title="直接统一显示每题答案与解析，支持逐题背诵或全览通背">${svgIcon('eye')}<span>背诵模式</span></button>` : ''}
           <button type="button" id="btnGoGuide">${svgIcon('book')}<span>章节精读</span></button>
           ${ctx.specialMeta ? `<button type="button" id="btnGoSpecial">${svgIcon('target')}<span>${esc(ctx.specialMeta.cta)}</span></button>` : ''}
           <button type="button" id="btnGoSprint">${svgIcon('rocket')}<span>冲刺规划</span></button>
@@ -419,6 +420,7 @@ export function renderHomeView(ctx) {
                     ${bar(d, a.length)}
                     <div class="row">
                       <button type="button" class="primary" data-ch-start="${c.ch}" ${!a.length ? 'disabled' : ''}>刷本章题</button>
+                      <button type="button" data-ch-recite="${c.ch}" ${!a.length ? 'disabled' : ''} title="直接统一显示本章全部答案与解析">${svgIcon('eye', false, 'ic-sm')}背本章</button>
                       ${wCnt ? `<button type="button" data-ch-wrong="${c.ch}">攻本章错题 (${wCnt})</button>` : ''}
                       <button type="button" data-ch-diag="${idx}" ${!a.length ? 'disabled' : ''}>${svgIcon('lock', false, 'ic-sm')}闭卷诊断</button>
                       <button type="button" data-ch-view="${idx}">${svgIcon('book', false, 'ic-sm')}精读本章</button>
@@ -445,6 +447,10 @@ export function renderHomeView(ctx) {
   root.querySelector('#btnGoExams')?.addEventListener('click', () => go('exams'));
   root.querySelector('#btnResumeExam')?.addEventListener('click', () => go('exams'));
   root.querySelector('#btnContinueNext')?.addEventListener('click', () => start(ids(Q), Q.indexOf(next)));
+  root.querySelector('#btnStartReciteAll')?.addEventListener('click', () => {
+    const startIdx = next ? Math.max(0, Q.indexOf(next)) : 0;
+    start(ids(Q), startIdx, { reciteMode: true, taskTitle: `${meta.shortName} · 背诵模式` });
+  });
   root.querySelector('#btnStartDue')?.addEventListener('click', () => start(ids(dueQs), 0, { taskTitle: `${meta.shortName} · 到期复习` }));
   root.querySelector('#btnGoErrors')?.addEventListener('click', () => go('errors'));
   root.querySelector('#btnStartStarred')?.addEventListener('click', () => start(ids(starredQs), 0, { taskTitle: `${meta.shortName} · 收藏夹巩固` }));
@@ -504,6 +510,16 @@ export function renderHomeView(ctx) {
   });
   root.querySelectorAll('[data-ch-start]').forEach((b) => {
     b.addEventListener('click', () => start(ids(byCh(Number(b.dataset.chStart)))));
+  });
+  root.querySelectorAll('[data-ch-recite]').forEach((b) => {
+    b.addEventListener('click', () => {
+      const chNum = Number(b.dataset.chRecite);
+      const chObj = CHAPTERS.find((c) => c.ch === chNum);
+      start(ids(byCh(chNum)), 0, {
+        reciteMode: true,
+        taskTitle: `${meta.shortName} · ${chObj?.code || `第${chNum + 1}章`} 背诵模式`
+      });
+    });
   });
   root.querySelectorAll('[data-ch-wrong]').forEach((b) => {
     b.addEventListener('click', () => start(ids(byCh(Number(b.dataset.chWrong)).filter(wrong))));

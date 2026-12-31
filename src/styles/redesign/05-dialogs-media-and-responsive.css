@@ -392,6 +392,12 @@ dialog.cleanDialog::backdrop {
   .practiceTopBar { gap: 4px; margin-bottom: 12px; }
   .practiceTopTools { gap: 6px; }
   .practiceTopTools .miniBtn { min-height: 40px; padding-inline: 9px; }
+  .practiceModeSwitch button { min-height: 34px; padding: 0 10px; font-size: 13px; }
+  .reciteModeBar { padding: 10px 12px; margin: -4px 0 14px; }
+  .reciteHintText { font-size: 12.5px; }
+  .reciteAllControls { padding: 10px 12px; }
+  .reciteListCard { padding: 14px 14px; }
+  .reciteFoot { gap: 8px; }
   .mainpaper .qmeta { gap: 4px 9px; }
   .mainpaper .qSourceMeta { flex-basis: 100%; order: 1; font-size: 13px; overflow-wrap: anywhere; }
   .mainpaper .qmetaRight .iconBtn { min-width: 40px; min-height: 40px; }
@@ -482,4 +488,15 @@ dialog.cleanDialog::backdrop {
 /* Print protection */
 @media print {
   .appHeader, .subNav, .mobileBottomNav, .domainNoticeHost, .backupNudgeHost, .noPrint { display: none; }
+  .practiceWorkarea.isReciteAll .mainpaper {
+    max-width: none;
+    border: 0;
+    box-shadow: none;
+    padding: 0;
+  }
+  .reciteListCard {
+    break-inside: avoid;
+    box-shadow: none;
+    border-color: #d8dce6;
+  }
 }

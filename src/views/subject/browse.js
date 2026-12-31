@@ -17,7 +17,7 @@ import { formatStructuredExplanation } from '../../core/uiAssets.js';
 import { renderVideoBannerHtml } from './specialAnalog.js';
 import { renderStudyGuideView } from './studyGuide.js';
 
-export function renderWalkthrough(walk, fold) {
+export function renderWalkthrough(walk, fold, open = false) {
   if (!walk || !walk.lines?.length) return '';
   const stepsHtml = walk.lines
     .map(
@@ -31,7 +31,7 @@ export function renderWalkthrough(walk, fold) {
       </div>`
     )
     .join('');
-  return fold(`分步拆解 · ${walk.title || `${walk.lines.length} 步`}`, `<div class="steps">${stepsHtml}</div>`);
+  return fold(`分步拆解 · ${walk.title || `${walk.lines.length} 步`}`, `<div class="steps">${stepsHtml}</div>`, open);
 }
 
 export function renderSummaryCard(ctx, x, seq) {

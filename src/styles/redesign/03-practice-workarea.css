@@ -734,3 +734,337 @@
   border: 1px solid var(--border-subtle);
   border-radius: 8px;
 }
+
+/* ---- Recite Mode (背诵模式: Segmented Toggle, Banner, Fill Answers & Full List) ---- */
+.practiceModeSwitch {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px;
+  gap: 2px;
+  border-radius: var(--radius-control);
+  background: color-mix(in srgb, var(--bg) 85%, var(--paper));
+  border: 1px solid var(--border-subtle);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.03);
+}
+.practiceModeSwitch button {
+  min-height: 30px;
+  padding: 0 11px;
+  border: 1px solid transparent;
+  border-radius: calc(var(--radius-control) - 2px);
+  background: transparent;
+  color: var(--muted);
+  font-size: 13.5px;
+  font-weight: 560;
+  gap: 5px;
+  white-space: nowrap;
+}
+.practiceModeSwitch button:hover:enabled {
+  color: var(--brand);
+}
+.practiceModeSwitch button[aria-pressed="true"] {
+  background: var(--btn);
+  color: var(--btn-ink, #fff);
+  border-color: var(--btn);
+  font-weight: 620;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.18),
+    0 2px 6px color-mix(in srgb, var(--brand) 22%, transparent);
+}
+
+.reciteModeBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 14px;
+  margin: -6px 0 18px;
+  padding: 10px 14px;
+  border-radius: var(--radius-card);
+  background: color-mix(in srgb, var(--brand) 7%, var(--paper));
+  border: 1px solid color-mix(in srgb, var(--brand) 22%, var(--border-subtle));
+}
+.reciteModeInfo {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 10px;
+  min-width: 0;
+}
+.reciteBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 10px;
+  border-radius: var(--radius-pill);
+  background: var(--btn);
+  color: var(--btn-ink, #fff);
+  font-size: 12.5px;
+  font-weight: 640;
+  white-space: nowrap;
+}
+.reciteHintText {
+  font-size: 13.5px;
+  color: var(--muted);
+}
+
+.reciteLayoutSwitch {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px;
+  gap: 2px;
+  border-radius: var(--radius-control);
+  background: var(--paper);
+  border: 1px solid var(--border-subtle);
+}
+.reciteLayoutSwitch button {
+  min-height: 30px;
+  padding: 0 11px;
+  border: 1px solid transparent;
+  border-radius: calc(var(--radius-control) - 2px);
+  background: transparent;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 560;
+  white-space: nowrap;
+}
+.reciteLayoutSwitch button:hover:enabled {
+  color: var(--brand);
+}
+.reciteLayoutSwitch button[aria-pressed="true"] {
+  background: var(--tint);
+  color: var(--brand);
+  border-color: color-mix(in srgb, var(--brand) 30%, transparent);
+  font-weight: 640;
+}
+
+.tone-recite {
+  color: var(--brand);
+}
+
+.answerBox.isReciteBox {
+  border-top-color: color-mix(in srgb, var(--brand) 22%, var(--border-subtle));
+}
+
+.stdAnsLine.isReciteStd {
+  background: color-mix(in srgb, var(--ok) 10%, var(--paper));
+  border-color: color-mix(in srgb, var(--ok) 36%, var(--border-subtle));
+  color: var(--ink);
+}
+.stdAnsLine.isReciteStd b {
+  color: var(--ok);
+}
+
+/* Fill-in-the-blank answers displayed directly in recite mode */
+.reciteFillList {
+  padding: 14px 16px;
+  border-radius: var(--radius-card);
+  background: color-mix(in srgb, var(--ok) 6.5%, var(--paper));
+  border: 1px solid color-mix(in srgb, var(--ok) 34%, var(--border-subtle));
+}
+.reciteFillHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.reciteFillTag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 13px;
+  font-weight: 640;
+  color: var(--ok);
+}
+.reciteFillGrid {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.reciteFillGrid.isInline {
+  margin: 10px 0 12px;
+}
+.reciteFillItem {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 8px 12px;
+  border-radius: 9px;
+  background: var(--paper);
+  border: 1px solid color-mix(in srgb, var(--ok) 26%, var(--border-subtle));
+}
+.reciteFillIdx {
+  flex: none;
+  font-size: 12.5px;
+  font-weight: 620;
+  color: var(--muted);
+  min-width: 52px;
+}
+.reciteFillVal {
+  color: var(--ok);
+  font-size: var(--read);
+  font-weight: 640;
+  overflow-wrap: anywhere;
+}
+
+/* Jump grid & legend recited indicator */
+.jumpGrid button.recited {
+  background: color-mix(in srgb, var(--brand) 10%, var(--paper));
+  border-color: color-mix(in srgb, var(--brand) 30%, var(--border-subtle));
+  color: var(--brand);
+}
+.jdot.recited {
+  background: var(--brand);
+}
+
+.secondaryBtn.isStarActive {
+  background: var(--gold-soft);
+  border-color: color-mix(in srgb, var(--gold) 44%, var(--border-subtle));
+  color: var(--gold);
+}
+
+/* Full-list unified recite view (全览通背) */
+.practiceWorkarea.isReciteAll {
+  grid-template-columns: minmax(0, 1fr);
+}
+.practiceWorkarea.isReciteAll .mainpaper {
+  max-width: 960px;
+  width: 100%;
+  margin-inline: auto;
+}
+
+.reciteAllControls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 14px;
+  padding: 12px 14px;
+  margin-bottom: 16px;
+  border-radius: var(--radius-card);
+  background: color-mix(in srgb, var(--bg) 78%, var(--paper));
+  border: 1px solid var(--border-subtle);
+}
+.reciteAllSummary {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.reciteAllSummary b {
+  font-size: 15.5px;
+  color: var(--ink);
+}
+
+.reciteAllList {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.reciteAllList.isCompact {
+  gap: 12px;
+}
+
+.reciteListCard {
+  padding: 18px 20px;
+  border-radius: var(--radius-card);
+  background: var(--paper);
+  border: 1px solid var(--border-subtle);
+  box-shadow: var(--specular-top), 0 1px 2px rgba(0, 0, 0, 0.025);
+  transition: border-color var(--ease);
+}
+.reciteListCard.isCurrent {
+  border-color: color-mix(in srgb, var(--brand) 48%, var(--border-subtle));
+}
+.reciteListCard.isEx {
+  border-left: 4px solid var(--gold);
+}
+.reciteListCard.isStarred {
+  box-shadow: var(--specular-top), inset 0 0 0 1px color-mix(in srgb, var(--gold) 45%, transparent);
+}
+
+.reciteListHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-bottom: 10px;
+  margin-bottom: 10px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+.reciteListStem {
+  font-size: calc(var(--read) + 0.5px);
+  line-height: 1.78;
+  font-weight: 540;
+  color: var(--ink);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  margin: 4px 0 10px;
+}
+.reciteListCard .optItem {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  background: color-mix(in srgb, var(--bg) 72%, var(--paper));
+  border-color: var(--border-subtle);
+  color: var(--ink);
+}
+.reciteListCard .optItem > span:not(.reciteOptCheck) {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.reciteListCard .optItem.ansHit {
+  background: color-mix(in srgb, var(--ok) 11%, var(--paper));
+  border-color: color-mix(in srgb, var(--ok) 46%, var(--border-subtle));
+  color: var(--ink);
+  font-weight: 560;
+}
+.reciteListCard .optItem.ansHit b {
+  color: var(--ok);
+}
+.reciteOptCheck {
+  flex: none;
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--ok);
+  color: #fff;
+}
+
+.reciteListAnsPanel {
+  margin-top: 12px;
+  padding: 13px 15px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--bg) 76%, var(--paper));
+  border: 1px solid var(--border-subtle);
+  font-size: calc(var(--read) - 1px);
+  line-height: 1.78;
+}
+.reciteStdAnsLine {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 8px;
+  color: var(--ink);
+}
+.reciteStdAnsLine b {
+  color: var(--ok);
+  font-weight: 660;
+}
+.reciteAllList.isCompact .reciteListAnsPanel {
+  padding: 10px 14px;
+}
+.reciteAllList.isCompact .reciteStdAnsLine {
+  margin-bottom: 0;
+}
+.reciteMatFold {
+  margin: 6px 0 10px;
+  padding-top: 4px;
+}

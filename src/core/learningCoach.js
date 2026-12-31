@@ -1412,6 +1412,7 @@ export function buildThreeSentenceSettlement({
   const hinted = ledger?.hinted || 0;
   const revealed = ledger?.revealed || 0;
   const skipped = ledger?.skipped || 0;
+  const recitedCount = Number(summary?.recitedCount) || 0;
 
   // Sentence 1: What was done
   let s1 = '';
@@ -1432,6 +1433,8 @@ export function buildThreeSentenceSettlement({
     } else {
       s1 = `短订正结果：尝试 ${attempted}，改对 ${fixed}${assistedFixed > 0 ? `（受助改对 ${assistedFixed}）` : ''}，仍卡住 0；同场订正单独记账，不覆盖独立首答。`;
     }
+  } else if (answered === 0 && recitedCount > 0) {
+    s1 = `本轮背诵模式浏览了 ${recitedCount} 题，已直接统一查看答案与解析（不计入独立正确率与掌握度）。`;
   } else if (answered === 0 && skipped > 0) {
     s1 = `本轮跳过了 ${skipped} 题，未产生有效作答（跳过不计入完成量与正确率）。`;
   } else if (answered === 0 && revealed > 0) {
@@ -1439,7 +1442,7 @@ export function buildThreeSentenceSettlement({
   } else if (summary?.isRetention) {
     s1 = `本轮完成隔日闭卷复测 ${answered} 题，其中独立首答对 ${indOk} 题、仍错 ${wrong} 题${hinted + guessed > 0 ? `、借助提示或蒙对 ${hinted + guessed} 题` : ''}。`;
   } else {
-    s1 = `本轮有效作答 ${answered} 题（独立答对 ${indOk} 题、答错 ${wrong} 题${guessed + hinted > 0 ? `、蒙对/提示 ${guessed + hinted} 题` : ''}）。`;
+    s1 = `本轮有效作答 ${answered} 题（独立答对 ${indOk} 题、答错 ${wrong} 题${guessed + hinted > 0 ? `、蒙对/提示 ${guessed + hinted} 题` : ''}）${recitedCount > 0 ? `，另背诵浏览 ${recitedCount} 题` : ''}。`;
   }
 
   // Sentence 2: What still needs verification
@@ -1451,6 +1454,8 @@ export function buildThreeSentenceSettlement({
     s2 = stillStuck > 0
       ? `仍有 ${stillStuck} 题未改对，已保留在错题本与明日闭卷复测中，今天不强迫同题死循环。`
       : '明天闭卷再试一次，脱离解析与提示仍能独立答对才计入「隔日已验证」。';
+  } else if (answered === 0 && recitedCount > 0) {
+    s2 = '背诵浏览尚未经过闭卷作答检验，建议趁热切换回做题模式自测一次，才能确认真正记住。';
   } else if (retentionCohort?.hasSnapshot && retentionCohort.pendingVerifyCount > 0) {
     s2 = `今日隔日复测批次还有 ${retentionCohort.pendingVerifyCount} 题待验证（当前覆盖 ${retentionCohort.independentFirstCount}/${retentionCohort.expectedCount}）。`;
   } else if (needVerify > 0) {
@@ -1469,6 +1474,8 @@ export function buildThreeSentenceSettlement({
     s3 = stillStuck > 0
       ? '建议先换一科、把卡住的题标记待求助或今天就安心停在这里，明天换个视角再测。'
       : '现在可以回到原计划继续下一项、先换一科，或今天就安心停在这里。';
+  } else if (answered === 0 && recitedCount > 0) {
+    s3 = '下一步最值得直接点「切回做题自测本组题」，筛出还没背牢的薄弱题。';
   } else if (wrong >= 5 && indOk / Math.max(1, indOk + wrong) < 0.4) {
     s3 = '下一步最值得先看 1 个核心易错点并短订正 2 题，把误解挡在今天，不必整轮重刷。';
   } else if (todayPlan?.allCompleted) {
