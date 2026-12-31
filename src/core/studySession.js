@@ -37,6 +37,7 @@ export function hasSessionProgress(session) {
   if (!session || typeof session !== 'object' || !Array.isArray(session.queue) || !session.queue.length) return false;
   if ((Number(session.idx) || 0) > 0) return true;
   if ((session.ledger?.answered || 0) > 0 || (session.ledger?.revealed || 0) > 0) return true;
+  if (Array.isArray(session.recitedIds) && session.recitedIds.length > 1) return true;
   if (session.resolvedSlots && typeof session.resolvedSlots === 'object') {
     if (Object.values(session.resolvedSlots).some((slot) => slot && slot.shown)) return true;
   }
@@ -100,6 +101,8 @@ export function createSessionRecord({
   remediationMeta = null,
   paceSec = 0,
   cardMode = false,
+  reciteMode = false,
+  reciteLayout = 'single',
   queueItems = null, // optional cross-subject items [{ subjectId, itemId, itemType }]
   scopeId = null,
   collegeId = null,
@@ -129,6 +132,9 @@ export function createSessionRecord({
     remediationMeta: remediationMeta || null,
     paceSec: Number(paceSec) || 0,
     cardMode: Boolean(cardMode),
+    reciteMode: Boolean(reciteMode) && !isRetention && !isRemediation,
+    reciteLayout: reciteLayout === 'all' ? 'all' : 'single',
+    recitedIds: [],
     scopeId: scopeId || null,
     collegeId: collegeId || null,
     majorId: majorId || '',

@@ -163,6 +163,7 @@ export function renderErrorsView(ctx) {
         </div>
         ${shownList.length ? `<div class="studyActions">
           <button type="button" class="secondaryBtn noPrint" id="btnShareErrToGroup">分享到学习群</button>
+          <button type="button" class="secondaryBtn" id="btnReciteErr">${svgIcon('eye', false, 'ic-sm')}背诵 ${shownList.length} 题</button>
           <button type="button" class="primary" id="btnRetryErr">${svgIcon('play', true)}重练 ${shownList.length} 题</button>
         </div>` : ''}
       </div>
@@ -292,6 +293,7 @@ export function renderErrorsView(ctx) {
     });
   });
   root.querySelector('#btnRetryErr')?.addEventListener('click', () => start(ids(shownList), 0, { taskTitle: `${meta.shortName} · 错题收藏重练` }));
+  root.querySelector('#btnReciteErr')?.addEventListener('click', () => start(ids(shownList), 0, { reciteMode: true, taskTitle: `${meta.shortName} · ${listLabel}背诵` }));
   root.querySelector('#btnShuffleErr')?.addEventListener('click', () => start(shuffle(ids(shownList)), 0, { taskTitle: `${meta.shortName} · 随机重练` }));
   root.querySelectorAll('[data-weak-ch]').forEach((b) => {
     b.addEventListener('click', () => start(ids(byCh(Number(b.dataset.weakCh)).filter(wrong)), 0, { taskTitle: `${meta.shortName} · 薄弱章错题` }));

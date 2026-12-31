@@ -313,9 +313,10 @@ export function formatMonthDayZh(date = new Date()) {
   return `${date.getMonth() + 1} 月 ${date.getDate()} 日`;
 }
 
-export function formatStructuredExplanation(text, renderRichFn, images = []) {
+export function formatStructuredExplanation(text, renderRichFn, images = [], opts = {}) {
   const raw = String(text || '').trim();
   if (!raw) return '';
+  const openAttr = opts?.expandDetails ? ' open' : '';
 
   // Detect Maogai-style structured sections: 【教材原文解析】【错项排雷】【顺口溜】
   const hasMaogaiMarkers = /【(?:教材原文解析|错项排雷|顺口溜|教材依据|易错提示|考点速记)】/.test(raw);
@@ -357,7 +358,7 @@ export function formatStructuredExplanation(text, renderRichFn, images = []) {
     if (raw.length > 420 && renderedBlocks.length > 1) {
       return `<div class="expStructured">
         ${renderedBlocks[0]}
-        <details class="expMoreDetails">
+        <details class="expMoreDetails"${openAttr}>
           <summary>展开逐项错因、教材原文与记忆提示（共 ${renderedBlocks.length - 1} 段）</summary>
           <div class="expMoreBody">${renderedBlocks.slice(1).join('')}</div>
         </details>
@@ -378,7 +379,7 @@ export function formatStructuredExplanation(text, renderRichFn, images = []) {
       if (codeFencesBalanced && mathFencesBalanced && rest) {
         return `<div class="expStructured">
           <div class="expSegment isConclusion">${renderRichFn(head, images)}</div>
-          <details class="expMoreDetails">
+          <details class="expMoreDetails"${openAttr}>
             <summary>展开完整解析原文</summary>
             <div class="expMoreBody"><div class="ansText">${renderRichFn(rest, images)}</div></div>
           </details>

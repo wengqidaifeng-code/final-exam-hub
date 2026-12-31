@@ -1,5 +1,6 @@
 import { esc } from '../core/render.js';
 import { getMode, isSubjective } from '../core/judge.js';
+import { safeGetItem, safeSetItem } from '../core/dataMigration.js';
 import {
   loadSubjectDB,
   saveSubjectDB,
@@ -69,6 +70,19 @@ const SPECIAL_TABS = {
   probability: { label: '真题母题', cta: '历年真题母题与盲测', render: renderProbabilitySpecialView },
   'probability-statistics': { label: '概统专项', cta: '48学时统计盲测与变式', render: renderProbStatSpecialView }
 };
+
+const RECITE_LAYOUT_PREF_KEY = 'feh-recite-layout-v1';
+const RECITE_PAGE_SIZE = 30;
+
+function loadPreferredReciteLayout() {
+  return safeGetItem(RECITE_LAYOUT_PREF_KEY) === 'all' ? 'all' : 'single';
+}
+
+function savePreferredReciteLayout(layout) {
+  const safe = layout === 'all' ? 'all' : 'single';
+  safeSetItem(RECITE_LAYOUT_PREF_KEY, safe);
+  return safe;
+}
 
 function unique(a) {
   return [...new Set(a)];
@@ -182,6 +196,12 @@ export function createSubjectController({
     remediationHintOpen: false,
     remediationAttempts: {},
     openScratchpadRequested: false,
+    reciteMode: false,
+    reciteLayout: loadPreferredReciteLayout(),
+    recitePage: 1,
+    reciteOnlyStarred: false,
+    reciteCompact: false,
+    reciteShowAll: false,
     session: null
   };
 
@@ -304,11 +324,15 @@ export function createSubjectController({
         }
       }
     }
-    if (pState.shown) {
+    if (pState.shown && !pState.reciteMode) {
+      pState.session.reciteMode = false;
+      pState.session.reciteLayout = pState.reciteLayout;
       syncSlotState();
     } else {
       pState.session.idx = pState.idx;
       pState.session.draft = [...pState.draft];
+      pState.session.reciteMode = Boolean(pState.reciteMode);
+      pState.session.reciteLayout = pState.reciteLayout;
       pState.session.hintUsedSlots = pState.session.hintUsedSlots || {};
       const curItemId = pState.queue[pState.idx];
       if (pState.usedHint && curItemId) {
@@ -685,6 +709,10 @@ export function createSubjectController({
     pState.remediationMeta = null;
     pState.remediationHintOpen = false;
     pState.paceSec = 0;
+    pState.reciteMode = false;
+    pState.recitePage = 1;
+    pState.reciteOnlyStarred = false;
+    pState.reciteShowAll = false;
     practiceHistoryPushed = false;
 
     const resolvedHistoryMode =
@@ -888,6 +916,9 @@ export function createSubjectController({
       isRetention: Boolean(sess?.isRetention),
       isQuick5: Boolean(sess?.isQuick5),
       isRemediation: Boolean(sess?.isRemediation),
+      reciteMode: Boolean(sess?.reciteMode),
+      recitedCount: Array.isArray(sess?.recitedIds) ? sess.recitedIds.length : 0,
+      queueIds: Array.isArray(sess?.queue) ? [...sess.queue] : [],
       remediationMeta: sess?.remediationMeta || null,
       remediationStats,
       lastQuick5Ids: sess?.isQuick5 ? [...(sess.queue || [])] : [],
@@ -925,6 +956,24 @@ export function createSubjectController({
       subjectDataMap: { ...subjectDataMap, [meta.id]: data },
       onRetryWrong: (wrongIds) => {
         if (wrongIds.length) start(wrongIds, 0, { taskTitle: `${meta.shortName} · 本轮错题复练`, historyMode: 'replace' });
+      },
+      onSelfTestQueue: (qIds) => {
+        if (qIds?.length) {
+          start(qIds, 0, {
+            reciteMode: false,
+            taskTitle: `${meta.shortName} · 背诵后自测`,
+            historyMode: 'replace'
+          });
+        }
+      },
+      onReciteAgain: (qIds) => {
+        if (qIds?.length) {
+          start(qIds, 0, {
+            reciteMode: true,
+            taskTitle: `${meta.shortName} · 背诵模式`,
+            historyMode: 'replace'
+          });
+        }
       },
       onContinueExtra: () => {
         const unseen = Q.filter((q) => !done(q));
@@ -1012,6 +1061,16 @@ export function createSubjectController({
     pState.remediationHintOpen = false;
     pState.remediationAttempts = {};
     pState.openScratchpadRequested = Boolean(safeOpts.openScratchpad);
+    const allowRecite = !pState.isRetention && !pState.isRemediation;
+    pState.reciteMode = allowRecite && Boolean(safeOpts.reciteMode);
+    pState.reciteLayout =
+      safeOpts.reciteLayout === 'all' || safeOpts.reciteLayout === 'single'
+        ? safeOpts.reciteLayout
+        : loadPreferredReciteLayout();
+    pState.recitePage = Math.floor(startIdx / RECITE_PAGE_SIZE) + 1;
+    pState.reciteOnlyStarred = false;
+    pState.reciteCompact = false;
+    pState.reciteShowAll = false;
 
     pState.session = createSessionRecord({
       subjectId: meta.id,
@@ -1028,6 +1087,8 @@ export function createSubjectController({
       remediationMeta: pState.remediationMeta,
       paceSec: pState.paceSec,
       cardMode: pState.cardMode,
+      reciteMode: pState.reciteMode,
+      reciteLayout: pState.reciteLayout,
       queueKey: safeOpts.queueKey || '',
       originTab: tab,
       scopeId: activeScopeId,
@@ -1038,6 +1099,7 @@ export function createSubjectController({
     pState.session.resolvedSlots = {};
     pState.session.hintUsedSlots = {};
     pState.session.remediationAttempts = {};
+    pState.session.recitedIds = [];
     saveActiveSession(pState.session);
     syncSubjectHash(tab, 'practice', resolvedHistoryMode);
     emitPracticeState();
@@ -1125,6 +1187,16 @@ export function createSubjectController({
     pState.clozeMode = false;
     pState.bilingualMode = false;
     pState.paceLeft = pState.paceSec;
+    const allowRecite = !pState.isRetention && !pState.isRemediation;
+    pState.reciteMode = allowRecite && Boolean(savedSession.reciteMode);
+    pState.reciteLayout =
+      savedSession.reciteLayout === 'all' || savedSession.reciteLayout === 'single'
+        ? savedSession.reciteLayout
+        : loadPreferredReciteLayout();
+    pState.recitePage = Math.floor(safeIdx / RECITE_PAGE_SIZE) + 1;
+    pState.reciteOnlyStarred = false;
+    pState.reciteCompact = false;
+    pState.reciteShowAll = false;
 
     const resolvedSlots =
       savedSession.resolvedSlots && typeof savedSession.resolvedSlots === 'object'
@@ -1134,6 +1206,7 @@ export function createSubjectController({
       savedSession.hintUsedSlots && typeof savedSession.hintUsedSlots === 'object'
         ? { ...savedSession.hintUsedSlots }
         : {};
+    const recitedIds = Array.isArray(savedSession.recitedIds) ? [...savedSession.recitedIds] : [];
     const curSlotKey = slotKeyFor(pState.idx, pState.queue[pState.idx]);
     const curSlot = resolvedSlots[curSlotKey] || null;
 
@@ -1142,11 +1215,17 @@ export function createSubjectController({
       queue: validIds,
       idx: pState.idx,
       originTab: savedSession.originTab || tab,
+      reciteMode: pState.reciteMode,
+      reciteLayout: pState.reciteLayout,
+      recitedIds,
       resolvedSlots,
       hintUsedSlots,
       remediationAttempts: { ...pState.remediationAttempts },
       itemStartedAt: Date.now()
     };
+    if (pState.reciteMode && pState.queue[pState.idx] && !pState.session.recitedIds.includes(pState.queue[pState.idx])) {
+      pState.session.recitedIds.push(pState.queue[pState.idx]);
+    }
     applySlotState(curSlot, Array.isArray(savedSession.draft) ? savedSession.draft : [], curSlotKey);
     saveActiveSession(pState.session);
     syncSubjectHash(tab, 'practice', resolvedHistoryMode);
@@ -1164,7 +1243,7 @@ export function createSubjectController({
       clearInterval(sprintTimer);
       sprintTimer = null;
     }
-    if (!pState.paceSec || pState.shown) return;
+    if (!pState.paceSec || pState.shown || pState.reciteMode) return;
     pState.paceLeft = pState.paceSec;
     paceTimer = setInterval(() => {
       if (!pState.inPractice || pState.shown) {
@@ -1181,10 +1260,31 @@ export function createSubjectController({
     }, 1000);
   }
 
+  function markRecitedIds(itemIds = []) {
+    if (!pState.session || !Array.isArray(itemIds) || !itemIds.length) return;
+    pState.session.recitedIds = Array.isArray(pState.session.recitedIds) ? pState.session.recitedIds : [];
+    let added = false;
+    for (const id of itemIds) {
+      if (id && !pState.session.recitedIds.includes(id)) {
+        pState.session.recitedIds.push(id);
+        added = true;
+      }
+    }
+    if (added) saveActiveSession(pState.session);
+  }
+
   function move(i, { skipCurrentOnLeave = true } = {}) {
     const safeNextIdx = Number.isFinite(Number(i)) ? Math.floor(Number(i)) : 0;
     // P0 #4 Fix: moving forward without answering records an explicit SKIPPED event (never completed!)
-    if (skipCurrentOnLeave && pState.inPractice && safeNextIdx > pState.idx && !pState.shown && pState.outcome === null) {
+    // In recite mode, browsing questions with answers shown is intentional study and never logs SKIPPED.
+    if (
+      !pState.reciteMode &&
+      skipCurrentOnLeave &&
+      pState.inPractice &&
+      safeNextIdx > pState.idx &&
+      !pState.shown &&
+      pState.outcome === null
+    ) {
       const curItem = byId(pState.queue[pState.idx]);
       if (curItem) {
         logAttempt(curItem, OUTCOMES.SKIPPED, { durationSec: 0 });
@@ -1206,6 +1306,7 @@ export function createSubjectController({
     pState.clozeMode = false;
     pState.bilingualMode = false;
     pState.paceLeft = pState.paceSec;
+    pState.recitePage = Math.floor(pState.idx / RECITE_PAGE_SIZE) + 1;
 
     const cur = byId(curItemId);
     // Support mixed question + flashcard queues (e.g. 5-min quick start!)
@@ -1218,7 +1319,15 @@ export function createSubjectController({
       pState.session.idx = pState.idx;
       pState.session.draft = [...pState.draft];
       pState.session.cardMode = pState.cardMode;
+      pState.session.reciteMode = pState.reciteMode;
+      pState.session.reciteLayout = pState.reciteLayout;
       pState.session.itemStartedAt = Date.now();
+      if (pState.reciteMode && curItemId) {
+        pState.session.recitedIds = Array.isArray(pState.session.recitedIds) ? pState.session.recitedIds : [];
+        if (!pState.session.recitedIds.includes(curItemId)) {
+          pState.session.recitedIds.push(curItemId);
+        }
+      }
       saveActiveSession(pState.session);
     }
 
@@ -1256,6 +1365,10 @@ export function createSubjectController({
     syncVariantStats,
     syncSlotState,
     stopTimer,
+    startPaceCountdown,
+    markRecitedIds,
+    savePreferredReciteLayout,
+    RECITE_PAGE_SIZE,
     setExamTimer: (t) => {
       examTimer = t;
     },
@@ -1368,6 +1481,39 @@ export function createSubjectController({
     if (e.shiftKey && (e.key === 'D' || e.key === 'd') && !pState.cardMode) {
       e.preventDefault();
       practiceApi.toggleScratchpad?.();
+      return;
+    }
+
+    // R toggles recite mode (when allowed, not in closed-book retention/remediation)
+    if (!e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey && (e.key === 'r' || e.key === 'R')) {
+      if (!pState.isRetention && !pState.isRemediation) {
+        e.preventDefault();
+        practiceApi.setReciteMode?.(!pState.reciteMode);
+      }
+      return;
+    }
+
+    // In recite mode, handle clean keyboard navigation without modifying quiz state
+    if (pState.reciteMode) {
+      if (pState.reciteLayout === 'all') {
+        return;
+      }
+      if (!e.ctrlKey && !e.metaKey && !e.altKey && (e.key === 's' || e.key === 'S') && !pState.cardMode) {
+        e.preventDefault();
+        toggleStar(x.id);
+        practiceApi.renderPracticeView(false);
+        return;
+      }
+      if (e.key === 'ArrowRight' || e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        move(pState.idx + 1, { skipCurrentOnLeave: false });
+        return;
+      }
+      if (e.key === 'ArrowLeft' && pState.idx > 0) {
+        e.preventDefault();
+        move(pState.idx - 1, { skipCurrentOnLeave: false });
+        return;
+      }
       return;
     }
 
