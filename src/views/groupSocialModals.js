@@ -12,6 +12,7 @@ import { formatStructuredExplanation } from '../core/uiAssets.js';
 import { SUBJECTS, getSubjectMeta } from '../subjects/registry.js';
 import { loadSubjectDB } from '../core/storage.js';
 import { isWeakStat } from '../core/mastery.js';
+import { hasMemberSubmittedPk, computePkElapsedSec, shouldAutoSubmitPk } from '../core/pkTiming.js';
 import {
   createGroupPk,
   fetchGroupPk,
@@ -291,10 +292,19 @@ export async function openPkArenaModal({
   let qMap = new Map();
   let mode = 'board'; // 'play' | 'board'
   let curIdx = 0;
-  let startedAtLocal = Date.now();
+  let startedAtLocal = null; // set ONCE when the user first enters play mode (anti speed-farming)
+  let lastSubmitFailAt = 0;
   const answers = {}; // qid -> selected array or boolean for subjective
   let timer = null;
   let submitting = false;
+
+  function hasMeSubmitted() {
+    return hasMemberSubmittedPk(pk, me?.id);
+  }
+
+  function markPlayStarted() {
+    if (startedAtLocal == null) startedAtLocal = Date.now();
+  }
 
   function stopTimer() {
     if (timer) {
@@ -303,7 +313,7 @@ export async function openPkArenaModal({
     }
   }
 
-  async function loadPk() {
+  async function loadPk({ initial = false } = {}) {
     const res = await fetchGroupPk(roomId, pkId);
     if (!res.ok) {
       dlg.innerHTML = `<div class="between"><h2 style="margin:0">加载 PK 失败</h2><button type="button" class="miniBtn" id="pkArenaClose">关闭</button></div><p class="muted">${esc(res.error || '请稍后重试')}</p>`;
@@ -320,9 +330,13 @@ export async function openPkArenaModal({
         // ignore
       }
     }
-    const alreadySubmitted = pk.leaderboard.some((r) => r.member_id === me?.id);
-    mode = pk.status === 'active' && !alreadySubmitted ? 'play' : 'board';
-    startedAtLocal = Date.now();
+    if (initial) {
+      mode = pk.status === 'active' && !hasMeSubmitted() ? 'play' : 'board';
+      if (mode === 'play') markPlayStarted();
+    } else if (mode === 'play' && (pk.status !== 'active' || hasMeSubmitted())) {
+      // Refresh never forces the user into play mode; only leave play when it is no longer valid
+      mode = 'board';
+    }
     return true;
   }
 
@@ -337,7 +351,6 @@ export async function openPkArenaModal({
   async function submitNow() {
     if (submitting) return;
     submitting = true;
-    stopTimer();
     const btn = dlg.querySelector('#pkSubmitBtn');
     if (btn) {
       btn.disabled = true;
@@ -358,20 +371,24 @@ export async function openPkArenaModal({
           results[qid] = hasInput && Boolean(judgeObjective(q, draft));
         }
       }
-      const elapsedSec = Math.max(1, Math.round((Date.now() - startedAtLocal) / 1000));
+      const elapsedSec = computePkElapsedSec(startedAtLocal);
       const res = await submitGroupPk(roomId, pkId, { results, elapsedSec });
       if (!res.ok) {
         onNotify(res.error || '交卷失败');
         if (res.status === 409) {
+          stopTimer();
           if (res.data?.pk) pk = res.data.pk;
           else await loadPk();
           mode = 'board';
           render();
           return;
         }
+        // Network / 5xx failure: keep the clock running so auto-submit retries before grace expires
+        lastSubmitFailAt = Date.now();
         render();
         return;
       }
+      stopTimer();
       pk = res.data.pk;
       mode = 'board';
       onNotify('已交卷！快看看你的排名和全群阵亡率');
@@ -621,7 +638,7 @@ export async function openPkArenaModal({
       render();
     });
     dlg.querySelector('#pkPlayBtn')?.addEventListener('click', () => {
-      startedAtLocal = Date.now();
+      markPlayStarted();
       curIdx = 0;
       mode = 'play';
       render();
@@ -692,15 +709,21 @@ export async function openPkArenaModal({
     dlg.remove();
   });
 
-  const ok = await loadPk();
+  const ok = await loadPk({ initial: true });
   if (ok) {
     render();
     timer = setInterval(() => {
-      if (!pk || mode !== 'play') return;
-      const rem = Math.max(0, Math.ceil((pk.ends_at - Date.now()) / 1000));
+      if (!pk) return;
+      const now = Date.now();
+      const rem = Math.max(0, Math.ceil((pk.ends_at - now) / 1000));
       const clock = dlg.querySelector('#pkClock');
       if (clock) clock.textContent = `⏱ ${formatSecClock(rem)}`;
-      if (rem <= 0) submitNow();
+      // Auto-submit regardless of the currently displayed view (play or board)
+      if (
+        shouldAutoSubmitPk({ pk, memberId: me?.id, startedAtLocal, submitting, lastFailAt: lastSubmitFailAt, now })
+      ) {
+        submitNow();
+      }
     }, 1000);
   }
 }
