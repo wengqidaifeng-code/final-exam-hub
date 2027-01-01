@@ -243,9 +243,9 @@ function buildEnglishSheet(questions = []) {
         <thead><tr><th>考点类别</th><th>核心记忆</th></tr></thead>
         <tbody>
           <tr><td><b>名家标准</b></td><td>严复：信达雅｜傅雷：重神似不重形似｜钱钟书：化境｜奈达：功能对等（动态对等）｜韦努蒂：异化与归化</td></tr>
-          <tr><td><b>选词三依据</b></td><td>① 上下文语境 ② 词语搭配与专业领域 ③ 感情色彩与语体风格</td></tr>
+          <tr><td><b>选词三依据</b></td><td>① 构词法 ② 上下文语境或词语搭配 ③ 不同学科或专业类型</td></tr>
           <tr><td><b>英汉差异</b></td><td>英语重形合（静态、多抽象名词/介词/被动）；汉语重意合（动态、多动词/流水短句/无主句）</td></tr>
-          <tr><td><b>定语从句四法</b></td><td>短「合」（前置“的”）· 长「分」（独立拆句）· 逻辑「换」（转因果/转折/让步状语）· 顺势「替」</td></tr>
+          <tr><td><b>定语从句</b></td><td>基本三法：合并法（前置“的”）· 分译法（拆句）· 替换法（破除定语）；另可兼作五类状语（因 / 果 / 让 / 条 / 目）</td></tr>
           <tr><td><b>含蓄否定信号</b></td><td><code>far from</code> / <code>fail to</code> / <code>free from</code> / <code>beyond</code> / <code>anything but</code> / <code>too...to...</code></td></tr>
         </tbody>
       </table>
@@ -267,6 +267,58 @@ function buildEnglishSheet(questions = []) {
                   <td><u class="ulTerm">${esc(t.term)}</u></td>
                   <td class="cheatMean">${renderRich(t.correctOpt || '—')}</td>
                   <td><small>${renderRich(t.key)}</small></td>
+                </tr>`
+            )
+            .join('')}
+        </tbody>
+      </table>
+    </div>
+  `;
+}
+
+function buildEnglishIvSheet(questions = []) {
+  const vocabItems = questions
+    .filter((q) => q.t === '词汇填空' && Array.isArray(q.o) && q.a?.length)
+    .map((q) => {
+      const idx = 'ABCDEFGH'.indexOf(q.a[0]);
+      const term = idx >= 0 ? q.o[idx] : '';
+      const meanMatch = String(q.ans || '').match(/中文释义：([^。]+)/);
+      const mean = meanMatch ? meanMatch[1].trim() : q.key || '';
+      const sent = String(q.q || '').replace(/^【[^】]+】/, '').trim();
+      return { chCode: q.chCode || '', term, mean, sent };
+    })
+    .filter((v) => v.term);
+
+  return `
+    <h3>① 报刊版面四术语与阅读核心速查</h3>
+    <div class="cheatTableWrap">
+      <table class="cheatTable">
+        <thead><tr><th>板块 / 术语</th><th>核心记忆</th></tr></thead>
+        <tbody>
+          <tr><td><b>报刊结构</b></td><td><code>headline</code> 主标题（常用一般现在时） · <code>byline</code> 署名行 · <code>deck</code> 副标题/导语提要 · <code>caption</code> 图注；硬新闻采用<b>倒金字塔</b>结构</td></tr>
+          <tr><td><b>ITW 唯一多选</b></td><td><b>Chapter 3 · 第 4 题</b>，正确答案为 <b>BC</b>（one of the hardest working + never quit in the middle）</td></tr>
+          <tr><td><b>简答四组配对</b></td><td>Ch.3 Wayne Westerberg（Carthage 粮仓） · Ch.5 George Dreeszen（Bullhead City 麦当劳） · Ch.6 Ronald Franz（Salton City 教制皮带/欲收养） · Ch.7 临别弹琴（Carthage）</td></tr>
+          <tr><td><b>10 段高频译法</b></td><td><code>a magnet for</code> 对……有吸引力 · <code>as he saw it</code> 插入语 · <code>No longer</code> 前置倒装 · <code>keep...at arm's length</code> 保持距离 · <code>didn't...everyone</code> 部分否定</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <h3>② 报刊核心词汇速背表（共 ${vocabItems.length} 词）</h3>
+    <div class="row" style="margin-bottom:8px">
+      <input type="search" id="cheatTermSearch" placeholder="筛选核心词或释义..." style="flex:1;min-width:160px">
+      <button type="button" class="miniBtn" id="cheatHideMean">遮住中文释义自测</button>
+    </div>
+    <div class="cheatTableWrap" id="cheatTermWrap">
+      <table class="cheatTable">
+        <thead><tr><th>单元</th><th>核心词 / 短语</th><th>语境释义</th><th>例句线索</th></tr></thead>
+        <tbody>
+          ${vocabItems
+            .map(
+              (t) =>
+                `<tr data-term-row="${esc((t.term + ' ' + t.mean + ' ' + t.chCode).toLowerCase())}">
+                  <td><small>${esc(t.chCode)}</small></td>
+                  <td><u class="ulTerm">${esc(t.term)}</u></td>
+                  <td class="cheatMean">${esc(t.mean)}</td>
+                  <td><small>${esc(t.sent)}</small></td>
                 </tr>`
             )
             .join('')}
@@ -318,6 +370,7 @@ export function openCheatsheetModal({ meta, data }) {
   else if (meta.id === 'analog-electronics-opto') bodyHtml = buildAnalogOptoSheet();
   else if (meta.id === 'signals-and-systems') bodyHtml = buildSignalsSheet();
   else if (meta.id === 'english-translation') bodyHtml = buildEnglishSheet(data.questions || []);
+  else if (meta.id === 'english-iv') bodyHtml = buildEnglishIvSheet(data.questions || []);
   else if (meta.id === 'maogai') bodyHtml = buildMaogaiSheet();
   else {
     bodyHtml = (data.cards || [])

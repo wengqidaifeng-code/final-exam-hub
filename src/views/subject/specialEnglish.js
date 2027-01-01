@@ -1,6 +1,7 @@
 import { esc, renderRich } from '../../core/render.js';
 import { isSubjective } from '../../core/judge.js';
-import { extractUnderlinedTerms, buildBilingualPairs } from '../../core/studyTools.js';
+import { extractUnderlinedTerms, buildBilingualPairs, normalizeSpellAnswer } from '../../core/studyTools.js';
+import { enableClickableEnglishWords, closeWordPopover } from '../wordPopover.js';
 
 const TRANS_ERROR_TAGS = ['漏译关键词', '语序不自然', '词义/词类偏差', '中式翻译腔', '时态/语法误用'];
 
@@ -9,9 +10,16 @@ const TRANS_ERROR_TAGS = ['漏译关键词', '语序不自然', '词义/词类�
  * + Translation Error Taxonomy + Vocabulary Mastery Manager + AI Prompt Generator (P2).
  */
 export function renderEnglishSpecialView(ctx) {
-  const { root, Q, CHAPTERS, byCh, ids, done, wrong, mastered, bar, view, start, specialState, getDb, save, onNotify } = ctx;
+  closeWordPopover();
+  const { root, meta, Q, CHAPTERS, byCh, ids, done, wrong, mastered, bar, view, start, specialState, getDb, save, onNotify } = ctx;
   const db = getDb();
   db.vocabMarks = db.vocabMarks || {};
+  db.savedWords = db.savedWords || {};
+  db.sentenceDrafts = db.sentenceDrafts || {};
+  db.sentTags = db.sentTags || {};
+
+  const getVocabStatus = (t) => db.vocabMarks[t.vocabKey]?.status || db.vocabMarks[t.term]?.status || 'review';
+  const isTermMastered = (t) => getVocabStatus(t) === 'mastered';
 
   if (specialState.unitIdx == null || !CHAPTERS[specialState.unitIdx]) {
     specialState.unitIdx = 0;
@@ -27,26 +35,29 @@ export function renderEnglishSpecialView(ctx) {
   const subTab = specialState.subTab || 'unit'; // 'unit' | 'vocab'
   const passageIdx = Math.min(specialState.passageIdx || 0, Math.max(0, subQs.length - 1));
   const activePassage = subQs[passageIdx] || null;
-  const pairs = activePassage ? buildBilingualPairs(activePassage.mat || activePassage.q, activePassage.ans) : [];
+  const pairs = activePassage ? buildBilingualPairs(activePassage.mat || activePassage.q, activePassage.ans, activePassage.pairs) : [];
 
-  const unitDrafts = (specialState.sentenceDrafts ||= {});
-  const sentTags = (specialState.sentTags ||= {});
+  const unitDrafts = db.sentenceDrafts;
+  const sentTags = db.sentTags;
   const sentRevealed = (specialState.sentRevealed ||= {});
 
   // Pure-text spelling / recall state
   const vocabFilter = specialState.vocabFilter || 'all'; // 'all' | 'review' | 'mastered'
   const filteredTerms = allTerms.filter((t) => {
-    const st = db.vocabMarks[t.term]?.status || 'review';
+    const st = getVocabStatus(t);
     if (vocabFilter === 'mastered') return st === 'mastered';
     if (vocabFilter === 'review') return st !== 'mastered';
     return true;
   });
-  const spellIdx = (specialState.spellIdx || 0) % Math.max(1, filteredTerms.length);
-  const spellTerm = filteredTerms[spellIdx] || null;
+  const spellDeck = filteredTerms.filter((t) => !t.isFullSentence && !t.isGrammarLabel);
+  const spellIdx = (specialState.spellIdx || 0) % Math.max(1, spellDeck.length);
+  const spellTerm = spellDeck[spellIdx] || null;
   const spellInput = specialState.spellInput || '';
   const spellChecked = Boolean(specialState.spellChecked);
+  const spellMatch = spellTerm ? normalizeSpellAnswer(spellInput) === normalizeSpellAnswer(spellTerm.term) : false;
 
-  const masteredVocabCnt = allTerms.filter((t) => db.vocabMarks[t.term]?.status === 'mastered').length;
+  const masteredVocabCnt = allTerms.filter(isTermMastered).length;
+  const savedWordList = Object.entries(db.savedWords || {}).sort((a, b) => (b[1]?.updatedAt || 0) - (a[1]?.updatedAt || 0));
 
   function buildAiTutorPrompt() {
     const wrongLines = wrongQs.slice(0, 6).map((q, i) => `${i + 1}. [${q.t}] ${q.q.replace(/\n/g, ' ')}（正确答案：${(q.a || []).join('')}）`);
@@ -135,13 +146,13 @@ export function renderEnglishSpecialView(ctx) {
                 ? `<div class="unitTermChips">
                     ${terms
                       .map((t) => {
-                        const isM = db.vocabMarks[t.term]?.status === 'mastered';
+                        const isM = isTermMastered(t);
                         return `<div class="termFlipWrap">
                           <button type="button" class="termFlipChip" data-term-chip="1" title="点击翻转查看语境译法">
                             <span class="termFront"><u class="ulTerm">${esc(t.term)}</u></span>
                             <span class="termBack" hidden>→ ${renderRich(t.correctOpt)}</span>
                           </button>
-                          <button type="button" class="miniBtn ${isM ? 'ok' : ''}" data-toggle-vocab="${esc(t.term)}" title="切换已掌握/待复习">${isM ? '✓ 已掌握' : '待复习'}</button>
+                          <button type="button" class="miniBtn ${isM ? 'ok' : ''}" data-toggle-vocab="${esc(t.vocabKey)}" title="切换已掌握/待复习">${isM ? '✓ 已掌握' : '待复习'}</button>
                         </div>`;
                       })
                       .join('')}
@@ -184,14 +195,14 @@ export function renderEnglishSpecialView(ctx) {
                         const isOpen = Boolean(sentRevealed[key]);
                         const pickedTags = sentTags[key] || [];
                         return `
-                          <div class="sentenceCard">
+                          <div class="sentenceCard ${isOpen ? 'isRevealed' : ''}">
                             <div class="biSrc"><span class="biIdx">${i + 1}</span><div>${renderRich(p.src)}</div></div>
-                            <textarea class="sentInput" data-sent-key="${esc(key)}" placeholder="先独立把第 ${i + 1} 句译出来，再点击下方核对参考译文...">${esc(val)}</textarea>
+                            <textarea class="sentInput" data-sent-key="${esc(key)}" data-sent-num="${i + 1}" placeholder="先独立把第 ${i + 1} 句译出来，再点击下方核对参考译文...">${esc(val)}</textarea>
                             <div class="between">
                               <button type="button" class="miniBtn ${val.trim() ? 'primary' : ''}" data-sent-reveal="${esc(key)}">${
                                 isOpen ? `收起第 ${i + 1} 句参考译文` : val.trim() ? `核对第 ${i + 1} 句参考译文 →` : `未作答 · 查看参考译文`
                               }</button>
-                              ${val.trim() ? '<small class="muted">✓ 已先独立试译</small>' : '<small class="muted">建议先写下译文再对照</small>'}
+                              <small class="muted" data-sent-hint="${esc(key)}">${val.trim() ? '✓ 已先独立试译' : '建议先写下译文再对照'}</small>
                             </div>
                             ${
                               isOpen
@@ -249,11 +260,11 @@ export function renderEnglishSpecialView(ctx) {
 
             ${
               spellTerm
-                ? `<div class="flashCard" style="margin-top:12px">
+                ? `<div class="flashCard ${spellChecked ? 'isChecked' : ''}" style="margin-top:12px">
                     <div class="between">
-                      <span class="pill blue">${esc(spellTerm.chCode)} · 第 ${spellIdx + 1}/${filteredTerms.length} 词</span>
-                      <button type="button" class="miniBtn ${db.vocabMarks[spellTerm.term]?.status === 'mastered' ? 'ok' : ''}" data-toggle-vocab="${esc(spellTerm.term)}">${
-                        db.vocabMarks[spellTerm.term]?.status === 'mastered' ? '✓ 已掌握' : '标记已掌握'
+                      <span class="pill blue">${esc(spellTerm.chCode)} · 第 ${spellIdx + 1}/${spellDeck.length} 词</span>
+                      <button type="button" class="miniBtn ${isTermMastered(spellTerm) ? 'ok' : ''}" data-toggle-vocab="${esc(spellTerm.vocabKey)}">${
+                        isTermMastered(spellTerm) ? '✓ 已掌握' : '标记已掌握'
                       }</button>
                     </div>
                     <p style="margin:10px 0 6px"><b>目标含义：</b>${renderRich(spellTerm.correctOpt)}</p>
@@ -272,7 +283,7 @@ export function renderEnglishSpecialView(ctx) {
                       spellChecked
                         ? `<div class="ansPanel" style="margin-top:10px">
                             <b>${
-                              spellInput.trim().toLowerCase() === spellTerm.term.trim().toLowerCase()
+                              spellMatch
                                 ? '✓ 拼写完全准确！'
                                 : `参考拼写：${esc(spellTerm.term)}`
                             }</b>
@@ -281,7 +292,28 @@ export function renderEnglishSpecialView(ctx) {
                         : ''
                     }
                   </div>`
-                : '<p class="muted" style="margin-top:10px">当前分组下暂无词汇。</p>'
+                : '<p class="muted" style="margin-top:10px">当前分组下暂无可拼写的短词/短语（整句与语法标签项已保留在下方总表）。</p>'
+            }
+          </section>
+
+          <section>
+            <h2>⭐ 我的生词本（点词收藏 ${savedWordList.length} 词）</h2>
+            ${
+              savedWordList.length
+                ? `<div class="unitTermChips">
+                    ${savedWordList
+                      .map(
+                        ([key, info]) => `<div class="termFlipWrap">
+                          <button type="button" class="termFlipChip open" data-term-chip="1">
+                            <span class="termFront"><b>${esc(info.lemma || key)}</b> ${info.ipa ? `<small class="muted">${esc(info.ipa)}</small>` : ''}</span>
+                            <span class="termBack">→ ${esc(String(info.zh || '').slice(0, 48))}</span>
+                          </button>
+                          <button type="button" class="miniBtn" data-rm-saved="${esc(key)}" title="移出生词本">移除</button>
+                        </div>`
+                      )
+                      .join('')}
+                  </div>`
+                : '<p class="muted">在刷题核对答案后点击任意英文单词，即可一键收藏到这里。</p>'
             }
           </section>
 
@@ -290,13 +322,13 @@ export function renderEnglishSpecialView(ctx) {
             <div class="unitTermChips">
               ${filteredTerms
                 .map((t) => {
-                  const isM = db.vocabMarks[t.term]?.status === 'mastered';
+                  const isM = isTermMastered(t);
                   return `<div class="termFlipWrap">
                     <button type="button" class="termFlipChip" data-term-chip="1">
                       <span class="termFront"><u class="ulTerm">${esc(t.term)}</u> <small>(${esc(t.chCode)})</small></span>
                       <span class="termBack" hidden>→ ${renderRich(t.correctOpt)}</span>
                     </button>
-                    <button type="button" class="miniBtn ${isM ? 'ok' : ''}" data-toggle-vocab="${esc(t.term)}">${isM ? '✓ 已掌握' : '待复习'}</button>
+                    <button type="button" class="miniBtn ${isM ? 'ok' : ''}" data-toggle-vocab="${esc(t.vocabKey)}">${isM ? '✓ 已掌握' : '待复习'}</button>
                   </div>`;
                 })
                 .join('')}
@@ -342,9 +374,16 @@ export function renderEnglishSpecialView(ctx) {
   });
   root.querySelectorAll('[data-toggle-vocab]').forEach((b) => {
     b.addEventListener('click', () => {
-      const term = b.dataset.toggleVocab;
-      const cur = db.vocabMarks[term]?.status === 'mastered';
-      db.vocabMarks[term] = { status: cur ? 'review' : 'mastered', updatedAt: Date.now() };
+      const key = b.dataset.toggleVocab;
+      const cur = db.vocabMarks[key]?.status === 'mastered';
+      db.vocabMarks[key] = { status: cur ? 'review' : 'mastered', updatedAt: Date.now() };
+      save();
+      renderEnglishSpecialView(ctx);
+    });
+  });
+  root.querySelectorAll('[data-rm-saved]').forEach((b) => {
+    b.addEventListener('click', () => {
+      delete db.savedWords[b.dataset.rmSaved];
       save();
       renderEnglishSpecialView(ctx);
     });
@@ -355,9 +394,37 @@ export function renderEnglishSpecialView(ctx) {
       renderEnglishSpecialView(ctx);
     });
   });
+  let draftSaveTimer = null;
+  const scheduleDraftSave = () => {
+    if (draftSaveTimer) clearTimeout(draftSaveTimer);
+    draftSaveTimer = setTimeout(() => {
+      draftSaveTimer = null;
+      save();
+    }, 300);
+  };
   root.querySelectorAll('[data-sent-key]').forEach((ta) => {
     ta.addEventListener('input', () => {
-      unitDrafts[ta.dataset.sentKey] = ta.value;
+      const k = ta.dataset.sentKey;
+      const n = ta.dataset.sentNum;
+      const hasVal = Boolean(ta.value.trim());
+      unitDrafts[k] = ta.value;
+      const btn = root.querySelector(`[data-sent-reveal="${k}"]`);
+      if (btn && !sentRevealed[k]) {
+        btn.classList.toggle('primary', hasVal);
+        btn.textContent = hasVal ? `核对第 ${n} 句参考译文 →` : '未作答 · 查看参考译文';
+      }
+      const hint = root.querySelector(`[data-sent-hint="${k}"]`);
+      if (hint) {
+        hint.textContent = hasVal ? '✓ 已先独立试译' : '建议先写下译文再对照';
+      }
+      scheduleDraftSave();
+    });
+    ta.addEventListener('blur', () => {
+      if (draftSaveTimer) {
+        clearTimeout(draftSaveTimer);
+        draftSaveTimer = null;
+      }
+      save();
     });
   });
   root.querySelectorAll('[data-sent-reveal]').forEach((b) => {
@@ -375,6 +442,7 @@ export function renderEnglishSpecialView(ctx) {
       if (idx >= 0) list.splice(idx, 1);
       else list.push(tag);
       sentTags[k] = list;
+      save();
       renderEnglishSpecialView(ctx);
     });
   });
@@ -415,9 +483,37 @@ export function renderEnglishSpecialView(ctx) {
     renderEnglishSpecialView(ctx);
   });
   root.querySelector('#btnNextSpell')?.addEventListener('click', () => {
-    specialState.spellIdx = (spellIdx + 1) % Math.max(1, filteredTerms.length);
+    specialState.spellIdx = (spellIdx + 1) % Math.max(1, spellDeck.length);
     specialState.spellInput = '';
     specialState.spellChecked = false;
     renderEnglishSpecialView(ctx);
+  });
+
+  // Enable click-any-word lookup strictly on revealed sentences and checked spelling cards
+  enableClickableEnglishWords(root, {
+    subjectId: meta.id,
+    question: activePassage,
+    includeSelector: '.sentenceCard.isRevealed .biSrc, .sentenceCard.isRevealed .sentRef, .flashCard.isChecked .ansPanel',
+    onSaveWord: (info) => {
+      const key = String(info.lemma || info.displayWord || '').toLowerCase();
+      if (!key) return false;
+      if (db.savedWords[key]) {
+        delete db.savedWords[key];
+        save();
+        return false;
+      }
+      db.savedWords[key] = {
+        word: info.displayWord,
+        lemma: info.lemma,
+        ipa: info.ipa || '',
+        pos: info.pos || '',
+        zh: info.courseNote || info.phraseMatch?.zh || info.zh || '',
+        updatedAt: Date.now()
+      };
+      save();
+      return true;
+    },
+    isWordSaved: (lemma) => Boolean(db.savedWords?.[String(lemma || '').toLowerCase()]),
+    onNotify
   });
 }

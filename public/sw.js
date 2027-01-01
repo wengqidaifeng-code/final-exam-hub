@@ -23,7 +23,7 @@ function isImagePath(pathname) {
 }
 
 function isSubjectDataPath(pathname) {
-  return /\/data\/(?:subjects\/.+|subjects-meta)\.json$/i.test(pathname);
+  return /\/data\/(?:subjects\/.+|subjects-meta|english-lexicon)\.json$/i.test(pathname);
 }
 
 function isEssentialManifestAsset(asset) {

@@ -649,7 +649,7 @@ CHAPTERS_U10_12: dict[int, list[dict]] = {
     7: [
         section(
             "et-ch7-s1",
-            "第一讲：主语、宾语、表语从句译法——顺译规律与形式主/宾语 <code>it</code> 的语序倒置",
+            "第一讲：主语、宾语、表语从句译法——顺译规律与形式主/宾语 `it` 的语序倒置",
             "顺译颠倒",
             intuition(
                 "零基础直觉：为什么 <code>what</code> 引导的主语从句能顺着翻，而 <code>It is... that...</code> 偏偏要倒过来？",

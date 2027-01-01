@@ -24,6 +24,7 @@ import {
   bindSplitResizer,
   renderScratchpadPreviewDataUrl
 } from '../scratchpadPanel.js';
+import { isEnglishSubject, enableClickableEnglishWords } from '../wordPopover.js';
 
 export function createExamHandlers(ctx) {
   const { root, meta, cfg, Q, CHAPTERS, TYPES, get, byCh, ids, shuffle, bar, fold, getDb, save, stopTimer, setExamTimer, qLabel, logAttempt, view, go, start, onNotify } = ctx;
@@ -326,6 +327,13 @@ export function createExamHandlers(ctx) {
 
     root.querySelector('#btnBackExams')?.addEventListener('click', () => go('exams'));
     hydrateScratchpadPreviews(root, { scope: examScratchScope(e) });
+    if (isEnglishSubject(meta.id)) {
+      enableClickableEnglishWords(root, {
+        subjectId: meta.id,
+        includeSelector: '.matBox, .qStem, .optItem, .ansPanel .ansText',
+        onNotify
+      });
+    }
     root.querySelector('#btnRetryLost')?.addEventListener('click', () => start(ids(lost)));
     root.querySelector('#btnStarLost')?.addEventListener('click', () => {
       const now = Date.now();
@@ -513,6 +521,13 @@ export function createExamHandlers(ctx) {
         });
       });
       hydrateScratchpadPreviews(root, { autoCheckPaper: true, scope: examScratchScope(e) });
+      if (isEnglishSubject(meta.id)) {
+        enableClickableEnglishWords(root, {
+          subjectId: meta.id,
+          includeSelector: '.matBox, .qStem, .ansPanel .ansText',
+          onNotify
+        });
+      }
       root.querySelectorAll('[data-sub-score]').forEach((sel) => {
         sel.addEventListener('change', () => {
           const score = Number(sel.value);

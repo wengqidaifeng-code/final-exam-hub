@@ -53,6 +53,12 @@ import {
   getSavedScratchpadStrokeCountSync
 } from '../../core/scratchpadStore.js';
 import { createScratchpadPanel, bindSplitResizer } from '../scratchpadPanel.js';
+import {
+  isEnglishSubject,
+  enableClickableEnglishWords,
+  wrapRevealedEnglishElement,
+  closeWordPopover
+} from '../wordPopover.js';
 
 export function createPracticeHandlers(ctx) {
   const {
@@ -694,6 +700,7 @@ export function createPracticeHandlers(ctx) {
   }
 
   function renderPracticeView(top = true) {
+    closeWordPopover();
     const x = byId(pState.queue[pState.idx]);
     if (!x) return;
 
@@ -1364,7 +1371,11 @@ export function createPracticeHandlers(ctx) {
 
       const ansLabel = formatCorrectAnswer(x);
       const userPicked = pState.draft.length ? pState.draft.join('、') : '';
-      const canBilingual = meta.id === 'english-translation' && Boolean(curMat) && Boolean(x.ans);
+      const canBilingual =
+        isEnglishSubject(meta.id) &&
+        Boolean(curMat) &&
+        Boolean(x.ans) &&
+        (Array.isArray(x.pairs) || ['英译汉', '汉译英', '英译中'].includes(x.t));
       const canCloze = isSubjective(x) && Boolean(x.ans);
       const canMarkGuessed = !isRecite && pState.outcome === OUTCOMES.INDEPENDENT_CORRECT && !pState.cardMode && !isSubjective(x);
 
@@ -1396,7 +1407,7 @@ export function createPracticeHandlers(ctx) {
         ? formatStructuredExplanation(x.ans, renderRich, x.img, { expandDetails: isRecite })
         : '';
       if (canBilingual && pState.bilingualMode) {
-        ansBodyHtml = renderBilingualFlipHtml(curMat, x.ans, x.id);
+        ansBodyHtml = renderBilingualFlipHtml(curMat, x.ans, x.id, x.pairs);
       } else if (canCloze && pState.clozeMode) {
         ansBodyHtml = renderClozeAnswerHtml(x.ans, x.key, x.img);
       }
@@ -1438,6 +1449,7 @@ export function createPracticeHandlers(ctx) {
           ${renderVideoBannerHtml(x.video)}
           ${renderWalkthrough(x.walk, fold, isRecite)}
           ${showSingleKey ? `<div class="keyTag">记忆关键词：${renderRich(x.key)}</div>` : ''}
+          ${isEnglishSubject(meta.id) ? '<div class="wordLookupCue noPrint"><span>💡 点词查义已开启：点击上方任意英文单词可查看释义、读音与本句语境讲解</span></div>' : ''}
         </div>
       `;
     }
@@ -1694,6 +1706,70 @@ export function createPracticeHandlers(ctx) {
     bindBilingualFlip(root);
     bindClozeInteractions(root);
 
+    // Strictly post-answer click-any-word lookup for English subjects
+    if (isEnglishSubject(meta.id) && !pState.cardMode) {
+      const saveWordCb = (info) => {
+        const db = ctx.getDb();
+        db.savedWords = db.savedWords || {};
+        const key = String(info.lemma || info.displayWord || '').toLowerCase();
+        if (!key) return false;
+        if (db.savedWords[key]) {
+          delete db.savedWords[key];
+          ctx.save();
+          return false;
+        }
+        db.savedWords[key] = {
+          word: info.displayWord,
+          lemma: info.lemma,
+          ipa: info.ipa || '',
+          pos: info.pos || '',
+          zh: info.courseNote || info.phraseMatch?.zh || info.zh || '',
+          qId: x.id,
+          updatedAt: Date.now()
+        };
+        ctx.save();
+        return true;
+      };
+      const isWordSavedCb = (lemma) => {
+        const db = ctx.getDb();
+        const key = String(lemma || '').toLowerCase();
+        return Boolean(db?.savedWords?.[key]);
+      };
+      const appendNoteCb = (snippet) => {
+        const cur = getNote(x.id) || '';
+        if (cur.includes(snippet)) return;
+        const next = cur ? `${cur}；${snippet}` : snippet;
+        setNote(x.id, next);
+        const noteInput = root.querySelector('#practiceNoteInput');
+        if (noteInput) noteInput.value = next;
+      };
+
+      if (isReciteAll) {
+        enableClickableEnglishWords(root, {
+          subjectId: meta.id,
+          includeSelector:
+            '.reciteListCard:not(.isMasked) .reciteListStem, .reciteListCard:not(.isMasked) .matBox, .reciteListCard:not(.isMasked) .optItem, .reciteListCard:not(.isMasked) .reciteListAnsPanel .ansText, .reciteListCard:not(.isMasked) .reciteListAnsPanel .keyTag, .reciteListCard:not(.isMasked) .reciteListAnsPanel .stepFormula',
+          getQuestionForEl: (el) => {
+            const card = el.closest?.('.reciteListCard');
+            const origIdx = Number(card?.dataset?.reciteIdx);
+            return Number.isFinite(origIdx) ? byId(pState.queue[origIdx]) : x;
+          },
+          onSaveWord: saveWordCb,
+          isWordSaved: isWordSavedCb,
+          onNotify
+        });
+      } else if (singleShowAnswer) {
+        enableClickableEnglishWords(root, {
+          subjectId: meta.id,
+          question: x,
+          onSaveWord: saveWordCb,
+          isWordSaved: isWordSavedCb,
+          onAppendNote: appendNoteCb,
+          onNotify
+        });
+      }
+    }
+
     if (!pState.cardMode && !isReciteAll) {
       prefetchSubjectQuestionCounts(meta.id);
       if (singleShowAnswer) {
@@ -1785,7 +1861,11 @@ export function createPracticeHandlers(ctx) {
     root.querySelector('#selRecitePage')?.addEventListener('change', (e) => goRecitePage(Number(e.target.value)));
     root.querySelectorAll('[data-recite-peek]').forEach((b) => {
       b.addEventListener('click', () => {
-        b.closest('.reciteListCard')?.classList.add('isPeeked');
+        const card = b.closest('.reciteListCard');
+        card?.classList.add('isPeeked');
+        if (isEnglishSubject(meta.id) && card) {
+          wrapRevealedEnglishElement(card);
+        }
       });
     });
     root.querySelector('#btnReciteAllToQuiz')?.addEventListener('click', () => setReciteMode(false));

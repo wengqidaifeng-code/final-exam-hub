@@ -330,7 +330,7 @@
         },
         {
           "id": "eiv-ch3-s3",
-          "title": "第三讲：课外新闻五连题全流程拆解（<code>e4-read-news-1</code> 至 <code>e4-read-news-5</code>）",
+          "title": "第三讲：课外新闻五连题全流程拆解（`e4-read-news-1` 至 `e4-read-news-5`）",
           "badge": "双题实战",
           "html": "<div class=\"sgIntuition\">\n<div class=\"sgBoxTitle\">💡 全流程考场实演：用 2 分钟把整组 5 道课外新闻题一气呵成全对！</div>\n<ul>\n<li>光讲理论不练真题等于纸上谈兵！本讲直接拿出题库收录的完整 5 题组<strong>《城市图书馆延迟闭馆试点报道》（<code>e4-read-news-1</code> 至 <code>e4-read-news-5</code>）</strong>，带你完整体验一遍“从划题干 → 定位原文每句话 → 逐项击毙干扰项 → 30 秒复查收官”的考场实战节奏！</li>\n</ul>\n</div>\n<div class=\"sgPrinciple\">\n<div class=\"sgBoxTitle\">📘 全文逐句解剖与 5 题“一对一精准映射表”</div>\n<ul>\n<li><p><strong>【完整新闻短文】</strong><br><strong>[S1]</strong> The city announced on Monday that two libraries would stay open until 9 p.m. on weekdays for a three-month trial starting next month. <strong>[S2]</strong> Students and shift workers had requested longer hours in a survey. <strong>[S3]</strong> An existing grant will cover the trial. <strong>[S4]</strong> Officials said they would review both attendance and operating costs before deciding whether to continue.</p></li>\n<li><div class=\"sgTableWrap\"><table>\n<thead><tr><th>题号与题干</th><th>精准定位句</th><th>正确答案与同义对应</th><th>全部干扰项死因速览</th></tr></thead>\n<tbody>\n<tr><td><strong>#1</strong> What happened on Monday?</td><td><strong>[S1]</strong> <code>announced on Monday... for a three-month trial</code></td><td><strong>A. The city announced a trial.</strong></td><td>B(关门)反义；C(调查结束)时间错位；D(永久资金获批)无中生有</td></tr>\n<tr><td><strong>#2</strong> Who asked for longer opening hours?</td><td><strong>[S2]</strong> <code>Students and shift workers had requested longer hours</code></td><td><strong>B. Students and shift workers</strong>（<code>asked for</code> ↔ <code>requested</code>）</td><td>A(Only staff)绝对+错对象；C(官员)错对象；D(Only retired)无中生有</td></tr>\n<tr><td><strong>#3</strong> How will the trial be paid for?</td><td><strong>[S3]</strong> <code>An existing grant will cover the trial.</code></td><td><strong>C. An existing grant</strong>（<code>paid for</code> ↔ <code>cover</code>）</td><td>A(新税)/B(涨费)/D(私人捐赠)全被 <code>existing</code> 排除！</td></tr>\n<tr><td><strong>#4</strong> What will determine whether the program continues?</td><td><strong>[S4]</strong> <code>review both attendance and operating costs before deciding</code></td><td><strong>D. Attendance and operating costs</strong></td><td>A/B/C 全含 <code>Only / alone</code> 且偷换条件！</td></tr>\n<tr><td><strong>#5</strong> Which headline best fits the report?</td><td><strong>[S1] 导语全景</strong></td><td><strong>A. City tests later library hours</strong>（<code>tests</code> ↔ <code>trial</code>）</td><td>B(permanent)夸大；C(reject)反义；D(New fees)违背 S3！</td></tr>\n</tbody>\n</table></div></li>\n</ul>\n</div>\n<div class=\"sgDerivation\">\n<div class=\"sgBoxTitle\">🔬 期末阅读理解 40 分（四大板块）全局时间分配与冲刺公式</div>\n<ol>\n<li><strong>板块 1：Locating 段落匹配（10×1=10 分）→ 限时 10–12 分钟</strong>。先划 10 题双锚点 → 从 A 段顺扫清题 → 留心 <code>NB</code> 可重选。</li>\n<li><strong>板块 2：报刊 Text A（5×2=10 分）→ 限时 7–8 分钟</strong>。遇 Unit 8 熟题秒杀并二次核对 <code>NOT</code>；遇 U3/U10 盯紧 <code>proposed / allegedly / bias</code>。</li>\n<li><strong>板块 3：报刊 Text B 教师自编（5×2=10 分）→ 限时 9–10 分钟</strong>。紧扣三篇核心反差（U3 个体 vs 宏观、U8 疯子 vs 社会厌女、U10 引语倾向），优先精读转折句与引语前后句。</li>\n<li><strong>板块 4：课外新闻阅读（5×2=10 分）→ 限时 7–8 分钟</strong>。利用“题文同序”逐句定位，严杀 <code>Only / permanent / new tax</code> 等过度推理干扰项！</li>\n<li><strong>总计 35 分钟稳拿 40 分阅读理解</strong>，给后面的 ITW 英译中（15 分）、英文简答（7 分）和 200 字中文讨论（8 分）留出充裕的 40+ 分钟精雕时间！</li>\n</ol>\n</div>\n<div class=\"sgExample\">\n<div class=\"sgExHead\"><div class=\"sgBoxTitle\">✏️ 全 5 题逐题实战演练（体验“题文同序 + 同义映射”丝滑节奏）</div><span class=\"sgExTag\">五连实战·命题视角</span></div>\n<div class=\"sgExProblem\"><p>结合上方 [S1]–[S4] 新闻短文，完成下面两组高阶拓展检验：<br>① 为什么 [S3] 里的动词 <strong><code>cover</code></strong> 能直接匹配 #3 题干里的 <strong><code>be paid for</code></strong>？请再举出 2 个外刊表示“支付/资助”的常见同义替换词。<br>② 如果把 #5 标题改成 <code>City extends all library hours permanently</code>，它同时犯了哪 <strong>3 个</strong>致命新闻阅读错误？</p></div>\n<div class=\"sgExThink\"><strong>破题抓手：</strong>训练你像命题老师一样拆解外刊同义改写与“多重偷换干扰项”！</div>\n<details class=\"sgExStep\" open>\n<summary>分步详解（点击折叠可自练）</summary>\n<div class=\"sgExSolution\">\n<ol>\n<li><strong>① 外刊“经费支付”高频同义族</strong>：<code>cover the cost/trial</code>（承担费用）＝ <code>pay for</code> ＝ <code>fund / finance</code>（资助）＝ <code>foot the bill for</code>（买单）！看到 #3 问 <code>How will the trial be paid for?</code>，一眼定位到 [S3] 的 <code>cover</code>，主语 <code>An existing grant</code> 直接送分！</li>\n<li><strong>② <code>City extends all library hours permanently</code> 三重硬伤全揭秘</strong>：<br>• 错一（范围夸大）：原文 [S1] 是 <code>two libraries</code>（两家分馆），绝不是 <code>all library</code>（全部图书馆）！<br>• 错二（时间遗漏）：原文只延长了 <code>on weekdays</code>（工作日），不包括周末！<br>• 错三（性质篡改）：原文是 <code>a three-month trial</code>（三个月试行），绝不是 <code>permanently</code>（永久）！<br>对比正确标题 <code>City tests later library hours</code>：主体准确（City）、性质准确（tests＝试行）、内容准确（later library hours＝延长闭馆时间），无懈可击！</li>\n</ol>\n<div class=\"sgExCheck\"><strong>核验与变式举一反三：</strong>掌握这种“显微镜查错法”，无论期末课外新闻考环保、医疗、科技还是市政，你都能像做小学数学一样一眼锁定唯一真选项！</div>\n</div>\n</details>\n</div>\n<div class=\"sgWarn\">\n<div class=\"sgBoxTitle\">⚠️ 阅读理解涂卡与复查 2 大血泪教训</div>\n<ul>\n<li><strong>别把 2 分题的时间全耗在 1 分题上</strong>：Locating 每题只有 1 分，卡壳 1 道题超过 90 秒立刻先做标记跳过，先把后面每题 2 分的 Text A/B 与课外新闻稳稳拿住，最后再回头用排除法秒杀！</li>\n<li><strong>审清 <code>NOT / EXCEPT / LEAST</code> 反向提问词</strong>：只要题干出现否定提问词，立刻在旁边画一个醒目的 <code>✗</code>，提醒自己“找错的，别选对的”！</li>\n</ul>\n</div>\n<div class=\"sgTip\">\n<div class=\"sgBoxTitle\">🎯 名师口诀与速记闭环</div>\n<p><strong>一题一句顺序找，<code>cover</code> 支付 <code>request</code> 求；<code>existing</code> 存量排新费，<code>both</code> 兼顾杀 <code>alone</code>；试行 <code>trial</code> 对 <code>tests</code> 标，三十五分稳四十分！</strong></p>\n</div>"
         }
@@ -1623,7 +1623,7 @@
       "t": "ITW 题库",
       "n": 19,
       "w": 1,
-      "q": "【ITW Ch.5 · 第1题】Who was McCandless’ s favorite writer?",
+      "q": "【ITW Ch.5 · 第1题】Who was McCandless’s favorite writer?",
       "o": [
         "Dickens",
         "H. G. Wells",
@@ -1671,7 +1671,7 @@
       "t": "ITW 题库",
       "n": 21,
       "w": 1,
-      "q": "【ITW Ch.5 · 第3题】When McCandless worked in the MacDonald, how did the assistant manager George Dreeszen think about him?",
+      "q": "【ITW Ch.5 · 第3题】When McCandless worked in the McDonald's, how did the assistant manager George Dreeszen think about him?",
       "o": [
         "lazy",
         "dependable",
@@ -1839,7 +1839,7 @@
       "t": "ITW 题库",
       "n": 28,
       "w": 1,
-      "q": "【ITW Ch.5 · 第10题】How did MaCandless break Tracy's heart?",
+      "q": "【ITW Ch.5 · 第10题】How did McCandless break Tracy's heart?",
       "o": [
         "He was aware that Tracy had a crush on him.",
         "He played with her and abandoned her.",
@@ -2298,7 +2298,7 @@
       "q": "【ITW Ch.7 · 第5题】Which of the following statement is TRUE?",
       "o": [
         "Alex was sexually intimate with men rather than women.",
-        "Alex was sexual innocent as a monk.",
+        "Alex was sexually innocent as a monk.",
         "Alex had been driven by a variety of lust offered by women.",
         "Alex had never had the idea of getting married or having a family."
       ],
@@ -2348,7 +2348,7 @@
         "Contacted Gallien to get more information.",
         "Drove to Maryland to inform Chris's parents.",
         "Told his wife that he always knew Chris would end that way.",
-        "Flew to Alaska to claim to body."
+        "Flew to Alaska to claim the body."
       ],
       "a": [
         "B"
@@ -3087,7 +3087,7 @@
       "t": "ITW 题库",
       "n": 80,
       "w": 1,
-      "q": "【ITW Ch.16 · 第6题】Chris is unable to cross the Teklenika river because _________.",
+      "q": "【ITW Ch.16 · 第6题】Chris is unable to cross the Teklanika river because _________.",
       "o": [
         "The water is too high from melting snow",
         "He doesn't know the way to get back to the river",
@@ -3235,7 +3235,7 @@
       "o": [
         "detailed map of the area",
         "bottle of aspirin",
-        "gun of large calibra",
+        "gun of large caliber",
         "pair of boots that fit right"
       ],
       "a": [
@@ -3330,7 +3330,7 @@
       "q": "【ITW Ch.17 · 第8题】Two of the hunters who discovered McCandless’ body believed that the large animal he shot was not a moose but a ________.",
       "o": [
         "bear",
-        "grizzle",
+        "grizzly",
         "caribou",
         "giraffe"
       ],
@@ -3495,7 +3495,7 @@
       "t": "报刊阅读",
       "n": 2,
       "w": 2,
-      "q": "【Unit 8 Text A 雨课堂原题 #2】After the shooting, which of the following is not What many women did on campus?",
+      "q": "【Unit 8 Text A 雨课堂原题 #2】After the shooting, which of the following is not what many women did on campus?",
       "o": [
         "They left campus in fear or at the urging of their parents.",
         "They don't walk in groups because we like being in cliques.",
@@ -3522,7 +3522,7 @@
       "q": "【Unit 8 Text A 雨课堂原题 #3】Which is NOT the conversation that exploded in social media online about?",
       "o": [
         "discussing violence against women",
-        "showing their support to Roger and his misogyny",
+        "showing their support to Rodger and his misogyny",
         "revealing deep-seated feelings of anger",
         "showing horror at sexual expectation and violence directed at women"
       ],
@@ -3543,7 +3543,7 @@
       "t": "报刊阅读",
       "n": 4,
       "w": 2,
-      "q": "【Unit 8 Text A 雨课堂原题 #4】Why was there considerable backlash even as the hashtag, like #yesallwomen #nallmen, continued to be one of the top trends on Twitter?",
+      "q": "【Unit 8 Text A 雨课堂原题 #4】Why was there considerable backlash even as the hashtag, like #yesallwomen #notallmen, continued to be one of the top trends on Twitter?",
       "o": [
         "Because some people think it portrayed men unfairly and urging a more universal message.",
         "Because women had been repeatedly harassed online during the weekend.",
@@ -3842,7 +3842,21 @@
       "a": [],
       "ans": "【参考译文】\n加利恩怀疑自己捎上的这人，跟那些从南边48州来的狂热分子一样，到北方来体验不切实际的杰克•伦敦式幻想生活。阿拉斯加向来都对梦想者、与社会格格不入者有着巨大的吸引力，那些人总认为这块未被开垦的广袤边疆之地能够弥补他们生命中所有的缺憾。但事实上这片荒野是无情之地，它才不在乎人们的希望或是憧憬之类的东西。\n\n【拆句与采分提示】\n荒野与幻想｜a magnet for 对……有吸引力；however 引出荒野的无情。",
       "key": "荒野与幻想｜a magnet for 对……有吸引力；however 引出荒野的无情。",
-      "ex": "英译中必背原段 #1"
+      "ex": "英译中必背原段 #1",
+      "pairs": [
+        {
+          "src": "Gallien wondered whether he’d picked up one of those crackpots from the lower forty-eight who come north to live out ill-considered Jack London fantasies.",
+          "tgt": "加利恩怀疑自己捎上的这人，跟那些从南边48州来的狂热分子一样，到北方来体验不切实际的杰克•伦敦式幻想生活。"
+        },
+        {
+          "src": "Alaska has long been a magnet for dreamers and misfits, people who think the unsullied enormity of the Last Frontier will patch all the holes in their lives.",
+          "tgt": "阿拉斯加向来都对梦想者、与社会格格不入者有着巨大的吸引力，那些人总认为这块未被开垦的广袤边疆之地能够弥补他们生命中所有的缺憾。"
+        },
+        {
+          "src": "The bush is an unforgiving place, however, that cares nothing for hope or longing.",
+          "tgt": "但事实上这片荒野是无情之地，它才不在乎人们的希望或是憧憬之类的东西。"
+        }
+      ]
     },
     {
       "id": "e4-trans-2",
@@ -3860,7 +3874,21 @@
       "a": [],
       "ans": "【参考译文】\n从任何意义上来说，这次旅行都可说是一次冒险之旅，一场改变一切的史诗之旅。他觉得自己之前已经花了四年时间——用他的话来说——履行一项荒谬而艰巨的任务：完成大学学业。终于，他不再受束缚，可以从父母和同辈那个令人窒息的世界中解脱——那个抽象的、安全的、物质过度的世界，让他感到自己和原始悸动的存在完全断绝的世界。\n\n【拆句与采分提示】\n毕业与自由｜as he saw it 是插入语；三个 a world 描述同一个世界。",
       "key": "毕业与自由｜as he saw it 是插入语；三个 a world 描述同一个世界。",
-      "ex": "英译中必背原段 #2"
+      "ex": "英译中必背原段 #2",
+      "pairs": [
+        {
+          "src": "The trip was to be an odyssey in the fullest sense of the word, an epic journey that would change everything.",
+          "tgt": "从任何意义上来说，这次旅行都可说是一次冒险之旅，一场改变一切的史诗之旅。"
+        },
+        {
+          "src": "He had spent the previous four years, as he saw it, preparing to fulfill an absurd and onerous duty: to graduate from college.",
+          "tgt": "他觉得自己之前已经花了四年时间——用他的话来说——履行一项荒谬而艰巨的任务：完成大学学业。"
+        },
+        {
+          "src": "At long last he was unencumbered, emancipated from the stifling world of his parents and peers, a world of abstraction and security and material excess, a world in which he felt grievously cut off from the raw throb of existence.",
+          "tgt": "终于，他不再受束缚，可以从父母和同辈那个令人窒息的世界中解脱——那个抽象的、安全的、物质过度的世界，让他感到自己和原始悸动的存在完全断绝的世界。"
+        }
+      ]
     },
     {
       "id": "e4-trans-3",
@@ -3878,7 +3906,21 @@
       "a": [],
       "ans": "【参考译文】\n在向西驶离亚特兰大时，他决心为自己创造一种全新的生活，一种让自己能够自由自在沉浸在原汁原味的本真体验的生活。 为了表示和以前的生活完全一刀两断，他甚至取了个新名字。他将不再答应克里斯• 麦坎德利斯这个名字；现在，他是“亚历山大超级流浪汉”，是自己命运的主人。\n\n【拆句与采分提示】\n改名｜one in which 回指新生活；No longer 前置引起倒装。",
       "key": "改名｜one in which 回指新生活；No longer 前置引起倒装。",
-      "ex": ""
+      "ex": "",
+      "pairs": [
+        {
+          "src": "Driving west out of Atlanta, he intended to invent an utterly new life for himself, one in which he would be free to wallow in unfiltered experience.",
+          "tgt": "在向西驶离亚特兰大时，他决心为自己创造一种全新的生活，一种让自己能够自由自在沉浸在原汁原味的本真体验的生活。"
+        },
+        {
+          "src": "To symbolize the complete severance from his previous life, he even adopted a new name.",
+          "tgt": "为了表示和以前的生活完全一刀两断，他甚至取了个新名字。"
+        },
+        {
+          "src": "No longer would he answer to Chris McCandless; he was now Alexander Supertramp, master of his own destiny.",
+          "tgt": "他将不再答应克里斯• 麦坎德利斯这个名字；现在，他是“亚历山大超级流浪汉”，是自己命运的主人。"
+        }
+      ]
     },
     {
       "id": "e4-trans-4",
@@ -3890,13 +3932,35 @@
       "t": "英译中",
       "n": 4,
       "w": 5,
-      "mat": "\"Nice guy, yeah, a pretty nice guy,\" Charlie reports. \"Didn't like to be around too many people, though. Temperamental. He meant good, but I think he had a lot of complexes—know what I'm saying? Liked to read books by that Alaska guy, Jack London. Never said much. He'd get moody, wouldn't like to be bothered. Seemed like a kid who was looking for something, looking for something, just didn't know what it was.",
+      "mat": "\"Nice guy, yeah, a pretty nice guy,\" Charlie reports. \"Didn't like to be around too many people, though. Temperamental. He meant good, but I think he had a lot of complexes—know what I'm saying? Liked to read books by that Alaska guy, Jack London. Never said much. He'd get moody, wouldn't like to be bothered. Seemed like a kid who was looking for something, looking for something, just didn't know what it was.\"",
       "q": "【英译中 · 第 4 段（期末 10 选 3，5 分）】请将下列《Into the Wild》选段翻译为准确通顺的中文：",
       "o": [],
       "a": [],
-      "ans": "【参考译文】\n“好人，是的，一个相当好的人，” 查利说，“不过，他不喜欢身边有太多的人，很情绪化。人倒是挺好。要说有什么不好的话，我觉得就是心结很重…… 你懂我的意思吗？他喜欢读那个阿拉斯加人 —— 杰克・伦敦写的书。从不多话。有些喜怒无常，不喜欢受打扰，就像在寻找着什么似的，不停地寻觅，只是不知道究竟在找什么。\n\n【拆句与采分提示】\nCharlie 的评价｜主语常省略；保留口语停顿和反复。",
+      "ans": "【参考译文】\n“好人，是的，一个相当好的人，” 查利说，“不过，他不喜欢身边有太多的人，很情绪化。人倒是挺好。要说有什么不好的话，我觉得就是心结很重…… 你懂我的意思吗？他喜欢读那个阿拉斯加人 —— 杰克・伦敦写的书。从不多话。有些喜怒无常，不喜欢受打扰，就像在寻找着什么似的，不停地寻觅，只是不知道究竟在找什么。”\n\n【拆句与采分提示】\nCharlie 的评价｜主语常省略；保留口语停顿和反复。",
       "key": "Charlie 的评价｜主语常省略；保留口语停顿和反复。",
-      "ex": ""
+      "ex": "",
+      "pairs": [
+        {
+          "src": "\"Nice guy, yeah, a pretty nice guy,\" Charlie reports. \"Didn't like to be around too many people, though. Temperamental.",
+          "tgt": "“好人，是的，一个相当好的人，”查利说，“不过，他不喜欢身边有太多的人，很情绪化。"
+        },
+        {
+          "src": "He meant good, but I think he had a lot of complexes—know what I'm saying?",
+          "tgt": "人倒是挺好。要说有什么不好的话，我觉得就是心结很重……你懂我的意思吗？"
+        },
+        {
+          "src": "Liked to read books by that Alaska guy, Jack London.",
+          "tgt": "他喜欢读那个阿拉斯加人——杰克・伦敦写的书。"
+        },
+        {
+          "src": "Never said much. He'd get moody, wouldn't like to be bothered.",
+          "tgt": "从不多话。有些喜怒无常，不喜欢受打扰，"
+        },
+        {
+          "src": "Seemed like a kid who was looking for something, looking for something, just didn't know what it was.\"",
+          "tgt": "就像在寻找着什么似的，不停地寻觅，只是不知道究竟在找什么。”"
+        }
+      ]
     },
     {
       "id": "e4-trans-5",
@@ -3908,13 +3972,27 @@
       "t": "英译中",
       "n": 5,
       "w": 5,
-      "mat": "McCandless had been infatuated with London since childhood. London's fervent condemnation of capitalist society, his glorification of the primordial world, his championing of the great unwashed—all of it mirrored McCandless's passions.Mesmerized by London's turgid portrayal of life in Alaska and the Yukon, McCandless read and reread The Call of theWild, White Fang, An Odyssey of the North. He was so enthralled by these tales, however, that he seemed to forget they were works of fiction, constructions of the imagination that had more to do with London's romantic sensibilities than with the actualities of life in the subarctic wilderness.",
+      "mat": "McCandless had been infatuated with London since childhood. London's fervent condemnation of capitalist society, his glorification of the primordial world, his championing of the great unwashed—all of it mirrored McCandless's passions. Mesmerized by London's turgid portrayal of life in Alaska and the Yukon, McCandless read and reread The Call of the Wild, White Fang, An Odyssey of the North. He was so enthralled by these tales, however, that he seemed to forget they were works of fiction, constructions of the imagination that had more to do with London's romantic sensibilities than with the actualities of life in the subarctic wilderness.",
       "q": "【英译中 · 第 5 段（期末 10 选 3，5 分）】请将下列《Into the Wild》选段翻译为准确通顺的中文：",
       "o": [],
       "a": [],
       "ans": "【参考译文】\n麦坎德利斯自幼就对杰克·伦敦着迷，后者对资本主义社会的强烈谴责、对原始世界的赞颂、对下层民众的支持——全都正合麦坎德利斯的爱好。他深深着迷于杰克·伦敦对阿拉斯加和育空地区生活的夸张描写，一遍又一遍地读《野性的呼唤》、《白牙》、《北方的奥德赛》。他被这些故事深深吸引，却忘了它们是虚构的作品，与杰克·伦敦的浪漫感性有关系，却和亚北极荒野的真实生活有别。\n\n【拆句与采分提示】\n伦敦的作品｜三个并列名词归入 all of it；more to do with A than B 强调联系强弱。",
       "key": "伦敦的作品｜三个并列名词归入 all of it；more to do with A than B 强调联系强弱。",
-      "ex": ""
+      "ex": "",
+      "pairs": [
+        {
+          "src": "McCandless had been infatuated with London since childhood. London's fervent condemnation of capitalist society, his glorification of the primordial world, his championing of the great unwashed—all of it mirrored McCandless's passions.",
+          "tgt": "麦坎德利斯自幼就对杰克·伦敦着迷，后者对资本主义社会的强烈谴责、对原始世界的赞颂、对下层民众的支持——全都正合麦坎德利斯的爱好。"
+        },
+        {
+          "src": "Mesmerized by London's turgid portrayal of life in Alaska and the Yukon, McCandless read and reread The Call of the Wild, White Fang, An Odyssey of the North.",
+          "tgt": "他深深着迷于杰克·伦敦对阿拉斯加和育空地区生活的夸张描写，一遍又一遍地读《野性的呼唤》、《白牙》、《北方的奥德赛》。"
+        },
+        {
+          "src": "He was so enthralled by these tales, however, that he seemed to forget they were works of fiction, constructions of the imagination that had more to do with London's romantic sensibilities than with the actualities of life in the subarctic wilderness.",
+          "tgt": "他被这些故事深深吸引，却忘了它们是虚构的作品，与杰克·伦敦的浪漫感性有关系，却和亚北极荒野的真实生活有别。"
+        }
+      ]
     },
     {
       "id": "e4-trans-6",
@@ -3932,7 +4010,17 @@
       "a": [],
       "ans": "【参考译文】\n麦坎德利斯对自己能够继续北上兴奋不已，同时松了一口气——他又一次避开亲密人际关系和友情的威胁，挣脱了随之迫近的麻烦情感包袱。他已经脱离自己家庭的幽闭和约束，也成功地和简伯雷斯及韦斯特贝格保持适当距离，在他们对他有所期待之前抽身离去，如今他也毫无痛苦地脱离罗法兰兹的生活。\n\n【拆句与采分提示】\n逃避亲密｜第二个 relieved 解释原因；keep ... at arm’s length 保持距离。",
       "key": "逃避亲密｜第二个 relieved 解释原因；keep ... at arm’s length 保持距离。",
-      "ex": ""
+      "ex": "",
+      "pairs": [
+        {
+          "src": "McCandless was thrilled to be on his way north, and he was relieved as well—relieved that he had again evaded the impending threat of human intimacy, of friendship, and all the messy emotional baggage that comes with it.",
+          "tgt": "麦坎德利斯对自己能够继续北上兴奋不已，同时松了一口气——他又一次避开亲密人际关系和友情的威胁，挣脱了随之迫近的麻烦情感包袱。"
+        },
+        {
+          "src": "He had fled the claustrophobic confines of his family. He'd successfully kept Jan Burres and Wayne Westerberg at arm's length, flitting out of their lives before anything was expected of him. And now he'd slipped painlessly out of Ron Franz's life as well.",
+          "tgt": "他已经脱离自己家庭的幽闭和约束，也成功地和简伯雷斯及韦斯特贝格保持适当距离，在他们对他有所期待之前抽身离去，如今他也毫无痛苦地脱离罗法兰兹的生活。"
+        }
+      ]
     },
     {
       "id": "e4-trans-7",
@@ -3950,7 +4038,21 @@
       "a": [],
       "ans": "【参考译文】\n尽管麦坎德利斯婉拒了特蕾西的追求，但伯雷斯解释说他并非隐士：“他和大家在一起时很愉快，真的非常愉快。偶尔他也需要独处一下，但他并不是隐士，他挺能社交的。有时候我觉得他就像在储备伙伴，好为无人陪伴的日子作准备。”\n\n【拆句与采分提示】\n独处与社交｜even though 引让步；company 指陪伴。",
       "key": "独处与社交｜even though 引让步；company 指陪伴。",
-      "ex": ""
+      "ex": "",
+      "pairs": [
+        {
+          "src": "Even though McCandless rebuffed Tracy's advances, Burres makes it clear that he was no recluse: \"He had a good time when he was around people, a real good time.",
+          "tgt": "尽管麦坎德利斯婉拒了特蕾西的追求，但伯雷斯解释说他并非隐士：“他和大家在一起时很愉快，真的非常愉快。"
+        },
+        {
+          "src": "He needed his solitude at times, but he wasn't a hermit. He did a lot of socializing.",
+          "tgt": "偶尔他也需要独处一下，但他并不是隐士，他挺能社交的。"
+        },
+        {
+          "src": "Sometimes I think it was like he was storing up company for the times when he knew nobody would be around.\"",
+          "tgt": "有时候我觉得他就像在储备伙伴，好为无人陪伴的日子作准备。”"
+        }
+      ]
     },
     {
       "id": "e4-trans-8",
@@ -3962,13 +4064,31 @@
       "t": "英译中",
       "n": 8,
       "w": 5,
-      "mat": "Children can be harsh judges when it comes to their parents, disinclined to grant clemency, and this was especially true in Chris's case. More even than most teens,he tended to see things in black and white. He measured himself and those around him by an impossibly rigorous moral code. Curiously, Chris didn't hold everyone to the same exacting standards. One of the individuals he professed to admire greatly over the last two years of his life was a heavy drinker and incorrigible philanderer who regularly beat up his girlfriends.",
+      "mat": "Children can be harsh judges when it comes to their parents, disinclined to grant clemency, and this was especially true in Chris's case. More even than most teens, he tended to see things in black and white. He measured himself and those around him by an impossibly rigorous moral code. Curiously, Chris didn't hold everyone to the same exacting standards. One of the individuals he professed to admire greatly over the last two years of his life was a heavy drinker and incorrigible philanderer who regularly beat up his girlfriends.",
       "q": "【英译中 · 第 8 段（期末 10 选 3，5 分）】请将下列《Into the Wild》选段翻译为准确通顺的中文：",
       "o": [],
       "a": [],
       "ans": "【参考译文】\n做孩子的对父母常常会很苛刻，对他们所犯的错误吝于仁慈，克里斯更是如此。相比其他的同龄人，他更倾向于认为事情是非黑即白，以极端苛刻的道德标准来要求自己和他身边的人。让人不解的是，克里斯并不是以同样的标准对待所有的人。在他生命的最后两年中他所欣赏的人之中，有一个人是酒徒，还是个积习难改的花花公子，经常殴打女友。\n\n【拆句与采分提示】\n道德标准｜grant clemency 表示宽恕；注意 didn’t ... everyone 是部分否定。",
       "key": "道德标准｜grant clemency 表示宽恕；注意 didn’t ... everyone 是部分否定。",
-      "ex": ""
+      "ex": "",
+      "pairs": [
+        {
+          "src": "Children can be harsh judges when it comes to their parents, disinclined to grant clemency, and this was especially true in Chris's case.",
+          "tgt": "做孩子的对父母常常会很苛刻，对他们所犯的错误吝于仁慈，克里斯更是如此。"
+        },
+        {
+          "src": "More even than most teens, he tended to see things in black and white. He measured himself and those around him by an impossibly rigorous moral code.",
+          "tgt": "相比其他的同龄人，他更倾向于认为事情是非黑即白，以极端苛刻的道德标准来要求自己和他身边的人。"
+        },
+        {
+          "src": "Curiously, Chris didn't hold everyone to the same exacting standards.",
+          "tgt": "让人不解的是，克里斯并不是以同样的标准对待所有的人。"
+        },
+        {
+          "src": "One of the individuals he professed to admire greatly over the last two years of his life was a heavy drinker and incorrigible philanderer who regularly beat up his girlfriends.",
+          "tgt": "在他生命的最后两年中他所欣赏的人之中，有一个人是酒徒，还是个积习难改的花花公子，经常殴打女友。"
+        }
+      ]
     },
     {
       "id": "e4-trans-9",
@@ -3986,7 +4106,21 @@
       "a": [],
       "ans": "【参考译文】\n麦坎德利斯高中越野赛跑队的一位朋友曾思忖着说过：“克里斯生错了时代。他所寻找的冒险和自由，是当今社会无法给予人们的。”麦坎德利斯来阿拉斯加，是想在未知的蛮荒原野中流浪，想找一个地图上的空白处。但是在1992年，地图上已经没有任何空白点——不但阿拉斯加没有，任何地方都没有。\n\n【拆句与采分提示】\n地图空白｜more ... than 表比较；末尾用两次否定加强语气。",
       "key": "地图空白｜more ... than 表比较；末尾用两次否定加强语气。",
-      "ex": ""
+      "ex": "",
+      "pairs": [
+        {
+          "src": "One of McCandless’s friends on the high school cross-country team had mused that Chris “was born into the wrong century. He was looking for more adventure and freedom than today’s society gives people.”",
+          "tgt": "麦坎德利斯高中越野赛跑队的一位朋友曾思忖着说过：“克里斯生错了时代。他所寻找的冒险和自由，是当今社会无法给予人们的。”"
+        },
+        {
+          "src": "In coming to Alaska, McCandless yearned to wander uncharted country, to find a blank spot on the map.",
+          "tgt": "麦坎德利斯来阿拉斯加，是想在未知的蛮荒原野中流浪，想找一个地图上的空白处。"
+        },
+        {
+          "src": "In 1992, however, there were no more blank spots on the map—not in Alaska, not anywhere.",
+          "tgt": "但是在1992年，地图上已经没有任何空白点——不但阿拉斯加没有，任何地方都没有。"
+        }
+      ]
     },
     {
       "id": "e4-trans-10",
@@ -4004,7 +4138,17 @@
       "a": [],
       "ans": "【参考译文】\n我已经经历很多，现在我觉得我已经找到幸福所需要的东西。在乡间过着宁静的隐居生活，能够帮助那些你很容易就能对他们行善、而他们又不习惯受人恩惠的人；从事一份有望有所价值的工作；再有休息、自然、图书、音乐、对邻人的爱——这就是我的幸福观。\n\n【拆句与采分提示】\n幸福观｜先列生活、工作与休息，再以 such is 收束。",
       "key": "幸福观｜先列生活、工作与休息，再以 such is 收束。",
-      "ex": ""
+      "ex": "",
+      "pairs": [
+        {
+          "src": "I have lived through much, and now I think I have found what is needed for happiness.",
+          "tgt": "我已经经历很多，现在我觉得我已经找到幸福所需要的东西。"
+        },
+        {
+          "src": "A quiet secluded life in the country, with the possibility of being useful to people to whom it is easy to do good, and who are not accustomed to have it done to them; then work which one hopes may be of some use; then rest, nature, books, music, love for one's neighbor—such is my idea of happiness.",
+          "tgt": "在乡间过着宁静的隐居生活，能够帮助那些你很容易就能对他们行善、而他们又不习惯受人恩惠的人；从事一份有望有所价值的工作；再有休息、自然、图书、音乐、对邻人的爱——这就是我的幸福观。"
+        }
+      ]
     },
     {
       "id": "e4-short-1",
@@ -4266,7 +4410,8 @@
       "title": "Unit 3 / 8 / 10 Text B 标题副标题精读与出题视角",
       "teacherKeys": "第一遍写每段主旨 → 第二遍圈转折、引语与作者评价",
       "material": "• Unit 3：Why we like migrants but not immigration（为什么喜欢具体移民，却反对宏观移民现象？）\n• Unit 8：Elliot Rodger’s California shooting spree: further proof that misogyny kills（批判仅用“madman”标签会掩盖社会厌女问题）\n• Unit 10：quiet, smart, easy-going and self-effacing（区分采访者原话与记者选用引语的同情倾向）",
-      "subQ": "点击下方进入「报刊阅读」可刷 5 道 Text B 模拟题 + 5 道 Unit 8 雨课堂原题！"
+      "subQ": "点击下方进入「报刊阅读」可刷 5 道 Text B 模拟题 + 5 道 Unit 8 雨课堂原题！",
+      "fullAns": "【Text B 三单元命题核心与应试策略】\n• Unit 3（移民反差）：migrants 指身边的具体移民个体，immigration 指宏观移民现象/政策；抓住 but 前后态度转折。\n• Unit 8（标签批判）：作者质疑 “madman” 一词，指出把枪击案简单归咎为个人精神失常会掩盖更广泛的社会厌女问题；“further proof” 则表明作者将其作为支持自身观点的又一佐证。\n• Unit 10（选词与引语偏向）：区分“采访者的直接正面评价（quiet, smart, easy-going and self-effacing）”与“记者选用该引语所引导的同情视角”。\n建议：先看标题与副标题（headline/deck）定作者立场，再回原文圈转折词与消息源归属。"
     },
     {
       "id": "e4-ex3",
@@ -4299,7 +4444,8 @@
       "title": "Ch.3 / 5 / 6 / 7 人物—地点—事件四组核心配对速记",
       "teacherKeys": "两处 Carthage 切勿混淆：Ch.3 初次粮仓打工，Ch.7 临行弹琴告别",
       "material": "• Ch.3：Wayne Westerberg — Carthage · grain elevator — hired Alex and praised his work ethic\n• Ch.5：George Dreeszen — Bullhead City · McDonald’s — described Alex as a dependable employee\n• Ch.6：Ronald Franz — Salton City · near the desert camp — taught Alex leatherwork and offered to adopt him\n• Ch.7：Alex on his final evening in town — Carthage · farewell before Alaska — surprised his friends by playing the piano",
-      "subQ": "建议考前把这 4 组中任意 2 组的 60+ 词英文范文默写熟练，考场稳拿 7 分！"
+      "subQ": "建议考前把这 4 组中任意 2 组的 60+ 词英文范文默写熟练，考场稳拿 7 分！",
+      "fullAns": "【四组人物—地点—事件配对易混提示与 60 词展开提纲】\n1. Ch.3 Wayne Westerberg（Carthage · grain elevator）：强调工作又脏又累，Alex 从不半途而废，临别赠《战争与和平》（War and Peace）。\n2. Ch.5 George Dreeszen（Bullhead City · McDonald's）：Alex 住了约两个月、最初睡在沙漠，用真名打工，副经理评价他可靠（dependable）。\n3. Ch.6 Ronald Franz（Salton City · near the desert camp）：失去妻儿的老人教他皮革工艺，Alex 做了记录旅程的皮带；老人提出收养他为孙子，他感到不安并回避作答。\n4. Ch.7 Alex on his final evening in town（Carthage · farewell before Alaska）：同样在 Carthage！注意与 Ch.3 区分——Ch.3 是初次粮仓打工，Ch.7 是北上前最后一晚弹钢琴惊艳众人、告别时心生不舍。\n写作公式：地点/背景（1 句）+ 核心行为/互动（2–3 句）+ 人物态度或结果（1–2 句），凑足 60 词以上即可稳拿细节分。"
     },
     {
       "id": "e4-ex6",
