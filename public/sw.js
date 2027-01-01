@@ -1,6 +1,13 @@
-const CACHE_NAME = 'final-exam-hub-v7';
+const CACHE_NAME = 'final-exam-hub-v8';
 const OFFLINE_MANIFEST_PATH = './offline-manifest.json';
-const SHELL_EXTRAS = ['./manifest.webmanifest', './icon.svg'];
+const SHELL_EXTRAS = [
+  './manifest.webmanifest',
+  './icon.svg',
+  './icon-192.png',
+  './icon-512.png',
+  './icon-maskable-512.png',
+  './apple-touch-icon.png'
+];
 const NETWORK_TIMEOUT_MS = 5000;
 
 function isCacheableResponse(url, res) {
@@ -23,7 +30,7 @@ function isImagePath(pathname) {
 }
 
 function isSubjectDataPath(pathname) {
-  return /\/data\/(?:subjects\/.+|subjects-meta)\.json$/i.test(pathname);
+  return /\/data\/(?:subjects\/.+|subjects-meta|english-lexicon)\.json$/i.test(pathname);
 }
 
 function isEssentialManifestAsset(asset) {

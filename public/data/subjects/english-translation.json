@@ -264,7 +264,7 @@
         },
         {
           "id": "et-ch2-s2",
-          "title": "第二讲：跨学科精准定译——<code>base</code>、<code>cell</code>、<code>set</code> 变色龙全解析",
+          "title": "第二讲：跨学科精准定译——`base`、`cell`、`set` 变色龙全解析",
           "badge": "学科术语",
           "html": "<div class=\"sgIntuition\">\n<div class=\"sgBoxTitle\">💡 零基础直觉：同一个词进不同专业教室，名字就全换了！</div>\n<ul>\n<li>理工科同学对这一点最有体会：你在模电课上听到 <code>base</code>，老师讲的是三极管的<strong>基极</strong>；转头走进化学实验室，<code>acid + base → salt</code>，它成了<strong>碱</strong>；上数学几何课，三角形的 <code>base</code> 是<strong>底边</strong>；玩军事游戏时它又是<strong>基地</strong>。</li>\n<li>为什么英语老喜欢拿一个日常小词去当十几门学科的专业术语？因为英语构词崇尚<strong>旧词赋新义（语义专业化）</strong>。在闭卷不让查词典的期末考场上，<strong>识别句子里的“学科暗号词”</strong>（比如看到 <code>transistor / emitter / collector</code> 就知道是电子学，看到 <code>acid / salt</code> 就知道是化学），就能 100% 精准命中专业术语！</li>\n</ul>\n</div>\n<div class=\"sgPrinciple\">\n<div class=\"sgBoxTitle\">📘 Unit 3 依据三（学科与专业类型）：四大必背“跨学科变色龙”总表</div>\n<ul>\n<li>下面这张表囊括了 Unit 3 P37–38 全部学科选词核心考点，直接对应期末题库中的 <code>eng-s20</code>、<code>eng-s21</code>、<code>eng-s22</code>、<code>eng-s25</code> 四道高频单选！</li>\n<li><div class=\"sgTableWrap\"><table>\n<thead><tr><th>英语单词</th><th>所属学科 / 领域</th><th>句中“学科暗号词”</th><th>精准专业汉译</th></tr></thead>\n<tbody>\n<tr><td><strong><code>base</code></strong></td><td><strong>电子学</strong></td><td><code>transistor, emitter, collector, electrode</code></td><td><strong>基极</strong>（发射极、基极、集电极）</td></tr>\n<tr><td><strong><code>base</code></strong></td><td><strong>化学</strong></td><td><code>react with an acid, form a salt</code></td><td><strong>碱</strong>（酸碱中和生成盐）</td></tr>\n<tr><td><strong><code>base</code></strong></td><td><strong>机械工程</strong></td><td><code>machine, engine, mount, frame</code></td><td><strong>底座 / 机座</strong></td></tr>\n<tr><td><strong><code>base</code></strong></td><td><strong>数学（几何/对数）</strong></td><td><code>triangle, altitude, logarithm</code></td><td><strong>底边 / 底数</strong></td></tr>\n<tr><td><strong><code>base</code></strong></td><td><strong>军事 / 棒球</strong></td><td><code>military, air force</code> / <code>baseball, home</code></td><td><strong>基地</strong> / <strong>垒</strong></td></tr>\n<tr><td><strong><code>cell</code></strong></td><td><strong>计算机科学</strong></td><td><code>memory, bit, address, storage</code></td><td><strong>基本存储单元</strong>（单选原题！）</td></tr>\n<tr><td><strong><code>cell</code></strong></td><td><strong>生物学</strong></td><td><code>organism, tissue, nucleus, membrane</code></td><td><strong>细胞</strong></td></tr>\n<tr><td><strong><code>cell</code></strong></td><td><strong>电学 / 电化学</strong></td><td><code>battery, voltage, solar, electrolysis</code></td><td><strong>电池 / 电解槽</strong></td></tr>\n<tr><td><strong><code>cell</code></strong></td><td><strong>植物学 / 监狱</strong></td><td><code>pollen, ovary</code> / <code>prison, inmate</code></td><td><strong>子房室、花粉囊</strong> / <strong>单人牢房</strong></td></tr>\n<tr><td><strong><code>set</code></strong></td><td><strong>数学</strong></td><td><code>in mathematics, element, subset, abstract</code></td><td><strong>集（集合）</strong>（2003 考研 & Unit 5 热身压轴句！）</td></tr>\n<tr><td><strong><code>power</code></strong></td><td><strong>物理 / 数学 / 政治 / 光学</strong></td><td><code>watt</code> / <code>exponent</code> / <code>state</code> / <code>lens</code></td><td><strong>功率 / 乘方（幂） / 政权（强国） / 放大倍数</strong></td></tr>\n</tbody>\n</table></div></li>\n</ul>\n</div>\n<div class=\"sgDiagramWrap\">\n<div class=\"sgBoxTitle\">🧩 “学科暗号词”秒杀专业术语流程图</div>\n<pre class=\"sgDiagram\">遇到熟词划线（如 base / cell / set / power / tension）\n         │\n         ▼\n扫描全句抓取【学科暗号词】\n  ├── 看见 transistor / emitter / collector ──▶ 电子学 ──▶ base = 基极\n  ├── 看见 acid / salt / react              ──▶ 化学   ──▶ base = 碱\n  ├── 看见 computer / memory / storage      ──▶ 计算机 ──▶ cell = 基本存储单元\n  ├── 看见 mathematics / abstract concept   ──▶ 数学   ──▶ set  = 集（集合）\n  └── 看见 politics / diplomacy             ──▶ 政治   ──▶ tension = 紧张局势</pre>\n<p>闭卷考场上不要凭感觉猜，先找句中的专业同伴词锁定学科！</p>\n</div>\n<div class=\"sgDerivation\">\n<div class=\"sgBoxTitle\">🔬 学科选词“三步定位公式”</div>\n<ol>\n<li><strong>Step 1：先判文体与主题域</strong>。读完题干第一句话，立刻给句子贴一个“学院标签”（电子/化学/计算机/数学/人类学/经济学）。</li>\n<li><strong>Step 2：唤醒并列术语族</strong>。同一句中并列的词一定属于同一学科体系——例如 <code>the emitter, the base and the collector</code> 三个电极并列，发射极、集电极一出来，中间必然是<strong>基极</strong>；<code>acid</code>（酸）和 <code>salt</code>（盐）一出现，<code>base</code> 必然是<strong>碱</strong>。</li>\n<li><strong>Step 3：检验中文行话是否地道</strong>。专业翻译忌讳“外行大白话”，比如计算机内存里不能译“电脑细胞”，必须用规范国标术语<strong>基本存储单元</strong>；数学里不能译“一套”，必须用<strong>集（集合）</strong>。</li>\n</ol>\n</div>\n<div class=\"sgExample\">\n<div class=\"sgExHead\"><div class=\"sgBoxTitle\">✏️ 教材 Unit 3 学科选词三连真题实战（<code>eng-s20</code> / <code>s21</code> / <code>s22</code>）</div><span class=\"sgExTag\">课内真题·跨学科</span></div>\n<div class=\"sgExProblem\"><p>请精准翻译以下三句并说明划线词的学科判定依据：<br>① <code>A transistor has three electrodes, the emitter, the ==base== and the collector.</code><br>② <code>As we all know, a ==base== reacts with an acid to form a salt.</code><br>③ <code>Thus, the anthropological concept of \"culture,\" like the concept of ==\"set\"== in mathematics, is an abstract concept which makes possible immense amounts of concrete research and understanding.</code></p></div>\n<div class=\"sgExThink\"><strong>破题抓手：</strong>三句全部出现直白的学科暗号词：句① <code>transistor / electrodes</code>（晶体管/电极）、句② <code>acid / salt</code>（酸/盐）、句③ <code>in mathematics</code>（在数学中）。</div>\n<details class=\"sgExStep\" open>\n<summary>分步详解（点击折叠可自练）</summary>\n<div class=\"sgExSolution\">\n<ol>\n<li><strong>句①推演</strong>：锁定<strong>电子学科</strong>。<code>transistor</code>＝晶体管，<code>electrodes</code>＝电极，<code>emitter</code>＝发射极，<code>collector</code>＝集电极，故 <code>base</code> 译<strong>基极</strong>。全句译为：<strong>晶体管有三个电极：发射极、基极和集电极。</strong></li>\n<li><strong>句②推演</strong>：锁定<strong>化学学科</strong>。<code>reacts with an acid to form a salt</code> 是经典酸碱中和反应，故 <code>base</code> 译<strong>碱</strong>。全句译为：<strong>众所周知，碱与酸反应生成盐。</strong></li>\n<li><strong>句③推演</strong>：锁定<strong>数学学科</strong>。该句同时是 2003 年考研英语翻译真题与教材 Unit 5 热身练习《人类学》的最后一句！<code>set</code> 紧跟 <code>in mathematics</code>，必须译为数学术语<strong>集（集合）</strong>；另外注意 <code>makes possible immense amounts of...</code> 属于“宾语过长后置、宾补 <code>possible</code> 前置”，顺译为“使大量的具体研究和认识成为可能”。</li>\n<li><strong>句③满分译文</strong>：<strong>因此，人类学中的“文化”概念就像数学中“集”的概念一样，是一个抽象概念，它使大量的具体研究和认识成为可能。</strong></li>\n</ol>\n<div class=\"sgExCheck\"><strong>核验与变式举一反三：</strong>联动检查：若题目直接问“在计算机科学专业语境中，英语单词 <code>cell</code> 通常应译为？”，四个选项给“细胞 / 电池 / 基本存储单元 / 单人牢房”，直接秒选<strong>基本存储单元</strong>！</div>\n</div>\n</details>\n</div>\n<div class=\"sgWarn\">\n<div class=\"sgBoxTitle\">⚠️ 考场高频细节与避坑清单</div>\n<ul>\n<li><strong><code>base</code> 六义切勿串台</strong>：机械＝底座、化学＝碱、电子＝基极、数学＝底边、军事＝基地、棒球＝垒。选项里一定会把另外三个学科义混进来当干扰项！</li>\n<li><strong><code>cell</code> 计算机义勿与电学义混淆</strong>：电学是“电池 / 电解槽”，计算机科学是<strong>基本存储单元</strong>，生物才是“细胞”。</li>\n<li><strong>跨单元联动彩蛋</strong>：Unit 3 里的 <code>set</code>（集）正是 Unit 5 热身原文的压轴句，背熟这一句，既赚 Unit 3 单选 1 分，又赚第 56 题采分点！</li>\n</ul>\n</div>\n<div class=\"sgTip\">\n<div class=\"sgBoxTitle\">🎯 名师口诀与速记闭环</div>\n<p><strong><code>base</code> 电子译基极，化学遇酸变成碱，机械底座几何底；<code>cell</code> 生物是细胞，电学电池计存元；数学 <code>set</code> 必译“集”！</strong></p>\n</div>"
         },
@@ -438,7 +438,7 @@
       "studySections": [
         {
           "id": "et-ch7-s1",
-          "title": "第一讲：主语、宾语、表语从句译法——顺译规律与形式主/宾语 <code>it</code> 的语序倒置",
+          "title": "第一讲：主语、宾语、表语从句译法——顺译规律与形式主/宾语 `it` 的语序倒置",
           "badge": "顺译颠倒",
           "html": "<div class=\"sgIntuition\">\n<div class=\"sgBoxTitle\">💡 零基础直觉：为什么 <code>what</code> 引导的主语从句能顺着翻，而 <code>It is... that...</code> 偏偏要倒过来？</div>\n<ul>\n<li>先看两句话的对比：<br>句 A：<code>What he said is true.</code>（他所说的是真的。）——原汁原味从左到右<strong>顺译</strong>，顺滑得像德芙巧克力！<br>句 B：<code>It seemed inconceivable that the pilot could have survived the crash.</code>——如果你从左往右直译“它似乎难以想象，那就是飞行员能在坠机中幸存”，是不是一股浓烈的翻译腔？顺口的中式说法必须把语序<strong>倒过来</strong>：“飞行员居然能在坠机中幸存，这似乎令人难以想象。”</li>\n<li>为什么？因为英语有<strong>“尾重原则（End-Weight）”</strong>——英语讨厌头重脚轻，所以发明了一个假替身 <strong><code>it</code>（形式主语 / 形式宾语）</strong>占在句首或动词后，把真正的长从句甩到句尾；而汉语喜欢<strong>先交代具体事件、最后亮评价（句末重心）</strong>！因此遇到 <code>it</code> 作形式主/宾语，汉译语序往往就要<strong>颠倒</strong>！</li>\n</ul>\n</div>\n<div class=\"sgPrinciple\">\n<div class=\"sgBoxTitle\">📘 英语四大名词性从句分类 + 顺译与倒置黄金规律（单选/判断必考！）</div>\n<ul>\n<li><strong>教材 Unit 12 P153 基础概念（判断原题 <code>eng-j22</code>！）</strong>：英语名词性从句包括<strong>主语从句、宾语从句、表语从句和同位语从句</strong>四大类（因为它们在句中分别充当主、宾、表、同位四种名词成分）。</li>\n<li><div class=\"sgTableWrap\"><table>\n<thead><tr><th>名词性从句类型</th><th>典型引导词 / 句型</th><th>汉译语序规律（必考！）</th><th>教材经典例句与满分译文</th></tr></thead>\n<tbody>\n<tr><td><strong>常规主语从句</strong></td><td><code>what / whatever / whoever / that</code> 放句首</td><td><strong>多保持原语序顺译</strong>（判断原题 <code>eng-j23</code>！）</td><td><code>What we need most is time.</code> → 我们最需要的是时间。</td></tr>\n<tr><td><strong>形式主语 <code>it</code> 主语从句</strong></td><td><code>It is + adj./n./V-ed + that...</code></td><td><strong>语序往往需要颠倒</strong>（把真正主语提前，评价压轴）或转无主句（单选 <code>eng-s50</code>！）</td><td><code>It seemed inconceivable that...</code> → ……这似乎令人难以想象。（或 <code>It is known that</code> 顺译“众所周知……”）</td></tr>\n<tr><td><strong>一般宾语从句</strong></td><td><code>V. + that / what / whether / wh-</code></td><td><strong>多保持原语序顺译</strong></td><td><code>He realized that he had made a mistake.</code> → 他意识到自己犯了错。</td></tr>\n<tr><td><strong>形式宾语 <code>it</code> 宾语从句</strong></td><td><code>make / find / consider + it + adj. + that...</code></td><td><strong>语序往往需要颠倒</strong>（把 <code>that</code> 真正宾语内容调到评价前或拆句）</td><td><code>We think it necessary that every student master a foreign language.</code> → 我们认为，每个学生掌握一门外语是很有必要的。</td></tr>\n<tr><td><strong>表语从句</strong></td><td><code>be + that / what / why / where / because</code></td><td><strong>多保持原语序顺译</strong>（留意习语意译！）</td><td><code>This is ==where the shoe pinches==.</code>（例 15，<strong>单选原题 <code>eng-s49</code>！</strong>）→ <strong>这就是问题的症结所在了。</strong></td></tr>\n</tbody>\n</table></div></li>\n</ul>\n</div>\n<div class=\"sgDiagramWrap\">\n<div class=\"sgBoxTitle\">🧩 形式主/宾语 <code>it</code> 语序颠倒重构图</div>\n<pre class=\"sgDiagram\">[英语：假替身 it 占前位，真主语/真宾语甩句尾]\n  It  seemed inconceivable  [that the project could be completed in a week].\n  └─形式主语──┴───评价压前───┴───────────────── 真正主语在句尾 ─────────────────┘\n\n                    ▼ 汉语“先事实、后评价”倒置重组 ▼\n\n[汉语：真事实前提，评价落句末]\n  [这项工程竟然能在一周内完工]，  这  似乎令人难以想象。\n  └─────── 真正主语提前 ────────┘ └─回指─┴─── 评价压轴 ───┘</pre>\n<p>一句话秒判单选 eng-s50：哪类名词性从句汉译语序往往需颠倒？——以 it 作形式主语或形式宾语的从句！</p>\n</div>\n<div class=\"sgDerivation\">\n<div class=\"sgBoxTitle\">🔬 名词性从句“三看定语序”实操心法</div>\n<ol>\n<li><strong>一看句首是不是 <code>what / whoever</code></strong>：如果是，直接从左向右顺译，不要画蛇添足乱倒腾！</li>\n<li><strong>二看句中有没有假替身 <code>it</code></strong>：如果 <code>It is + 形容词/名词 + that...</code> 的评价很重（如 <code>inconceivable / surprising / a pity / regrettable</code>），把 <code>that</code> 从句里的具体事件搬到前面，最后用“这真是令人遗憾 / 这似乎难以想象”收尾；如果是 <code>It is reported / believed / well known that</code> 这种信息来源外壳，则顺译成“据报道 / 人们普遍认为 / 众所周知”。</li>\n<li><strong>三看表语从句有没有形象习语</strong>：如 <code>This is where the shoe pinches</code>（字面：这就是鞋子夹脚的地方），按文化喻义传神意译为<strong>“这就是问题的症结所在了”</strong>！</li>\n</ol>\n</div>\n<div class=\"sgExample\">\n<div class=\"sgExHead\"><div class=\"sgBoxTitle\">✏️ 教材 Unit 12 必考单选 & 判断连击（<code>eng-s49</code> / <code>s50</code> / <code>j23</code>）</div><span class=\"sgExTag\">课内真题·顺译vs倒置</span></div>\n<div class=\"sgExProblem\"><p>① 单选：<code>This is ==where the shoe pinches==.</code> 最恰当的汉译是？<br>② 单选：翻译以下哪类名词性从句时，汉译语序往往需要颠倒？<br>③ 实战句：<code>We consider it essential that theory be combined with practice.</code></p></div>\n<div class=\"sgExThink\"><strong>破题抓手：</strong>句①抓住习语“鞋子夹脚处＝痛处/症结”；句②锁定形式主/宾语 <code>it</code>；句③把形式宾语 <code>it</code> 后的真正内容提前到“是至关重要的”之前！</div>\n<details class=\"sgExStep\" open>\n<summary>分步详解（点击折叠可自练）</summary>\n<div class=\"sgExSolution\">\n<ol>\n<li><strong>① 剖析</strong>：英语谚语 <code>Only the wearer knows where the shoe pinches</code>（如人饮水，冷暖自知 / 只有穿鞋的人才知道哪儿夹脚）。在教材 Unit 12 表语从句例 15 中，<code>This is where the shoe pinches.</code> 标准译文为：<strong>这就是问题的症结所在了。</strong>（切勿选死译“这就是鞋子夹脚的地方”！）</li>\n<li><strong>② 剖析</strong>：秒选<strong>以 <code>it</code> 为形式主语或形式宾语的主语/宾语从句</strong>！顺带秒杀判断原题 <code>eng-j23</code>（“翻译表语从句和由 <code>what</code> 引导的主语从句时，一般必须把整个句子的语序完全颠倒”→ 判<strong>错 / 涂 B</strong>！）。</li>\n<li><strong>③ 实战推演</strong>：反面死译：“我们认为它是必要的，理论与实践相结合。”——生硬！倒置重组：把真正宾语 <code>theory be combined with practice</code>（理论联系实际）放到 <code>essential</code> 之前 → <strong>我们认为，理论联系实际是至关重要的。</strong></li>\n</ol>\n<div class=\"sgExCheck\"><strong>核验与变式举一反三：</strong>变式举一反三：<code>It is a great pity that he missed such a rare chance.</code> → 他错过了如此难得的机会，实在太可惜了。（把 <code>that</code> 事实前置，评价“实在太可惜了”落句末！）</div>\n</div>\n</details>\n</div>\n<div class=\"sgWarn\">\n<div class=\"sgBoxTitle\">⚠️ 考场高频细节与避坑清单</div>\n<ul>\n<li><strong>切勿把 <code>what</code> 主语从句与 <code>it</code> 形式主语搞反</strong>：<code>what / whatever / whoever</code> 引导的主语从句及一般表语从句<strong>多顺译</strong>；需要颠倒语序的是<strong><code>it</code> 作形式主语/形式宾语</strong>的从句！</li>\n<li><strong><code>where the shoe pinches</code> 别选字面义</strong>：这是 Unit 12 最著名的划线单选原题，记住四个关键字——<strong>症结所在</strong>！</li>\n<li><strong>虚拟语气在名词性从句中的隐形信号</strong>：像 <code>essential / necessary / order / suggest</code> 后的 <code>that</code> 从句常省去 <code>should</code> 直接用动词原形（如 <code>theory be combined</code>），翻译时要翻出“应该/必须/要”的语气。</li>\n</ul>\n</div>\n<div class=\"sgTip\">\n<div class=\"sgBoxTitle\">🎯 名师口诀与速记闭环</div>\n<p><strong>名词从句主宾表同，<code>what</code> 顺译最轻松；遇上替身形式 <code>it</code>，事实前提评落终；鞋子夹脚非鞋店，问题“症结所在”中！</strong></p>\n</div>"
         },
@@ -2496,7 +2496,37 @@
             "倒装强调句，汉语顺译：从某种程度上可以说记忆力很差，差得连……也记不住几天。"
           ]
         ]
-      }
+      },
+      "pairs": [
+        {
+          "src": "Darwin's Intellectual Power (Part 1)",
+          "tgt": "达尔文的智力（节选一）"
+        },
+        {
+          "src": "In his autobiography, Darwin himself speaks of his intellectual power with extraordinary modesty.",
+          "tgt": "达尔文在他的自传中极其谦逊地谈到自己的智力状况。"
+        },
+        {
+          "src": "He points out that he always experienced much difficulty in expressing himself clearly and concisely, but he believes that this very difficulty may have had the compensating advantage of forcing him to think long and intently about every sentence, and thus enabling him to detect errors in reasoning and in his own observations.",
+          "tgt": "他指出他总是感到很难清晰扼要地表达自己的意思。但他相信，或许正是这种语言表达上的困难使他得以扬长避短，促使他长时间专心地思考要说的每一句话，从而能察觉到在推理过程中、在自己亲眼观察中的某些失误。"
+        },
+        {
+          "src": "He disclaimed the possession of any great quickness of apprehension or wit, such as distinguished Huxley.",
+          "tgt": "他否认自己具有像赫胥黎那样卓越的敏锐领悟力和智慧。"
+        },
+        {
+          "src": "He asserted, also, that his power to follow a long and purely abstract train of thought was very limited, for which reason he felt certain that he never could have succeeded with mathematics.",
+          "tgt": "他还坚称，自己的能力十分有限，难以进行长时间的纯抽象思维。由于这一原因，他认定自己在数学方面根本不可能有什么作为。"
+        },
+        {
+          "src": "His memory, too, he described as extensive, but hazy.",
+          "tgt": "他的记忆力也被形容为“广泛但很模糊”。"
+        },
+        {
+          "src": "So poor in one sense was it that he never could remember for more than a few days a single date or a line of poetry.",
+          "tgt": "从某种程度上可以说记忆力很差，差得连一个日期、一行诗句也从来记不住几天。"
+        }
+      ]
     },
     {
       "id": "eng-ec2",
@@ -2512,7 +2542,37 @@
       "o": [],
       "a": [],
       "ans": "达尔文的智力（节选二）\n另一方面，某些人指责他说，尽管他善于观察，但却没有推理能力。而他却不接受这种说法，认为它没有根据。他认为这样的指责是不符合事实的，因为《物种起源》是一部长篇大论，他的论述已为很多能人志士所信服。他认为，任何一个没有推理能力的人是绝不可能写出这样的著作的。他更愿意这样说：“我认为我的创造力、常识和判断力都很平常，与一般成功的律师或医生相差无几，但绝无任何过人之处。”在生命的最后一年里他说：“我对绘画、音乐的爱好也几乎丧失殆尽。音乐通常不是给我带来快乐，而是促使我拼命思考忙碌不休的工作。”达尔文深信，失去这些爱好不仅会丧失快乐，而且还可能会伤及智力，甚至还可能会危及道德品质。",
-      "key": "accept as well founded the charge（倒装+否定转移） · while（尽管） · fair share（都很平常） · taste for（爱好） · too energetically（拼命思考）"
+      "key": "accept as well founded the charge（倒装+否定转移） · while（尽管） · fair share（都很平常） · taste for（爱好） · too energetically（拼命思考）",
+      "pairs": [
+        {
+          "src": "Darwin's Intellectual Power (Part 2)",
+          "tgt": "达尔文的智力（节选二）"
+        },
+        {
+          "src": "On the other hand, he did not accept as well founded the charge made by some of his critics that, while he was a good observer, he had no power of reasoning.",
+          "tgt": "另一方面，某些人指责他说，尽管他善于观察，但却没有推理能力。而他却不接受这种说法，认为它没有根据。"
+        },
+        {
+          "src": "This, he thought, could not be true, because the Origin of Species is one long argument from the beginning to the end, and has convinced many able men.",
+          "tgt": "他认为这样的指责是不符合事实的，因为《物种起源》是一部长篇大论，他的论述已为很多能人志士所信服。"
+        },
+        {
+          "src": "No one, he submits, could have written it without possessing some power of reasoning.",
+          "tgt": "他认为，任何一个没有推理能力的人是绝不可能写出这样的著作的。"
+        },
+        {
+          "src": "He was willing to assert that \"I have a fair share of invention, and of common sense or judgment, such as every fairly successful lawyer or doctor must have, but not, I believe, in any higher degree.\"",
+          "tgt": "他更愿意这样说：“我认为我的创造力、常识和判断力都很平常，与一般成功的律师或医生相差无几，但绝无任何过人之处。”"
+        },
+        {
+          "src": "Writing in the last year of his life, he said: \"I have also almost lost my taste for pictures or music. Music generally sets me thinking too energetically of what I have been at work on, instead of giving me pleasure.\"",
+          "tgt": "在生命的最后一年里他说：“我对绘画、音乐的爱好也几乎丧失殆尽。音乐通常不是给我带来快乐，而是促使我拼命思考忙碌不休的工作。”"
+        },
+        {
+          "src": "Darwin was convinced that the loss of these tastes was not only a loss of happiness, but might possibly be injurious to the intellect, and more probably to the moral character.",
+          "tgt": "达尔文深信，失去这些爱好不仅会丧失快乐，而且还可能会伤及智力，甚至还可能会危及道德品质。"
+        }
+      ]
     },
     {
       "id": "eng-ec3",
@@ -2528,7 +2588,45 @@
       "o": [],
       "a": [],
       "ans": "北美洲移民潮\n17 世纪及 18 世纪初的一百年的跨度中，移民潮从欧洲席卷美洲。这是历史上的一次大规模民众迁移。在各种不同动机的强力驱使下，这场运动从荒野中开创出一个国家，并且从本质上塑造了这一未知大陆的特质和命运。\n有两股主要力量催生了美国的诞生：一是欧洲各国移民及其各种思想、风俗和民族特性；二是这一新国家对改变上述各种特性所产生的影响。殖民时期的美洲必然就成了欧洲的缩影。成群结队的英国人、法国人、德国人、苏格兰人、爱尔兰人、荷兰人、瑞典人，以及许多其他各国移民，陆续越过大西洋来到美洲，试图将他们的各种各样的习惯和传统移植到新大陆。\n但是，美国特有的地理条件的影响力、不同民族间的相互作用，以及在这片原生状新大陆上维持旧秩序的异常艰难等诸多因素引起了显著的变化。这些变化是渐进的，起初几乎看不见。但结果却形成了一个新的社会模式。虽然它在许多方面很像欧洲社会，但却具有一种明显的美国特性。",
-      "key": "a tide of emigration（移民潮） · uncharted continent（未知大陆） · projection of Europe（欧洲的缩影） · transplant（移植） · raw, new continent（原生状新大陆）"
+      "key": "a tide of emigration（移民潮） · uncharted continent（未知大陆） · projection of Europe（欧洲的缩影） · transplant（移植） · raw, new continent（原生状新大陆）",
+      "pairs": [
+        {
+          "src": "The Travelers to North America",
+          "tgt": "北美洲移民潮"
+        },
+        {
+          "src": "Within the span of a hundred years, in the seventeenth and early eighteenth centuries, a tide of emigration—one of the great folk wanderings of history—swept from Europe to America.",
+          "tgt": "17 世纪及 18 世纪初的一百年的跨度中，移民潮从欧洲席卷美洲。这是历史上的一次大规模民众迁移。"
+        },
+        {
+          "src": "This movement, driven by powerful and diverse motivation, built a nation out of a wilderness and, by its nature, shaped the character and destiny of an uncharted continent.",
+          "tgt": "在各种不同动机的强力驱使下，这场运动从荒野中开创出一个国家，并且从本质上塑造了这一未知大陆的特质和命运。"
+        },
+        {
+          "src": "The United States is the product of two principal forces—the immigration of European peoples with their varied ideas, customs, and national characteristics and the impact of a new country which modified these traits.",
+          "tgt": "有两股主要力量催生了美国的诞生：一是欧洲各国移民及其各种思想、风俗和民族特性；二是这一新国家对改变上述各种特性所产生的影响。"
+        },
+        {
+          "src": "Of necessity, colonial America was a projection of Europe.",
+          "tgt": "殖民时期的美洲必然就成了欧洲的缩影。"
+        },
+        {
+          "src": "Across the Atlantic came successive groups of Englishmen, Frenchmen, Germans, Scots, Irishmen, Dutchmen, Swedes, and many others who attempted to transplant their habits and traditions to the new world.",
+          "tgt": "成群结队的英国人、法国人、德国人、苏格兰人、爱尔兰人、荷兰人、瑞典人，以及许多其他各国移民，陆续越过大西洋来到美洲，试图将他们的各种各样的习惯和传统移植到新大陆。"
+        },
+        {
+          "src": "But the force of geographic conditions peculiar to America, the interplay of the varied national groups upon one another, and the sheer difficulty of maintaining old-world ways in a raw, new continent caused significant changes.",
+          "tgt": "但是，美国特有的地理条件的影响力、不同民族间的相互作用，以及在这片原生状新大陆上维持旧秩序的异常艰难等诸多因素引起了显著的变化。"
+        },
+        {
+          "src": "These changes were gradual and at first scarcely visible.",
+          "tgt": "这些变化是渐进的，起初几乎看不见。"
+        },
+        {
+          "src": "But the result was a new social pattern which, although it resembled European society in many ways, had a character that was distinctly American.",
+          "tgt": "但结果却形成了一个新的社会模式。虽然它在许多方面很像欧洲社会，但却具有一种明显的美国特性。"
+        }
+      ]
     },
     {
       "id": "eng-ec4",
@@ -2544,7 +2642,49 @@
       "o": [],
       "a": [],
       "ans": "心理健康\n心理健康是我们与生俱来的权利。我们不必学习如何保持健康的心理，因为它与生俱来，正如我们的身体知道如何愈合伤口、修复骨折那样。心理健康不是学到的，只能重新唤醒。它就像身体免疫系统，在压力下或缺乏营养或锻炼时可能会削弱，但从未离开我们。要是我们不明白心理健康的价值，不知道如何获得它，心理健康就会一直隐藏不露。健康的心理其实一直都没离开我们，就像乌云后面的太阳，有时会看不见它，但完全能够在一瞬间复原如初。\n心理健康是一颗包含自尊的种子——也是一种自信以及信任自己常识的能力。它使我们能透视自己的生活——使我们可以不把自己太当回事、自嘲自乐、着眼大局，并相信问题终会迎刃而解。这是一种天生的乐观精神，不学就会。",
-      "key": "birthright（与生俱来的权利） · doesn't go anywhere（反说正译：一直没离开） · not take ourselves too seriously（不把自己太当回事） · see the bigger picture（着眼大局） · work out（迎刃而解）"
+      "key": "birthright（与生俱来的权利） · doesn't go anywhere（反说正译：一直没离开） · not take ourselves too seriously（不把自己太当回事） · see the bigger picture（着眼大局） · work out（迎刃而解）",
+      "pairs": [
+        {
+          "src": "Mental Health",
+          "tgt": "心理健康"
+        },
+        {
+          "src": "Mental health is our birthright.",
+          "tgt": "心理健康是我们与生俱来的权利。"
+        },
+        {
+          "src": "We don't have to learn how to be mentally healthy; it is built into us in the same way that our bodies know how to heal a cut or mend a broken bone.",
+          "tgt": "我们不必学习如何保持健康的心理，因为它与生俱来，正如我们的身体知道如何愈合伤口、修复骨折那样。"
+        },
+        {
+          "src": "Mental health can't be learned, only reawakened.",
+          "tgt": "心理健康不是学到的，只能重新唤醒。"
+        },
+        {
+          "src": "It is like immune system of the body, which under stress or through lack of nutrition or exercise can be weakened, but which never leaves us.",
+          "tgt": "它就像身体免疫系统，在压力下或缺乏营养或锻炼时可能会削弱，但从未离开我们。"
+        },
+        {
+          "src": "When we don't understand the value of mental health and we don't know how to gain access to it, mental health will remain hidden from us.",
+          "tgt": "要是我们不明白心理健康的价值，不知道如何获得它，心理健康就会一直隐藏不露。"
+        },
+        {
+          "src": "Our mental health doesn't go anywhere; like the sun behind a cloud, it can be temporarily hidden from view, but it is fully capable of being restored in an instant.",
+          "tgt": "健康的心理其实一直都没离开我们，就像乌云后面的太阳，有时会看不见它，但完全能够在一瞬间复原如初。"
+        },
+        {
+          "src": "Mental health is the seed that contains self-esteem—confidence in ourselves and an ability to trust in our common sense.",
+          "tgt": "心理健康是一颗包含自尊的种子——也是一种自信以及信任自己常识的能力。"
+        },
+        {
+          "src": "It allows us to have perspective on our lives—the ability to not take ourselves too seriously, to laugh at ourselves, to see the bigger picture, and to see that things will work out.",
+          "tgt": "它使我们能透视自己的生活——使我们可以不把自己太当回事、自嘲自乐、着眼大局，并相信问题终会迎刃而解。"
+        },
+        {
+          "src": "It's a form of innate or unlearned optimism.",
+          "tgt": "这是一种天生的乐观精神，不学就会。"
+        }
+      ]
     },
     {
       "id": "eng-ec5",
@@ -2560,7 +2700,45 @@
       "o": [],
       "a": [],
       "ans": "大众媒介的作用\n在欧洲这一极为重要的历史阶段谈论大众媒介的作用并非易事。历史事件与新闻报道变得混淆不清，人们对这一阶段的印象往往是一种既疑虑又乐观的混杂的感觉。电视是引发和传递这些感觉的手段之一——在欧洲近来发生的事件中，它沟通了世界各民族和国家，其作用之大，可谓前所未有。目前正在形成的欧洲无非就是欧洲各国人民、各国文化和各民族特性。\n显然，只有最大最灵活的电视公司才将能够参与这场利润如此丰厚、拼抢如此激烈的市场竞争。仅仅这一点就足以证明，要在电视行业里生存下来并非易事。统计数字尤其说明了这一事实：在 80 个欧洲电视网中，1989 年出现亏损的不下 50%。\n不同的文化和传统将欧洲大陆连成一体，要创造出一种尊重这些不同文化和传统的“欧洲品牌”绝非易事，需要有一种战略选择——需要立足欧洲，为欧洲制作电视节目。应对如此大规模的挑战，我们可以毫不夸张地说：“合则生，分则亡。”如果我不得不选择一个口号，那就选择“求同存异的联合”。",
-      "key": "are created and conveyed（被动转主动：引发和传递） · cannot be anything other than（无非就是） · hotly-contested（拼抢激烈） · Unity we stand, divided we fall（合则生，分则亡） · Unity in our diversity（求同存异的联合）"
+      "key": "are created and conveyed（被动转主动：引发和传递） · cannot be anything other than（无非就是） · hotly-contested（拼抢激烈） · Unity we stand, divided we fall（合则生，分则亡） · Unity in our diversity（求同存异的联合）",
+      "pairs": [
+        {
+          "src": "The Role of the Mass Media",
+          "tgt": "大众媒介的作用"
+        },
+        {
+          "src": "It is not easy to talk about the role of the mass media in this overwhelmingly significant phase in European history.",
+          "tgt": "在欧洲这一极为重要的历史阶段谈论大众媒介的作用并非易事。"
+        },
+        {
+          "src": "History and news become confused, and one's impressions tend to be a mixture of skepticism and optimism.",
+          "tgt": "历史事件与新闻报道变得混淆不清，人们对这一阶段的印象往往是一种既疑虑又乐观的混杂的感觉。"
+        },
+        {
+          "src": "Television is one of the means by which these feelings are created and conveyed—and perhaps never before has it served so much to connect different peoples and nations as in the recent events in Europe.",
+          "tgt": "电视是引发和传递这些感觉的手段之一——在欧洲近来发生的事件中，它沟通了世界各民族和国家，其作用之大，可谓前所未有。"
+        },
+        {
+          "src": "The Europe that is now forming cannot be anything other than its peoples, their cultures and national identities.",
+          "tgt": "目前正在形成的欧洲无非就是欧洲各国人民、各国文化和各民族特性。"
+        },
+        {
+          "src": "Clearly, only the biggest and most flexible television companies are going to be able to compete in such a rich and hotly-contested market.",
+          "tgt": "显然，只有最大最灵活的电视公司才将能够参与这场利润如此丰厚、拼抢如此激烈的市场竞争。"
+        },
+        {
+          "src": "This alone demonstrates that the television business is not an easy world to survive in, a fact underlined by statistics that show that out of eighty European television networks no less than 50% took a loss in 1989.",
+          "tgt": "仅仅这一点就足以证明，要在电视行业里生存下来并非易事。统计数字尤其说明了这一事实：在 80 个欧洲电视网中，1989 年出现亏损的不下 50%。"
+        },
+        {
+          "src": "Creating a \"European identity\" that respects the different cultures and traditions which go to make up the connecting fabric of the Old Continent is no easy task and demands a strategic choice—that of producing programs in Europe for Europe.",
+          "tgt": "不同的文化和传统将欧洲大陆连成一体，要创造出一种尊重这些不同文化和传统的“欧洲品牌”绝非易事，需要有一种战略选择——需要立足欧洲，为欧洲制作电视节目。"
+        },
+        {
+          "src": "In dealing with a challenge on such a scale, it is no exaggeration to say \"Unity we stand, divided we fall\" and if I had to choose a slogan it would be \"Unity in our diversity.\"",
+          "tgt": "应对如此大规模的挑战，我们可以毫不夸张地说：“合则生，分则亡。”如果我不得不选择一个口号，那就选择“求同存异的联合”。"
+        }
+      ]
     },
     {
       "id": "eng-ec6",
@@ -2576,7 +2754,49 @@
       "o": [],
       "a": [],
       "ans": "人类学\n无论何时何地人类都在考虑他们所生活的世界，想知道自己在这个世界中处于什么位置。人类善于思考，富于创造，充满求知欲。而且，人类还有能力改变自己的生存环境，从而让所有其他形态的生命服从人类独特的想法和想象。因此，最重要的是以平静的心态、系统的方式来研究人类的一切丰富内涵和差异，以期从中获得的知识能够使人类之间以及与地球上其他的生物和谐相处。\n人类学是一门以实地研究为方向的学科，在分析中广泛地使用比较的方法。强调收集第一手资料，加上在分析过去和现在文化形态时采用跨文化视角，使得这一研究成为一门独特并且非常重要的社会科学。\n人类学的分析大量地依靠文化的概念。爱德华·泰勒爵士对文化概念的阐述是 19 世纪科学的伟大知识成就之一。因此，人类学中的“文化”概念就像数学中“集”的概念一样，是一个抽象概念，它使大量的具体研究和认识成为可能。",
-      "key": "thoughtful and creative（词类转换：善于思考，富于创造） · with the hope（转动词：以期） · emphasis on（强调） · cross-cultural perspective（跨文化视角） · set（数学术语：集）"
+      "key": "thoughtful and creative（词类转换：善于思考，富于创造） · with the hope（转动词：以期） · emphasis on（强调） · cross-cultural perspective（跨文化视角） · set（数学术语：集）",
+      "pairs": [
+        {
+          "src": "Anthropology",
+          "tgt": "人类学"
+        },
+        {
+          "src": "Human beings in all times and places think about their world and wonder at their place in it.",
+          "tgt": "无论何时何地人类都在考虑他们所生活的世界，想知道自己在这个世界中处于什么位置。"
+        },
+        {
+          "src": "Humans are thoughtful and creative, possessed of insatiable curiosity.",
+          "tgt": "人类善于思考，富于创造，充满求知欲。"
+        },
+        {
+          "src": "Furthermore, humans have the ability to modify the environment in which they live, thus subjecting all other life forms to their own peculiar ideas and fancies.",
+          "tgt": "而且，人类还有能力改变自己的生存环境，从而让所有其他形态的生命服从人类独特的想法和想象。"
+        },
+        {
+          "src": "Therefore, it is important to study humans in all their richness and diversity in a calm and systematic manner, with the hope that the knowledge resulting from such studies can lead humans to a more harmonious way of living with themselves and with all other life forms on this planet Earth.",
+          "tgt": "因此，最重要的是以平静的心态、系统的方式来研究人类的一切丰富内涵和差异，以期从中获得的知识能够使人类之间以及与地球上其他的生物和谐相处。"
+        },
+        {
+          "src": "Anthropology is a field-study oriented discipline which makes extensive use of the comparative method in analysis.",
+          "tgt": "人类学是一门以实地研究为方向的学科，在分析中广泛地使用比较的方法。"
+        },
+        {
+          "src": "The emphasis on data gathered first-hand, combined with a cross-cultural perspective brought to the analysis of cultures past and present, makes this study a unique and distinctly important social science.",
+          "tgt": "强调收集第一手资料，加上在分析过去和现在文化形态时采用跨文化视角，使得这一研究成为一门独特并且非常重要的社会科学。"
+        },
+        {
+          "src": "Anthropological analyses rest heavily upon the concept of culture.",
+          "tgt": "人类学的分析大量地依靠文化的概念。"
+        },
+        {
+          "src": "Sir Edward Tylor's formulation of the concept of culture was one of the great intellectual achievements of 19th century science.",
+          "tgt": "爱德华·泰勒爵士对文化概念的阐述是 19 世纪科学的伟大知识成就之一。"
+        },
+        {
+          "src": "Thus, the anthropological concept of \"culture,\" like the concept of \"set\" in mathematics, is an abstract concept which makes possible immense amounts of concrete research and understanding.",
+          "tgt": "因此，人类学中的“文化”概念就像数学中“集”的概念一样，是一个抽象概念，它使大量的具体研究和认识成为可能。"
+        }
+      ]
     },
     {
       "id": "eng-ec7",
@@ -2612,7 +2832,13 @@
             "译为并列动宾句：既能将列车托起悬浮于轨道上方，又能推动其向前行驶。"
           ]
         ]
-      }
+      },
+      "pairs": [
+        {
+          "src": "High-speed magnetic levitation (Maglev) systems, with top speeds between 250 and 300 mph, use forces of attraction or repulsion from powerful magnets placed in either the vehicle or the guideway beneath it both to lift the vehicle above the guideway and propel it forward.",
+          "tgt": "高速磁悬浮（Maglev）系统的最高时速可达 250 至 300 英里。该系统利用安装在列车车体或下方轨道中的强力磁铁所产生的吸引力或排斥力，既能将列车托起悬浮在轨道上方，又能推动列车向前行驶。"
+        }
+      ]
     },
     {
       "id": "eng-ec8",
@@ -2627,7 +2853,33 @@
       "o": [],
       "a": [],
       "ans": "今天，我们极其难得会听说一个音乐家刚刚发明了一种新型潜水艇。知识领域被分了又分，分成无数个定义狭窄的部分。受人崇敬的是专家；而多面手非但不受人钦佩，反而常常不为人所信服。当今的世界是精通业务的“专家”的世界，这些专家都不得不用自己一生的大部分时间研究一个十分狭小的领域，这样才能与同行竞争。随着专业化程度的提高，知识的边界正以前所未有的速度稳步向外拓展。但这是付出了相当大的代价才换来的。",
-      "key": "rarely, if ever（极难得） · far from being admired（非但不受钦佩） · without considerable cost（双重否定→付出相当大代价）"
+      "key": "rarely, if ever（极难得） · far from being admired（非但不受钦佩） · without considerable cost（双重否定→付出相当大代价）",
+      "pairs": [
+        {
+          "src": "Today, we rarely, if ever, hear that a musician has just invented a new type of submarine.",
+          "tgt": "今天，我们极其难得会听说一个音乐家刚刚发明了一种新型潜水艇。"
+        },
+        {
+          "src": "Knowledge has become divided and sub-divided into countless, narrowly-defined compartments.",
+          "tgt": "知识领域被分了又分，分成无数个定义狭窄的部分。"
+        },
+        {
+          "src": "The specialist is venerated; the versatile person, far from being admired, is more often regarded with suspicion.",
+          "tgt": "受人崇敬的是专家；而多面手非但不受人钦佩，反而常常不为人所信服。"
+        },
+        {
+          "src": "The modern world is a world of highly-skilled \"experts\" who have had to devote the greater part of their lives to a very limited field of study in order to compete with their fellows.",
+          "tgt": "当今的世界是精通业务的“专家”的世界，这些专家都不得不用自己一生的大部分时间研究一个十分狭小的领域，这样才能与同行竞争。"
+        },
+        {
+          "src": "With this high degree of specialization, the frontiers of knowledge are steadily being pushed back more rapidly than ever before.",
+          "tgt": "随着专业化程度的提高，知识的边界正以前所未有的速度稳步向外拓展。"
+        },
+        {
+          "src": "But this has not been achieved without considerable cost.",
+          "tgt": "但这是付出了相当大的代价才换来的。"
+        }
+      ]
     },
     {
       "id": "eng-ec9",
@@ -2642,7 +2894,21 @@
       "o": [],
       "a": [],
       "ans": "在赛马术语中，来历不明的马被称为“黑马”。尽管其起源尚未得到证实，但“黑马”一词在 19 世纪早期便已为人所知，至今仍用于赛马界，并拓展到了政治领域。这最初源于 1844 年的民主党大会：詹姆斯·波尔克直到第八轮投票前甚至无人提及，最终却赢得提名并当选美国第 11 届总统。从此，“黑马”就用来指那些虽名不见经传，却可能因故意深藏不露（韬光养晦）而极有希望在竞争中胜出的政党候选人或竞争者。",
-      "key": "被动语态多转主动/无主句 + 拆译长定语从句（who had not even been mentioned...）"
+      "key": "被动语态多转主动/无主句 + 拆译长定语从句（who had not even been mentioned...）",
+      "pairs": [
+        {
+          "src": "In racing terminology a horse is called \"dark\" when its history is unknown.",
+          "tgt": "在赛马术语中，来历不明的马被称为“黑马”。"
+        },
+        {
+          "src": "The origin has not been verified, but the expression dark horse was known in the early 19th century and then was extended from racing, where it is also still used, to politics when James Polk, who had not even been mentioned at the Democratic Convention in 1844 until the eighth ballot, won the election and became the eleventh President of the United States.",
+          "tgt": "尽管其起源尚未得到证实，但“黑马”一词在 19 世纪早期便已为人所知，至今仍用于赛马界，并拓展到了政治领域。这最初源于 1844 年的民主党大会：詹姆斯·波尔克直到第八轮投票前甚至无人提及，最终却赢得提名并当选美国第 11 届总统。"
+        },
+        {
+          "src": "Ever since, the term has been applied to a political candidate or other contender who is little known but who, possibly owing to excellent qualities that have been deliberately kept secret, has a good chance of winning.",
+          "tgt": "从此，“黑马”就用来指那些虽名不见经传，却可能因故意深藏不露（韬光养晦）而极有希望在竞争中胜出的政党候选人或竞争者。"
+        }
+      ]
     },
     {
       "id": "eng-ec10",
@@ -2657,7 +2923,33 @@
       "o": [],
       "a": [],
       "ans": "人们常说，电脑之所以能解决问题，是因为人们给它们输入了解决问题的“程序”。它们只能做人让它们做的事。我们应该记住，人类同样也只能按“程序”办事。受精卵一形成，基因就给我们编好了“程序”，我们的潜力也就要受到这个“程序”的限制。可是，如果能把电脑造得足够复杂的话，那它一定能像人一样富于创造力。倘若电脑能制造得像人脑那样复杂，它就可能会与人脑不相上下，完成人脑所能做的一切。",
-      "key": "It is frequently said（人们常说） · the instant（一……就……） · equivalent of（与……不相上下）"
+      "key": "It is frequently said（人们常说） · the instant（一……就……） · equivalent of（与……不相上下）",
+      "pairs": [
+        {
+          "src": "It is frequently said that computers solve problems only because they are \"programmed\" to do so.",
+          "tgt": "人们常说，电脑之所以能解决问题，是因为人们给它们输入了解决问题的“程序”。"
+        },
+        {
+          "src": "They can only do what men have them do.",
+          "tgt": "它们只能做人让它们做的事。"
+        },
+        {
+          "src": "One must remember that human beings also can only do what they are \"programmed\" to do.",
+          "tgt": "我们应该记住，人类同样也只能按“程序”办事。"
+        },
+        {
+          "src": "Our genes \"program\" us the instant the fertilized ovum is formed, and our potentialities are limited by that \"program.\"",
+          "tgt": "受精卵一形成，基因就给我们编好了“程序”，我们的潜力也就要受到这个“程序”的限制。"
+        },
+        {
+          "src": "Surely, though, if a computer can be made complex enough, it can be as creative as we are.",
+          "tgt": "可是，如果能把电脑造得足够复杂的话，那它一定能像人一样富于创造力。"
+        },
+        {
+          "src": "If it could be made as complex as a human brain, it could be the equivalent of a human brain and do whatever a human brain can do.",
+          "tgt": "倘若电脑能制造得像人脑那样复杂，它就可能会与人脑不相上下，完成人脑所能做的一切。"
+        }
+      ]
     },
     {
       "id": "eng-ce1",
@@ -2672,7 +2964,29 @@
       "o": [],
       "a": [],
       "ans": "The Doctrine of the Mean is the core of Confucianism. The so-called \"mean\" by Confucius doesn't mean \"compromise\" but a \"moderate\" and \"just-right\" way when understanding and handling objective things. Confucius advocated that this thought should not only be treated as a way to understand and deal with things but also be integrated into one's daily conduct to make it a virtue through self-cultivation and training. The Doctrine of the Mean is not only the core of Confucianism but also an important component of traditional Chinese culture. From the time it came into being to the present, it has played an invaluable role in the construction of national spirit, the transmission of national wisdom, and the development of national culture.",
-      "key": "Confucianism（儒家思想） · not...but...（不是指…而是指…） · be integrated into（融入） · play an invaluable role in（发挥不可估量的作用）"
+      "key": "Confucianism（儒家思想） · not...but...（不是指…而是指…） · be integrated into（融入） · play an invaluable role in（发挥不可估量的作用）",
+      "pairs": [
+        {
+          "src": "中庸思想（Doctrine of the Mean）是儒家思想的核心内容。",
+          "tgt": "The Doctrine of the Mean is the core of Confucianism."
+        },
+        {
+          "src": "孔子所谓的“中”不是指“折中”，而是指在认识和处理客观事物时的一种“适度”和“恰如其分”的方法。",
+          "tgt": "The so-called \"mean\" by Confucius doesn't mean \"compromise\" but a \"moderate\" and \"just-right\" way when understanding and handling objective things."
+        },
+        {
+          "src": "孔子主张不仅要把这种思想作为一种认识和处理事物的方法来看待，而且还应该通过自身修养和锻炼，把它融入自己的日常行为当中，使之成为一种美德。",
+          "tgt": "Confucius advocated that this thought should not only be treated as a way to understand and deal with things but also be integrated into one's daily conduct to make it a virtue through self-cultivation and training."
+        },
+        {
+          "src": "中庸思想是儒家思想的核心，也是中国传统文化的重要组成部分。",
+          "tgt": "The Doctrine of the Mean is not only the core of Confucianism but also an important component of traditional Chinese culture."
+        },
+        {
+          "src": "从它形成到现在，一直为民族精神的构建、民族智慧的传播、民族文化的发展发挥着不可估量的作用。",
+          "tgt": "From the time it came into being to the present, it has played an invaluable role in the construction of national spirit, the transmission of national wisdom, and the development of national culture."
+        }
+      ]
     },
     {
       "id": "eng-ce2",
@@ -2687,7 +3001,29 @@
       "o": [],
       "a": [],
       "ans": "The four great classic Chinese novels are Romance of the Three Kingdoms, Outlaws of the Marsh, Journey to the West and A Dream of Red Mansions. All the four novels were written during the period from the late Yuan and early Ming dynasties to the Qing Dynasty. They all reflect various aspects of ancient China, including political and military strife, social conflicts and cultural beliefs. The four novels are of supreme artistic standards, representing the peak of China's classic novels. Lots of the characters and scenes in the books are well-known in China and have exerted profound influences on the ideology and values of the entire nation. Highly valuable for the research of China's ancient customs, feudal system, and social life, the four classic novels are precious cultural relics of China as well as the human society as a whole.",
-      "key": "of supreme artistic standards（具有很高艺术水平） · exert profound influences on（深深影响） · precious cultural heritage/relics（宝贵文化遗产）"
+      "key": "of supreme artistic standards（具有很高艺术水平） · exert profound influences on（深深影响） · precious cultural heritage/relics（宝贵文化遗产）",
+      "pairs": [
+        {
+          "src": "中国的四大名著是指《三国演义》(Romance of the Three Kingdoms)、《水浒传》(Outlaws of the Marsh)、《西游记》(Journey to the West)和《红楼梦》(A Dream of Red Mansions)四部著名小说。",
+          "tgt": "The four great classic Chinese novels are Romance of the Three Kingdoms, Outlaws of the Marsh, Journey to the West and A Dream of Red Mansions."
+        },
+        {
+          "src": "它们的创作时间均处于元末明初至清代期间，其内容反映了中国古代的政治和军事斗争、社会矛盾、文化信仰等各个方面。",
+          "tgt": "All the four novels were written during the period from the late Yuan and early Ming dynasties to the Qing Dynasty. They all reflect various aspects of ancient China, including political and military strife, social conflicts and cultural beliefs."
+        },
+        {
+          "src": "四大名著具有很高的艺术水平，代表了中国古典小说的高峰。",
+          "tgt": "The four novels are of supreme artistic standards, representing the peak of China's classic novels."
+        },
+        {
+          "src": "书中的许多人物和场景在中国家喻户晓，并且已经深深地影响了整个民族的思想观念和价值取向。",
+          "tgt": "Lots of the characters and scenes in the books are well-known in China and have exerted profound influences on the ideology and values of the entire nation."
+        },
+        {
+          "src": "四本著作在中国古代民俗、封建制度、社会生活等多个领域皆有巨大的研究价值，是中国乃至全人类的宝贵文化遗产。",
+          "tgt": "Highly valuable for the research of China's ancient customs, feudal system, and social life, the four classic novels are precious cultural relics of China as well as the human society as a whole."
+        }
+      ]
     },
     {
       "id": "eng-ce3",
@@ -2702,7 +3038,29 @@
       "o": [],
       "a": [],
       "ans": "Boao Forum for Asia (BFA) is a non-governmental, non-profit international organization. Initiated by 25 Asian countries and Australia, it was officially founded in 2001. The organization is headquartered in Boao Town in China's Hainan Province. With equality, mutual benefit, cooperation and win-win as its objectives, BFA is devoted to promoting economic exchanges, coordination and cooperation between Asian countries as well as enhancing dialogues and ties between Asia and other parts of the world. The forum provides a high-level platform where governments, businesses and scholars from relevant countries discuss Asian and global affairs. Through further regional economic cooperation, BFA will facilitate the realization of Asian countries' goals and contribute to a new Asia that boasts greater prosperity, stability and peace.",
-      "key": "Initiated by...（过去分词作状语） · be headquartered in（总部位于） · be devoted to doing（致力于） · high-level platform where...（定语从句）"
+      "key": "Initiated by...（过去分词作状语） · be headquartered in（总部位于） · be devoted to doing（致力于） · high-level platform where...（定语从句）",
+      "pairs": [
+        {
+          "src": "博鳌亚洲论坛（Boao Forum for Asia）是一个非政府/非营利性的国际组织。",
+          "tgt": "Boao Forum for Asia (BFA) is a non-governmental, non-profit international organization."
+        },
+        {
+          "src": "它是由 25 个亚洲国家和澳大利亚发起的，于 2001 年正式成立，总部位于中国的海南省博鳌镇。",
+          "tgt": "Initiated by 25 Asian countries and Australia, it was officially founded in 2001. The organization is headquartered in Boao Town in China's Hainan Province."
+        },
+        {
+          "src": "博鳌亚洲论坛以平等、互惠、合作和共赢为主旨，致力于推动亚洲各国之间的经济交流、协调与合作，并增强亚洲与世界其他地区的对话和联系。",
+          "tgt": "With equality, mutual benefit, cooperation and win-win as its objectives, BFA is devoted to promoting economic exchanges, coordination and cooperation between Asian countries as well as enhancing dialogues and ties between Asia and other parts of the world."
+        },
+        {
+          "src": "它为有关国家的政府、企业及专家学者提供了一个共商亚洲以及全球事务的高层次平台。",
+          "tgt": "The forum provides a high-level platform where governments, businesses and scholars from relevant countries discuss Asian and global affairs."
+        },
+        {
+          "src": "通过区域经济的进一步合作，博鳌亚洲论坛将推进亚洲国家实现发展目标，为建设一个更加繁荣、稳定、和平的新亚洲做出重要贡献。",
+          "tgt": "Through further regional economic cooperation, BFA will facilitate the realization of Asian countries' goals and contribute to a new Asia that boasts greater prosperity, stability and peace."
+        }
+      ]
     },
     {
       "id": "eng-ce4",
@@ -2717,7 +3075,21 @@
       "o": [],
       "a": [],
       "ans": "Urban-rural integration is a new stage of China's modernization and urbanization process. It aims to break the urban and rural dual economic structure through making integrated plans for urban and rural development and through system reform and policy adjustment, so that the urban and rural areas will finally achieve equal policies and realize complementary developing patterns, enabling rural residents to enjoy the same level of civilization and equal benefits as urban residents. Urban-rural integration is a significant and profound social reform which enables comprehensive, coordinated and sustainable development of the entire urban-rural economy. Only by enhancing urban-rural integration, properly managing urban-rural relationships, increasing urban-rural collaboration, and narrowing the gap between urban and rural areas, can we guarantee that our country realizes the grand goal of building a moderately prosperous society in all respects.",
-      "key": "urban-rural integration（城乡一体化） · dual economic structure（二元经济结构） · Only by... can we...（部分倒装高分句型）"
+      "key": "urban-rural integration（城乡一体化） · dual economic structure（二元经济结构） · Only by... can we...（部分倒装高分句型）",
+      "pairs": [
+        {
+          "src": "城乡一体化是我国现代化和城市化发展的一个新阶段，是要通过对城乡发展实行统筹规划，并通过体制改革和政策调整，破除城乡二元经济结构，实现城乡在政策上平等，在产业发展模式上互补，让农村居民享受到与城镇居民同样的文明和福利。",
+          "tgt": "Urban-rural integration is a new stage of China's modernization and urbanization process. It aims to break the urban and rural dual economic structure through making integrated plans for urban and rural development and through system reform and policy adjustment, so that the urban and rural areas will finally achieve equal policies and realize complementary developing patterns, enabling rural residents to enjoy the same level of civilization and equal benefits as urban residents."
+        },
+        {
+          "src": "城乡一体化是一项重大而深刻的社会变革。它使整个城乡经济能够全面、协调、可持续地发展。",
+          "tgt": "Urban-rural integration is a significant and profound social reform which enables comprehensive, coordinated and sustainable development of the entire urban-rural economy."
+        },
+        {
+          "src": "只有大力推进城乡一体化，妥善处理城乡关系，加强城乡合作，缩小城乡差距，才能确保我国实现全面建成小康社会的宏伟目标。",
+          "tgt": "Only by enhancing urban-rural integration, properly managing urban-rural relationships, increasing urban-rural collaboration, and narrowing the gap between urban and rural areas, can we guarantee that our country realizes the grand goal of building a moderately prosperous society in all respects."
+        }
+      ]
     },
     {
       "id": "eng-ce5",
@@ -2732,7 +3104,37 @@
       "o": [],
       "a": [],
       "ans": "The Han Dynasty, one of the most important dynasties in Chinese history, made remarkable achievements during its reign. It was the first to open its doors to other cultures, and foreign trade flourished during this period. The Silk Road initiated by the Han Dynasty led all the way to Central and West Asia and even to Rome. Various forms of art prospered, with the emergence of a lot of literature, history and philosophy masterpieces. 100 A.D. witnessed the completion of the first Chinese dictionary, which included 9,000 characters, providing interpretations and illustrations of various writing styles. Meanwhile, great progress was made in science and technology. Paper, water clocks, sundials and earthquake detectors were invented. The Han Dynasty lasted for 400 years; however, the corruption of the rulers eventually led to its downfall.",
-      "key": "同位语（one of the most...） · 100 A.D. witnessed...（无灵主语句） · lead to its downfall（导致灭亡）"
+      "key": "同位语（one of the most...） · 100 A.D. witnessed...（无灵主语句） · lead to its downfall（导致灭亡）",
+      "pairs": [
+        {
+          "src": "汉朝是中国历史上最重要的朝代之一。汉朝统治期间有很多显著的成就。",
+          "tgt": "The Han Dynasty, one of the most important dynasties in Chinese history, made remarkable achievements during its reign."
+        },
+        {
+          "src": "它最先向其他文化敞开大门，对外贸易兴旺。",
+          "tgt": "It was the first to open its doors to other cultures, and foreign trade flourished during this period."
+        },
+        {
+          "src": "汉朝开拓的丝绸之路通向了中西亚乃至罗马。",
+          "tgt": "The Silk Road initiated by the Han Dynasty led all the way to Central and West Asia and even to Rome."
+        },
+        {
+          "src": "各类艺术一派繁荣，涌现了很多文学、历史、哲学巨著。",
+          "tgt": "Various forms of art prospered, with the emergence of a lot of literature, history and philosophy masterpieces."
+        },
+        {
+          "src": "公元 100 年，中国第一部字典编撰完成，收入 9000 个字，提供释义并列举不同的写法。",
+          "tgt": "100 A.D. witnessed the completion of the first Chinese dictionary, which included 9,000 characters, providing interpretations and illustrations of various writing styles."
+        },
+        {
+          "src": "其间，科技方面也取得了很大进步，发明了纸张、水钟、日晷（sundials）以及测量地震的仪器。",
+          "tgt": "Meanwhile, great progress was made in science and technology. Paper, water clocks, sundials and earthquake detectors were invented."
+        },
+        {
+          "src": "汉朝历经 400 年，但统治者的腐败最终导致了它的灭亡。",
+          "tgt": "The Han Dynasty lasted for 400 years; however, the corruption of the rulers eventually led to its downfall."
+        }
+      ]
     },
     {
       "id": "eng-ce6",
@@ -2747,7 +3149,29 @@
       "o": [],
       "a": [],
       "ans": "China is playing an increasingly important role in helping the international community eradicate extreme poverty by 2030. Since the implementation of reform and opening-up in the late 1970s, China has lifted as many as 400 million people out of poverty. In the next five years, China will provide assistance to other developing countries in various aspects such as poverty reduction, education development, agricultural modernization, environmental protection, and health care.\nChina has made remarkable progress in poverty alleviation, and it has made unremitting efforts in promoting economic growth. This will encourage other poor countries to cope with their own development challenges. These countries can learn from China's experience in seeking a path of development with their own characteristics.",
-      "key": "eradicate extreme poverty（消除极端贫困） · lift...out of poverty（脱贫） · make unremitting efforts（做出不懈努力）"
+      "key": "eradicate extreme poverty（消除极端贫困） · lift...out of poverty（脱贫） · make unremitting efforts（做出不懈努力）",
+      "pairs": [
+        {
+          "src": "在帮助国际社会于 2030 年前消除极端贫困过程中，中国正扮演着越来越重要的角色。",
+          "tgt": "China is playing an increasingly important role in helping the international community eradicate extreme poverty by 2030."
+        },
+        {
+          "src": "自 20 世纪 70 年代末实施改革开放以来，中国已使多达四亿人摆脱了贫困。",
+          "tgt": "Since the implementation of reform and opening-up in the late 1970s, China has lifted as many as 400 million people out of poverty."
+        },
+        {
+          "src": "在未来五年中，中国将向其他发展中国家在减少贫困、发展教育、农业现代化、环境保护和医疗保健等方面提供援助。",
+          "tgt": "In the next five years, China will provide assistance to other developing countries in various aspects such as poverty reduction, education development, agricultural modernization, environmental protection, and health care."
+        },
+        {
+          "src": "中国在减少贫困方面取得了显著进步，并在促进经济增长方面做出了不懈努力，这将鼓励其他贫困国家应对自身发展中的挑战。",
+          "tgt": "China has made remarkable progress in poverty alleviation, and it has made unremitting efforts in promoting economic growth. This will encourage other poor countries to cope with their own development challenges."
+        },
+        {
+          "src": "在寻找具有自身特色的发展道路时，这些国家可以借鉴中国的经验。",
+          "tgt": "These countries can learn from China's experience in seeking a path of development with their own characteristics."
+        }
+      ]
     },
     {
       "id": "eng-ce7",
@@ -2762,7 +3186,29 @@
       "o": [],
       "a": [],
       "ans": "In the next three years, Beijing plans to invest 760 billion yuan to curb environmental pollution, starting with cutting down the emission of PM2.5. This newly announced project aims at reducing four main pollutants, including exhaust from 5 million motor vehicles, coal burning in surrounding areas, sandstorms from the north, and local construction dust. In addition, another 85 billion yuan will be used to establish or upgrade facilities used to process garbage and sewage of the city. Moreover, 30 billion yuan will be invested in the afforestation program in the next three years.\nTo improve the environment, the municipal government also plans to construct some plants for water recycling, and ban illegal constructions as well. Besides, Beijing will inflict tougher punishments on those who violate the emission reduction regulations.",
-      "key": "curb pollution（治理污染） · cut down the emission（减少排放） · afforestation（植树造林） · violate regulations（违反规定）"
+      "key": "curb pollution（治理污染） · cut down the emission（减少排放） · afforestation（植树造林） · violate regulations（违反规定）",
+      "pairs": [
+        {
+          "src": "北京计划未来三年投资 7600 亿元治理污染，从减少 PM2.5 排放入手。",
+          "tgt": "In the next three years, Beijing plans to invest 760 billion yuan to curb environmental pollution, starting with cutting down the emission of PM2.5."
+        },
+        {
+          "src": "这一新公布的计划旨在减少四种主要污染源，包括 500 万辆机动车的尾气排放、周边地区燃煤、来自北方的沙尘暴和本地的建筑灰尘。",
+          "tgt": "This newly announced project aims at reducing four main pollutants, including exhaust from 5 million motor vehicles, coal burning in surrounding areas, sandstorms from the north, and local construction dust."
+        },
+        {
+          "src": "另外 850 亿元用于新建或升级城市垃圾处理和污水处理设施，加上 300 亿元投资未来三年的植树造林。",
+          "tgt": "In addition, another 85 billion yuan will be used to establish or upgrade facilities used to process garbage and sewage of the city. Moreover, 30 billion yuan will be invested in the afforestation program in the next three years."
+        },
+        {
+          "src": "市政府还计划建造一批水循环利用工厂，并制止违章建筑，以改善环境。",
+          "tgt": "To improve the environment, the municipal government also plans to construct some plants for water recycling, and ban illegal constructions as well."
+        },
+        {
+          "src": "另外，北京还将更严厉地处罚违反减排规定的行为。",
+          "tgt": "Besides, Beijing will inflict tougher punishments on those who violate the emission reduction regulations."
+        }
+      ]
     },
     {
       "id": "eng-ce8",
@@ -2777,7 +3223,33 @@
       "o": [],
       "a": [],
       "ans": "The world-famous Silk Road is a network of routes linking the East and the West. Stretching over 6,000 kilometers, the Silk Road got its name from the ancient Chinese silk trade. Trade along the Silk Road played a vital role in the development of civilizations in China, South Asia, Europe and the Middle East. It was through the Silk Road that China's Four Great Inventions—papermaking, gunpowder, the compass and printing—were introduced to the rest of the world. Likewise, Chinese silk, tea and porcelain spread across the globe. Material and cultural exchanges were two-way: Europe also exported various goods and plants to China via the Silk Road to meet the demands of the Chinese market.",
-      "key": "It was through... that...（强调句） · Four Great Inventions（四大发明） · meet the demands of（满足……需要）"
+      "key": "It was through... that...（强调句） · Four Great Inventions（四大发明） · meet the demands of（满足……需要）",
+      "pairs": [
+        {
+          "src": "闻名于世的丝绸之路是一系列连接东西方的路线。",
+          "tgt": "The world-famous Silk Road is a network of routes linking the East and the West."
+        },
+        {
+          "src": "丝绸之路延伸 6000 多公里，得名于古代中国的丝绸贸易。",
+          "tgt": "Stretching over 6,000 kilometers, the Silk Road got its name from the ancient Chinese silk trade."
+        },
+        {
+          "src": "丝绸之路上的贸易在中国、南亚、欧洲和中东文明发展中发挥了重要作用。",
+          "tgt": "Trade along the Silk Road played a vital role in the development of civilizations in China, South Asia, Europe and the Middle East."
+        },
+        {
+          "src": "正是通过丝绸之路，中国的造纸术、火药、指南针、印刷术这四大发明才被引介到世界各地。",
+          "tgt": "It was through the Silk Road that China's Four Great Inventions—papermaking, gunpowder, the compass and printing—were introduced to the rest of the world."
+        },
+        {
+          "src": "同样，中国的丝绸、茶叶和瓷器也传遍全球。",
+          "tgt": "Likewise, Chinese silk, tea and porcelain spread across the globe."
+        },
+        {
+          "src": "物质文化的交流是双向的，欧洲也通过丝绸之路出口各种商品和植物，满足中国市场的需要。",
+          "tgt": "Material and cultural exchanges were two-way: Europe also exported various goods and plants to China via the Silk Road to meet the demands of the Chinese market."
+        }
+      ]
     },
     {
       "id": "eng-ce9",
@@ -2792,7 +3264,33 @@
       "o": [],
       "a": [],
       "ans": "2011 witnessed a historic moment in China's urbanization, with the urban population exceeding the rural population for the first time. It is estimated that in the next two decades, about 350 million rural people will move to cities. Urban development on such a scale is both a challenge and an opportunity for urban transportation. The Chinese government has been promoting a \"people-oriented\" development philosophy, laying stress on taking public transport instead of driving private cars. It also calls for building a \"resource-saving and environment-friendly\" society. With this clear objective, Chinese cities will be able to better plan their development and channel massive investment into safe, clean and economical transportation systems.",
-      "key": "with + 宾语 + doing（伴随状语） · people-oriented（以人为本） · resource-saving and environment-friendly（资源节约和环境友好型）"
+      "key": "with + 宾语 + doing（伴随状语） · people-oriented（以人为本） · resource-saving and environment-friendly（资源节约和环境友好型）",
+      "pairs": [
+        {
+          "src": "2011 年是中国城市化进程中的历史性时刻，其城市人口首次超过农村人口。",
+          "tgt": "2011 witnessed a historic moment in China's urbanization, with the urban population exceeding the rural population for the first time."
+        },
+        {
+          "src": "在未来 20 年里，预计约有 3.5 亿农村人口将移居到城市。",
+          "tgt": "It is estimated that in the next two decades, about 350 million rural people will move to cities."
+        },
+        {
+          "src": "如此规模的城市发展对城市交通来说既是挑战，也是机遇。",
+          "tgt": "Urban development on such a scale is both a challenge and an opportunity for urban transportation."
+        },
+        {
+          "src": "中国政府一直提倡“以人为本”的发展理念，强调人们坐公交而不是私家车出行。",
+          "tgt": "The Chinese government has been promoting a \"people-oriented\" development philosophy, laying stress on taking public transport instead of driving private cars."
+        },
+        {
+          "src": "它还号召建设“资源节约和环境友好型”社会。",
+          "tgt": "It also calls for building a \"resource-saving and environment-friendly\" society."
+        },
+        {
+          "src": "有了这个明确的目标，中国城市就可以更好地规划其发展，并把大量投资转向安全、清洁和经济型交通系统的发展上。",
+          "tgt": "With this clear objective, Chinese cities will be able to better plan their development and channel massive investment into safe, clean and economical transportation systems."
+        }
+      ]
     },
     {
       "id": "eng-ce10",
@@ -2807,7 +3305,33 @@
       "o": [],
       "a": [],
       "ans": "The Chinese Academy of Sciences recently published a series of annual reports on its latest scientific discoveries and prospects for the coming year. The series consists of three parts: a report on science development, a report on high-tech development, and a report on China's sustainable development strategy. The first report includes the latest discoveries by Chinese scientists, such as breakthroughs in new particle research and the probe into the H7N9 virus. Furthermore, it highlights issues calling for attention in the next few years. The second one announces some hot fields in applied science research, such as 3D printing and artificial organ research. The third report calls for strengthening top-level design so as to remove structural obstacles in industrial upgrading and promote energy conservation and emissions reduction.",
-      "key": "consist of（由…组成） · top-level design（顶层设计） · energy conservation and emissions reduction（节能减排）"
+      "key": "consist of（由…组成） · top-level design（顶层设计） · energy conservation and emissions reduction（节能减排）",
+      "pairs": [
+        {
+          "src": "最近中国科学院出版了关于其最新科学发现与未来一年展望的年度系列报告。",
+          "tgt": "The Chinese Academy of Sciences recently published a series of annual reports on its latest scientific discoveries and prospects for the coming year."
+        },
+        {
+          "src": "系列报告包括三部分：科学发展报告、高技术发展报告、中国可持续发展战略报告。",
+          "tgt": "The series consists of three parts: a report on science development, a report on high-tech development, and a report on China's sustainable development strategy."
+        },
+        {
+          "src": "第一份报告包含中国科学家的最新发现，诸如新粒子研究与 H7N9 病毒研究的突破。",
+          "tgt": "The first report includes the latest discoveries by Chinese scientists, such as breakthroughs in new particle research and the probe into the H7N9 virus."
+        },
+        {
+          "src": "该报告还突出强调了未来几年需要关注的问题。",
+          "tgt": "Furthermore, it highlights issues calling for attention in the next few years."
+        },
+        {
+          "src": "第二份报告公布了一些应用科学研究的热门领域，如 3D 打印和人造器官研究。",
+          "tgt": "The second one announces some hot fields in applied science research, such as 3D printing and artificial organ research."
+        },
+        {
+          "src": "第三份报告呼吁加强顶层设计，以消除工业升级中的结构性障碍，并促进节能减排。",
+          "tgt": "The third report calls for strengthening top-level design so as to remove structural obstacles in industrial upgrading and promote energy conservation and emissions reduction."
+        }
+      ]
     }
   ],
   "examples": [

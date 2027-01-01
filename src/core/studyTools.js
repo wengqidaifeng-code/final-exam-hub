@@ -1,33 +1,72 @@
 import { esc, renderRich } from './render.js';
 
+export function normalizeSpellAnswer(str = '') {
+  return String(str || '')
+    .trim()
+    .replace(/^[“”""'‘’]+|[“”""'‘’.!?。！？]+$/g, '')
+    .replace(/\s*\/\s*/g, ' / ')
+    .replace(/\s+/g, ' ')
+    .toLowerCase();
+}
+
+const GRAMMAR_LABEL_RE = /^(?:让步状语|原因状语|目的状语|条件状语|结果状语|时间状语|地点状语|条件句|并列句|让步句|目的句)$/;
+
 /**
- * Extract all ==underlined== vocabulary/phrases from a subject's questions
+ * Extract all ==underlined== vocabulary/phrases from a subject's objective choice questions
  * (especially useful for English Translation underlined-word multiple-choice drills).
  */
 export function extractUnderlinedTerms(questions = []) {
   const items = [];
   const seen = new Set();
   for (const q of questions) {
+    if (!Array.isArray(q.o) || !q.o.length) continue;
     const matches = [...String(q.q || '').matchAll(/==([^=\n]+)==/g)];
     if (!matches.length) continue;
-    const term = matches.map((m) => m[1].trim()).join(' / ');
+    const rawTerm = matches
+      .map((m) => m[1].trim().replace(/^[“”""'‘’]+|[“”""'‘’]+$/g, ''))
+      .filter(Boolean)
+      .join(' / ');
+    if (!rawTerm) continue;
     const ansIdx = q.a?.[0] ? 'ABCDEFGH'.indexOf(q.a[0]) : -1;
     const correctOpt = ansIdx >= 0 && q.o?.[ansIdx] ? q.o[ansIdx] : '';
-    const dedupKey = `${term.toLowerCase()}|${correctOpt}`;
+    const dedupKey = `${q.id || ''}|${rawTerm.toLowerCase()}|${correctOpt}`;
     if (seen.has(dedupKey)) continue;
     seen.add(dedupKey);
+    const sentence =
+      String(q.q || '')
+        .split('\n')
+        .find((line) => line.includes('==')) || q.q;
+    const plainLine = sentence.replace(/==/g, '').trim();
+    const wordCount = rawTerm.split(/\s+/).filter(Boolean).length;
+    const isFullSentence =
+      /[.?!]$/.test(rawTerm) ||
+      wordCount >= 6 ||
+      (plainLine.length > 0 && rawTerm.length / plainLine.length >= 0.72);
+    const isGrammarLabel = GRAMMAR_LABEL_RE.test(String(correctOpt || '').trim());
     items.push({
       id: q.id,
+      vocabKey: q.id,
       chCode: q.chCode || '',
-      term,
+      term: rawTerm,
       correctOpt,
       key: q.key || '',
-      sentence: String(q.q || '')
-        .split('\n')
-        .find((line) => line.includes('==')) || q.q
+      sentence,
+      isFullSentence,
+      isGrammarLabel
     });
   }
   return items;
+}
+
+/**
+ * Extract pure reference translation body when wrapped in `【参考译文】 ... 【...】`.
+ */
+export function extractTranslationBody(text = '') {
+  const raw = String(text || '').trim();
+  if (!raw) return '';
+  const m = raw.match(/【参考译文】\s*([\s\S]*?)(?=\n\s*【|$)/);
+  if (m && m[1].trim()) return m[1].trim();
+  return raw;
 }
 
 /**
@@ -36,18 +75,29 @@ export function extractUnderlinedTerms(questions = []) {
 function splitSentences(text = '') {
   const raw = String(text || '').trim();
   if (!raw) return [];
-  // Protect common English abbreviations from false splits
-  const protectedStr = raw.replace(/\b(Mr|Mrs|Ms|Dr|Prof|St|etc|e\.g|i\.e|vs|U\.S|U\.K)\./gi, '$1\u0001');
+  // Protect common abbreviations, initials, decimals, and terms like PM2.5 from false splits
+  const protectedStr = raw
+    .replace(/\b(Mr|Mrs|Ms|Dr|Prof|St|etc|e\.g|i\.e|vs|U\.S|U\.K|A\.D|B\.C|a\.m|p\.m)\./gi, '$1\u0001')
+    .replace(/(?<=\d)\.(?=\d)/g, '\u0001')
+    .replace(/(?<=\b[A-Z])\.(?=[A-Z]\b|\s)/g, '\u0001');
   const parts = protectedStr
-    .split(/(?<=[.!?。！？])\s+|(?<=[。！？])(?=\S)|\n+/)
+    .split(/(?<=[.!?]["”'’]?)\s+(?=[A-Z0-9"“'‘\u4e00-\u9fff])|(?<=[。！？][”’」]?)(?=\S)|\n+/)
     .map((s) => s.replaceAll('\u0001', '.').trim())
     .filter(Boolean);
   return parts;
 }
 
-export function buildBilingualPairs(srcText = '', tgtText = '') {
+export function buildBilingualPairs(srcText = '', tgtText = '', explicitPairs = null) {
+  if (Array.isArray(explicitPairs) && explicitPairs.length > 0) {
+    return explicitPairs
+      .map((p) => ({
+        src: String(p?.src || '').trim(),
+        tgt: String(p?.tgt || '').trim()
+      }))
+      .filter((p) => p.src || p.tgt);
+  }
   const src = splitSentences(srcText);
-  const tgt = splitSentences(tgtText);
+  const tgt = splitSentences(extractTranslationBody(tgtText));
   if (!src.length) return [];
   if (src.length === tgt.length) {
     return src.map((s, i) => ({ src: s, tgt: tgt[i] }));
@@ -64,8 +114,8 @@ export function buildBilingualPairs(srcText = '', tgtText = '') {
   return pairs;
 }
 
-export function renderBilingualFlipHtml(srcText, tgtText, uid = 'bi') {
-  const pairs = buildBilingualPairs(srcText, tgtText);
+export function renderBilingualFlipHtml(srcText, tgtText, uid = 'bi', explicitPairs = null) {
+  const pairs = buildBilingualPairs(srcText, tgtText, explicitPairs);
   if (!pairs.length) return '';
   return `
     <div class="bilingualBox" data-bi-box="${esc(uid)}">
@@ -89,7 +139,11 @@ export function renderBilingualFlipHtml(srcText, tgtText, uid = 'bi') {
 export function bindBilingualFlip(container) {
   if (!container) return;
   container.querySelectorAll('[data-bi-row]').forEach((row) => {
-    row.addEventListener('click', () => {
+    row.addEventListener('click', (e) => {
+      // Allow clicking words inside an already-open sentence row to trigger dictionary lookup without collapsing the row
+      if (row.classList.contains('open') && e.target?.closest?.('.engWord')) {
+        return;
+      }
       const tgt = row.querySelector('.biTgt');
       if (!tgt) return;
       tgt.hidden = !tgt.hidden;

@@ -16,8 +16,9 @@
 
 请确认已完成以下所有适用项：
 
-- [ ] 已本地运行 `npm run validate` 且全部通过（无 ID 冲突、无 Schema 错误、`statsHint` 已同步）
-- [ ] 已本地运行 `npm run build` 且构建成功
+- [ ] **更新公告已同步（强制）**：已在 `src/core/announcements.js` 顶部新增本次更新公告（含版本号、更新要点与可操作按钮），并同步 `package.json` 版本号
+- [ ] **仓库信息已更新（强制）**：已同步更新 `README.md` / `CONTRIBUTING.md` 等仓库说明文档（如有功能、题量或配置变更）
+- [ ] 已本地运行 `npm run validate`、`npm test` 和 `npm run build` 且全部通过（无 ID 冲突、无 Schema 错误、`statsHint` 与公告版本已同步）
 - [ ] 已在浏览器中实测改动内容（如公式 KaTeX 渲染、划线词 `==...==`、题图加载/放大、客观题判分）
 - [ ] 未更改已上线科目的 `storageKey` 及已有题目的 `id`
 - [ ] **资料与隐私合规确认**：未提交任何原始教材 PDF、课件原件、试卷扫描件或个人本机路径/敏感信息

@@ -810,7 +810,7 @@ CHAPTERS_U1_3: dict[int, list[dict]] = {
         ),
         section(
             "et-ch2-s2",
-            "第二讲：跨学科精准定译——<code>base</code>、<code>cell</code>、<code>set</code> 变色龙全解析",
+            "第二讲：跨学科精准定译——`base`、`cell`、`set` 变色龙全解析",
             "学科术语",
             intuition(
                 "零基础直觉：同一个词进不同专业教室，名字就全换了！",

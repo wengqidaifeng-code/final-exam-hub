@@ -518,7 +518,7 @@ CHAPTERS_NEWS_U10_LOC: dict[int, list[dict]] = {
         ),
         section(
             "eiv-ch3-s3",
-            "第三讲：课外新闻五连题全流程拆解（<code>e4-read-news-1</code> 至 <code>e4-read-news-5</code>）",
+            "第三讲：课外新闻五连题全流程拆解（`e4-read-news-1` 至 `e4-read-news-5`）",
             "双题实战",
             intuition(
                 "全流程考场实演：用 2 分钟把整组 5 道课外新闻题一气呵成全对！",

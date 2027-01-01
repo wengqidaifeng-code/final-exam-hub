@@ -44,11 +44,13 @@
   <meta name="theme-color" content="#f7f8fc" id="themeColorMeta">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="期末自习室">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="description" content="期末自习室｜多科目模块化期末复习、题库刷题、间隔记忆与仿真模考平台">
   <title>期末自习室 · Final Exam Hub</title>
   <link rel="icon" type="image/svg+xml" href="./icon.svg">
-  <link rel="apple-touch-icon" href="./icon.svg">
+  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png">
   <link rel="manifest" href="./manifest.webmanifest">
 </head>
 <body>
@@ -66,7 +68,9 @@
         <span id="netStatus" class="netPill" hidden></span>
         <span id="onlineBadge" class="onlineBadge" hidden title="当前实时在线自习人数"></span>
         <button type="button" id="syncStatusBtn" class="syncStatusBtn" hidden aria-label="云同步状态" title="跨设备云同步与防丢失备份"></button>
+        <button type="button" id="installAppBtn" class="installAppBtn" hidden aria-label="安装到桌面或手机" title="像软件一样添加到桌面或手机主屏幕，点击图标直接打开"></button>
         <button type="button" id="groupsNavBtn" class="miniBtn" aria-label="私密学习群" title="私密学习群与错题分享">学习群</button>
+        <button type="button" id="announcementsBtn" class="iconBtn announcementsBtn" aria-label="版本更新公告" title="查看版本更新公告与快捷操作"></button>
         <button type="button" id="calcToggleBtn" class="iconBtn" aria-label="科学计算器" title="打开/收起卡西欧 fx-991CN X 科学计算器 (Shift+K)" aria-expanded="false"></button>
         <button type="button" id="readSettingsBtn" class="iconBtn" aria-label="字体与阅读设置" title="字体与阅读设置"></button>
         <button type="button" id="themeToggleBtn" class="iconBtn" aria-label="切换明暗主题" title="切换明暗主题"></button>

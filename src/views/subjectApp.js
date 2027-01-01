@@ -43,6 +43,7 @@ import { openCheatsheetModal } from './cheatsheetModal.js';
 import { openCramPrintModal } from './cramPrintModal.js';
 import { openVariantModal } from './variantModal.js';
 import { openChapterDiagnosticModal } from './diagnosticModal.js';
+import { closeWordPopover, isWordPopoverOpen } from './wordPopover.js';
 import { renderOverviewView } from './subject/overview.js';
 import { renderHomeView } from './subject/home.js';
 import {
@@ -745,6 +746,7 @@ export function createSubjectController({
       backup: () => renderBackupView(ctx)
     };
     (renderers[nextTab] || renderers.overview)();
+    closeWordPopover();
     if (restoreScroll && typeof window !== 'undefined') {
       const targetY =
         nextTab === 'chapters'
@@ -765,6 +767,7 @@ export function createSubjectController({
   }
 
   function exitPractice({ notifyUser = true } = {}) {
+    closeWordPopover();
     const wasInPractice = pState.inPractice;
     if (wasInPractice) {
       flushPracticeSession();
@@ -1283,6 +1286,7 @@ export function createSubjectController({
   }
 
   function move(i, { skipCurrentOnLeave = true } = {}) {
+    closeWordPopover();
     const safeNextIdx = Number.isFinite(Number(i)) ? Math.floor(Number(i)) : 0;
     // P0 #4 Fix: moving forward without answering records an explicit SKIPPED event (never completed!)
     // In recite mode, browsing questions with answers shown is intentional study and never logs SKIPPED.
@@ -1505,6 +1509,12 @@ export function createSubjectController({
       return;
     }
 
+    if (e.key === 'Escape' && isWordPopoverOpen()) {
+      e.preventDefault();
+      closeWordPopover();
+      return;
+    }
+
     // In recite mode, handle clean keyboard navigation without modifying quiz state
     if (pState.reciteMode) {
       if (pState.reciteLayout === 'all') {
@@ -1520,7 +1530,8 @@ export function createSubjectController({
         active &&
         (active.tagName === 'SUMMARY' ||
           active.classList?.contains('clozeBlank') ||
-          active.classList?.contains('biRow'));
+          active.classList?.contains('biRow') ||
+          active.classList?.contains('engWord'));
       if (isInteractiveFocus && (e.key === 'Enter' || e.key === ' ')) {
         return;
       }
@@ -1722,6 +1733,7 @@ export function createSubjectController({
       if (!pState.inPractice) go(tab, { historyMode: 'replace' });
     },
     destroy() {
+      closeWordPopover();
       flushPracticeSession();
       stopTimer();
       practiceApi?.cleanupScratchpad?.();
