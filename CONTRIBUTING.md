@@ -13,10 +13,10 @@
 | `public/data/subjects/<id>.json` | 各科题库、章节要点、例题、闪卡与模考规则 | 录题、勘误、补全章节与闪卡 |
 | `public/assets/<subject>/` | 脱敏或自绘的题图资源（如电路图、示意图） | 为题库补充 `img` 图片资源 |
 | `src/subjects/registry.js` | 科目注册表、主题配色、统计提示与本地存储键 | 新增科目、更新科目状态与题量提示 |
-| `src/core/` | 判分引擎（`judge.js`）、富文本/公式渲染（`render.js`）、进度合并（`storage.js`） | 扩展题型判分、公式/划线语法或同步逻辑 |
-| `src/views/` | 大厅视图（`lobby.js`）、刷题主控（`subjectApp.js`）、进度同步弹窗（`transferModal.js`） | UI 交互优化与功能迭代 |
-| `src/styles/main.css` | 全站样式与主题 CSS 变量 | 视觉与移动端/打印排版适配 |
-| `public/sw.js` | PWA 离线缓存 Service Worker（Network-First） | 离线缓存策略更新 |
+| `src/core/` | 判分引擎（`judge.js`）、富文本/公式渲染（`render.js`）、进度合并（`storage.js`）、PWA 安装（`pwaInstall.js`）与更新公告（`announcements.js`） | 扩展题型判分、公式/划线语法、同步逻辑或发布版本公告 |
+| `src/views/` | 大厅视图（`lobby.js`）、刷题主控（`subjectApp.js`）、进度同步（`transferModal.js`）、PWA 安装引导（`pwaInstallUI.js`）与公告弹窗（`announcementsUI.js`） | UI 交互优化与功能迭代 |
+| `src/styles/` | 全站样式、主题变量、计算器、答题纸及 PWA/公告弹窗样式 | 视觉与移动端/打印排版适配 |
+| `public/sw.js` | PWA 离线缓存 Service Worker（含全套 PNG 图标与版本更新广播） | 离线缓存策略更新 |
 | `scripts/` | 数据校验与本地离线提取辅助脚本 | 题库校验与批量转换工具 |
 
 ---
@@ -56,7 +56,19 @@
 3. **JSON 格式约定**：
    - `english-translation.json`、`probability.json`、`analog-electronics.json` 及新增科目统一采用 **UTF-8、2 空格缩进** 的可读格式，便于 PR 逐行 Review 答案。
    - `maogai.json` 体积较大（355 题），如仅勘误少量题目可直接修改并确保 JSON 合法。
-4. **合入前必须通过检查**：本地与 GitHub Actions CI 均需通过 `npm run validate` 和 `npm run build`。
+4. **合入前必须通过检查**：本地与 GitHub Actions CI 均需通过 `npm run validate`、`npm test` 和 `npm run build`。
+
+### 2.4 每次更新必须发布可操作公告并及时更新仓库信息（项目强制要求）
+
+> **这是本仓库的必要硬性要求**，并已接入 `npm run validate` 与 GitHub Actions CI 自动校验：
+
+1. **每次更新必须写入可操作公告（`src/core/announcements.js`）**：
+   - 凡涉及新功能上线、重要体验修复、题库大幅扩充或版本迭代，必须在 `src/core/announcements.js` 的 `RELEASE_ANNOUNCEMENTS` 数组**最顶部（索引 0）**新增一条公告。
+   - 每条公告必须包含：唯一 `id`、语义化 `version`（`vX.Y.Z`）、发布日期 `date`（`YYYY-MM-DD`）、`title`、`summary`、`highlights`（要点列表），以及**至少 1 个用户可直接点击执行的操作按钮 `actions`**（如 `install_pwa` 一键安装到桌面、`navigate` 直达新功能页面、`open_scicalc` 打开计算器、`precache_offline` 更新离线包、`open_sync` 开启云同步、`reload_latest` 立即刷新等），确保同学不仅「知道更新了什么」，还能「点一下就能直接用」。
+2. **版本号必须同步（`package.json` ↔ `announcements.js`）**：
+   - 发布新公告时，必须同步更新 `package.json` 的 `version` 字段，使 `v${package.json.version}` 与 `RELEASE_ANNOUNCEMENTS[0].version` 严格一致（`npm run validate` 会强制拦截不一致的提交）。
+3. **仓库信息必须及时更新**：
+   - 新增/修改功能、增删科目/题量、升级缓存策略或调整部署地址时，必须同步更新 `README.md`、`CONTRIBUTING.md`、`.github/PULL_REQUEST_TEMPLATE.md` 等仓库文档，确保项目简介、功能清单、题量统计与线上实际状态保持一致。
 
 ---
 
@@ -170,7 +182,7 @@
 - **保持轻量与零额外框架依赖**：延续原生 ES Modules + Vite 架构，避免为简单交互引入重型 UI 框架。
 - **路径兼容性**：所有静态资源与数据请求必须使用相对路径（`./...`），确保在 GitHub Pages 子路径（`/final-exam-hub/`）下正常运行。
 - **主题隔离**：所有颜色通过 `src/subjects/registry.js` 的 `theme` 和 CSS 变量控制，不要在通用组件里写死单科配色。
-- **PWA 缓存管理**：`public/sw.js` 当前使用 `CACHE_NAME = 'final-exam-hub-v1'`（Network-First）。若修改了核心入口资源或发生破坏性缓存结构变更，请同步递增版本号（如 `v2`）。
+- **PWA 图标与缓存管理**：`public/manifest.webmanifest` 必须保持 `icon-192.png`、`icon-512.png`、`icon-maskable-512.png` 与 `apple-touch-icon.png` 完整（修改 `public/icon.svg` 后请运行 `python scripts/generate_pwa_icons.py` 重新生成）。`public/sw.js` 当前使用 `CACHE_NAME = 'final-exam-hub-v8'`，若修改了核心入口资源或发生破坏性缓存结构变更，请同步递增版本号（如 `v9`）。
 
 ---
 

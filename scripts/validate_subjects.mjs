@@ -4,6 +4,7 @@ import { execSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { GRADES, COLLEGES, SUBJECTS } from '../src/subjects/registry.js';
 import { getMode } from '../src/core/judge.js';
+import { RELEASE_ANNOUNCEMENTS, VALID_ACTION_TYPES } from '../src/core/announcements.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');
@@ -419,6 +420,88 @@ if (fs.existsSync(SUBJECTS_DIR)) {
       warn('registry', `发现未在 src/subjects/registry.js 中注册的数据文件：public/data/subjects/${file}`);
     }
   }
+}
+
+// 4. Validate mandatory release announcements & package.json version sync
+try {
+  const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
+  const expectedVer = `v${pkg.version}`;
+  if (!Array.isArray(RELEASE_ANNOUNCEMENTS) || RELEASE_ANNOUNCEMENTS.length === 0) {
+    fail('announcements', 'src/core/announcements.js 必须至少包含一条版本更新公告');
+  } else {
+    const seenAnnIds = new Set();
+    const latest = RELEASE_ANNOUNCEMENTS[0];
+    if (latest?.version !== expectedVer) {
+      fail(
+        'announcements',
+        `最新更新公告版本 (${latest?.version || '空'}) 与 package.json 版本 (${expectedVer}) 不一致，请同步更新`
+      );
+    }
+    for (const [idx, ann] of RELEASE_ANNOUNCEMENTS.entries()) {
+      const aScope = `announcements[${idx}]:${ann?.id || 'unknown'}`;
+      if (!ann?.id || typeof ann.id !== 'string') {
+        fail(aScope, '缺少有效的 id');
+      } else if (seenAnnIds.has(ann.id)) {
+        fail(aScope, `公告 id 重复：${ann.id}`);
+      } else {
+        seenAnnIds.add(ann.id);
+      }
+      if (!/^v\d+\.\d+\.\d+$/.test(ann?.version || '')) {
+        fail(aScope, `版本号 "${ann?.version}" 必须符合 vX.Y.Z 格式`);
+      }
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(ann?.date || '')) {
+        fail(aScope, `发布日期 "${ann?.date}" 必须符合 YYYY-MM-DD 格式`);
+      }
+      if (!ann?.title || !ann?.summary) {
+        fail(aScope, '公告缺少 title 或 summary');
+      }
+      if (!Array.isArray(ann?.highlights) || ann.highlights.length === 0) {
+        fail(aScope, '公告必须至少包含一条 highlights 更新要点');
+      }
+      if (!Array.isArray(ann?.actions) || ann.actions.length === 0) {
+        fail(aScope, '公告必须至少包含一个可操作的 actions 按钮（让用户可直接体验或执行更新操作）');
+      } else {
+        for (const act of ann.actions) {
+          if (!VALID_ACTION_TYPES.includes(act?.type)) {
+            fail(aScope, `包含未支持的公告操作类型 "${act?.type}"`);
+          }
+          if (!act?.label) {
+            fail(aScope, `公告操作 "${act?.type}" 缺少 label 按钮文案`);
+          }
+          if (act?.type === 'navigate' && (!act.target || !String(act.target).startsWith('#/'))) {
+            fail(aScope, `navigate 类型操作必须提供以 "#/" 开头的 target 路由`);
+          }
+        }
+      }
+    }
+  }
+} catch (err) {
+  fail('announcements', `校验更新公告失败：${err.message}`);
+}
+
+// 5. Validate PWA manifest and desktop/mobile install icons
+const requiredPwaFiles = [
+  'manifest.webmanifest',
+  'icon.svg',
+  'icon-192.png',
+  'icon-512.png',
+  'icon-maskable-512.png',
+  'apple-touch-icon.png'
+];
+for (const file of requiredPwaFiles) {
+  if (!fs.existsSync(path.join(PUBLIC_DIR, file))) {
+    fail('pwa', `缺少 PWA 安装必需资源：public/${file}`);
+  }
+}
+try {
+  const manifest = JSON.parse(fs.readFileSync(path.join(PUBLIC_DIR, 'manifest.webmanifest'), 'utf8'));
+  const hasPng192 = (manifest.icons || []).some((i) => i.type === 'image/png' && String(i.sizes).includes('192'));
+  const hasPng512 = (manifest.icons || []).some((i) => i.type === 'image/png' && String(i.sizes).includes('512'));
+  if (!hasPng192 || !hasPng512) {
+    fail('pwa', 'public/manifest.webmanifest 必须同时声明 192x192 与 512x512 PNG 图标以支持桌面/手机安装');
+  }
+} catch (err) {
+  fail('pwa', `public/manifest.webmanifest 解析失败：${err.message}`);
 }
 
 for (const w of warnings) {
