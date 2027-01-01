@@ -1,0 +1,12 @@
+{
+  "appId": "xyz.e20268686.finalexamhub",
+  "appName": "期末自习室",
+  "webDir": "dist",
+  "android": {
+    "allowMixedContent": false,
+    "backgroundColor": "#f7f8fc"
+  },
+  "server": {
+    "androidScheme": "https"
+  }
+}

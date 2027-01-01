@@ -167,6 +167,92 @@ dialog.pwaInstallDialog {
   flex-wrap: wrap;
 }
 
+.pwaDownloadHero {
+  padding: 14px 16px;
+  border-radius: 13px;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  margin-bottom: 12px;
+}
+.pwaDownloadHero.isAvailable {
+  border-color: var(--brand-border, rgba(81, 78, 214, 0.36));
+  background: var(--tint, rgba(81, 78, 214, 0.06));
+}
+.pwaDownloadTitle {
+  font-size: 15.5px;
+  font-weight: 700;
+}
+.pwaDirectDlBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  text-decoration: none;
+  padding: 9px 16px;
+  border-radius: 10px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.pwaWechatWarn {
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: rgba(245, 158, 11, 0.14);
+  color: #92400e;
+  font-size: 12.5px;
+  line-height: 1.5;
+  margin-bottom: 10px;
+}
+[data-color-mode='dark'] .pwaWechatWarn {
+  background: rgba(245, 158, 11, 0.2);
+  color: #fde68a;
+}
+.pwaOtherPlatsCard {
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--paper);
+  margin-bottom: 12px;
+}
+.pwaOtherPlatsTitle {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--muted);
+  margin-bottom: 8px;
+}
+.pwaOtherPlatRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+  font-size: 13.5px;
+}
+.pwaOtherPlatRow:first-of-type {
+  border-top: 0;
+  padding-top: 2px;
+}
+.pwaOtherPlatRow a.miniBtn {
+  text-decoration: none;
+}
+.pwaFallbackDetails {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 8px 12px;
+  margin-bottom: 12px;
+  font-size: 13px;
+}
+.pwaFallbackDetails summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--muted);
+}
+.pwaFallbackBody {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+
 /* ---- Release Announcements Dialog ---- */
 dialog.announcementsDialog {
   max-width: min(600px, 100% - 24px);

@@ -181,19 +181,16 @@ export function renderSettingsHubView(
 
       <div class="grid">
         <section>
-          <h2>📲 安装到桌面 / 手机主屏幕</h2>
+          <h2>⬇️ 下载原生客户端（Windows / macOS / Android）</h2>
           <p class="muted">${(() => {
             const pwa = getPwaInstallState();
             if (pwa.standalone) {
-              return '✅ 当前已作为独立应用从桌面图标打开，享受全屏沉浸体验与离线刷题。';
+              return '✅ 当前已作为独立应用运行，享受无浏览器边框的沉浸刷题与离线缓存；也可下载其他设备的安装包。';
             }
-            if (pwa.hasNativePrompt) {
-              return '当前浏览器支持一键安装！添加后电脑桌面或手机主屏幕会出现「期末自习室」软件图标，点击直达。';
-            }
-            return '无需应用商店下载，按引导即可在电脑桌面或手机主屏幕创建「期末自习室」图标，点击像软件一样直接打开。';
+            return '告别浏览器快捷方式！直接从本站高速下载 Windows (.exe)、macOS (.dmg) 与 Android (.apk) 独立安装包，与网页版云同步口令互通。';
           })()}</p>
           <div class="row">
-            <button type="button" class="primary" id="btnSettingsInstallPwa">📲 安装到桌面 / 查看步骤</button>
+            <button type="button" class="primary" id="btnSettingsInstallPwa">⬇️ 打开客户端下载中心</button>
           </div>
         </section>
 

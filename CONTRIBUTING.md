@@ -182,7 +182,9 @@
 - **保持轻量与零额外框架依赖**：延续原生 ES Modules + Vite 架构，避免为简单交互引入重型 UI 框架。
 - **路径兼容性**：所有静态资源与数据请求必须使用相对路径（`./...`），确保在 GitHub Pages 子路径（`/final-exam-hub/`）下正常运行。
 - **主题隔离**：所有颜色通过 `src/subjects/registry.js` 的 `theme` 和 CSS 变量控制，不要在通用组件里写死单科配色。
-- **PWA 图标与缓存管理**：`public/manifest.webmanifest` 必须保持 `icon-192.png`、`icon-512.png`、`icon-maskable-512.png` 与 `apple-touch-icon.png` 完整（修改 `public/icon.svg` 后请运行 `python scripts/generate_pwa_icons.py` 重新生成）。`public/sw.js` 当前使用 `CACHE_NAME = 'final-exam-hub-v8'`，若修改了核心入口资源或发生破坏性缓存结构变更，请同步递增版本号（如 `v9`）。
+- **原生客户端与图标管理**：
+  - 桌面客户端基于 Tauri v2（`src-tauri/`），安卓客户端基于 Capacitor（`capacitor.config.json`），通过 `.github/workflows/release-apps.yml` 在推送 `v*` 标签或手动触发时自动构建 Windows `.exe`、macOS `.dmg` 与 Android `.apk`，并通过 `api.20268686.xyz/downloads/*` 代理直连供官网下载。
+  - `public/manifest.webmanifest` 必须保持 `icon-192.png`、`icon-512.png`、`icon-maskable-512.png` 与 `apple-touch-icon.png` 完整（修改 `public/icon.svg` 后请运行 `python scripts/generate_pwa_icons.py` 同步重新生成 PWA 与 Tauri 图标）。`public/sw.js` 当前使用 `CACHE_NAME = 'final-exam-hub-v8'`，若修改了核心入口资源或发生破坏性缓存结构变更，请同步递增版本号（如 `v9`）。
 
 ---
 

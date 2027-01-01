@@ -81,6 +81,30 @@ def main():
         im.save(path, format="PNG", optimize=True)
         print(f"Generated {path.relative_to(ROOT)} ({size}x{size}, {path.stat().st_size} bytes)")
 
+    # Tauri v2 desktop icons (Windows .ico + macOS/Linux PNGs)
+    tauri_icons = ROOT / "src-tauri" / "icons"
+    tauri_icons.mkdir(parents=True, exist_ok=True)
+    tauri_pngs = [
+        ("32x32.png", 32),
+        ("128x128.png", 128),
+        ("128x128@2x.png", 256),
+        ("icon.png", 512),
+    ]
+    for name, size in tauri_pngs:
+        im = render_icon(size, full_bleed=False, emblem_scale=1.0)
+        path = tauri_icons / name
+        im.save(path, format="PNG", optimize=True)
+        print(f"Generated {path.relative_to(ROOT)} ({size}x{size}, {path.stat().st_size} bytes)")
+
+    ico_base = render_icon(256, full_bleed=False, emblem_scale=1.0)
+    ico_path = tauri_icons / "icon.ico"
+    ico_base.save(
+        ico_path,
+        format="ICO",
+        sizes=[(16, 16), (24, 24), (32, 32), (48, 48), (64, 64), (128, 128), (256, 256)],
+    )
+    print(f"Generated {ico_path.relative_to(ROOT)} ({ico_path.stat().st_size} bytes)")
+
 
 if __name__ == "__main__":
     main()
