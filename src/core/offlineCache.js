@@ -7,7 +7,7 @@ import {
   LAST_COLLEGE_KEY
 } from './userProfile.js';
 
-export const OFFLINE_CACHE_NAME = 'final-exam-hub-v7';
+export const OFFLINE_CACHE_NAME = 'final-exam-hub-v8';
 export const OFFLINE_MANIFEST_URL = './offline-manifest.json';
 
 const SYNC_META_KEY = 'feh-offline-sync-meta-v1';

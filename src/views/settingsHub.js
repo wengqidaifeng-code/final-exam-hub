@@ -16,6 +16,8 @@ import { getStorageHealth } from '../core/dataMigration.js';
 import { formatExamCountdown } from '../core/dateUtils.js';
 import { precacheAllResources, getOfflineCacheStatus } from '../core/offlineCache.js';
 import { detectDomainMode, NEW_DOMAIN_URL, LEGACY_DOMAIN_URL } from '../core/domainNotice.js';
+import { getPwaInstallState } from '../core/pwaInstall.js';
+import { getLatestAnnouncement, hasUnreadAnnouncement } from '../core/announcements.js';
 import {
   loadScratchpadPrefs,
   saveScratchpadPrefs,
@@ -25,7 +27,19 @@ import {
 
 export function renderSettingsHubView(
   root,
-  { college = null, profile = loadUserProfile(), onOpenIdentity, onApplyThemeMode, onOpenWardrobe, onOpenBeacon, onOpenSync, onOpenDomainNotice, onNotify }
+  {
+    college = null,
+    profile = loadUserProfile(),
+    onOpenIdentity,
+    onApplyThemeMode,
+    onOpenWardrobe,
+    onOpenBeacon,
+    onOpenSync,
+    onOpenDomainNotice,
+    onOpenPwaInstall,
+    onOpenAnnouncements,
+    onNotify
+  }
 ) {
   const visibleColleges = college ? [college] : COLLEGES;
   const scopedSubjects = college ? getScopedSubjectsForCollege(college.id, profile) : SUBJECTS;
@@ -165,6 +179,39 @@ export function renderSettingsHubView(
         </section>
       </div>
 
+      <div class="grid">
+        <section>
+          <h2>📲 安装到桌面 / 手机主屏幕</h2>
+          <p class="muted">${(() => {
+            const pwa = getPwaInstallState();
+            if (pwa.standalone) {
+              return '✅ 当前已作为独立应用从桌面图标打开，享受全屏沉浸体验与离线刷题。';
+            }
+            if (pwa.hasNativePrompt) {
+              return '当前浏览器支持一键安装！添加后电脑桌面或手机主屏幕会出现「期末自习室」软件图标，点击直达。';
+            }
+            return '无需应用商店下载，按引导即可在电脑桌面或手机主屏幕创建「期末自习室」图标，点击像软件一样直接打开。';
+          })()}</p>
+          <div class="row">
+            <button type="button" class="primary" id="btnSettingsInstallPwa">📲 安装到桌面 / 查看步骤</button>
+          </div>
+        </section>
+
+        <section>
+          <h2>📢 版本更新公告与历史日志</h2>
+          <p class="muted">${(() => {
+            const latest = getLatestAnnouncement();
+            const unread = hasUnreadAnnouncement();
+            return latest
+              ? `当前版本 <b>${esc(latest.version)}</b>（${esc(latest.date)}）${unread ? ' · <span style="color:var(--brand);font-weight:600">有新公告未读</span>' : ''}：${esc(latest.title)}`
+              : '查看每次版本更新说明与可操作的新功能快捷入口。';
+          })()}</p>
+          <div class="row">
+            <button type="button" class="primary" id="btnSettingsAnnouncements">查看更新公告与操作</button>
+          </div>
+        </section>
+      </div>
+
       <section>
         <div class="between" style="flex-wrap:wrap;gap:10px">
           <div>
@@ -196,6 +243,8 @@ export function renderSettingsHubView(
     `;
 
     root.querySelector('#btnSettingsIdentity')?.addEventListener('click', () => onOpenIdentity?.());
+    root.querySelector('#btnSettingsInstallPwa')?.addEventListener('click', () => onOpenPwaInstall?.());
+    root.querySelector('#btnSettingsAnnouncements')?.addEventListener('click', () => onOpenAnnouncements?.());
     root.querySelector('#btnSettingsDomainNotice')?.addEventListener('click', () => onOpenDomainNotice?.());
     root.querySelector('#btnSettingsOpenWardrobe')?.addEventListener('click', () => onOpenWardrobe?.());
     root.querySelector('#btnSettingsOpenBeacon')?.addEventListener('click', () => onOpenBeacon?.());

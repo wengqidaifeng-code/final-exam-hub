@@ -8,6 +8,7 @@ import './styles/motivationSkins.css';
 import './styles/scratchpad.css';
 import './styles/scicalc.css';
 import './styles/wordPopover.css';
+import './styles/pwaAndAnnouncements.css';
 import {
   COLLEGES,
   SUBJECTS,
@@ -90,6 +91,18 @@ import {
   openMotivationModal,
   showAmbientCheerToast
 } from './views/motivationBeacon.js';
+import {
+  initPwaInstallCapture,
+  getPwaInstallState,
+  onPwaInstallStateChange
+} from './core/pwaInstall.js';
+import { openPwaInstallModal } from './views/pwaInstallUI.js';
+import {
+  getLatestAnnouncement,
+  hasUnreadAnnouncement,
+  shouldAutoOpenAnnouncementModal
+} from './core/announcements.js';
+import { openAnnouncementsModal } from './views/announcementsUI.js';
 
 // Clean one-time cache-bust query param after chunk recovery reload & guard Vite preload errors
 window.dispatchEvent(new Event('feh:boot'));
@@ -129,7 +142,9 @@ const calcToggleBtn = document.getElementById('calcToggleBtn');
 const calcEdgeTab = document.getElementById('calcEdgeTab');
 const readSettingsBtn = document.getElementById('readSettingsBtn');
 const syncStatusBtn = document.getElementById('syncStatusBtn');
+const installAppBtn = document.getElementById('installAppBtn');
 const groupsNavBtn = document.getElementById('groupsNavBtn');
+const announcementsBtn = document.getElementById('announcementsBtn');
 const themeToggleBtn = document.getElementById('themeToggleBtn');
 const identityBtn = document.getElementById('identityBtn');
 const onlineBadge = document.getElementById('onlineBadge');
@@ -231,6 +246,103 @@ document.addEventListener('keydown', (e) => {
 groupsNavBtn?.addEventListener('click', () => {
   location.hash = '#/groups';
 });
+
+let hasPendingSwUpdate = false;
+
+initPwaInstallCapture();
+
+function refreshInstallAppBtn() {
+  if (!installAppBtn) return;
+  const st = getPwaInstallState();
+  if (st.standalone) {
+    installAppBtn.hidden = true;
+    return;
+  }
+  installAppBtn.hidden = false;
+  const label = st.hasNativePrompt ? '安装应用' : '添加到桌面';
+  installAppBtn.innerHTML = `${svgIcon('smartphone', false, 'ic-sm')}<span class="installAppLabel">${esc(label)}</span>`;
+  installAppBtn.setAttribute(
+    'title',
+    st.hasNativePrompt
+      ? '一键安装「期末自习室」到桌面 / 手机主屏幕，点击图标直接打开'
+      : '将「期末自习室」添加到电脑桌面或手机主屏幕，像软件一样一键打开'
+  );
+}
+
+function openPwaInstallCenter() {
+  openPwaInstallModal({
+    onNotify: notify,
+    onInstalled: () => refreshInstallAppBtn()
+  });
+}
+
+installAppBtn?.addEventListener('click', openPwaInstallCenter);
+onPwaInstallStateChange(() => refreshInstallAppBtn());
+refreshInstallAppBtn();
+
+function refreshAnnouncementsBtn() {
+  if (!announcementsBtn) return;
+  const unread = hasUnreadAnnouncement() || hasPendingSwUpdate;
+  const latest = getLatestAnnouncement();
+  announcementsBtn.innerHTML = `${svgIcon('bell')}${unread ? '<span class="annUnreadDot" aria-hidden="true"></span>' : ''}`;
+  announcementsBtn.setAttribute(
+    'title',
+    unread && latest
+      ? `有新更新公告（${latest.version}）：${latest.title}`
+      : '查看版本更新公告与快捷操作'
+  );
+  announcementsBtn.classList.toggle('isActive', unread);
+}
+
+async function executeAnnouncementAction(action) {
+  if (!action || typeof action !== 'object') return;
+  switch (action.type) {
+    case 'install_pwa':
+      openPwaInstallCenter();
+      break;
+    case 'reload_latest': {
+      const nextUrl = new URL(location.href);
+      nextUrl.searchParams.set('_v', String(Date.now()));
+      location.replace(nextUrl.toString());
+      break;
+    }
+    case 'navigate':
+      if (action.target) location.hash = action.target;
+      break;
+    case 'open_scicalc':
+      toggleSciCalc();
+      break;
+    case 'open_sync':
+      openSync(activeSubjectId);
+      break;
+    case 'open_domain_notice':
+      openDomainNoticeCenter();
+      break;
+    case 'precache_offline':
+      try {
+        notify('正在后台更新全站离线资源包…');
+        const { precacheAllResources } = await loadLazyModule(() => import('./core/offlineCache.js'));
+        const res = await precacheAllResources();
+        notify(`✓ 离线资源包已更新（共缓存 ${res.cached} 项）`);
+      } catch (err) {
+        notify(err?.message ? `离线包更新失败：${err.message}` : '离线包更新失败，请稍后重试');
+      }
+      break;
+    default:
+      break;
+  }
+}
+
+function openAnnouncementsCenter() {
+  openAnnouncementsModal({
+    hasPendingSwUpdate,
+    onAction: executeAnnouncementAction,
+    onMarkedRead: () => refreshAnnouncementsBtn()
+  });
+}
+
+announcementsBtn?.addEventListener('click', openAnnouncementsCenter);
+refreshAnnouncementsBtn();
 
 function refreshSyncStatusBtn() {
   if (!syncStatusBtn) return;
@@ -1293,6 +1405,8 @@ async function renderRoute() {
           },
           onOpenSync: () => openSync(null),
           onOpenDomainNotice: () => openDomainNoticeCenter(),
+          onOpenPwaInstall: () => openPwaInstallCenter(),
+          onOpenAnnouncements: () => openAnnouncementsCenter(),
           onNotify: notify
         });
       } catch (err) {
@@ -1718,6 +1832,8 @@ function initOfflineIndicator() {
 
   if (location.protocol !== 'file:' && 'serviceWorker' in navigator) {
     const showAppUpdateToast = () => {
+      hasPendingSwUpdate = true;
+      refreshAnnouncementsBtn();
       if (document.getElementById('fehAppUpdateToast')) return;
       const el = document.createElement('div');
       el.id = 'fehAppUpdateToast';
@@ -1727,10 +1843,14 @@ function initOfflineIndicator() {
         <span style="font-size:18px;line-height:1">✨</span>
         <div style="flex:1;min-width:0">
           <div style="font-weight:600;font-size:13px">已同步到最新版本</div>
-          <div class="muted" style="font-size:12.5px">点击立即刷新以加载最新功能与界面</div>
+          <div class="muted" style="font-size:12.5px">点击立即刷新加载新版，或先查看本次更新公告</div>
         </div>
+        <button type="button" class="miniBtn" id="btnViewAppAnnouncement" style="min-height:30px;padding:0 10px;font-size:12px">看公告</button>
         <button type="button" class="miniBtn primary" id="btnReloadAppUpdate" style="min-height:30px;padding:0 10px;font-size:12px">立即刷新</button>
       `;
+      el.querySelector('#btnViewAppAnnouncement')?.addEventListener('click', () => {
+        openAnnouncementsCenter();
+      });
       el.querySelector('#btnReloadAppUpdate')?.addEventListener('click', () => {
         const nextUrl = new URL(location.href);
         nextUrl.searchParams.set('_v', String(Date.now()));
@@ -1774,9 +1894,23 @@ function maybeShowInitialDomainNoticeModal() {
   initialDomainNoticeChecked = true;
   const mode = detectDomainMode();
   const route = parseRoute();
-  if (!shouldAutoOpenNoticeModal({ mode, routeView: route.view, hasIncomingSyncParam })) return;
-  if (document.querySelector('dialog[open]')) return;
-  openDomainNoticeCenter({ mode });
+  if (
+    shouldAutoOpenNoticeModal({ mode, routeView: route.view, hasIncomingSyncParam }) &&
+    !document.querySelector('dialog[open]')
+  ) {
+    openDomainNoticeCenter({ mode });
+    return;
+  }
+  if (
+    shouldAutoOpenAnnouncementModal({
+      routeView: route.view,
+      inExamView: document.body?.classList?.contains?.('in-exam-view'),
+      hasOpenDialog: Boolean(document.querySelector('dialog[open]')),
+      hasIncomingSyncParam
+    })
+  ) {
+    openAnnouncementsCenter();
+  }
 }
 
 requestPersistentStorage();
