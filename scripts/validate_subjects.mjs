@@ -327,6 +327,18 @@ for (const meta of SUBJECTS) {
       }
     }
 
+    if (Array.isArray(q.pairs)) {
+      if (!q.pairs.length) {
+        fail(qScope, 'pairs 不能为空数组');
+      } else {
+        q.pairs.forEach((p, idx) => {
+          if (!p || typeof p.src !== 'string' || !p.src.trim() || typeof p.tgt !== 'string' || !p.tgt.trim()) {
+            fail(qScope, `pairs[${idx}] 必须包含非空字符串 src 和 tgt`);
+          }
+        });
+      }
+    }
+
     if (Array.isArray(q.img)) {
       for (const imgPath of q.img) {
         if (typeof imgPath === 'string' && imgPath.startsWith('./')) {

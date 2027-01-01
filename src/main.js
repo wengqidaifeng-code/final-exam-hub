@@ -7,6 +7,7 @@ import './styles/course.css';
 import './styles/motivationSkins.css';
 import './styles/scratchpad.css';
 import './styles/scicalc.css';
+import './styles/wordPopover.css';
 import {
   COLLEGES,
   SUBJECTS,

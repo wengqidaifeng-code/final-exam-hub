@@ -1278,8 +1278,538 @@ CARDS = [
 ]
 
 
+TRANS_PAIRS = {
+    "eng-ec1": [
+        {
+            "src": "Darwin's Intellectual Power (Part 1)",
+            "tgt": "达尔文的智力（节选一）"
+        },
+        {
+            "src": "In his autobiography, Darwin himself speaks of his intellectual power with extraordinary modesty.",
+            "tgt": "达尔文在他的自传中极其谦逊地谈到自己的智力状况。"
+        },
+        {
+            "src": "He points out that he always experienced much difficulty in expressing himself clearly and concisely, but he believes that this very difficulty may have had the compensating advantage of forcing him to think long and intently about every sentence, and thus enabling him to detect errors in reasoning and in his own observations.",
+            "tgt": "他指出他总是感到很难清晰扼要地表达自己的意思。但他相信，或许正是这种语言表达上的困难使他得以扬长避短，促使他长时间专心地思考要说的每一句话，从而能察觉到在推理过程中、在自己亲眼观察中的某些失误。"
+        },
+        {
+            "src": "He disclaimed the possession of any great quickness of apprehension or wit, such as distinguished Huxley.",
+            "tgt": "他否认自己具有像赫胥黎那样卓越的敏锐领悟力和智慧。"
+        },
+        {
+            "src": "He asserted, also, that his power to follow a long and purely abstract train of thought was very limited, for which reason he felt certain that he never could have succeeded with mathematics.",
+            "tgt": "他还坚称，自己的能力十分有限，难以进行长时间的纯抽象思维。由于这一原因，他认定自己在数学方面根本不可能有什么作为。"
+        },
+        {
+            "src": "His memory, too, he described as extensive, but hazy.",
+            "tgt": "他的记忆力也被形容为“广泛但很模糊”。"
+        },
+        {
+            "src": "So poor in one sense was it that he never could remember for more than a few days a single date or a line of poetry.",
+            "tgt": "从某种程度上可以说记忆力很差，差得连一个日期、一行诗句也从来记不住几天。"
+        }
+    ],
+    "eng-ec2": [
+        {
+            "src": "Darwin's Intellectual Power (Part 2)",
+            "tgt": "达尔文的智力（节选二）"
+        },
+        {
+            "src": "On the other hand, he did not accept as well founded the charge made by some of his critics that, while he was a good observer, he had no power of reasoning.",
+            "tgt": "另一方面，某些人指责他说，尽管他善于观察，但却没有推理能力。而他却不接受这种说法，认为它没有根据。"
+        },
+        {
+            "src": "This, he thought, could not be true, because the Origin of Species is one long argument from the beginning to the end, and has convinced many able men.",
+            "tgt": "他认为这样的指责是不符合事实的，因为《物种起源》是一部长篇大论，他的论述已为很多能人志士所信服。"
+        },
+        {
+            "src": "No one, he submits, could have written it without possessing some power of reasoning.",
+            "tgt": "他认为，任何一个没有推理能力的人是绝不可能写出这样的著作的。"
+        },
+        {
+            "src": "He was willing to assert that \"I have a fair share of invention, and of common sense or judgment, such as every fairly successful lawyer or doctor must have, but not, I believe, in any higher degree.\"",
+            "tgt": "他更愿意这样说：“我认为我的创造力、常识和判断力都很平常，与一般成功的律师或医生相差无几，但绝无任何过人之处。”"
+        },
+        {
+            "src": "Writing in the last year of his life, he said: \"I have also almost lost my taste for pictures or music. Music generally sets me thinking too energetically of what I have been at work on, instead of giving me pleasure.\"",
+            "tgt": "在生命的最后一年里他说：“我对绘画、音乐的爱好也几乎丧失殆尽。音乐通常不是给我带来快乐，而是促使我拼命思考忙碌不休的工作。”"
+        },
+        {
+            "src": "Darwin was convinced that the loss of these tastes was not only a loss of happiness, but might possibly be injurious to the intellect, and more probably to the moral character.",
+            "tgt": "达尔文深信，失去这些爱好不仅会丧失快乐，而且还可能会伤及智力，甚至还可能会危及道德品质。"
+        }
+    ],
+    "eng-ec3": [
+        {
+            "src": "The Travelers to North America",
+            "tgt": "北美洲移民潮"
+        },
+        {
+            "src": "Within the span of a hundred years, in the seventeenth and early eighteenth centuries, a tide of emigration—one of the great folk wanderings of history—swept from Europe to America.",
+            "tgt": "17 世纪及 18 世纪初的一百年的跨度中，移民潮从欧洲席卷美洲。这是历史上的一次大规模民众迁移。"
+        },
+        {
+            "src": "This movement, driven by powerful and diverse motivation, built a nation out of a wilderness and, by its nature, shaped the character and destiny of an uncharted continent.",
+            "tgt": "在各种不同动机的强力驱使下，这场运动从荒野中开创出一个国家，并且从本质上塑造了这一未知大陆的特质和命运。"
+        },
+        {
+            "src": "The United States is the product of two principal forces—the immigration of European peoples with their varied ideas, customs, and national characteristics and the impact of a new country which modified these traits.",
+            "tgt": "有两股主要力量催生了美国的诞生：一是欧洲各国移民及其各种思想、风俗和民族特性；二是这一新国家对改变上述各种特性所产生的影响。"
+        },
+        {
+            "src": "Of necessity, colonial America was a projection of Europe.",
+            "tgt": "殖民时期的美洲必然就成了欧洲的缩影。"
+        },
+        {
+            "src": "Across the Atlantic came successive groups of Englishmen, Frenchmen, Germans, Scots, Irishmen, Dutchmen, Swedes, and many others who attempted to transplant their habits and traditions to the new world.",
+            "tgt": "成群结队的英国人、法国人、德国人、苏格兰人、爱尔兰人、荷兰人、瑞典人，以及许多其他各国移民，陆续越过大西洋来到美洲，试图将他们的各种各样的习惯和传统移植到新大陆。"
+        },
+        {
+            "src": "But the force of geographic conditions peculiar to America, the interplay of the varied national groups upon one another, and the sheer difficulty of maintaining old-world ways in a raw, new continent caused significant changes.",
+            "tgt": "但是，美国特有的地理条件的影响力、不同民族间的相互作用，以及在这片原生状新大陆上维持旧秩序的异常艰难等诸多因素引起了显著的变化。"
+        },
+        {
+            "src": "These changes were gradual and at first scarcely visible.",
+            "tgt": "这些变化是渐进的，起初几乎看不见。"
+        },
+        {
+            "src": "But the result was a new social pattern which, although it resembled European society in many ways, had a character that was distinctly American.",
+            "tgt": "但结果却形成了一个新的社会模式。虽然它在许多方面很像欧洲社会，但却具有一种明显的美国特性。"
+        }
+    ],
+    "eng-ec4": [
+        {
+            "src": "Mental Health",
+            "tgt": "心理健康"
+        },
+        {
+            "src": "Mental health is our birthright.",
+            "tgt": "心理健康是我们与生俱来的权利。"
+        },
+        {
+            "src": "We don't have to learn how to be mentally healthy; it is built into us in the same way that our bodies know how to heal a cut or mend a broken bone.",
+            "tgt": "我们不必学习如何保持健康的心理，因为它与生俱来，正如我们的身体知道如何愈合伤口、修复骨折那样。"
+        },
+        {
+            "src": "Mental health can't be learned, only reawakened.",
+            "tgt": "心理健康不是学到的，只能重新唤醒。"
+        },
+        {
+            "src": "It is like immune system of the body, which under stress or through lack of nutrition or exercise can be weakened, but which never leaves us.",
+            "tgt": "它就像身体免疫系统，在压力下或缺乏营养或锻炼时可能会削弱，但从未离开我们。"
+        },
+        {
+            "src": "When we don't understand the value of mental health and we don't know how to gain access to it, mental health will remain hidden from us.",
+            "tgt": "要是我们不明白心理健康的价值，不知道如何获得它，心理健康就会一直隐藏不露。"
+        },
+        {
+            "src": "Our mental health doesn't go anywhere; like the sun behind a cloud, it can be temporarily hidden from view, but it is fully capable of being restored in an instant.",
+            "tgt": "健康的心理其实一直都没离开我们，就像乌云后面的太阳，有时会看不见它，但完全能够在一瞬间复原如初。"
+        },
+        {
+            "src": "Mental health is the seed that contains self-esteem—confidence in ourselves and an ability to trust in our common sense.",
+            "tgt": "心理健康是一颗包含自尊的种子——也是一种自信以及信任自己常识的能力。"
+        },
+        {
+            "src": "It allows us to have perspective on our lives—the ability to not take ourselves too seriously, to laugh at ourselves, to see the bigger picture, and to see that things will work out.",
+            "tgt": "它使我们能透视自己的生活——使我们可以不把自己太当回事、自嘲自乐、着眼大局，并相信问题终会迎刃而解。"
+        },
+        {
+            "src": "It's a form of innate or unlearned optimism.",
+            "tgt": "这是一种天生的乐观精神，不学就会。"
+        }
+    ],
+    "eng-ec5": [
+        {
+            "src": "The Role of the Mass Media",
+            "tgt": "大众媒介的作用"
+        },
+        {
+            "src": "It is not easy to talk about the role of the mass media in this overwhelmingly significant phase in European history.",
+            "tgt": "在欧洲这一极为重要的历史阶段谈论大众媒介的作用并非易事。"
+        },
+        {
+            "src": "History and news become confused, and one's impressions tend to be a mixture of skepticism and optimism.",
+            "tgt": "历史事件与新闻报道变得混淆不清，人们对这一阶段的印象往往是一种既疑虑又乐观的混杂的感觉。"
+        },
+        {
+            "src": "Television is one of the means by which these feelings are created and conveyed—and perhaps never before has it served so much to connect different peoples and nations as in the recent events in Europe.",
+            "tgt": "电视是引发和传递这些感觉的手段之一——在欧洲近来发生的事件中，它沟通了世界各民族和国家，其作用之大，可谓前所未有。"
+        },
+        {
+            "src": "The Europe that is now forming cannot be anything other than its peoples, their cultures and national identities.",
+            "tgt": "目前正在形成的欧洲无非就是欧洲各国人民、各国文化和各民族特性。"
+        },
+        {
+            "src": "Clearly, only the biggest and most flexible television companies are going to be able to compete in such a rich and hotly-contested market.",
+            "tgt": "显然，只有最大最灵活的电视公司才将能够参与这场利润如此丰厚、拼抢如此激烈的市场竞争。"
+        },
+        {
+            "src": "This alone demonstrates that the television business is not an easy world to survive in, a fact underlined by statistics that show that out of eighty European television networks no less than 50% took a loss in 1989.",
+            "tgt": "仅仅这一点就足以证明，要在电视行业里生存下来并非易事。统计数字尤其说明了这一事实：在 80 个欧洲电视网中，1989 年出现亏损的不下 50%。"
+        },
+        {
+            "src": "Creating a \"European identity\" that respects the different cultures and traditions which go to make up the connecting fabric of the Old Continent is no easy task and demands a strategic choice—that of producing programs in Europe for Europe.",
+            "tgt": "不同的文化和传统将欧洲大陆连成一体，要创造出一种尊重这些不同文化和传统的“欧洲品牌”绝非易事，需要有一种战略选择——需要立足欧洲，为欧洲制作电视节目。"
+        },
+        {
+            "src": "In dealing with a challenge on such a scale, it is no exaggeration to say \"Unity we stand, divided we fall\" and if I had to choose a slogan it would be \"Unity in our diversity.\"",
+            "tgt": "应对如此大规模的挑战，我们可以毫不夸张地说：“合则生，分则亡。”如果我不得不选择一个口号，那就选择“求同存异的联合”。"
+        }
+    ],
+    "eng-ec6": [
+        {
+            "src": "Anthropology",
+            "tgt": "人类学"
+        },
+        {
+            "src": "Human beings in all times and places think about their world and wonder at their place in it.",
+            "tgt": "无论何时何地人类都在考虑他们所生活的世界，想知道自己在这个世界中处于什么位置。"
+        },
+        {
+            "src": "Humans are thoughtful and creative, possessed of insatiable curiosity.",
+            "tgt": "人类善于思考，富于创造，充满求知欲。"
+        },
+        {
+            "src": "Furthermore, humans have the ability to modify the environment in which they live, thus subjecting all other life forms to their own peculiar ideas and fancies.",
+            "tgt": "而且，人类还有能力改变自己的生存环境，从而让所有其他形态的生命服从人类独特的想法和想象。"
+        },
+        {
+            "src": "Therefore, it is important to study humans in all their richness and diversity in a calm and systematic manner, with the hope that the knowledge resulting from such studies can lead humans to a more harmonious way of living with themselves and with all other life forms on this planet Earth.",
+            "tgt": "因此，最重要的是以平静的心态、系统的方式来研究人类的一切丰富内涵和差异，以期从中获得的知识能够使人类之间以及与地球上其他的生物和谐相处。"
+        },
+        {
+            "src": "Anthropology is a field-study oriented discipline which makes extensive use of the comparative method in analysis.",
+            "tgt": "人类学是一门以实地研究为方向的学科，在分析中广泛地使用比较的方法。"
+        },
+        {
+            "src": "The emphasis on data gathered first-hand, combined with a cross-cultural perspective brought to the analysis of cultures past and present, makes this study a unique and distinctly important social science.",
+            "tgt": "强调收集第一手资料，加上在分析过去和现在文化形态时采用跨文化视角，使得这一研究成为一门独特并且非常重要的社会科学。"
+        },
+        {
+            "src": "Anthropological analyses rest heavily upon the concept of culture.",
+            "tgt": "人类学的分析大量地依靠文化的概念。"
+        },
+        {
+            "src": "Sir Edward Tylor's formulation of the concept of culture was one of the great intellectual achievements of 19th century science.",
+            "tgt": "爱德华·泰勒爵士对文化概念的阐述是 19 世纪科学的伟大知识成就之一。"
+        },
+        {
+            "src": "Thus, the anthropological concept of \"culture,\" like the concept of \"set\" in mathematics, is an abstract concept which makes possible immense amounts of concrete research and understanding.",
+            "tgt": "因此，人类学中的“文化”概念就像数学中“集”的概念一样，是一个抽象概念，它使大量的具体研究和认识成为可能。"
+        }
+    ],
+    "eng-ec7": [
+        {
+            "src": "High-speed magnetic levitation (Maglev) systems, with top speeds between 250 and 300 mph, use forces of attraction or repulsion from powerful magnets placed in either the vehicle or the guideway beneath it both to lift the vehicle above the guideway and propel it forward.",
+            "tgt": "高速磁悬浮（Maglev）系统的最高时速可达 250 至 300 英里。该系统利用安装在列车车体或下方轨道中的强力磁铁所产生的吸引力或排斥力，既能将列车托起悬浮在轨道上方，又能推动列车向前行驶。"
+        }
+    ],
+    "eng-ec8": [
+        {
+            "src": "Today, we rarely, if ever, hear that a musician has just invented a new type of submarine.",
+            "tgt": "今天，我们极其难得会听说一个音乐家刚刚发明了一种新型潜水艇。"
+        },
+        {
+            "src": "Knowledge has become divided and sub-divided into countless, narrowly-defined compartments.",
+            "tgt": "知识领域被分了又分，分成无数个定义狭窄的部分。"
+        },
+        {
+            "src": "The specialist is venerated; the versatile person, far from being admired, is more often regarded with suspicion.",
+            "tgt": "受人崇敬的是专家；而多面手非但不受人钦佩，反而常常不为人所信服。"
+        },
+        {
+            "src": "The modern world is a world of highly-skilled \"experts\" who have had to devote the greater part of their lives to a very limited field of study in order to compete with their fellows.",
+            "tgt": "当今的世界是精通业务的“专家”的世界，这些专家都不得不用自己一生的大部分时间研究一个十分狭小的领域，这样才能与同行竞争。"
+        },
+        {
+            "src": "With this high degree of specialization, the frontiers of knowledge are steadily being pushed back more rapidly than ever before.",
+            "tgt": "随着专业化程度的提高，知识的边界正以前所未有的速度稳步向外拓展。"
+        },
+        {
+            "src": "But this has not been achieved without considerable cost.",
+            "tgt": "但这是付出了相当大的代价才换来的。"
+        }
+    ],
+    "eng-ec9": [
+        {
+            "src": "In racing terminology a horse is called \"dark\" when its history is unknown.",
+            "tgt": "在赛马术语中，来历不明的马被称为“黑马”。"
+        },
+        {
+            "src": "The origin has not been verified, but the expression dark horse was known in the early 19th century and then was extended from racing, where it is also still used, to politics when James Polk, who had not even been mentioned at the Democratic Convention in 1844 until the eighth ballot, won the election and became the eleventh President of the United States.",
+            "tgt": "尽管其起源尚未得到证实，但“黑马”一词在 19 世纪早期便已为人所知，至今仍用于赛马界，并拓展到了政治领域。这最初源于 1844 年的民主党大会：詹姆斯·波尔克直到第八轮投票前甚至无人提及，最终却赢得提名并当选美国第 11 届总统。"
+        },
+        {
+            "src": "Ever since, the term has been applied to a political candidate or other contender who is little known but who, possibly owing to excellent qualities that have been deliberately kept secret, has a good chance of winning.",
+            "tgt": "从此，“黑马”就用来指那些虽名不见经传，却可能因故意深藏不露（韬光养晦）而极有希望在竞争中胜出的政党候选人或竞争者。"
+        }
+    ],
+    "eng-ec10": [
+        {
+            "src": "It is frequently said that computers solve problems only because they are \"programmed\" to do so.",
+            "tgt": "人们常说，电脑之所以能解决问题，是因为人们给它们输入了解决问题的“程序”。"
+        },
+        {
+            "src": "They can only do what men have them do.",
+            "tgt": "它们只能做人让它们做的事。"
+        },
+        {
+            "src": "One must remember that human beings also can only do what they are \"programmed\" to do.",
+            "tgt": "我们应该记住，人类同样也只能按“程序”办事。"
+        },
+        {
+            "src": "Our genes \"program\" us the instant the fertilized ovum is formed, and our potentialities are limited by that \"program.\"",
+            "tgt": "受精卵一形成，基因就给我们编好了“程序”，我们的潜力也就要受到这个“程序”的限制。"
+        },
+        {
+            "src": "Surely, though, if a computer can be made complex enough, it can be as creative as we are.",
+            "tgt": "可是，如果能把电脑造得足够复杂的话，那它一定能像人一样富于创造力。"
+        },
+        {
+            "src": "If it could be made as complex as a human brain, it could be the equivalent of a human brain and do whatever a human brain can do.",
+            "tgt": "倘若电脑能制造得像人脑那样复杂，它就可能会与人脑不相上下，完成人脑所能做的一切。"
+        }
+    ],
+    "eng-ce1": [
+        {
+            "src": "中庸思想（Doctrine of the Mean）是儒家思想的核心内容。",
+            "tgt": "The Doctrine of the Mean is the core of Confucianism."
+        },
+        {
+            "src": "孔子所谓的“中”不是指“折中”，而是指在认识和处理客观事物时的一种“适度”和“恰如其分”的方法。",
+            "tgt": "The so-called \"mean\" by Confucius doesn't mean \"compromise\" but a \"moderate\" and \"just-right\" way when understanding and handling objective things."
+        },
+        {
+            "src": "孔子主张不仅要把这种思想作为一种认识和处理事物的方法来看待，而且还应该通过自身修养和锻炼，把它融入自己的日常行为当中，使之成为一种美德。",
+            "tgt": "Confucius advocated that this thought should not only be treated as a way to understand and deal with things but also be integrated into one's daily conduct to make it a virtue through self-cultivation and training."
+        },
+        {
+            "src": "中庸思想是儒家思想的核心，也是中国传统文化的重要组成部分。",
+            "tgt": "The Doctrine of the Mean is not only the core of Confucianism but also an important component of traditional Chinese culture."
+        },
+        {
+            "src": "从它形成到现在，一直为民族精神的构建、民族智慧的传播、民族文化的发展发挥着不可估量的作用。",
+            "tgt": "From the time it came into being to the present, it has played an invaluable role in the construction of national spirit, the transmission of national wisdom, and the development of national culture."
+        }
+    ],
+    "eng-ce2": [
+        {
+            "src": "中国的四大名著是指《三国演义》(Romance of the Three Kingdoms)、《水浒传》(Outlaws of the Marsh)、《西游记》(Journey to the West)和《红楼梦》(A Dream of Red Mansions)四部著名小说。",
+            "tgt": "The four great classic Chinese novels are Romance of the Three Kingdoms, Outlaws of the Marsh, Journey to the West and A Dream of Red Mansions."
+        },
+        {
+            "src": "它们的创作时间均处于元末明初至清代期间，其内容反映了中国古代的政治和军事斗争、社会矛盾、文化信仰等各个方面。",
+            "tgt": "All the four novels were written during the period from the late Yuan and early Ming dynasties to the Qing Dynasty. They all reflect various aspects of ancient China, including political and military strife, social conflicts and cultural beliefs."
+        },
+        {
+            "src": "四大名著具有很高的艺术水平，代表了中国古典小说的高峰。",
+            "tgt": "The four novels are of supreme artistic standards, representing the peak of China's classic novels."
+        },
+        {
+            "src": "书中的许多人物和场景在中国家喻户晓，并且已经深深地影响了整个民族的思想观念和价值取向。",
+            "tgt": "Lots of the characters and scenes in the books are well-known in China and have exerted profound influences on the ideology and values of the entire nation."
+        },
+        {
+            "src": "四本著作在中国古代民俗、封建制度、社会生活等多个领域皆有巨大的研究价值，是中国乃至全人类的宝贵文化遗产。",
+            "tgt": "Highly valuable for the research of China's ancient customs, feudal system, and social life, the four classic novels are precious cultural relics of China as well as the human society as a whole."
+        }
+    ],
+    "eng-ce3": [
+        {
+            "src": "博鳌亚洲论坛（Boao Forum for Asia）是一个非政府/非营利性的国际组织。",
+            "tgt": "Boao Forum for Asia (BFA) is a non-governmental, non-profit international organization."
+        },
+        {
+            "src": "它是由 25 个亚洲国家和澳大利亚发起的，于 2001 年正式成立，总部位于中国的海南省博鳌镇。",
+            "tgt": "Initiated by 25 Asian countries and Australia, it was officially founded in 2001. The organization is headquartered in Boao Town in China's Hainan Province."
+        },
+        {
+            "src": "博鳌亚洲论坛以平等、互惠、合作和共赢为主旨，致力于推动亚洲各国之间的经济交流、协调与合作，并增强亚洲与世界其他地区的对话和联系。",
+            "tgt": "With equality, mutual benefit, cooperation and win-win as its objectives, BFA is devoted to promoting economic exchanges, coordination and cooperation between Asian countries as well as enhancing dialogues and ties between Asia and other parts of the world."
+        },
+        {
+            "src": "它为有关国家的政府、企业及专家学者提供了一个共商亚洲以及全球事务的高层次平台。",
+            "tgt": "The forum provides a high-level platform where governments, businesses and scholars from relevant countries discuss Asian and global affairs."
+        },
+        {
+            "src": "通过区域经济的进一步合作，博鳌亚洲论坛将推进亚洲国家实现发展目标，为建设一个更加繁荣、稳定、和平的新亚洲做出重要贡献。",
+            "tgt": "Through further regional economic cooperation, BFA will facilitate the realization of Asian countries' goals and contribute to a new Asia that boasts greater prosperity, stability and peace."
+        }
+    ],
+    "eng-ce4": [
+        {
+            "src": "城乡一体化是我国现代化和城市化发展的一个新阶段，是要通过对城乡发展实行统筹规划，并通过体制改革和政策调整，破除城乡二元经济结构，实现城乡在政策上平等，在产业发展模式上互补，让农村居民享受到与城镇居民同样的文明和福利。",
+            "tgt": "Urban-rural integration is a new stage of China's modernization and urbanization process. It aims to break the urban and rural dual economic structure through making integrated plans for urban and rural development and through system reform and policy adjustment, so that the urban and rural areas will finally achieve equal policies and realize complementary developing patterns, enabling rural residents to enjoy the same level of civilization and equal benefits as urban residents."
+        },
+        {
+            "src": "城乡一体化是一项重大而深刻的社会变革。它使整个城乡经济能够全面、协调、可持续地发展。",
+            "tgt": "Urban-rural integration is a significant and profound social reform which enables comprehensive, coordinated and sustainable development of the entire urban-rural economy."
+        },
+        {
+            "src": "只有大力推进城乡一体化，妥善处理城乡关系，加强城乡合作，缩小城乡差距，才能确保我国实现全面建成小康社会的宏伟目标。",
+            "tgt": "Only by enhancing urban-rural integration, properly managing urban-rural relationships, increasing urban-rural collaboration, and narrowing the gap between urban and rural areas, can we guarantee that our country realizes the grand goal of building a moderately prosperous society in all respects."
+        }
+    ],
+    "eng-ce5": [
+        {
+            "src": "汉朝是中国历史上最重要的朝代之一。汉朝统治期间有很多显著的成就。",
+            "tgt": "The Han Dynasty, one of the most important dynasties in Chinese history, made remarkable achievements during its reign."
+        },
+        {
+            "src": "它最先向其他文化敞开大门，对外贸易兴旺。",
+            "tgt": "It was the first to open its doors to other cultures, and foreign trade flourished during this period."
+        },
+        {
+            "src": "汉朝开拓的丝绸之路通向了中西亚乃至罗马。",
+            "tgt": "The Silk Road initiated by the Han Dynasty led all the way to Central and West Asia and even to Rome."
+        },
+        {
+            "src": "各类艺术一派繁荣，涌现了很多文学、历史、哲学巨著。",
+            "tgt": "Various forms of art prospered, with the emergence of a lot of literature, history and philosophy masterpieces."
+        },
+        {
+            "src": "公元 100 年，中国第一部字典编撰完成，收入 9000 个字，提供释义并列举不同的写法。",
+            "tgt": "100 A.D. witnessed the completion of the first Chinese dictionary, which included 9,000 characters, providing interpretations and illustrations of various writing styles."
+        },
+        {
+            "src": "其间，科技方面也取得了很大进步，发明了纸张、水钟、日晷（sundials）以及测量地震的仪器。",
+            "tgt": "Meanwhile, great progress was made in science and technology. Paper, water clocks, sundials and earthquake detectors were invented."
+        },
+        {
+            "src": "汉朝历经 400 年，但统治者的腐败最终导致了它的灭亡。",
+            "tgt": "The Han Dynasty lasted for 400 years; however, the corruption of the rulers eventually led to its downfall."
+        }
+    ],
+    "eng-ce6": [
+        {
+            "src": "在帮助国际社会于 2030 年前消除极端贫困过程中，中国正扮演着越来越重要的角色。",
+            "tgt": "China is playing an increasingly important role in helping the international community eradicate extreme poverty by 2030."
+        },
+        {
+            "src": "自 20 世纪 70 年代末实施改革开放以来，中国已使多达四亿人摆脱了贫困。",
+            "tgt": "Since the implementation of reform and opening-up in the late 1970s, China has lifted as many as 400 million people out of poverty."
+        },
+        {
+            "src": "在未来五年中，中国将向其他发展中国家在减少贫困、发展教育、农业现代化、环境保护和医疗保健等方面提供援助。",
+            "tgt": "In the next five years, China will provide assistance to other developing countries in various aspects such as poverty reduction, education development, agricultural modernization, environmental protection, and health care."
+        },
+        {
+            "src": "中国在减少贫困方面取得了显著进步，并在促进经济增长方面做出了不懈努力，这将鼓励其他贫困国家应对自身发展中的挑战。",
+            "tgt": "China has made remarkable progress in poverty alleviation, and it has made unremitting efforts in promoting economic growth. This will encourage other poor countries to cope with their own development challenges."
+        },
+        {
+            "src": "在寻找具有自身特色的发展道路时，这些国家可以借鉴中国的经验。",
+            "tgt": "These countries can learn from China's experience in seeking a path of development with their own characteristics."
+        }
+    ],
+    "eng-ce7": [
+        {
+            "src": "北京计划未来三年投资 7600 亿元治理污染，从减少 PM2.5 排放入手。",
+            "tgt": "In the next three years, Beijing plans to invest 760 billion yuan to curb environmental pollution, starting with cutting down the emission of PM2.5."
+        },
+        {
+            "src": "这一新公布的计划旨在减少四种主要污染源，包括 500 万辆机动车的尾气排放、周边地区燃煤、来自北方的沙尘暴和本地的建筑灰尘。",
+            "tgt": "This newly announced project aims at reducing four main pollutants, including exhaust from 5 million motor vehicles, coal burning in surrounding areas, sandstorms from the north, and local construction dust."
+        },
+        {
+            "src": "另外 850 亿元用于新建或升级城市垃圾处理和污水处理设施，加上 300 亿元投资未来三年的植树造林。",
+            "tgt": "In addition, another 85 billion yuan will be used to establish or upgrade facilities used to process garbage and sewage of the city. Moreover, 30 billion yuan will be invested in the afforestation program in the next three years."
+        },
+        {
+            "src": "市政府还计划建造一批水循环利用工厂，并制止违章建筑，以改善环境。",
+            "tgt": "To improve the environment, the municipal government also plans to construct some plants for water recycling, and ban illegal constructions as well."
+        },
+        {
+            "src": "另外，北京还将更严厉地处罚违反减排规定的行为。",
+            "tgt": "Besides, Beijing will inflict tougher punishments on those who violate the emission reduction regulations."
+        }
+    ],
+    "eng-ce8": [
+        {
+            "src": "闻名于世的丝绸之路是一系列连接东西方的路线。",
+            "tgt": "The world-famous Silk Road is a network of routes linking the East and the West."
+        },
+        {
+            "src": "丝绸之路延伸 6000 多公里，得名于古代中国的丝绸贸易。",
+            "tgt": "Stretching over 6,000 kilometers, the Silk Road got its name from the ancient Chinese silk trade."
+        },
+        {
+            "src": "丝绸之路上的贸易在中国、南亚、欧洲和中东文明发展中发挥了重要作用。",
+            "tgt": "Trade along the Silk Road played a vital role in the development of civilizations in China, South Asia, Europe and the Middle East."
+        },
+        {
+            "src": "正是通过丝绸之路，中国的造纸术、火药、指南针、印刷术这四大发明才被引介到世界各地。",
+            "tgt": "It was through the Silk Road that China's Four Great Inventions—papermaking, gunpowder, the compass and printing—were introduced to the rest of the world."
+        },
+        {
+            "src": "同样，中国的丝绸、茶叶和瓷器也传遍全球。",
+            "tgt": "Likewise, Chinese silk, tea and porcelain spread across the globe."
+        },
+        {
+            "src": "物质文化的交流是双向的，欧洲也通过丝绸之路出口各种商品和植物，满足中国市场的需要。",
+            "tgt": "Material and cultural exchanges were two-way: Europe also exported various goods and plants to China via the Silk Road to meet the demands of the Chinese market."
+        }
+    ],
+    "eng-ce9": [
+        {
+            "src": "2011 年是中国城市化进程中的历史性时刻，其城市人口首次超过农村人口。",
+            "tgt": "2011 witnessed a historic moment in China's urbanization, with the urban population exceeding the rural population for the first time."
+        },
+        {
+            "src": "在未来 20 年里，预计约有 3.5 亿农村人口将移居到城市。",
+            "tgt": "It is estimated that in the next two decades, about 350 million rural people will move to cities."
+        },
+        {
+            "src": "如此规模的城市发展对城市交通来说既是挑战，也是机遇。",
+            "tgt": "Urban development on such a scale is both a challenge and an opportunity for urban transportation."
+        },
+        {
+            "src": "中国政府一直提倡“以人为本”的发展理念，强调人们坐公交而不是私家车出行。",
+            "tgt": "The Chinese government has been promoting a \"people-oriented\" development philosophy, laying stress on taking public transport instead of driving private cars."
+        },
+        {
+            "src": "它还号召建设“资源节约和环境友好型”社会。",
+            "tgt": "It also calls for building a \"resource-saving and environment-friendly\" society."
+        },
+        {
+            "src": "有了这个明确的目标，中国城市就可以更好地规划其发展，并把大量投资转向安全、清洁和经济型交通系统的发展上。",
+            "tgt": "With this clear objective, Chinese cities will be able to better plan their development and channel massive investment into safe, clean and economical transportation systems."
+        }
+    ],
+    "eng-ce10": [
+        {
+            "src": "最近中国科学院出版了关于其最新科学发现与未来一年展望的年度系列报告。",
+            "tgt": "The Chinese Academy of Sciences recently published a series of annual reports on its latest scientific discoveries and prospects for the coming year."
+        },
+        {
+            "src": "系列报告包括三部分：科学发展报告、高技术发展报告、中国可持续发展战略报告。",
+            "tgt": "The series consists of three parts: a report on science development, a report on high-tech development, and a report on China's sustainable development strategy."
+        },
+        {
+            "src": "第一份报告包含中国科学家的最新发现，诸如新粒子研究与 H7N9 病毒研究的突破。",
+            "tgt": "The first report includes the latest discoveries by Chinese scientists, such as breakthroughs in new particle research and the probe into the H7N9 virus."
+        },
+        {
+            "src": "该报告还突出强调了未来几年需要关注的问题。",
+            "tgt": "Furthermore, it highlights issues calling for attention in the next few years."
+        },
+        {
+            "src": "第二份报告公布了一些应用科学研究的热门领域，如 3D 打印和人造器官研究。",
+            "tgt": "The second one announces some hot fields in applied science research, such as 3D printing and artificial organ research."
+        },
+        {
+            "src": "第三份报告呼吁加强顶层设计，以消除工业升级中的结构性障碍，并促进节能减排。",
+            "tgt": "The third report calls for strengthening top-level design so as to remove structural obstacles in industrial upgrading and promote energy conservation and emissions reduction."
+        }
+    ]
+}
+
 def main():
     questions = SINGLE_QS + JUDGE_QS + EC_QS + CE_QS
+    for q in questions:
+        if q['id'] in TRANS_PAIRS:
+            q['pairs'] = TRANS_PAIRS[q['id']]
 
     # Integrity checks
     seen_ids = set()

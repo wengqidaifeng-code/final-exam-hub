@@ -16,6 +16,11 @@ import {
 import { formatStructuredExplanation } from '../../core/uiAssets.js';
 import { renderVideoBannerHtml } from './specialAnalog.js';
 import { renderStudyGuideView } from './studyGuide.js';
+import {
+  isEnglishSubject,
+  enableClickableEnglishWords,
+  wrapRevealedEnglishElement
+} from '../wordPopover.js';
 
 export function renderWalkthrough(walk, fold, open = false) {
   if (!walk || !walk.lines?.length) return '';
@@ -113,7 +118,13 @@ export function bindSummaryInteractions(ctx, container) {
     });
   });
   container.querySelectorAll('[data-peek]').forEach((b) => {
-    b.addEventListener('click', () => b.parentNode.classList.add('peek'));
+    b.addEventListener('click', () => {
+      const card = b.parentNode;
+      card.classList.add('peek');
+      if (isEnglishSubject(ctx.meta?.id)) {
+        wrapRevealedEnglishElement(card);
+      }
+    });
   });
   container.querySelectorAll('[data-star-q]').forEach((b) => {
     b.addEventListener('click', () => {
@@ -123,6 +134,53 @@ export function bindSummaryInteractions(ctx, container) {
       b.closest('.qCard')?.classList.toggle('isStarred', nowStar);
     });
   });
+
+  if (isEnglishSubject(ctx.meta?.id)) {
+    const concealed = container.classList?.contains('conceal');
+    const saveWordCb = (info) => {
+      const db = ctx.getDb();
+      db.savedWords = db.savedWords || {};
+      const key = String(info.lemma || info.displayWord || '').toLowerCase();
+      if (!key) return false;
+      if (db.savedWords[key]) {
+        delete db.savedWords[key];
+        ctx.save();
+        return false;
+      }
+      db.savedWords[key] = {
+        word: info.displayWord,
+        lemma: info.lemma,
+        ipa: info.ipa || '',
+        pos: info.pos || '',
+        zh: info.courseNote || info.phraseMatch?.zh || info.zh || '',
+        updatedAt: Date.now()
+      };
+      ctx.save();
+      return true;
+    };
+    const isWordSavedCb = (lemma) => Boolean(ctx.getDb()?.savedWords?.[String(lemma || '').toLowerCase()]);
+    const getQuestionForEl = (el) => {
+      const card = el.closest?.('.qCard');
+      const cardId = card?.id?.replace(/^card-/, '');
+      if (cardId) return ctx.get(cardId) || null;
+      const biBox = el.closest?.('[data-bi-box]');
+      if (biBox?.dataset?.biBox) return ctx.get(biBox.dataset.biBox) || null;
+      return null;
+    };
+
+    const includeSelector = concealed
+      ? '.qCard.peek .matBox, .qCard.peek .qStem, .qCard.peek .optItem, .qCard.peek .ansPanel .ansText, .qCard.peek .ansPanel .keyTag, .biRow.open .biSrc, .biRow.open .biTgt'
+      : '.matBox, .qStem, .optItem, .ansPanel .ansText, .ansPanel .keyTag, .biSrc, .biTgt';
+
+    enableClickableEnglishWords(container, {
+      subjectId: ctx.meta.id,
+      includeSelector,
+      getQuestionForEl,
+      onSaveWord: saveWordCb,
+      isWordSaved: isWordSavedCb,
+      onNotify: ctx.onNotify
+    });
+  }
 }
 
 export function renderTypesView(ctx) {
@@ -466,6 +524,14 @@ export function renderExamplesView(ctx) {
   root.querySelectorAll('[data-solo-ex]').forEach((b) => {
     b.addEventListener('click', () => start([b.dataset.soloEx]));
   });
+
+  if (isEnglishSubject(ctx.meta?.id)) {
+    enableClickableEnglishWords(root, {
+      subjectId: ctx.meta.id,
+      includeSelector: '.matBox, .qStem, .ansPanel .ansText, .hint, .warn',
+      onNotify: ctx.onNotify
+    });
+  }
 }
 
 export function renderSubjectiveView(ctx, top = true) {
@@ -491,7 +557,11 @@ export function renderSubjectiveView(ctx, top = true) {
     });
   };
 
-  const isTranslationSub = (x) => meta.id === 'english-translation' && Boolean(x.mat) && Boolean(x.ans);
+  const isTranslationSub = (x) =>
+    isEnglishSubject(meta.id) &&
+    Boolean(x.mat) &&
+    Boolean(x.ans) &&
+    (Array.isArray(x.pairs) || ['英译汉', '汉译英', '英译中'].includes(x.t));
 
   const renderSubCards = (list) => {
     if (!list.length) return '<section><p class="muted">当前条件下暂无主观题。</p></section>';
@@ -503,7 +573,7 @@ export function renderSubjectiveView(ctx, top = true) {
         const showBilingual = subState.studyMode === 'bilingual' && isTranslationSub(x);
         const showCloze = subState.studyMode === 'cloze' && Boolean(x.ans);
         return `
-          <article class="qCard ${x.ex ? 'isEx' : ''} ${starred ? 'isStarred' : ''}">
+          <article class="qCard ${x.ex ? 'isEx' : ''} ${starred ? 'isStarred' : ''}" id="card-${esc(x.id)}">
             <div class="qHead">
               <div class="row">
                 <span class="pill">${i + 1} · ${esc(x.t)}</span>
@@ -531,7 +601,7 @@ export function renderSubjectiveView(ctx, top = true) {
             ${note ? `<div class="personalNotePill">📝 我的笔记：${esc(note)}</div>` : ''}
             ${
               showBilingual
-                ? renderBilingualFlipHtml(x.mat, x.ans, x.id)
+                ? renderBilingualFlipHtml(x.mat, x.ans, x.id, x.pairs)
                 : `<div class="ansPanel">
                     <b>完整参考答案</b>
                     ${showCloze ? renderClozeAnswerHtml(x.ans, x.key, x.img) : `<div class="ansText">${renderRich(x.ans, x.img)}</div>`}
@@ -628,7 +698,7 @@ export function renderSubjectiveView(ctx, top = true) {
         <div class="row">
           <button type="button" id="btnSubCloze" class="${s.studyMode === 'cloze' ? 'on' : ''}">🧩 关键词挖空背诵</button>
           ${
-            meta.id === 'english-translation'
+            isEnglishSubject(meta.id)
               ? `<button type="button" id="btnSubBi" class="${s.studyMode === 'bilingual' ? 'on' : ''}">🔁 逐句双语翻牌</button>`
               : ''
           }
