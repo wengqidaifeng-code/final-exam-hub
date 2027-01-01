@@ -103,6 +103,7 @@ const SHIFT_MAP = {
   'Ran#': 'rand(',
   π: 'π',
   '%': '%',
+  ',': ',',
   DEC: '',
   HEX: '',
   BIN: '',
@@ -299,7 +300,7 @@ export function getSciCalcDrawer({ onOpenChange, onNotify } = {}) {
             <h3 class="sc-card-h">快捷操作提示</h3>
             <div class="sc-tip">
               · 全局唤出/收起：<kbd>Shift+K</kbd>（焦点在计算器内时支持键盘直接输入）<br>
-              · <b style="color:#c99a00">SHIFT</b>：黄色二级功能 · <b style="color:#d24b8a">ALPHA</b>：粉色变量键<br>
+              · <b style="color:#c99a00">SHIFT</b>：黄色二级功能（如 <b>SHIFT+)</b> 输入逗号 <code>,</code>） · <b style="color:#d24b8a">ALPHA</b>：粉色变量键<br>
               · <b>S⇔D</b> 切换分数/根式精确值与小数；<b>MENU</b> 切换模式与角度制<br>
               · 上下方向键翻阅历史，<b>AC</b> 清空，<b>DEL</b> 退格
             </div>
@@ -854,7 +855,7 @@ export function getSciCalcDrawer({ onOpenChange, onNotify } = {}) {
         showToast('已切换小数显示');
       }),
       K('(', 'Abs', '', '('),
-      K(')', '', 'x', ')'),
+      K(')', ',', 'x', ')'),
       FN('S⇔D', '', 'y', () => { if (S.alpha) { insert('y'); return; } toggleSD(); }),
       FN('M+', 'M−', 'M', () => { if (S.alpha) { insert('M'); return; } memoryAdd(S.shift ? -1 : 1); })
     ]
@@ -1514,6 +1515,7 @@ export function getSciCalcDrawer({ onOpenChange, onNotify } = {}) {
     if (k === '*') { insert('×'); e.preventDefault(); return; }
     if (k === '/') { insert('÷'); e.preventDefault(); return; }
     if (k === '(' || k === ')') { insert(k); e.preventDefault(); return; }
+    if (k === ',' || k === '，') { insert(','); e.preventDefault(); return; }
     if (k === '.') { insert('.'); e.preventDefault(); return; }
     if (k === '^' || k === '%' || k === '!') { insert(k); e.preventDefault(); return; }
     if (k === 'Enter' || k === '=') { doCalc(); e.preventDefault(); return; }

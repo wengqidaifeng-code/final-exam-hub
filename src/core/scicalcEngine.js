@@ -36,6 +36,7 @@ export function R(n, d = 1) {
     n = Math.round(n);
     d = Math.round(d);
   }
+  if (!Number.isSafeInteger(n) || !Number.isSafeInteger(d)) return null;
   if (d < 0) {
     n = -n;
     d = -d;
@@ -44,10 +45,33 @@ export function R(n, d = 1) {
   return { n: n / g, d: d / g };
 }
 
-export const rAdd = (a, b) => R(a.n * b.d + b.n * a.d, a.d * b.d);
-export const rSub = (a, b) => R(a.n * b.d - b.n * a.d, a.d * b.d);
-export const rMul = (a, b) => R(a.n * b.n, a.d * b.d);
-export const rDiv = (a, b) => (b.n === 0 ? null : R(a.n * b.d, a.d * b.n));
+export function rAdd(a, b) {
+  if (!a || !b) return null;
+  const g = rgcd(a.d, b.d);
+  const bd = b.d / g;
+  const ad = a.d / g;
+  const den = a.d * bd;
+  const num = a.n * bd + b.n * ad;
+  if (!Number.isSafeInteger(num) || !Number.isSafeInteger(den)) return null;
+  return R(num, den);
+}
+export function rSub(a, b) {
+  if (!a || !b) return null;
+  return rAdd(a, { n: -b.n, d: b.d });
+}
+export function rMul(a, b) {
+  if (!a || !b) return null;
+  const g1 = rgcd(a.n, b.d);
+  const g2 = rgcd(b.n, a.d);
+  const num = (a.n / g1) * (b.n / g2);
+  const den = (a.d / g2) * (b.d / g1);
+  if (!Number.isSafeInteger(num) || !Number.isSafeInteger(den)) return null;
+  return R(num, den);
+}
+export function rDiv(a, b) {
+  if (!a || !b || b.n === 0) return null;
+  return rMul(a, { n: b.d, d: b.n });
+}
 const rNum = (a) => a.n / a.d;
 const rIs0 = (a) => a.n === 0;
 const rIsInt = (a) => a.d === 1;
@@ -64,20 +88,43 @@ function vSet(v, k, c) {
   else v.set(k, c);
 }
 function vAdd(a, b) {
+  if (!a || !b) return null;
   const o = V();
-  for (const [k, c] of a) vSet(o, k, rAdd(vGet(o, k), c));
-  for (const [k, c] of b) vSet(o, k, rAdd(vGet(o, k), c));
+  for (const [k, c] of a) {
+    const next = rAdd(vGet(o, k), c);
+    if (!next) return null;
+    vSet(o, k, next);
+  }
+  for (const [k, c] of b) {
+    const next = rAdd(vGet(o, k), c);
+    if (!next) return null;
+    vSet(o, k, next);
+  }
   return o;
 }
 function vSub(a, b) {
+  if (!a || !b) return null;
   const o = V();
-  for (const [k, c] of a) vSet(o, k, rAdd(vGet(o, k), c));
-  for (const [k, c] of b) vSet(o, k, rSub(vGet(o, k), c));
+  for (const [k, c] of a) {
+    const next = rAdd(vGet(o, k), c);
+    if (!next) return null;
+    vSet(o, k, next);
+  }
+  for (const [k, c] of b) {
+    const next = rSub(vGet(o, k), c);
+    if (!next) return null;
+    vSet(o, k, next);
+  }
   return o;
 }
 function vScale(a, r) {
+  if (!a || !r) return null;
   const o = V();
-  for (const [k, c] of a) vSet(o, k, rMul(c, r));
+  for (const [k, c] of a) {
+    const next = rMul(c, r);
+    if (!next) return null;
+    vSet(o, k, next);
+  }
   return o;
 }
 function squarefree(n) {
@@ -149,7 +196,10 @@ function vMulFull(a, b) {
         key = mulKey(k1, k2);
         if (key === null) return null;
       }
-      vSet(o, key, rAdd(vGet(o, key), rMul(rMul(c1, c2), extra)));
+      const prod = rMul(rMul(c1, c2), extra);
+      const next = rAdd(vGet(o, key), prod);
+      if (!next) return null;
+      vSet(o, key, next);
     }
   }
   return o;
@@ -163,18 +213,25 @@ function conj(b, key) {
 }
 
 function vDiv(a, b) {
+  if (!a || !b) return null;
   const rb = vRat(b);
   if (rb) {
     if (rIs0(rb)) return null;
     const o = V();
-    for (const [k, c] of a) vSet(o, k, rDiv(c, rb));
+    for (const [k, c] of a) {
+      const q = rDiv(c, rb);
+      if (!q) return null;
+      vSet(o, k, q);
+    }
     return o;
   }
   if (b.size === 1 && b.has('π')) {
     const cp = vGet(a, 'π');
     if (!rIs0(cp) && a.size === 1) {
+      const q = rDiv(cp, vGet(b, 'π'));
+      if (!q) return null;
       const o = V();
-      vSet(o, '1', rDiv(cp, vGet(b, 'π')));
+      vSet(o, '1', q);
       return o;
     }
     return null;
@@ -186,16 +243,22 @@ function vDiv(a, b) {
     const o = V();
     for (const [k, c] of a) {
       if (k === '1') {
-        vSet(o, key, rDiv(c, rMul(coef, R(r))));
+        const q = rDiv(c, rMul(coef, R(r)));
+        if (!q) return null;
+        vSet(o, key, q);
       } else if (k === key) {
-        vSet(o, '1', rDiv(c, coef));
+        const q = rDiv(c, coef);
+        if (!q) return null;
+        vSet(o, '1', q);
       } else if (k === 'π') {
         return null;
       } else {
         const m = vMulFull(V().set(k, R(1)), V().set(key, R(1)));
         if (!m || m.size !== 1) return null;
         const [mk, mc] = [...m.entries()][0];
-        vSet(o, mk, rDiv(rMul(c, mc), rMul(coef, R(r))));
+        const q = rDiv(rMul(c, mc), rMul(coef, R(r)));
+        if (!q) return null;
+        vSet(o, mk, q);
       }
     }
     return o;
@@ -212,7 +275,11 @@ function vDiv(a, b) {
         const num = vMulFull(a, conj(b, other));
         if (!num) return null;
         const o = V();
-        for (const [k, c] of num) vSet(o, k, rDiv(c, norm));
+        for (const [k, c] of num) {
+          const dv = rDiv(c, norm);
+          if (!dv) return null;
+          vSet(o, k, dv);
+        }
         return o;
       }
     }
@@ -264,6 +331,22 @@ function vSqrt(a) {
   return null;
 }
 
+function exactRatNthRoot(r, deg) {
+  if (!r || !Number.isInteger(deg) || deg <= 0) return null;
+  if (deg === 1) return r;
+  if (r.n === 0) return R(0);
+  if (r.n < 0 && deg % 2 === 0) return null;
+  const sign = r.n < 0 ? -1 : 1;
+  const an = Math.abs(r.n);
+  const rn = Math.round(Math.pow(an, 1 / deg));
+  const rd = Math.round(Math.pow(r.d, 1 / deg));
+  if (rn <= 0 || rd <= 0) return null;
+  if (Math.pow(rn, deg) === an && Math.pow(rd, deg) === r.d) {
+    return R(sign * rn, rd);
+  }
+  return null;
+}
+
 function vPow(a, e) {
   const re = vRat(e);
   if (re) {
@@ -294,7 +377,19 @@ function vPow(a, e) {
     if (re.d === 2) {
       const pos = re.n >= 0 ? a : vDiv(V().set('1', R(1)), a);
       if (!pos) return null;
-      return vSqrt(pos);
+      const root2 = vSqrt(pos);
+      if (!root2) return null;
+      return Math.abs(re.n) === 1 ? root2 : vPow(root2, mkRat(Math.abs(re.n)));
+    }
+    const ra = vRat(a);
+    if (ra) {
+      if (ra.n === 0 && re.n < 0) return null;
+      const rt = exactRatNthRoot(ra, re.d);
+      if (rt) {
+        const o = V();
+        vSet(o, '1', rt);
+        return vPow(o, mkRat(re.n));
+      }
     }
   }
   return null;
@@ -503,7 +598,8 @@ function exactInvTrig(fn, xV) {
 export class CalcError extends Error {}
 
 const FUNCS = new Set([
-  'sin', 'cos', 'tan', 'asin', 'acos', 'atan',
+  'sin', 'cos', 'tan', 'sec', 'csc', 'cot',
+  'asin', 'acos', 'atan',
   'sinh', 'cosh', 'tanh', 'asinh', 'acosh', 'atanh',
   'log', 'ln', 'lg', 'exp', 'abs', 'round',
   'floor', 'ceil', 'int', 'frac', 'gcd', 'lcm',
@@ -777,7 +873,7 @@ export function parse(tokens) {
       if (
         name === 'sqrt' ||
         name === 'cbrt' ||
-        ['sin', 'cos', 'tan', 'asin', 'acos', 'atan', 'ln', 'log', 'lg', 'exp', 'abs'].includes(name)
+        ['sin', 'cos', 'tan', 'sec', 'csc', 'cot', 'asin', 'acos', 'atan', 'ln', 'log', 'lg', 'exp', 'abs'].includes(name)
       ) {
         return { n: 'call', fn: name, args: [parseExpr(6)] };
       }
@@ -906,7 +1002,8 @@ export function evaluate(ast, env = {}) {
       }
       case 'neg': {
         const a = ev(node.v);
-        return { v: a.eOnly ? V() : vScale(a.v, R(-1)), f: -a.f, eOnly: a.eOnly };
+        const nv = a.eOnly ? null : vScale(a.v, R(-1));
+        return nv ? { v: nv, f: -a.f } : { v: V(), f: -a.f, eOnly: true };
       }
       case 'post': {
         const a = ev(node.v);
@@ -915,18 +1012,23 @@ export function evaluate(ast, env = {}) {
           if (r && rIsInt(r) && r.n >= 0 && r.n <= 170) {
             let f = 1;
             for (let i = 2; i <= r.n; i++) f *= i;
-            const o = V();
-            vSet(o, '1', R(f));
-            return { v: o, f };
+            const rf = R(f);
+            if (rf) {
+              const o = V();
+              vSet(o, '1', rf);
+              return { v: o, f };
+            }
+            return { v: V(), f, eOnly: true };
           }
           if (r && rIsInt(r) && r.n > 170) throw new CalcError('Math ERROR（阶乘 ≤ 170!）');
           throw new CalcError('Math ERROR（阶乘仅支持非负整数）');
         }
         if (node.op === '%') {
           const r = a.eOnly ? null : vRat(a.v);
-          if (r) {
+          const q = r ? rDiv(r, R(100)) : null;
+          if (q) {
             const o = V();
-            vSet(o, '1', rDiv(r, R(100)));
+            vSet(o, '1', q);
             return { v: o, f: a.f / 100 };
           }
           return { v: V(), f: a.f / 100, eOnly: true };
@@ -976,17 +1078,43 @@ export function evaluate(ast, env = {}) {
             const s = vSqrt(a.v);
             if (s) return exact(s, Math.sqrt(a.f));
           }
+          return floatOnly(Math.sqrt(a.f));
         }
-        return floatOnly(fn === 'sqrt' ? Math.sqrt(a.f) : Math.cbrt(a.f));
+        if (!a.eOnly) {
+          const ra = vRat(a.v);
+          const cr = ra ? exactRatNthRoot(ra, 3) : null;
+          if (cr) {
+            const o = V();
+            vSet(o, '1', cr);
+            return exact(o, Math.cbrt(a.f));
+          }
+        }
+        return floatOnly(Math.cbrt(a.f));
       }
       case 'nthroot': {
         const b = args[1];
         if (!b) throw new CalcError('nthroot 需要 2 个参数');
+        if (b.f === 0) throw new CalcError('Math ERROR（0 次根无定义）');
         const re = b.eOnly ? null : vRat(b.v);
-        if (!a.eOnly && re && re.d === 1 && re.n !== 0) {
-          const inv = vDiv(V().set('1', R(1)), V().set('1', R(re.n)));
-          const p = vPow(a.v, inv);
-          if (p) return exact(p, Math.pow(a.f, 1 / re.n));
+        const intN = re && re.d === 1 ? re.n : Number.isInteger(b.f) ? b.f : null;
+        if (a.f < 0) {
+          if (intN === null || Math.abs(intN) % 2 === 0) {
+            throw new CalcError('Math ERROR（负数开偶次方）');
+          }
+          if (a.f === 0 && intN < 0) throw new CalcError('Math ERROR（除以 0）');
+          const absRoot = Math.pow(-a.f, 1 / Math.abs(intN));
+          const f = -(intN > 0 ? absRoot : 1 / absRoot);
+          if (!a.eOnly) {
+            const inv = vDiv(V().set('1', R(1)), V().set('1', R(intN)));
+            const p = inv ? vPow(a.v, inv) : null;
+            if (p) return exact(p, f);
+          }
+          return floatOnly(f);
+        }
+        if (!a.eOnly && intN !== null && intN !== 0) {
+          const inv = vDiv(V().set('1', R(1)), V().set('1', R(intN)));
+          const p = inv ? vPow(a.v, inv) : null;
+          if (p) return exact(p, Math.pow(a.f, 1 / intN));
         }
         return floatOnly(Math.pow(a.f, 1 / b.f));
       }
@@ -1053,6 +1181,40 @@ export function evaluate(ast, env = {}) {
         if (ex) {
           const ef = vFloat(ex);
           if (Math.abs(ef - f) < 1e-10) return exact(ex, ef);
+        }
+        return floatOnly(f);
+      }
+      case 'sec':
+      case 'csc':
+      case 'cot': {
+        const rad = mode === 'D' ? (a.f * Math.PI) / 180 : mode === 'G' ? (a.f * Math.PI) / 200 : a.f;
+        let f;
+        if (fn === 'sec') {
+          const c = Math.cos(rad);
+          if (Math.abs(c) < 1e-14) throw new CalcError('Math ERROR（sec 无定义）');
+          f = 1 / c;
+        } else if (fn === 'csc') {
+          const s = Math.sin(rad);
+          if (Math.abs(s) < 1e-14) throw new CalcError('Math ERROR（csc 无定义）');
+          f = 1 / s;
+        } else {
+          const s = Math.sin(rad);
+          if (Math.abs(s) < 1e-14) throw new CalcError('Math ERROR（cot 无定义）');
+          f = Math.cos(rad) / s;
+        }
+        if (Math.abs(f) < 1e-15) f = 0;
+        let ex = null;
+        if (fn === 'cot') {
+          const sx = trigExactFromValue('sin', a);
+          const cx = trigExactFromValue('cos', a);
+          if (sx && cx) ex = vDiv(cx, sx);
+        } else {
+          const bx = trigExactFromValue(fn === 'sec' ? 'cos' : 'sin', a);
+          if (bx) ex = vDiv(mkRat(1), bx);
+        }
+        if (ex) {
+          const ef = vFloat(ex);
+          if (isFinite(ef) && Math.abs(ef - f) < 1e-10) return exact(ex, ef);
         }
         return floatOnly(f);
       }
@@ -1181,10 +1343,12 @@ export function evaluate(ast, env = {}) {
         const f = node.op === '+' ? A.f + (A.f * B.f) / 100 : A.f - (A.f * B.f) / 100;
         if (rA && rB) {
           const part = rDiv(rMul(rA, rB), R(100));
-          const sum = node.op === '+' ? rAdd(rA, part) : rSub(rA, part);
-          const o = V();
-          vSet(o, '1', sum);
-          return { v: o, f };
+          const sum = part ? (node.op === '+' ? rAdd(rA, part) : rSub(rA, part)) : null;
+          if (sum) {
+            const o = V();
+            vSet(o, '1', sum);
+            return { v: o, f };
+          }
         }
         return { v: V(), f, eOnly: true };
       }
@@ -1213,11 +1377,17 @@ export function evaluate(ast, env = {}) {
     const B = ev(node.r);
     switch (node.op) {
       case '+': {
-        if (!A.eOnly && !B.eOnly) return { v: vAdd(A.v, B.v), f: A.f + B.f };
+        if (!A.eOnly && !B.eOnly) {
+          const v = vAdd(A.v, B.v);
+          if (v) return { v, f: A.f + B.f };
+        }
         return { v: V(), f: A.f + B.f, eOnly: true };
       }
       case '-': {
-        if (!A.eOnly && !B.eOnly) return { v: vSub(A.v, B.v), f: A.f - B.f };
+        if (!A.eOnly && !B.eOnly) {
+          const v = vSub(A.v, B.v);
+          if (v) return { v, f: A.f - B.f };
+        }
         return { v: V(), f: A.f - B.f, eOnly: true };
       }
       case '×': {
@@ -1242,9 +1412,11 @@ export function evaluate(ast, env = {}) {
         if (rA && rB) {
           const q = Math.floor(rNum(rA) / rNum(rB));
           const val = rSub(rA, rMul(rB, R(q)));
-          const o = V();
-          vSet(o, '1', val);
-          return { v: o, f: A.f % B.f };
+          if (val) {
+            const o = V();
+            vSet(o, '1', val);
+            return { v: o, f: A.f % B.f };
+          }
         }
         return { v: V(), f: A.f % B.f, eOnly: true };
       }
@@ -1257,21 +1429,36 @@ export function evaluate(ast, env = {}) {
             let c = 1;
             for (let i = 0; i < rB.n; i++) c = (c * (rA.n - i)) / (i + 1);
             const val = Math.round(c);
-            const o = V();
-            vSet(o, '1', R(val));
-            return { v: o, f: val };
+            const rv = R(val);
+            if (rv) {
+              const o = V();
+              vSet(o, '1', rv);
+              return { v: o, f: val };
+            }
+            return { v: V(), f: val, eOnly: true };
           }
           let perm = 1;
           for (let i = 0; i < rB.n; i++) perm *= rA.n - i;
-          const o = V();
-          vSet(o, '1', R(perm));
-          return { v: o, f: perm };
+          const rv = R(perm);
+          if (rv) {
+            const o = V();
+            vSet(o, '1', rv);
+            return { v: o, f: perm };
+          }
+          return { v: V(), f: perm, eOnly: true };
         }
         throw new CalcError('Math ERROR（nCr/nPr 需要 0≤r≤n≤170 的整数）');
       }
       case '^': {
-        const f = Math.pow(A.f, B.f);
-        if (isNaN(f)) throw new CalcError('Math ERROR');
+        let f = Math.pow(A.f, B.f);
+        if (isNaN(f) && A.f < 0 && !B.eOnly) {
+          const rB = vRat(B.v);
+          if (rB && rB.d % 2 === 1) {
+            const oddRoot = -Math.pow(-A.f, 1 / rB.d);
+            f = Math.pow(oddRoot, rB.n);
+          }
+        }
+        if (isNaN(f) || !isFinite(f)) throw new CalcError('Math ERROR');
         if (!A.eOnly && !B.eOnly) {
           const v = vPow(A.v, B.v);
           if (v && isFinite(vFloat(v))) return { v, f };
@@ -1324,7 +1511,10 @@ export function comboTex(v) {
   const keys = [...v.keys()];
   const dens = keys.map((k) => vGet(v, k).d);
   let D = 1;
-  for (const d of dens) D = (D / rgcd(D, d)) * d;
+  for (const d of dens) {
+    D = (D / rgcd(D, d)) * d;
+    if (!Number.isSafeInteger(D)) return null;
+  }
   const overD = D !== 1;
   const terms = [];
   const order = (k) => (k === 'π' ? 0 : k === '1' ? 2 : 1);
@@ -1333,6 +1523,7 @@ export function comboTex(v) {
   for (const k of sk) {
     const c = vGet(v, k);
     const nAbs = Math.abs(c.n) * (D / c.d);
+    if (!Number.isSafeInteger(nAbs)) return null;
     const neg = c.n < 0;
     let tex;
     if (k === '1') tex = String(nAbs);
@@ -1353,20 +1544,55 @@ export function comboTex(v) {
   return overD ? `\\frac{${body}}{${D}}` : body;
 }
 
+function replaceStructuredTexGroups(src) {
+  let out = '';
+  let i = 0;
+  while (i < src.length) {
+    const ch = src[i];
+    if ((ch === '√' || ch === '∛' || ch === '^') && (src[i + 1] === '(' || src[i + 1] === '（')) {
+      let depth = 0;
+      let j = i + 1;
+      let closed = false;
+      for (; j < src.length; j++) {
+        if (src[j] === '(' || src[j] === '（') depth++;
+        else if (src[j] === ')' || src[j] === '）') {
+          depth--;
+          if (depth === 0) {
+            closed = true;
+            break;
+          }
+        }
+      }
+      const rawInner = closed ? src.slice(i + 2, j) : src.slice(i + 2);
+      const innerTex = rawInner.trim() ? exprToTex(rawInner) : '\\square';
+      if (ch === '√') out += `\\sqrt{${innerTex}}`;
+      else if (ch === '∛') out += `\\sqrt[3]{${innerTex}}`;
+      else out += `^{${innerTex}}`;
+      i = closed ? j + 1 : src.length;
+      continue;
+    }
+    out += ch;
+    i++;
+  }
+  return out;
+}
+
 export function exprToTex(s) {
-  let t = String(s || '')
+  let t = replaceStructuredTexGroups(String(s || ''))
     .replace(/×/g, '\\times ')
     .replace(/÷/g, '\\div ')
     .replace(/−/g, '-')
     .replace(/π/g, '\\pi ')
-    .replace(/√/g, '\\sqrt ')
-    .replace(/∛/g, '\\sqrt[3] ')
+    .replace(/√(\d+(?:\.\d+)?|[A-Za-z])/g, '\\sqrt{$1}')
+    .replace(/∛(\d+(?:\.\d+)?|[A-Za-z])/g, '\\sqrt[3]{$1}')
+    .replace(/√/g, '\\sqrt{\\square}')
+    .replace(/∛/g, '\\sqrt[3]{\\square}')
     .replace(/²/g, '^{2}')
     .replace(/³/g, '^{3}')
     .replace(/⁻¹/g, '^{-1}')
     .replace(/≤/g, '\\le ');
   t = t.replace(
-    /\b(sin|cos|tan|asin|acos|atan|sinh|cosh|tanh|asinh|acosh|atanh|log|ln|lg|exp|abs|round|floor|ceil|int|frac|gcd|lcm|nthroot|rand)\b/g,
+    /\b(sin|cos|tan|sec|csc|cot|asin|acos|atan|sinh|cosh|tanh|asinh|acosh|atanh|log|ln|lg|exp|abs|round|floor|ceil|int|frac|gcd|lcm|nthroot|rand)\b/g,
     '\\operatorname{$1} '
   );
   t = t.replace(/\bRanInt\b/g, '\\operatorname{RanInt} ');
@@ -1374,7 +1600,8 @@ export function exprToTex(s) {
   t = t.replace(/\bAns\b/g, '\\mathrm{Ans} ');
   t = t.replace(/\bnCr\b/g, '\\,C\\, ').replace(/\bnPr\b/g, '\\,P\\, ');
   t = t.replace(/(\d+)\/(\d+)/g, '\\frac{$1}{$2}');
-  t = t.replace(/\^\(([^()]+)\)/g, '^{$1}').replace(/\^(-?\d+)/g, '^{$1}');
+  t = t.replace(/\^(-?\d+)/g, '^{$1}');
+  t = t.replace(/\^-\s*$/, '^{-\\square}').replace(/\^\s*$/, '^{\\square}');
   return t;
 }
 
@@ -1421,7 +1648,8 @@ export function evaluateExpression(src, env = {}) {
       };
     }
     const decimal = fmtNum(value);
-    const exactTex = !res.eOnly && res.v && res.v.size ? comboTex(res.v) : decimal;
+    const exactCandidate = !res.eOnly && res.v && res.v.size ? comboTex(res.v) : null;
+    const exactTex = exactCandidate || decimal;
     return {
       exactTex,
       decimal,
@@ -1429,7 +1657,7 @@ export function evaluateExpression(src, env = {}) {
       rawRes: res,
       err: null,
       errDetail: '',
-      hasExact: !res.eOnly && Boolean(res.v && res.v.size) && exactTex !== decimal
+      hasExact: Boolean(exactCandidate) && exactTex !== decimal
     };
   } catch (e) {
     const msg = String(e?.message || '');

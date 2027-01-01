@@ -241,4 +241,43 @@ test('SciCalc integration: scoped CSS, lazy loading, launcher markup, and shortc
   assert.ok(drawerJs.includes('direct: true'), 'D-pad keys must set direct: true to avoid inserting undefined');
   assert.ok(!drawerJs.includes("'(-1)'"), '(−) key must insert unary minus −, not (-1)');
   assert.ok(drawerJs.includes("insert('RanInt(')"), 'ALPHA RanInt must insert opening paren RanInt(');
+  assert.ok(drawerJs.includes("K(')', ',', 'x', ')')"), 'SHIFT + ) on keypad must map to comma for 2-arg functions');
+  assert.ok(drawerJs.includes("k === ','"), 'physical keyboard handler must accept comma for 2-arg functions');
+});
+
+test('SciCalc Round-2 audit fixes: LaTeX binom/sec/trig-power/abs, LCD radicals/dangling-exp, odd roots & safe rational overflow', () => {
+  // 1. LaTeX \binom, C_n^k, A_n^k, coefficient + \sec/\cot/\csc, trig powers, inverse trig powers, and |x|
+  assert.equal(evaluateExpression(latexToEngine('\\binom{6}{2}'), DEG).exactTex, '15');
+  assert.equal(evaluateExpression(latexToEngine('\\frac{C_4^2 \\cdot C_6^1}{C_{10}^3}'), DEG).exactTex, '\\frac{3}{10}');
+  assert.equal(evaluateExpression(latexToEngine('\\mathrm{A}_5^2'), DEG).exactTex, '20');
+  assert.equal(evaluateExpression(latexToEngine('2\\sec(60^\\circ)'), DEG).exactTex, '4');
+  assert.equal(evaluateExpression(latexToEngine('3\\cot(45^\\circ)'), DEG).exactTex, '3');
+  assert.equal(evaluateExpression(latexToEngine('5\\csc(30^\\circ)'), DEG).exactTex, '10');
+  assert.equal(evaluateExpression(latexToEngine('\\cot(90^\\circ)'), DEG).exactTex, '0');
+  assert.equal(evaluateExpression(latexToEngine('\\sin^2(30^\\circ) + \\cos^2(30^\\circ)'), DEG).exactTex, '1');
+  assert.equal(evaluateExpression(latexToEngine('\\sin^{-1}(0.5)'), DEG).exactTex, '30');
+  assert.equal(evaluateExpression(latexToEngine('|-7| + \\left|-\\frac{1}{2}\\right|'), DEG).exactTex, '\\frac{15}{2}');
+
+  // 2. LCD exprToTex wraps full radicand in braces and safely renders mid-input radicals & dangling exponents
+  assert.equal(exprToTex('√(9)'), '\\sqrt{9}');
+  assert.equal(exprToTex('√(2+3)'), '\\sqrt{2+3}');
+  assert.equal(exprToTex('√('), '\\sqrt{\\square}');
+  assert.equal(exprToTex('∛(8)'), '\\sqrt[3]{8}');
+  assert.equal(exprToTex('3×10^'), '3\\times 10^{\\square}');
+  assert.equal(exprToTex('2^('), '2^{\\square}');
+
+  // 3. Negative odd roots succeed instead of Math ERROR, while negative even roots still error
+  assert.equal(evaluateExpression('nthroot(-8, 3)', DEG).exactTex, '-2');
+  assert.equal(evaluateExpression(latexToEngine('\\sqrt[5]{-32}'), DEG).exactTex, '-2');
+  assert.equal(evaluateExpression('(-8)^(2/3)', DEG).exactTex, '4');
+  assert.equal(evaluateExpression('nthroot(-16, 4)', DEG).err, 'Math ERROR');
+
+  // 4. Huge prime-denominator sum exceeding MAX_SAFE_INTEGER degrades cleanly to float instead of fake fraction
+  const primes = [97, 89, 83, 79, 73, 71, 67, 61, 59, 53, 47, 43, 41, 37, 31, 29, 23, 19, 17];
+  const rSum = evaluateExpression(primes.map((p) => `1/${p}`).join('+'), DEG);
+  assert.equal(rSum.err, null);
+  assert.equal(rSum.hasExact, false);
+  assert.ok(!rSum.exactTex.includes('\\frac'), `Expected decimal fallback, got ${rSum.exactTex}`);
+  const expected = primes.reduce((s, p) => s + 1 / p, 0);
+  assert.ok(Math.abs(rSum.value - expected) < 1e-12);
 });

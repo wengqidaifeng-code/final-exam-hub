@@ -745,6 +745,13 @@ test('Study Groups Frontend Client: importSharedQuestionsToLocal safely stars an
   );
   assert.equal(second.addedStars, 0);
   assert.equal(second.addedNotes, 0);
+
+  // Saved mistake reason resolves human-readable reasonLabel for group mistake card sharing
+  const { saveQuestionMistake, getQuestionMistake } = await import('../src/core/mistakeAnalysis.js');
+  saveQuestionMistake('probability', 'q1', 'calculation', '积分上下限算反');
+  const mk = getQuestionMistake('probability', 'q1');
+  assert.equal(mk.reason, 'calculation');
+  assert.equal(mk.reasonLabel, '计算错误');
 });
 
 test('Group Social Features: PK Room leaderboard + fatality rate, Cloud Focus Desk, Image upload/serve & Secret Paper ranking', async () => {

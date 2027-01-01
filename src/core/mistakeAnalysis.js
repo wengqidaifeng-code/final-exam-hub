@@ -48,7 +48,10 @@ export function saveQuestionMistake(subjectId, itemId, reasonId, reflection = ''
 
 export function getQuestionMistake(subjectId, itemId) {
   const db = loadSubjectDB(subjectId);
-  return db.mistakes?.[itemId] || null;
+  const entry = db.mistakes?.[itemId];
+  if (!entry) return null;
+  const reasonLabel = entry.reasonLabel || getMistakeReasonMeta(entry.reason)?.label || '';
+  return reasonLabel ? { ...entry, reasonLabel } : entry;
 }
 
 /**
