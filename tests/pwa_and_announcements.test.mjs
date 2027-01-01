@@ -4,8 +4,16 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {
   detectInstallPlatform,
-  getPlatformInstallGuide
+  getPlatformInstallGuide,
+  getRecommendedClientPlatform
 } from '../src/core/pwaInstall.js';
+import {
+  isTauriApp,
+  isCapacitorApp,
+  isNativeClient,
+  formatBytes
+} from '../src/core/nativeApp.js';
+import { pickPlatformAssets } from '../workers/comments-api/src/downloads.js';
 import {
   RELEASE_ANNOUNCEMENTS,
   VALID_ACTION_TYPES,
@@ -97,4 +105,31 @@ test('PWA manifest and package.json version stay aligned with latest announcemen
   assert.ok(manifest.icons.some((i) => i.src === './icon-192.png' && i.type === 'image/png'));
   assert.ok(manifest.icons.some((i) => i.src === './icon-512.png' && i.type === 'image/png'));
   assert.ok(manifest.icons.some((i) => i.src === './icon-maskable-512.png' && i.purpose === 'maskable'));
+});
+
+test('nativeApp runtime detection, download asset matching, and Tauri/Capacitor configs stay valid', () => {
+  assert.equal(isNativeClient({}), false);
+  assert.equal(isTauriApp({ __TAURI_INTERNALS__: {} }), true);
+  assert.equal(isCapacitorApp({ Capacitor: { isNativePlatform: () => true } }), true);
+  assert.equal(formatBytes(5.6 * 1024 * 1024), '5.6 MB');
+  assert.equal(getRecommendedClientPlatform({ os: 'android' }), 'android');
+  assert.equal(getRecommendedClientPlatform({ os: 'windows' }), 'windows');
+  assert.equal(getRecommendedClientPlatform({ os: 'ios' }), 'ios');
+
+  const picked = pickPlatformAssets([
+    { name: 'Final-Exam-Hub_v4.6.0_windows_x64-setup.exe', browser_download_url: 'https://example.com/win.exe', size: 6000000 },
+    { name: 'Final-Exam-Hub_v4.6.0_macos_aarch64.dmg', browser_download_url: 'https://example.com/mac.dmg', size: 7000000 },
+    { name: 'Final-Exam-Hub_v4.6.0_android.apk', browser_download_url: 'https://example.com/app.apk', size: 8000000 }
+  ]);
+  assert.equal(picked.windows?.name, 'Final-Exam-Hub_v4.6.0_windows_x64-setup.exe');
+  assert.equal(picked.macos?.name, 'Final-Exam-Hub_v4.6.0_macos_aarch64.dmg');
+  assert.equal(picked.android?.name, 'Final-Exam-Hub_v4.6.0_android.apk');
+
+  const root = process.cwd();
+  const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
+  const tauriConf = JSON.parse(fs.readFileSync(path.join(root, 'src-tauri', 'tauri.conf.json'), 'utf8'));
+  const capConf = JSON.parse(fs.readFileSync(path.join(root, 'capacitor.config.json'), 'utf8'));
+  assert.equal(tauriConf.version, pkg.version);
+  assert.equal(capConf.webDir, 'dist');
+  assert.ok(fs.existsSync(path.join(root, 'src-tauri', 'icons', 'icon.ico')));
 });

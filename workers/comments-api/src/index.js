@@ -11,6 +11,7 @@
 
 import { handleGroupRoutes } from './groups.js';
 import { handleMotivationRoutes } from './motivation.js';
+import { handleDownloadRoutes } from './downloads.js';
 import { RealtimeHub, broadcastToChannel } from './realtimeHub.js';
 
 export { RealtimeHub };
@@ -95,6 +96,9 @@ function isAllowedOrigin(origin, env = null) {
   if (/^https:\/\/([a-z0-9-]+\.)?20268686\.xyz$/i.test(origin)) return true;
   if (/^https:\/\/[a-z0-9-]+\.(github\.io|pages\.dev)$/i.test(origin)) return true;
   if (/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(origin)) return true;
+  if (/^https?:\/\/tauri\.localhost(:\d+)?$/i.test(origin)) return true;
+  if (/^(tauri|capacitor):\/\/localhost$/i.test(origin)) return true;
+  if (/^https:\/\/localhost(:\d+)?$/i.test(origin)) return true;
   if (/^http:\/\/(192\.168\.\d{1,3}\.\d{1,3}|10\.\d{1,3}\.\d{1,3}\.\d{1,3}|172\.(1[6-9]|2\d|3[01])\.\d{1,3}\.\d{1,3})(:\d+)?$/i.test(origin)) {
     return true;
   }
@@ -1898,6 +1902,15 @@ export default {
         }
 
         return jsonResponse(request, { error: 'Unknown WebSocket channel' }, 404);
+      }
+
+      // ==================== Direct Native Client Downloads ====================
+      if (path.startsWith('/downloads/')) {
+        const dlRes = await handleDownloadRoutes(request, env, url, path, {
+          jsonResponse,
+          corsHeaders
+        });
+        if (dlRes) return dlRes;
       }
 
       // ==================== Study Motivation, Leaderboard & Cheers ====================

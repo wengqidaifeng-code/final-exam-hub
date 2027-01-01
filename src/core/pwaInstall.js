@@ -7,6 +7,8 @@
  * in-app browsers (WeChat/QQ), and other browsers.
  */
 
+import { isNativeClient } from './nativeApp.js';
+
 let deferredPrompt = null;
 let initialized = false;
 const listeners = new Set();
@@ -97,6 +99,7 @@ export function detectInstallPlatform(uaInput, { maxTouchPoints = 0, platform = 
 
 export function isRunningStandalone() {
   if (typeof window === 'undefined') return false;
+  if (isNativeClient(window)) return true;
   try {
     if (window.matchMedia?.('(display-mode: standalone)')?.matches) return true;
     if (window.matchMedia?.('(display-mode: window-controls-overlay)')?.matches) return true;
@@ -166,6 +169,12 @@ export async function triggerNativePwaInstall() {
     emitChange();
     return { ok: false, outcome: 'error' };
   }
+}
+
+export function getRecommendedClientPlatform(platformInput = detectInstallPlatform()) {
+  const os = platformInput?.os || 'windows';
+  if (os === 'windows' || os === 'macos' || os === 'android' || os === 'ios') return os;
+  return 'windows';
 }
 
 export function getPlatformInstallGuide(platformInput = detectInstallPlatform()) {

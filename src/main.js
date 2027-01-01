@@ -96,6 +96,7 @@ import {
   getPwaInstallState,
   onPwaInstallStateChange
 } from './core/pwaInstall.js';
+import { initNativeAppRuntime, isNativeClient } from './core/nativeApp.js';
 import { openPwaInstallModal } from './views/pwaInstallUI.js';
 import {
   getLatestAnnouncement,
@@ -249,23 +250,22 @@ groupsNavBtn?.addEventListener('click', () => {
 
 let hasPendingSwUpdate = false;
 
+initNativeAppRuntime();
 initPwaInstallCapture();
 
 function refreshInstallAppBtn() {
   if (!installAppBtn) return;
   const st = getPwaInstallState();
-  if (st.standalone) {
+  if (st.standalone || isNativeClient()) {
     installAppBtn.hidden = true;
     return;
   }
   installAppBtn.hidden = false;
-  const label = st.hasNativePrompt ? '安装应用' : '添加到桌面';
-  installAppBtn.innerHTML = `${svgIcon('smartphone', false, 'ic-sm')}<span class="installAppLabel">${esc(label)}</span>`;
+  const label = '下载客户端';
+  installAppBtn.innerHTML = `${svgIcon('download', false, 'ic-sm')}<span class="installAppLabel">${esc(label)}</span>`;
   installAppBtn.setAttribute(
     'title',
-    st.hasNativePrompt
-      ? '一键安装「期末自习室」到桌面 / 手机主屏幕，点击图标直接打开'
-      : '将「期末自习室」添加到电脑桌面或手机主屏幕，像软件一样一键打开'
+    '从本站直接下载 Windows / macOS / Android 独立客户端，告别浏览器快捷方式'
   );
 }
 

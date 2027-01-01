@@ -2,6 +2,16 @@
 node_modules/
 dist/
 .vite/
+src-tauri/target/
+android/
+ios/
+*.apk
+*.aab
+*.exe
+*.msi
+*.dmg
+*.keystore
+*.jks
 
 # Local raw study materials (never commit raw textbooks/PDFs/archives)
 raw-materials/

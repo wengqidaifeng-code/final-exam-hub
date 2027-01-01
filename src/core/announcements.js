@@ -25,6 +25,40 @@ export const VALID_ACTION_TYPES = [
  */
 export const RELEASE_ANNOUNCEMENTS = [
   {
+    id: '2027-01-01-v4.6.0-native-clients-direct-download',
+    version: 'v4.6.0',
+    date: '2027-01-01',
+    tag: '重磅升级',
+    title: '原生桌面与安卓客户端上线：支持直接从官网高速下载 .exe / .dmg / .apk',
+    summary:
+      '彻底告别“浏览器快捷方式”的种种不便！现已推出基于 Tauri v2 的 Windows/macOS 轻量桌面客户端与 Capacitor 安卓独立 App，直接在「期末自习室」官网即可一键下载安装。',
+    highlights: [
+      {
+        title: '真正独立的桌面软件（Windows .exe / macOS .dmg）',
+        desc: '仅约 5–8 MB，独立桌面图标与开始菜单，无浏览器地址栏和菜单干扰，支持离线刷题与云同步口令互通。'
+      },
+      {
+        title: '真正独立的安卓 App（.apk）',
+        desc: '彻底绕过国产手机拦截浏览器快捷方式与浏览器角标问题，支持原生返回键导航，下载即装。'
+      },
+      {
+        title: '官网直连高速下载（无需跳转 GitHub）',
+        desc: '通过本站边缘代理通道直出安装包，打开顶栏「下载客户端」自动识别当前设备并一键下载；iPhone/iPad 继续提供 Safari 添加引导。'
+      }
+    ],
+    actions: [
+      {
+        type: 'install_pwa',
+        label: '⬇️ 立即下载客户端 (.exe / .apk / .dmg)',
+        primary: true
+      },
+      {
+        type: 'open_sync',
+        label: '☁️ 绑定云同步口令（多端互通）'
+      }
+    ]
+  },
+  {
     id: '2027-01-01-v4.5.0-pwa-and-announcements',
     version: 'v4.5.0',
     date: '2027-01-01',
