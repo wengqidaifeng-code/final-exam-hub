@@ -25,6 +25,8 @@ import {
 } from '../../core/mistakeAnalysis.js';
 import { buildGuidedRemediationStep, recordSkippedChoice, recordVoluntaryStop } from '../../core/learningCoach.js';
 import { getLocalDateKey } from '../../core/dateUtils.js';
+import { getActiveRenderedSkin, updateLivingSkinAtmosphere } from '../../core/skinsAndTitles.js';
+import { playSkinSfx } from '../../core/skinSoundscape.js';
 import { loadUserProfile, getPlanScopeId } from '../../core/userProfile.js';
 import { hasVariantGenerator } from '../../core/variantEngine.js';
 import {
@@ -336,6 +338,14 @@ export function createPracticeHandlers(ctx) {
           : OUTCOMES.INDEPENDENT_WRONG;
         pState.outcome = outcome;
         pState.result = right;
+        if (right) {
+          pState.correctCombo = (pState.correctCombo || 0) + 1;
+          playSkinSfx('correct', getActiveRenderedSkin());
+          updateLivingSkinAtmosphere({ comboCount: pState.correctCombo });
+        } else {
+          pState.correctCombo = 0;
+          updateLivingSkinAtmosphere({ comboCount: 0 });
+        }
         const res = logAttempt(x, outcome, { usedHint: pState.usedHint });
         pState.cooledDownHint = Boolean(res?.cooledDown);
         pState.lastEventId = res?.eventId || null;

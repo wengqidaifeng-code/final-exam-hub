@@ -12,7 +12,10 @@ import {
   PRESET_ANON_ALIASES,
   PRESET_MOTTOS,
   CHEER_KINDS,
+  getSkinMeta,
   getTitleMeta,
+  getEffectiveDisplayTitle,
+  getActiveResonance,
   loadCosmeticsState,
   validateNicknameLocal,
   validateMottoLocal
@@ -23,7 +26,9 @@ import {
   reportLeaderboardNickname,
   fetchMotivationSnapshot
 } from '../core/motivationApi.js';
-import { svgIcon, titleIconSvg, cheerIconSvg } from '../core/uiAssets.js';
+import { svgIcon, titleIconSvg, cheerIconSvg, skinBadgeIconSvg } from '../core/uiAssets.js';
+import { attachHoloTilt } from '../core/holoCardEffect.js';
+import { playSkinSfx } from '../core/skinSoundscape.js';
 
 function subjectShort(sid) {
   if (!sid) return '';
@@ -61,7 +66,7 @@ export function renderBeaconBar(
   const subLeader = subjectId && snapshot?.subjectLeader?.subjectId === subjectId ? snapshot.subjectLeader : null;
   const me = snapshot?.me || null;
   const localCos = loadCosmeticsState();
-  const activeTitle = getTitleMeta(localCos.equippedTitle);
+  const activeTitle = getEffectiveDisplayTitle(localCos);
   const isSubjectPage = routeView === 'subject' && Boolean(subjectId);
   const subLabel = subjectName || subjectShort(subjectId);
 
@@ -181,6 +186,7 @@ export function showAmbientCheerToast(evt, { onCheerBack } = {}) {
   document.getElementById('fehCheerToast')?.remove();
   const kindMeta = CHEER_KINDS.find((k) => k.id === evt.kind) || CHEER_KINDS[0];
   const subName = subjectShort(evt.subject_id);
+  const senderTitle = getTitleMeta(evt.sender_title);
   const el = document.createElement('div');
   el.id = 'fehCheerToast';
   el.className = 'cheerToast';
@@ -189,8 +195,10 @@ export function showAmbientCheerToast(evt, { onCheerBack } = {}) {
     <span class="cheerToastIcon">${cheerIconSvg(kindMeta.id, 'ic-sm')}</span>
     <div class="cheerToastBody">
       <div class="cheerToastSender">${esc(evt.sender_name || '一位自习室同学')}${
-        subName ? ` <small class="muted">· ${esc(subName)}</small>` : ''
-      }</div>
+        senderTitle
+          ? ` <span class="lbTitleChip isRarity-${esc(senderTitle.rarity || 'common')}">${titleIconSvg(senderTitle.id, 'ic-xs')}<span>${esc(senderTitle.name)}</span></span>`
+          : ''
+      }${subName ? ` <small class="muted">· ${esc(subName)}</small>` : ''}</div>
       <div class="cheerToastMsg">${esc(kindMeta.toast)}</div>
     </div>
     <button type="button" class="miniBtn cheerBackBtn" data-cheer-back="1">${svgIcon('hands', false, 'ic-xs')}<span>回敬</span></button>
@@ -201,6 +209,106 @@ export function showAmbientCheerToast(evt, { onCheerBack } = {}) {
   });
   document.body.append(el);
   setTimeout(() => el.remove(), 4800);
+}
+
+/**
+ * Peer Study Namecard Modal ("同窗自习名片") — rendered in the peer's equipped skin & title
+ * with 3D holographic tilt, resonance badge, live study metrics, and 1-click ambient cheer.
+ */
+export function openStudyCardModal(peer, { subjectId = '', onOpenWardrobe, onNotify } = {}) {
+  if (!peer || typeof document === 'undefined') return;
+  document.getElementById('fehPeerStudyCardDialog')?.remove();
+  const skinMeta = getSkinMeta(peer.skinId || 'default');
+  const titleMeta = getTitleMeta(peer.titleId || '');
+  const resonance = getActiveResonance(skinMeta.id, titleMeta?.id || '');
+  const artBg = skinMeta.cardArt ? `background-image:url('${esc(skinMeta.cardArt)}')` : '';
+
+  const dlg = document.createElement('dialog');
+  dlg.id = 'fehPeerStudyCardDialog';
+  dlg.className = 'studyCardDialog';
+  dlg.innerHTML = `
+    <div class="studyCardPlaque isTone-${esc(skinMeta.tone || 'adaptive')}" data-art-skin="${esc(skinMeta.id)}" style="${artBg}">
+      <div class="studyCardScrim"></div>
+      <div class="studyCardInner">
+        <div class="studyCardTop">
+          <span class="skinTierPill">${skinBadgeIconSvg(skinMeta.id, 'ic-xs')}<span>${esc(skinMeta.name)}</span></span>
+          <button type="button" class="iconBtn studyCardCloseBtn" id="scCloseBtn" aria-label="关闭">${svgIcon('close', false, 'ic-xs')}</button>
+        </div>
+
+        <div class="studyCardIdentity">
+          <div class="studyCardNameRow">
+            <h3>${esc(peer.displayName || '自习室同学')}</h3>
+            ${peer.rank === 1 ? `<span class="pill gold">${svgIcon('crown', false, 'ic-xs')}<span>今日榜首</span></span>` : ''}
+          </div>
+          <div class="studyCardBadges">
+            ${
+              titleMeta
+                ? `<span class="lbTitleChip isRarity-${esc(titleMeta.rarity || 'common')}">${titleIconSvg(titleMeta.id, 'ic-xs')}<span>${esc(titleMeta.name)}</span></span>`
+                : ''
+            }
+            ${
+              resonance
+                ? `<span class="pill ok">${svgIcon('sparkles', false, 'ic-xs')}<span>共鸣 · ${esc(resonance.label)}</span></span>`
+                : ''
+            }
+          </div>
+          <p class="studyCardMotto">${peer.mottoText ? `“${esc(peer.mottoText)}”` : '正在沉心复习中'}</p>
+        </div>
+
+        <div class="studyCardStats">
+          <div>
+            <small>今日有效专注</small>
+            <strong>${esc(fmtHoursMin(peer.effectiveSec || peer.subjectEffectiveSec || 0))}</strong>
+          </div>
+          <div>
+            <small>有效作答</small>
+            <strong>${Number(peer.answeredCount || 0)} 题</strong>
+          </div>
+          <div>
+            <small>攻克错题</small>
+            <strong>${Number(peer.conqueredCount || 0)} 道</strong>
+          </div>
+        </div>
+
+        <div class="studyCardFoot">
+          <span class="studyCardSubMeta">${peer.subjectId ? `主攻 ${esc(subjectShort(peer.subjectId))}` : '全科复习中'}</span>
+          ${
+            peer.isSelf
+              ? `<button type="button" class="miniBtn primary" id="scOpenWardrobeBtn">${svgIcon('palette', false, 'ic-xs')}<span>前往衣柜装扮</span></button>`
+              : `<button type="button" class="miniBtn primary" id="scCheerBtn">${svgIcon('sparkles', false, 'ic-xs')}<span>送一束微光</span></button>`
+          }
+        </div>
+      </div>
+    </div>
+  `;
+
+  dlg.querySelector('#scCloseBtn')?.addEventListener('click', () => dlg.close());
+  dlg.querySelector('#scOpenWardrobeBtn')?.addEventListener('click', () => {
+    dlg.close();
+    onOpenWardrobe?.();
+  });
+  dlg.querySelector('#scCheerBtn')?.addEventListener('click', async (ev) => {
+    const btn = ev.currentTarget;
+    btn.disabled = true;
+    const res = await sendStudyCheer({ subjectId: peer.subjectId || subjectId, kind: 'spark' });
+    btn.disabled = false;
+    if (res.ok) {
+      playSkinSfx('cheer', skinMeta.id);
+      onNotify?.(`已向「${peer.displayName}」送出一束自习微光`);
+      dlg.close();
+    } else {
+      onNotify?.(res.error || '发送失败');
+    }
+  });
+  dlg.addEventListener('click', (e) => {
+    if (e.target === dlg) dlg.close();
+  });
+  dlg.addEventListener('close', () => dlg.remove());
+
+  document.body.append(dlg);
+  dlg.showModal();
+  const plaque = dlg.querySelector('.studyCardPlaque');
+  if (plaque) attachHoloTilt(plaque, { maxTilt: 8, glareOpacity: 0.88 });
 }
 
 /**
@@ -255,7 +363,7 @@ export function openMotivationModal({
     let tabHtml = '';
     if (activeTab === 'board') {
       tabHtml = `
-        <div class="crownSpotlightCard">
+        <div class="crownSpotlightCard ${beacon ? 'isClickablePeer' : ''}" ${beacon ? 'data-peer-crown="1" title="点击查看今日灯塔自习名片"' : ''}>
           <div class="crownSpotlightTop">
             <span class="beaconCrownBadge">${svgIcon('crown', false, 'ic-xs')}<span>今日有效专注榜首 · 防挂机认证</span></span>
             ${
@@ -362,14 +470,20 @@ export function openMotivationModal({
         ${
           topList.length
             ? `<div class="lbList">${topList
-                .map(
-                  (row) => `
-                <div class="lbRow ${row.rank === 1 ? 'isTop1' : ''} ${row.isSelf ? 'isSelf' : ''}">
+                .map((row) => {
+                  const rowTitle = getTitleMeta(row.titleId);
+                  return `
+                <div class="lbRow isClickablePeer ${row.rank === 1 ? 'isTop1' : ''} ${row.isSelf ? 'isSelf' : ''}" data-peer-idx="${row.rank - 1}" title="点击查看同窗自习名片">
                   <div class="lbRowLeft">
                     <span class="lbRankNum">${row.rank === 1 ? svgIcon('crown', false, 'ic-xs') : row.rank}</span>
                     <div class="lbRowInfo">
                       <div class="lbRowNameLine">
                         <b>${esc(row.displayName)}</b>
+                        ${
+                          rowTitle
+                            ? `<span class="lbTitleChip isRarity-${esc(rowTitle.rarity || 'common')}">${titleIconSvg(rowTitle.id, 'ic-xs')}<span>${esc(rowTitle.name)}</span></span>`
+                            : ''
+                        }
                         ${row.isSelf ? '<span class="pill ok">我</span>' : ''}
                         ${row.isActiveNow ? '<span class="liveDot ready" title="正在自习中"></span>' : ''}
                       </div>
@@ -391,8 +505,8 @@ export function openMotivationModal({
                         : ''
                     }
                   </div>
-                </div>`
-                )
+                </div>`;
+                })
                 .join('')}</div>`
             : `<div class="motEmptyState">
                  <div class="motEmptyIcon">${svgIcon('lamp', false, 'ic-lg')}</div>
@@ -718,6 +832,29 @@ export function openMotivationModal({
             draw();
           }
         });
+      });
+    });
+
+    dlg.querySelector('[data-peer-crown]')?.addEventListener('click', (e) => {
+      if (e.target.closest('button')) return;
+      if (currentSnap?.beacon) openStudyCardModal(currentSnap.beacon, { subjectId, onNotify });
+    });
+
+    dlg.querySelectorAll('[data-peer-idx]').forEach((rowEl) => {
+      rowEl.addEventListener('click', (e) => {
+        if (e.target.closest('button')) return;
+        const idx = Number(rowEl.dataset.peerIdx);
+        const peer = (currentSnap?.topList || [])[idx];
+        if (peer) {
+          openStudyCardModal(peer, {
+            subjectId,
+            onOpenWardrobe: () => {
+              dlg.close();
+              onOpenWardrobe?.();
+            },
+            onNotify
+          });
+        }
       });
     });
 

@@ -3,10 +3,11 @@
  *
  * - 6 art-directed exclusive skins backed by curated museum/public-domain/CC photography & fine art
  *   in `public/images/skins/`, layered with bespoke CSS design tokens & tactile micro-textures.
- * - 16 non-cheatable titles spanning all 6 motivation tracks (Beacon Crown, Subject Pilot,
- *   Collective Energy Pool, Ambient Cheer, Knowledge Contributor, Long-Term Discipline).
+ * - 15 non-cheatable titles spanning all 6 motivation tracks (Beacon Crown, Subject Pilot,
+ *   Collective Energy Pool, Ambient Cheer, Knowledge Contributor, Long-Term Discipline),
+ *   tiered across 4 visual rarities with exact near-miss progress tracking.
  * - Full `safeSetItem` persistence + conflict-free cross-device cloud sync merge.
- * - Live 15-second skin try-on preview so every student can inspect any locked skin immediately.
+ * - Live 15-second skin try-on preview with ticking countdown so every student can inspect any locked skin immediately.
  */
 import { safeGetItem, safeSetItem, safeParseJson } from './dataMigration.js';
 import { getLocalDateKey, getWeekRangeKeys } from './dateUtils.js';
@@ -73,6 +74,8 @@ export const SKIN_CATALOG = [
     id: 'default',
     name: '学院默认 · 清朗纸面',
     subtitle: '随明亮 / 暖纸 / 夜间基础模式自动切换',
+    curatorNote: '克制留白与高可读排版，适应全天候沉浸刷题。',
+    craftTags: ['三色自适应', '清朗纸面', '零干扰'],
     tone: 'adaptive',
     tier: '基础',
     badge: '默认',
@@ -89,6 +92,8 @@ export const SKIN_CATALOG = [
     id: 'gilded-library',
     name: '鎏金书斋',
     subtitle: '布拉格斯特拉霍夫巴洛克藏书阁 · 曜黑古金典藏',
+    curatorNote: '古铜拉丝与曜黑绒纸交映，献给深夜仍在书桌前领跑的守灯人。',
+    craftTags: ['曜黑绒纸', '拉丝古金', '衬线题头'],
     tone: 'dark',
     tier: '榜首典藏',
     badge: '灯塔限定',
@@ -103,13 +108,15 @@ export const SKIN_CATALOG = [
     progress: (ctx) => ({
       current: ctx.isCrown || ctx.isTop3 || ctx.crownCount >= 1 ? 150 : Math.min(150, ctx.todayEffectiveMin),
       target: 150,
-      unit: '分钟/登顶'
+      unit: '分钟'
     })
   },
   {
     id: 'song-celadon',
     name: '宋瓷青韵',
     subtitle: '北宋王希孟《千里江山图》真迹青绿 · 宣纸朱砂',
+    curatorNote: '汝窑天青釉色配微粒宣纸肌理，答对时落一枚朱砂方印。',
+    craftTags: ['宣纸肌理', '朱砂方印', '青绿山水'],
     tone: 'light',
     tier: '人文典藏',
     badge: '传世画卷',
@@ -117,7 +124,7 @@ export const SKIN_CATALOG = [
     bgArt: './images/skins/song-celadon-bg.webp',
     credit: '藏品素材：北宋·王希孟《千里江山图》（故宫博物院，Public Domain）',
     swatches: ['#edf2ee', '#fafaf4', '#2d6f65', '#b33a31'],
-    unlockDesc: '累计攻克 10 道历史错题，或有 1 条勘误/百科/口诀贡献被采纳',
+    unlockDesc: '累计攻克 10 道历史错题，或有 1 条勘误/百科过审，或口诀获赞 ≥ 5',
     unlockHint: '把错题磨透或帮助同窗，即可收藏传世青绿画卷',
     isUnlocked: (ctx) =>
       Boolean(
@@ -126,16 +133,20 @@ export const SKIN_CATALOG = [
           ctx.honors.approvedWikis >= 1 ||
           ctx.honors.maxCommentLikes >= 5
       ),
-    progress: (ctx) => ({
-      current: Math.min(10, ctx.conqueredWrongs),
-      target: 10,
-      unit: '道错题'
-    })
+    progress: (ctx) => {
+      const candidates = [
+        { current: Math.min(10, ctx.conqueredWrongs), target: 10, unit: '道错题' },
+        { current: Math.min(5, ctx.honors.maxCommentLikes || 0), target: 5, unit: '个赞' }
+      ];
+      return candidates.sort((a, b) => b.current / b.target - a.current / a.target)[0];
+    }
   },
   {
     id: 'oscilloscope',
     name: '示波器绿磷',
     subtitle: '实验室 CRT 李萨如荧光波形 · 精密工科仪表台',
+    curatorNote: '低眩光哑黑面板配荧光校准刻度与等宽读数，专为硬核理工打造。',
+    craftTags: ['CRT 绿磷', '校准刻度', '等宽读数'],
     tone: 'dark',
     tier: '工科精装',
     badge: '荧光校准',
@@ -157,6 +168,8 @@ export const SKIN_CATALOG = [
     id: 'gauss-blueprint',
     name: '高斯蓝图',
     subtitle: '1660《和谐大宇宙》星图铁氰蓝晒 · 数理手稿网格',
+    curatorNote: '古典天体星图与工程硫酸纸双层网格，让每次推导都像手稿制图。',
+    craftTags: ['铁氰蓝晒', '工程网格', '四角标尺'],
     tone: 'light',
     tier: '数理手稿',
     badge: '蓝晒图纸',
@@ -168,16 +181,21 @@ export const SKIN_CATALOG = [
     unlockHint: '靠真理解题和记忆留存解锁的数理蓝晒图纸',
     isUnlocked: (ctx) =>
       Boolean(ctx.variantCorrect >= 3 || ctx.retentionSample >= 5 || ctx.totalExams >= 1),
-    progress: (ctx) => ({
-      current: Math.min(5, Math.max(ctx.retentionSample, ctx.variantCorrect * 2)),
-      target: 5,
-      unit: '次验证'
-    })
+    progress: (ctx) => {
+      if (ctx.totalExams >= 1) return { current: 1, target: 1, unit: '场模考' };
+      const candidates = [
+        { current: Math.min(3, ctx.variantCorrect), target: 3, unit: '道变式题' },
+        { current: Math.min(5, ctx.retentionSample), target: 5, unit: '题复测' }
+      ];
+      return candidates.sort((a, b) => b.current / b.target - a.current / a.target)[0];
+    }
   },
   {
     id: 'aurora-observatory',
     name: '极光星台',
     subtitle: '罗弗敦极夜雪峰极光倒影 · 冰蓝星穹毛玻璃',
+    curatorNote: '极夜雪峰之上冰蓝与极光紫缓缓呼吸，致敬所有并肩熬夜的同窗。',
+    craftTags: ['星穹毛玻璃', '极光折射', '呼吸高光'],
     tone: 'dark',
     tier: '共学纪念',
     badge: '极光共学',
@@ -199,6 +217,8 @@ export const SKIN_CATALOG = [
     id: 'warm-lamp-study',
     name: '暖灯书桌',
     subtitle: '纽约公共图书馆玫瑰阅览室吊灯 · 琥珀暖光纸面',
+    curatorNote: '一盏琥珀吊灯倾洒在米白书页上，陪你安稳开启第一轮复习。',
+    craftTags: ['琥珀光晕', '米白亚麻', '柔和护眼'],
     tone: 'light',
     tier: '伴学微光',
     badge: '暖灯初遇',
@@ -210,13 +230,266 @@ export const SKIN_CATALOG = [
     unlockHint: '极易解锁的第一套精装伴学皮肤，陪你开启复习节奏',
     isUnlocked: (ctx) =>
       Boolean(ctx.totalEffectiveMin >= 15 || ctx.totalAnswered >= 5 || ctx.cheersSent >= 1 || ctx.currentStreak >= 1),
+    progress: (ctx) => {
+      const candidates = [
+        { current: Math.min(15, ctx.totalEffectiveMin), target: 15, unit: '分钟' },
+        { current: Math.min(5, ctx.totalAnswered), target: 5, unit: '题' }
+      ];
+      return candidates.sort((a, b) => b.current / b.target - a.current / a.target)[0];
+    }
+  },
+  {
+    id: 'chalkboard-hall',
+    name: '阶梯黑板',
+    subtitle: '老教学楼墨绿磨砂黑板 · 粉笔灰与暖黄板书',
+    curatorNote: '深夜阶梯教室的最后一排，板书粉笔灰与柔和暖黄批注陪你啃下整套真题。',
+    craftTags: ['墨绿磨砂', '粉笔肌理', '夜间护眼'],
+    tone: 'dark',
+    tier: '考场沉浸',
+    badge: '粉笔板书',
+    cardArt: '',
+    bgArt: '',
+    credit: '原创程序化黑板肌理与粉笔手写风格体系',
+    swatches: ['#10211a', '#172d24', '#f3d58d', '#f1f5ef'],
+    unlockDesc: '完成 2 场模拟考试，或累计有效答题满 60 题',
+    unlockHint: '模拟实战与高频刷题解锁的经典黑板护眼空间',
+    isUnlocked: (ctx) => Boolean(ctx.totalExams >= 2 || ctx.totalAnswered >= 60),
+    progress: (ctx) => {
+      const candidates = [
+        { current: Math.min(2, ctx.totalExams || 0), target: 2, unit: '场模考' },
+        { current: Math.min(60, ctx.totalAnswered || 0), target: 60, unit: '题' }
+      ];
+      return candidates.sort((a, b) => b.current / b.target - a.current / a.target)[0];
+    }
+  },
+  {
+    id: 'amber-terminal',
+    name: '1983 琥珀终端',
+    subtitle: '经典单色琥珀 CRT · 极淡扫描线与硬核等宽命令行',
+    curatorNote: '致敬 1983 计算机黄金年代的琥珀单色终端，每一道题都是一次精确编译。',
+    craftTags: ['琥珀磷光', 'CRT 扫描线', '等宽终端'],
+    tone: 'dark',
+    tier: '极客典藏',
+    badge: '琥珀终端',
+    cardArt: '',
+    bgArt: '',
+    credit: '原创复古 1983 琥珀磷光终端视觉体系',
+    swatches: ['#120c05', '#1b1208', '#f5a623', '#ffe4b5'],
+    unlockDesc: '单科累计答满 50 题，或累计攻克 15 道历史错题',
+    unlockHint: '献给硬核工科与计算机同学的极客终端皮肤',
+    isUnlocked: (ctx) => Boolean(ctx.maxSingleSubjectAnswered >= 50 || ctx.conqueredWrongs >= 15),
+    progress: (ctx) => {
+      const candidates = [
+        { current: Math.min(50, ctx.maxSingleSubjectAnswered || 0), target: 50, unit: '题' },
+        { current: Math.min(15, ctx.conqueredWrongs || 0), target: 15, unit: '道错题' }
+      ];
+      return candidates.sort((a, b) => b.current / b.target - a.current / a.target)[0];
+    }
+  },
+  {
+    id: 'dunhuang-star',
+    name: '敦煌星图',
+    subtitle: '莫高窟唐代星图藻井 · 石青朱砂泥金矿物壁画',
+    curatorNote: '取色自敦煌藻井石青、赭红与泥金，千年星象见证今夜的万卷书声。',
+    craftTags: ['藻井金碧', '石青朱砂', '东方星象'],
+    tone: 'dark',
+    tier: '华彩典藏',
+    badge: '藻井星象',
+    cardArt: '',
+    bgArt: '',
+    credit: '灵感取自敦煌莫高窟唐代星图与矿物壁画色谱（Public Domain）',
+    swatches: ['#111726', '#182236', '#e6b25c', '#58b8a6'],
+    unlockDesc: '累计有效专注满 180 分钟，或在同一天有效复习 ≥ 2 门科目',
+    unlockHint: '统筹多科推进或深度沉淀三小时即可点亮唐代星图',
+    isUnlocked: (ctx) => Boolean(ctx.totalEffectiveMin >= 180 || ctx.multiSubjectDay),
     progress: (ctx) => ({
-      current: Math.min(15, Math.max(ctx.totalEffectiveMin, ctx.totalAnswered * 3)),
-      target: 15,
+      current: ctx.multiSubjectDay ? 180 : Math.min(180, ctx.totalEffectiveMin || 0),
+      target: 180,
       unit: '分钟'
+    })
+  },
+  {
+    id: 'swiss-bauhaus',
+    name: '瑞士网格',
+    subtitle: '国际主义包豪斯印刷 · 铜版米白与红蓝几何秩序',
+    curatorNote: '极致克制的包豪斯网格与高对比印刷排版，让混乱考纲回归清晰秩序。',
+    craftTags: ['包豪斯网格', '朱红普鲁士蓝', '极简印刷'],
+    tone: 'light',
+    tier: '设计典藏',
+    badge: '包豪斯',
+    cardArt: '',
+    bgArt: '',
+    credit: '致敬瑞士国际主义平面设计与包豪斯网格排版体系',
+    swatches: ['#f3f0e8', '#fbf9f3', '#d63b2f', '#1c4a9c'],
+    unlockDesc: '连续打卡 ≥ 5 天，或达成 1 份「7 天期末自律契约」',
+    unlockHint: '用稳定自律解锁秩序感拉满的瑞士极简印刷皮肤',
+    isUnlocked: (ctx) => Boolean(ctx.longestStreak >= 5 || ctx.completedContracts >= 1),
+    progress: (ctx) => ({
+      current: ctx.completedContracts >= 1 ? 5 : Math.min(5, ctx.longestStreak || 0),
+      target: 5,
+      unit: '天连胜'
     })
   }
 ];
+
+export const SKIN_ASSET_URLS = SKIN_CATALOG.flatMap((s) => [s.cardArt, s.bgArt]).filter(Boolean);
+
+export const TITLE_RARITY_META = {
+  common: { label: '启程', order: 1 },
+  rare: { label: '精进', order: 2 },
+  epic: { label: '典藏', order: 3 },
+  legendary: { label: '传说', order: 4 }
+};
+
+export const SKIN_TITLE_RESONANCES = [
+  {
+    id: 'gilded_beacon',
+    skinId: 'gilded-library',
+    titleIds: ['beacon_crown', 'crown_legend'],
+    label: '藏书阁守灯人',
+    sealText: '守灯',
+    desc: '鎏金书斋 × 灯塔称号共鸣：战报卡将镌刻典藏守灯徽记'
+  },
+  {
+    id: 'celadon_scholar',
+    skinId: 'song-celadon',
+    titleIds: ['errata_detective', 'mnemonic_master', 'wiki_editor'],
+    label: '青绿修书客',
+    sealText: '修书',
+    desc: '宋瓷青韵 × 共建称号共鸣：战报卡将加盖专属朱砂藏书印'
+  },
+  {
+    id: 'scope_engineer',
+    skinId: 'oscilloscope',
+    titleIds: ['subject_pilot', 'chapter_healer', 'error_reaper'],
+    label: '精密校准官',
+    sealText: 'CAL-OK',
+    desc: '示波器绿磷 × 攻坚称号共鸣：战报卡解锁实验室校准编号'
+  },
+  {
+    id: 'blueprint_architect',
+    skinId: 'gauss-blueprint',
+    titleIds: ['variant_breaker', 'true_master'],
+    label: '星图推演师',
+    sealText: 'Q.E.D.',
+    desc: '高斯蓝图 × 深度理解共鸣：战报卡镌刻数理证毕印记'
+  },
+  {
+    id: 'aurora_voyager',
+    skinId: 'aurora-observatory',
+    titleIds: ['pool_luminary', 'steady_streak'],
+    label: '极夜同航者',
+    sealText: 'AURORA',
+    desc: '极光星台 × 共学自律共鸣：战报卡点亮双色极光星轨印记'
+  },
+  {
+    id: 'lamp_companion',
+    skinId: 'warm-lamp-study',
+    titleIds: ['warm_lantern', 'dawn_reader', 'contract_keeper'],
+    label: '阅览室长明灯',
+    sealText: '长明',
+    desc: '暖灯书桌 × 伴学自律共鸣：战报卡落款温暖阅览室藏书票'
+  },
+  {
+    id: 'chalkboard_master',
+    skinId: 'chalkboard-hall',
+    titleIds: ['true_master', 'chapter_healer', 'subject_pilot'],
+    label: '讲台板书手',
+    sealText: '板书',
+    desc: '阶梯黑板 × 精通称号共鸣：战报卡加印粉笔板书讲义章'
+  },
+  {
+    id: 'terminal_hacker',
+    skinId: 'amber-terminal',
+    titleIds: ['error_reaper', 'variant_breaker', 'errata_detective'],
+    label: '零错编译官',
+    sealText: '0-ERR',
+    desc: '1983 琥珀终端 × 攻坚称号共鸣：战报卡输出零错误编译印记'
+  },
+  {
+    id: 'dunhuang_sage',
+    skinId: 'dunhuang-star',
+    titleIds: ['beacon_crown', 'crown_legend', 'wiki_editor', 'mnemonic_master'],
+    label: '观星藏经客',
+    sealText: '观星',
+    desc: '敦煌星图 × 典藏称号共鸣：战报卡点亮唐代星图藻井泥金印'
+  },
+  {
+    id: 'bauhaus_order',
+    skinId: 'swiss-bauhaus',
+    titleIds: ['steady_streak', 'contract_keeper', 'dawn_reader'],
+    label: '秩序构建师',
+    sealText: 'GRID',
+    desc: '瑞士网格 × 自律称号共鸣：战报卡落款包豪斯编号印刷印'
+  }
+];
+
+export const TITLE_FORGE_PREFIXES = [
+  { id: 'dawn', text: '晨光', requiresTitle: 'dawn_reader' },
+  { id: 'beacon', text: '灯塔', requiresTitle: 'beacon_crown' },
+  { id: 'evergreen', text: '常青', requiresTitle: 'crown_legend' },
+  { id: 'pilot', text: '领航', requiresTitle: 'subject_pilot' },
+  { id: 'reaper', text: '破局', requiresTitle: 'error_reaper' },
+  { id: 'breaker', text: '推演', requiresTitle: 'variant_breaker' },
+  { id: 'starlight', text: '星夜', requiresTitle: 'pool_luminary' },
+  { id: 'lantern', text: '暖灯', requiresTitle: 'warm_lantern' },
+  { id: 'steady', text: '稳态', requiresTitle: 'steady_streak' },
+  { id: 'master', text: '全卷', requiresTitle: 'true_master' }
+];
+
+export const TITLE_FORGE_SUFFIXES = [
+  { id: 'scholar', text: '抄书人', requiresTitle: 'pool_luminary' },
+  { id: 'watcher', text: '守望者', requiresTitle: 'beacon_crown' },
+  { id: 'terminator', text: '终结者', requiresTitle: 'error_reaper' },
+  { id: 'architect', text: '修补匠', requiresTitle: 'chapter_healer' },
+  { id: 'detective', text: '侦探', requiresTitle: 'errata_detective' },
+  { id: 'editor', text: '编委', requiresTitle: 'wiki_editor' },
+  { id: 'keeper', text: '履约者', requiresTitle: 'contract_keeper' },
+  { id: 'alchemist', text: '破壁者', requiresTitle: 'variant_breaker' },
+  { id: 'sovereign', text: '通晓者', requiresTitle: 'true_master' }
+];
+
+export function getCurrentSeasonStamp(now = new Date()) {
+  const y = now.getFullYear();
+  const m = now.getMonth() + 1;
+  if (m >= 11 || m <= 2) {
+    const termYear = m <= 2 ? y - 1 : y;
+    return `${termYear}秋·期末季`;
+  }
+  if (m >= 5 && m <= 7) return `${y}春·期末季`;
+  return `${y}·自习季`;
+}
+
+export function resolveForgedTitleText(state = {}) {
+  const ft = state?.forgedTitle;
+  if (!ft || !ft.prefixId || !ft.suffixId) return '';
+  const p = TITLE_FORGE_PREFIXES.find((x) => x.id === ft.prefixId);
+  const s = TITLE_FORGE_SUFFIXES.find((x) => x.id === ft.suffixId);
+  if (!p || !s) return '';
+  if (!state.unlockedTitles?.[p.requiresTitle] || !state.unlockedTitles?.[s.requiresTitle]) return '';
+  return `${p.text}·${s.text}`;
+}
+
+export function getEffectiveDisplayTitle(state = loadCosmeticsState()) {
+  const forged = resolveForgedTitleText(state);
+  const meta = getTitleMeta(state.equippedTitle);
+  if (forged) {
+    return {
+      id: meta?.id || 'forged',
+      name: forged,
+      icon: meta?.icon || '✦',
+      rarity: meta?.rarity || 'epic',
+      isForged: true
+    };
+  }
+  if (!meta) return null;
+  return { ...meta, isForged: false };
+}
+
+export function getActiveResonance(skinId, titleId) {
+  if (!skinId || !titleId) return null;
+  return SKIN_TITLE_RESONANCES.find((r) => r.skinId === skinId && r.titleIds.includes(titleId)) || null;
+}
 
 export const TITLE_CATALOG = [
   // Track 1: Beacon / Crown
@@ -226,8 +499,14 @@ export const TITLE_CATALOG = [
     icon: '👑',
     track: '全站灯塔',
     tone: 'gold',
+    rarity: 'epic',
     desc: '登顶全站今日有效专注榜首（或进入日榜 Top 3）',
-    isUnlocked: (ctx) => Boolean(ctx.isCrown || ctx.isTop3 || ctx.crownCount >= 1)
+    isUnlocked: (ctx) => Boolean(ctx.isCrown || ctx.isTop3 || ctx.crownCount >= 1),
+    progress: (ctx) => ({
+      current: ctx.isCrown || ctx.isTop3 || ctx.crownCount >= 1 ? 1 : 0,
+      target: 1,
+      unit: '次上榜'
+    })
   },
   {
     id: 'crown_legend',
@@ -235,8 +514,20 @@ export const TITLE_CATALOG = [
     icon: '🏆',
     track: '全站灯塔',
     tone: 'gold',
+    rarity: 'legendary',
     desc: '累计登顶全站灯塔 ≥ 3 次，或累计霸榜 ≥ 60 分钟',
-    isUnlocked: (ctx) => Boolean(ctx.crownCount >= 3 || ctx.crownTotalSec >= 3600)
+    isUnlocked: (ctx) => Boolean(ctx.crownCount >= 3 || ctx.crownTotalSec >= 3600),
+    tiers: [
+      { roman: 'I', target: 3 },
+      { roman: 'II', target: 7 },
+      { roman: 'III', target: 15 }
+    ],
+    tierValue: (ctx) => Math.max(ctx.crownCount || 0, Math.floor((ctx.crownTotalSec || 0) / 1200)),
+    progress: (ctx) => {
+      const byCount = { current: Math.min(3, ctx.crownCount || 0), target: 3, unit: '次登顶' };
+      const byMin = { current: Math.min(60, Math.floor((ctx.crownTotalSec || 0) / 60)), target: 60, unit: '分钟霸榜' };
+      return byMin.current / byMin.target > byCount.current / byCount.target ? byMin : byCount;
+    }
   },
   // Track 2: Subject & Healthy Micro-tracks
   {
@@ -245,8 +536,20 @@ export const TITLE_CATALOG = [
     icon: '🧭',
     track: '单科赛道',
     tone: 'blue',
+    rarity: 'rare',
     desc: '在任意单科的今日有效专注中领跑，或单科累计答满 50 题',
-    isUnlocked: (ctx) => Boolean(ctx.isSubjectLeader || ctx.maxSingleSubjectAnswered >= 50)
+    isUnlocked: (ctx) => Boolean(ctx.isSubjectLeader || ctx.maxSingleSubjectAnswered >= 50),
+    tiers: [
+      { roman: 'I', target: 50 },
+      { roman: 'II', target: 120 },
+      { roman: 'III', target: 240 }
+    ],
+    tierValue: (ctx) => Math.max(ctx.isSubjectLeader ? 50 : 0, ctx.maxSingleSubjectAnswered || 0),
+    progress: (ctx) => ({
+      current: ctx.isSubjectLeader ? 50 : Math.min(50, ctx.maxSingleSubjectAnswered || 0),
+      target: 50,
+      unit: '题'
+    })
   },
   {
     id: 'dawn_reader',
@@ -254,8 +557,10 @@ export const TITLE_CATALOG = [
     icon: '🌅',
     track: '健康作息',
     tone: 'ok',
+    rarity: 'common',
     desc: '在清晨 06:00–09:00 时段完成有效专注或刷题（早睡早起不熬夜）',
-    isUnlocked: (ctx) => Boolean(ctx.hasMorningStudy)
+    isUnlocked: (ctx) => Boolean(ctx.hasMorningStudy),
+    progress: (ctx) => ({ current: ctx.hasMorningStudy ? 1 : 0, target: 1, unit: '次晨读' })
   },
   {
     id: 'error_reaper',
@@ -263,8 +568,17 @@ export const TITLE_CATALOG = [
     icon: '⚔️',
     track: '精准攻坚',
     tone: 'warn',
+    rarity: 'rare',
     desc: '通过跨时段检验真正攻克 ≥ 10 道历史错题',
-    isUnlocked: (ctx) => ctx.conqueredWrongs >= 10
+    isUnlocked: (ctx) => ctx.conqueredWrongs >= 10,
+    tiers: [
+      { roman: 'I', target: 10 },
+      { roman: 'II', target: 30 },
+      { roman: 'III', target: 60 },
+      { roman: 'MAX', target: 100 }
+    ],
+    tierValue: (ctx) => ctx.conqueredWrongs || 0,
+    progress: (ctx) => ({ current: Math.min(10, ctx.conqueredWrongs || 0), target: 10, unit: '道错题' })
   },
   {
     id: 'variant_breaker',
@@ -272,8 +586,10 @@ export const TITLE_CATALOG = [
     icon: '🧠',
     track: '深度理解',
     tone: 'blue',
+    rarity: 'rare',
     desc: '独立算对 ≥ 5 道改数变式重算题',
-    isUnlocked: (ctx) => ctx.variantCorrect >= 5
+    isUnlocked: (ctx) => ctx.variantCorrect >= 5,
+    progress: (ctx) => ({ current: Math.min(5, ctx.variantCorrect || 0), target: 5, unit: '道变式题' })
   },
   {
     id: 'chapter_healer',
@@ -281,8 +597,10 @@ export const TITLE_CATALOG = [
     icon: '🛠️',
     track: '精准攻坚',
     tone: 'ok',
+    rarity: 'rare',
     desc: '将一个完整章节的掌握度提升至 ≥ 75%',
-    isUnlocked: (ctx) => ctx.healedChapters >= 1
+    isUnlocked: (ctx) => ctx.healedChapters >= 1,
+    progress: (ctx) => ({ current: Math.min(1, ctx.healedChapters || 0), target: 1, unit: '章' })
   },
   // Track 3: Collective Pool
   {
@@ -291,8 +609,14 @@ export const TITLE_CATALOG = [
     icon: '🌌',
     track: '集体共学',
     tone: 'blue',
+    rarity: 'common',
     desc: '当日贡献 ≥ 15 分钟有效学习参与全站共学能量池',
-    isUnlocked: (ctx) => Boolean(ctx.qualifiedForPool || ctx.todayEffectiveMin >= 15)
+    isUnlocked: (ctx) => Boolean(ctx.qualifiedForPool || ctx.todayEffectiveMin >= 15),
+    progress: (ctx) => ({
+      current: ctx.qualifiedForPool ? 15 : Math.min(15, ctx.todayEffectiveMin || 0),
+      target: 15,
+      unit: '分钟'
+    })
   },
   // Track 4: Ambient Cheers
   {
@@ -301,8 +625,16 @@ export const TITLE_CATALOG = [
     icon: '🕯️',
     track: '微光陪伴',
     tone: 'gold',
+    rarity: 'common',
     desc: '向同科学习伙伴送出 ≥ 3 次加油微光',
-    isUnlocked: (ctx) => ctx.cheersSent >= 3
+    isUnlocked: (ctx) => ctx.cheersSent >= 3,
+    tiers: [
+      { roman: 'I', target: 3 },
+      { roman: 'II', target: 10 },
+      { roman: 'III', target: 25 }
+    ],
+    tierValue: (ctx) => ctx.cheersSent || 0,
+    progress: (ctx) => ({ current: Math.min(3, ctx.cheersSent || 0), target: 3, unit: '次微光' })
   },
   // Track 5: Knowledge Contributors
   {
@@ -311,8 +643,10 @@ export const TITLE_CATALOG = [
     icon: '🔍',
     track: '知识共建',
     tone: 'ok',
+    rarity: 'epic',
     desc: '提交的题库勘误被管理员核实采纳 ≥ 1 次',
-    isUnlocked: (ctx) => ctx.honors.resolvedReports >= 1
+    isUnlocked: (ctx) => ctx.honors.resolvedReports >= 1,
+    progress: (ctx) => ({ current: Math.min(1, ctx.honors.resolvedReports || 0), target: 1, unit: '次采纳' })
   },
   {
     id: 'mnemonic_master',
@@ -320,8 +654,10 @@ export const TITLE_CATALOG = [
     icon: '💡',
     track: '知识共建',
     tone: 'gold',
+    rarity: 'epic',
     desc: '在课程/单题讨论区分享的经验或口诀单条获赞 ≥ 5',
-    isUnlocked: (ctx) => ctx.honors.maxCommentLikes >= 5
+    isUnlocked: (ctx) => ctx.honors.maxCommentLikes >= 5,
+    progress: (ctx) => ({ current: Math.min(5, ctx.honors.maxCommentLikes || 0), target: 5, unit: '个赞' })
   },
   {
     id: 'wiki_editor',
@@ -329,8 +665,10 @@ export const TITLE_CATALOG = [
     icon: '📖',
     track: '知识共建',
     tone: 'gold',
+    rarity: 'epic',
     desc: '提交的课程百科 / 经验指南通过审核上线',
-    isUnlocked: (ctx) => ctx.honors.approvedWikis >= 1
+    isUnlocked: (ctx) => ctx.honors.approvedWikis >= 1,
+    progress: (ctx) => ({ current: Math.min(1, ctx.honors.approvedWikis || 0), target: 1, unit: '篇过审' })
   },
   // Track 6: Long-term Discipline & Mastery
   {
@@ -339,8 +677,16 @@ export const TITLE_CATALOG = [
     icon: '🔥',
     track: '长期自律',
     tone: 'warn',
+    rarity: 'rare',
     desc: '连续 5 天完成真实有效学习打卡',
-    isUnlocked: (ctx) => ctx.longestStreak >= 5
+    isUnlocked: (ctx) => ctx.longestStreak >= 5,
+    tiers: [
+      { roman: 'I', target: 5 },
+      { roman: 'II', target: 10 },
+      { roman: 'III', target: 21 }
+    ],
+    tierValue: (ctx) => ctx.longestStreak || 0,
+    progress: (ctx) => ({ current: Math.min(5, ctx.longestStreak || 0), target: 5, unit: '天' })
   },
   {
     id: 'contract_keeper',
@@ -348,8 +694,10 @@ export const TITLE_CATALOG = [
     icon: '🔖',
     track: '长期自律',
     tone: 'gold',
+    rarity: 'epic',
     desc: '签署并达成一份「7 天期末自律契约」',
-    isUnlocked: (ctx) => ctx.completedContracts >= 1
+    isUnlocked: (ctx) => ctx.completedContracts >= 1,
+    progress: (ctx) => ({ current: Math.min(1, ctx.completedContracts || 0), target: 1, unit: '份契约' })
   },
   {
     id: 'true_master',
@@ -357,8 +705,16 @@ export const TITLE_CATALOG = [
     icon: '🎓',
     track: '长期自律',
     tone: 'ok',
+    rarity: 'epic',
     desc: '累计达到严格掌握（streak ≥ 3）的题目满 30 道',
-    isUnlocked: (ctx) => ctx.totalMastered >= 30
+    isUnlocked: (ctx) => ctx.totalMastered >= 30,
+    tiers: [
+      { roman: 'I', target: 30 },
+      { roman: 'II', target: 80 },
+      { roman: 'III', target: 160 }
+    ],
+    tierValue: (ctx) => ctx.totalMastered || 0,
+    progress: (ctx) => ({ current: Math.min(30, ctx.totalMastered || 0), target: 30, unit: '题' })
   }
 ];
 
@@ -380,8 +736,10 @@ export function defaultCosmeticsState() {
     version: 1,
     equippedSkin: 'default',
     equippedTitle: '',
+    forgedTitle: null, // { prefixId, suffixId }
     unlockedSkins: { default: 1 },
     unlockedTitles: {},
+    seasonStamps: {}, // { [seasonLabel]: unlockedAt }
     displayMode: 'anon', // 'anon' | 'nickname'
     anonAlias: '',
     nickname: '',
@@ -407,8 +765,24 @@ export function normalizeCosmeticsState(raw) {
   for (const [k, v] of Object.entries(raw.unlockedTitles || {})) {
     if (titleIds.has(k) && Number(v) > 0) unlockedTitles[k] = Number(v);
   }
+  const seasonStamps = {};
+  for (const [k, v] of Object.entries(raw.seasonStamps || {})) {
+    if (typeof k === 'string' && k.trim() && Number(v) > 0) {
+      seasonStamps[k.trim().slice(0, 20)] = Number(v);
+    }
+  }
   const equippedSkin = skinIds.has(raw.equippedSkin) ? raw.equippedSkin : 'default';
   const equippedTitle = titleIds.has(raw.equippedTitle) ? raw.equippedTitle : '';
+  let forgedTitle = null;
+  if (raw.forgedTitle && typeof raw.forgedTitle === 'object') {
+    const pid = String(raw.forgedTitle.prefixId || '');
+    const sid = String(raw.forgedTitle.suffixId || '');
+    const p = TITLE_FORGE_PREFIXES.find((x) => x.id === pid);
+    const s = TITLE_FORGE_SUFFIXES.find((x) => x.id === sid);
+    if (p && s && unlockedTitles[p.requiresTitle] && unlockedTitles[s.requiresTitle]) {
+      forgedTitle = { prefixId: pid, suffixId: sid };
+    }
+  }
   const rawCustomMotto = typeof raw.customMotto === 'string' ? raw.customMotto.trim().slice(0, 24) : '';
   const customMottoOk = rawCustomMotto ? validateMottoLocal(rawCustomMotto).ok : false;
   const mottoMode = raw.mottoMode === 'custom' && customMottoOk ? 'custom' : 'preset';
@@ -416,8 +790,10 @@ export function normalizeCosmeticsState(raw) {
     version: 1,
     equippedSkin,
     equippedTitle,
+    forgedTitle,
     unlockedSkins,
     unlockedTitles,
+    seasonStamps,
     displayMode: raw.displayMode === 'nickname' ? 'nickname' : 'anon',
     anonAlias: PRESET_ANON_ALIASES.includes(raw.anonAlias) ? raw.anonAlias : '',
     nickname: typeof raw.nickname === 'string' ? raw.nickname.trim().slice(0, 12) : '',
@@ -463,13 +839,29 @@ export function mergeCosmeticsState(localRaw, remoteRaw) {
       weeklyContracts[wk] = rec;
     }
   }
+  const seasonStamps = { ...local.seasonStamps };
+  for (const [k, ts] of Object.entries(remote.seasonStamps || {})) {
+    if (!seasonStamps[k] || ts < seasonStamps[k]) seasonStamps[k] = ts;
+  }
   const pick = remote.updatedAt > local.updatedAt ? remote : local;
+  const validForged =
+    pick.forgedTitle &&
+    TITLE_FORGE_PREFIXES.some(
+      (p) => p.id === pick.forgedTitle.prefixId && unlockedTitles[p.requiresTitle]
+    ) &&
+    TITLE_FORGE_SUFFIXES.some(
+      (s) => s.id === pick.forgedTitle.suffixId && unlockedTitles[s.requiresTitle]
+    )
+      ? pick.forgedTitle
+      : null;
   return {
     version: 1,
     equippedSkin: unlockedSkins[pick.equippedSkin] ? pick.equippedSkin : 'default',
     equippedTitle: pick.equippedTitle && unlockedTitles[pick.equippedTitle] ? pick.equippedTitle : '',
+    forgedTitle: validForged,
     unlockedSkins,
     unlockedTitles,
+    seasonStamps,
     displayMode: pick.displayMode,
     anonAlias: pick.anonAlias || local.anonAlias || remote.anonAlias,
     nickname: pick.nickname,
@@ -616,6 +1008,7 @@ export function evaluateSkinsAndTitles({ subjectDataMap = {}, cloudSnapshot = nu
     healedChapters: m.healedChapters || 0,
     totalMastered: m.totalMastered || 0,
     totalExams: m.totalExams || 0,
+    multiSubjectDay: Boolean(m.multiSubjectDay),
     longestStreak: m.longestStreak || 0,
     currentStreak: m.currentStreak || 0,
     maxSingleSubjectAnswered,
@@ -664,17 +1057,83 @@ export function evaluateSkinsAndTitles({ subjectDataMap = {}, cloudSnapshot = nu
       newlyUnlockedTitles.push(title);
       dirty = true;
     }
+    const prog = title.progress ? title.progress(ctx) : { current: passed ? 1 : 0, target: 1, unit: '' };
+    const pct = passed ? 100 : Math.min(99, Math.round(((prog.current || 0) / Math.max(1, prog.target || 1)) * 100));
+    const rarityMeta = TITLE_RARITY_META[title.rarity] || TITLE_RARITY_META.common;
+
+    // Evolving Tier calculation (Tier I -> II -> III -> MAX)
+    let tierLevel = passed ? 1 : 0;
+    let tierRoman = '';
+    let nextTierTarget = null;
+    let nextTierPct = 0;
+    if (passed && Array.isArray(title.tiers) && title.tiers.length) {
+      const val = Number(title.tierValue ? title.tierValue(ctx) : prog.current || 0);
+      let idx = 0;
+      for (let i = 0; i < title.tiers.length; i++) {
+        if (val >= title.tiers[i].target) idx = i;
+      }
+      tierLevel = idx + 1;
+      tierRoman = title.tiers[idx].roman;
+      const next = title.tiers[idx + 1];
+      if (next) {
+        nextTierTarget = next.target;
+        nextTierPct = Math.min(99, Math.round((val / Math.max(1, next.target)) * 100));
+      } else {
+        nextTierPct = 100;
+      }
+    }
+
     return {
       ...title,
+      rarityLabel: rarityMeta.label,
+      rarityOrder: rarityMeta.order,
+      tierLevel,
+      tierRoman,
+      nextTierTarget,
+      nextTierPct,
       unlocked: passed,
       unlockedAt: state.unlockedTitles[title.id] || null,
-      equipped: state.equippedTitle === title.id
+      equipped: state.equippedTitle === title.id,
+      progress: prog,
+      progressPct: pct
     };
   });
+
+  // Season Limited Stamp: permanently engrave current exam season on Crown or Weekly Contract completion
+  const currentSeason = getCurrentSeasonStamp(new Date(now));
+  if ((ctx.isCrown || ctx.isTop3 || ctx.completedContracts >= 1) && !state.seasonStamps[currentSeason]) {
+    state.seasonStamps[currentSeason] = now;
+    dirty = true;
+  }
 
   if (dirty) {
     saveCosmeticsState(state, { updatedAt: now });
   }
+
+  const nearMissTargets = [
+    ...skins
+      .filter((s) => !s.unlocked && s.id !== 'default' && s.progressPct > 0)
+      .map((s) => ({
+        kind: 'skin',
+        id: s.id,
+        name: s.name,
+        progress: s.progress,
+        progressPct: s.progressPct
+      })),
+    ...titles
+      .filter((t) => !t.unlocked && t.progressPct > 0)
+      .map((t) => ({
+        kind: 'title',
+        id: t.id,
+        name: t.name,
+        rarity: t.rarity,
+        rarityLabel: t.rarityLabel,
+        progress: t.progress,
+        progressPct: t.progressPct
+      }))
+  ]
+    .sort((a, b) => b.progressPct - a.progressPct)
+    .slice(0, 3);
 
   return {
     state,
@@ -683,6 +1142,11 @@ export function evaluateSkinsAndTitles({ subjectDataMap = {}, cloudSnapshot = nu
     titles,
     newlyUnlockedSkins,
     newlyUnlockedTitles,
+    nearMissTargets,
+    seasonStamps: Object.keys(state.seasonStamps || {}),
+    currentSeason,
+    forgedTitleText: resolveForgedTitleText(state),
+    resonance: getActiveResonance(state.equippedSkin, state.equippedTitle),
     unlockedSkinsCount: skins.filter((s) => s.unlocked && s.id !== 'default').length,
     totalExclusiveSkins: skins.length - 1,
     unlockedTitlesCount: titles.filter((t) => t.unlocked).length,
@@ -693,6 +1157,7 @@ export function evaluateSkinsAndTitles({ subjectDataMap = {}, cloudSnapshot = nu
 // ==================== Live Skin Application & Try-On Preview ====================
 let previewTimer = null;
 let previewSkinId = null;
+let previewEndsAt = 0;
 const skinListeners = new Set();
 
 export function onSkinChange(fn) {
@@ -747,21 +1212,90 @@ export function applySkinToDocument(skinId = getActiveRenderedSkin()) {
     const syncedMode = meta.tone === 'dark' ? 'dark' : 'light';
     rootEl.dataset.colorMode = syncedMode;
     rootEl.dataset.theme = syncedMode;
-    try {
-      const baseUri = document.baseURI || window.location?.href || 'https://20268686.xyz/';
-      const bgHref = meta.bgArt ? new URL(meta.bgArt, baseUri).href : '';
-      const cardHref = meta.cardArt ? new URL(meta.cardArt, baseUri).href : '';
-      if (bgHref) rootEl.style.setProperty('--skin-bg-img', `url("${escapeCssUrl(bgHref)}")`);
-      if (cardHref) rootEl.style.setProperty('--skin-card-img', `url("${escapeCssUrl(cardHref)}")`);
-    } catch {
-      if (meta.bgArt) rootEl.style.setProperty('--skin-bg-img', `url("${escapeCssUrl(meta.bgArt)}")`);
-      if (meta.cardArt) rootEl.style.setProperty('--skin-card-img', `url("${escapeCssUrl(meta.cardArt)}")`);
+    if (meta.bgArt || meta.cardArt) {
+      try {
+        const baseUri = document.baseURI || window.location?.href || 'https://20268686.xyz/';
+        const bgHref = meta.bgArt ? new URL(meta.bgArt, baseUri).href : '';
+        const cardHref = meta.cardArt ? new URL(meta.cardArt, baseUri).href : '';
+        if (bgHref) rootEl.style.setProperty('--skin-bg-img', `url("${escapeCssUrl(bgHref)}")`);
+        else rootEl.style.removeProperty('--skin-bg-img');
+        if (cardHref) rootEl.style.setProperty('--skin-card-img', `url("${escapeCssUrl(cardHref)}")`);
+        else rootEl.style.removeProperty('--skin-card-img');
+      } catch {
+        if (meta.bgArt) rootEl.style.setProperty('--skin-bg-img', `url("${escapeCssUrl(meta.bgArt)}")`);
+        else rootEl.style.removeProperty('--skin-bg-img');
+        if (meta.cardArt) rootEl.style.setProperty('--skin-card-img', `url("${escapeCssUrl(meta.cardArt)}")`);
+        else rootEl.style.removeProperty('--skin-card-img');
+      }
+    } else {
+      rootEl.style.removeProperty('--skin-bg-img');
+      rootEl.style.removeProperty('--skin-card-img');
     }
     if (themeColorMeta) {
       themeColorMeta.setAttribute('content', meta.swatches[0]);
     }
   }
+  updateLivingSkinAtmosphere();
   return effective;
+}
+
+/**
+ * Living Skins Atmosphere Controller:
+ * Drives subtle real-time visual evolution via CSS custom properties (0 layout thrash):
+ * - Warm Lamp Study: shifts from daytime reading light to cozy amber desk cone after 19:00.
+ * - Song Celadon: gradually blooms from faint ink-wash into full mineral blue-green as today's study grows.
+ * - Aurora Observatory: intensifies aurora ribbons with the collective study pool progress.
+ * - Oscilloscope: tightens phosphor lock glow as correct-answer streak climbs.
+ */
+export function updateLivingSkinAtmosphere({
+  todayEffectiveMin = null,
+  dailyGoalMin = 45,
+  poolPct = 0,
+  comboCount = 0,
+  now = new Date()
+} = {}) {
+  if (typeof document === 'undefined') return;
+  const rootEl = document.documentElement;
+  let effMin = todayEffectiveMin;
+  if (effMin === null) {
+    const todaySum = loadDailySummaries()[getLocalDateKey(now)] || {};
+    effMin = Math.round((todaySum.effectiveSec || 0) / 60);
+  }
+  const hour = now.getHours() + now.getMinutes() / 60;
+  // Lamp warmth peaks at night (20:00 - 05:30), softest at midday
+  const lampWarmth = hour >= 20 || hour < 5.5 ? 1 : hour >= 17 ? (hour - 17) / 3 : 0.25;
+  // Celadon ink-to-mineral bloom (0.35 -> 1.0 saturation as daily progress approaches goal)
+  const studyRatio = Math.max(0, Math.min(1, effMin / Math.max(15, dailyGoalMin)));
+  const celadonSat = (0.45 + studyRatio * 0.65).toFixed(2);
+  // Aurora intensity (0.55 -> 1.0 with collective pool)
+  const auroraBoost = (0.55 + (Math.max(0, Math.min(100, Number(poolPct) || 0)) / 100) * 0.45).toFixed(2);
+  // Oscilloscope phase lock (0 -> 1 with combo)
+  const scopeLock = Math.max(0, Math.min(1, (Number(comboCount) || 0) / 8)).toFixed(2);
+
+  rootEl.style.setProperty('--skin-lamp-warmth', lampWarmth.toFixed(2));
+  rootEl.style.setProperty('--skin-celadon-sat', celadonSat);
+  rootEl.style.setProperty('--skin-aurora-boost', auroraBoost);
+  rootEl.style.setProperty('--skin-scope-lock', scopeLock);
+}
+
+export function equipForgedTitle(prefixId, suffixId) {
+  const state = loadCosmeticsState();
+  if (!prefixId || !suffixId) {
+    state.forgedTitle = null;
+    saveCosmeticsState(state);
+    notifySkinListeners();
+    return { ok: true, forgedText: '' };
+  }
+  const p = TITLE_FORGE_PREFIXES.find((x) => x.id === prefixId);
+  const s = TITLE_FORGE_SUFFIXES.find((x) => x.id === suffixId);
+  if (!p || !s) return { ok: false, error: '无效的称号词缀组合' };
+  if (!state.unlockedTitles[p.requiresTitle] || !state.unlockedTitles[s.requiresTitle]) {
+    return { ok: false, error: '需先解锁对应前缀与后缀来源称号' };
+  }
+  state.forgedTitle = { prefixId, suffixId };
+  saveCosmeticsState(state);
+  notifySkinListeners();
+  return { ok: true, forgedText: `${p.text}·${s.text}` };
 }
 
 export function equipSkin(skinId) {
@@ -782,6 +1316,7 @@ export function equipTitle(titleId) {
   const state = loadCosmeticsState();
   if (!titleId) {
     state.equippedTitle = '';
+    state.forgedTitle = null;
     saveCosmeticsState(state);
     notifySkinListeners();
     return { ok: true, title: null };
@@ -792,6 +1327,8 @@ export function equipTitle(titleId) {
     return { ok: false, error: '该称号尚未解锁' };
   }
   state.equippedTitle = meta.id;
+  // Switching to a standard title clears any active forged title override so the chosen title displays immediately
+  state.forgedTitle = null;
   saveCosmeticsState(state);
   notifySkinListeners();
   return { ok: true, title: meta };
@@ -802,10 +1339,12 @@ export function startSkinPreview(skinId, { durationMs = 15000, onEnd } = {}) {
   const meta = getSkinMeta(skinId);
   if (!meta || meta.id === 'default') return null;
   previewSkinId = meta.id;
+  previewEndsAt = Date.now() + durationMs;
   applySkinToDocument(meta.id);
   notifySkinListeners();
   previewTimer = setTimeout(() => {
     previewSkinId = null;
+    previewEndsAt = 0;
     previewTimer = null;
     if (typeof document !== 'undefined') {
       document.getElementById('fehSkinPreviewBar')?.remove();
@@ -822,6 +1361,7 @@ export function cancelSkinPreview({ restore = true } = {}) {
     clearTimeout(previewTimer);
     previewTimer = null;
   }
+  previewEndsAt = 0;
   if (typeof document !== 'undefined') {
     document.getElementById('fehSkinPreviewBar')?.remove();
   }
@@ -836,4 +1376,9 @@ export function cancelSkinPreview({ restore = true } = {}) {
 
 export function isSkinPreviewActive() {
   return Boolean(previewSkinId);
+}
+
+export function getSkinPreviewRemainingSec() {
+  if (!previewSkinId || !previewEndsAt) return 0;
+  return Math.max(0, Math.ceil((previewEndsAt - Date.now()) / 1000));
 }

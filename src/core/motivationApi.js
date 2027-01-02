@@ -17,10 +17,12 @@ import {
   loadCosmeticsState,
   saveCosmeticsState,
   evaluateSkinsAndTitles,
-  applySkinToDocument
+  equipSkin,
+  isSkinPreviewActive
 } from './skinsAndTitles.js';
 
 export const REPORTED_LEDGER_KEY = 'feh-motivation-reported-v1';
+const CROWN_AUTO_EQUIP_DAY_KEY = 'feh-crown-auto-equipped-day-v1';
 
 let latestSnapshot = null;
 let myCheerRef = '';
@@ -99,8 +101,21 @@ function publishSnapshot(snap) {
     myCheerRef = String(snap.me.cheerRef);
   }
   const evalRes = evaluateSkinsAndTitles({ cloudSnapshot: snap });
-  if (snap.me?.isCrown && evalRes.state.equippedSkin === 'default' && evalRes.state.unlockedSkins['gilded-library']) {
-    applySkinToDocument();
+  // Auto-activate Gilded Library once per day when holding the #1 Beacon Crown on default skin
+  if (
+    snap.me?.isCrown &&
+    !isSkinPreviewActive() &&
+    evalRes.state.equippedSkin === 'default' &&
+    evalRes.state.unlockedSkins['gilded-library']
+  ) {
+    const dayKey = String(snap.dayKey || getLocalDateKey());
+    if (safeGetItem(CROWN_AUTO_EQUIP_DAY_KEY) !== dayKey) {
+      safeSetItem(CROWN_AUTO_EQUIP_DAY_KEY, dayKey);
+      const eq = equipSkin('gilded-library');
+      if (eq.ok) {
+        updateMotivationProfile({ equipped_skin: 'gilded-library' }).catch(() => {});
+      }
+    }
   }
   for (const fn of snapshotListeners) {
     try {
@@ -151,7 +166,7 @@ export async function updateMotivationProfile(patch = {}) {
     }
   });
   if (res.ok && res.data?.ok) {
-    // Persist authoritative server-normalized profile fields to avoid local/cloud drift
+    // Persist authoritative server-normalized profile fields without letting stale defaults clobber local unlocks
     const srvProf = res.data.me?.profile;
     saveCosmeticsState(
       srvProf
@@ -163,8 +178,16 @@ export async function updateMotivationProfile(patch = {}) {
             mottoMode: srvProf.mottoMode ?? nextLocal.mottoMode,
             mottoId: srvProf.mottoId,
             customMotto: srvProf.customMotto !== undefined ? srvProf.customMotto : nextLocal.customMotto,
-            equippedTitle: srvProf.equippedTitle,
-            equippedSkin: srvProf.equippedSkin
+            equippedTitle:
+              patch.equipped_title !== undefined
+                ? srvProf.equippedTitle
+                : nextLocal.equippedTitle || srvProf.equippedTitle,
+            equippedSkin:
+              patch.equipped_skin !== undefined
+                ? srvProf.equippedSkin
+                : nextLocal.equippedSkin !== 'default'
+                  ? nextLocal.equippedSkin
+                  : srvProf.equippedSkin
           }
         : nextLocal
     );

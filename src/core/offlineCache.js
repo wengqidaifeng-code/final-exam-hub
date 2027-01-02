@@ -1,4 +1,5 @@
 import { SUBJECTS, getSubjectsByCollege } from '../subjects/registry.js';
+import { SKIN_ASSET_URLS } from './skinsAndTitles.js';
 import { safeGetItem } from './dataMigration.js';
 import {
   loadUserProfile,
@@ -209,6 +210,14 @@ async function runOfflineSync({
   let failed = 0;
   let criticalFailures = 0;
   const imageUrls = new Set();
+
+  // Always cache museum-grade skin artwork (~570KB total) so equipped skins & wardrobe work seamlessly offline
+  for (const skinAsset of SKIN_ASSET_URLS) {
+    if (typeof skinAsset === 'string' && skinAsset.startsWith('./')) {
+      urls.add(skinAsset);
+      imageUrls.add(skinAsset);
+    }
+  }
 
   const harvestSubjectImages = (json) => {
     for (const q of json?.questions || []) {

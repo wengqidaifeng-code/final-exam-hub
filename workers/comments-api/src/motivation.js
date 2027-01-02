@@ -74,7 +74,11 @@ export const ALLOWED_SKIN_IDS = new Set([
   'oscilloscope',
   'gauss-blueprint',
   'aurora-observatory',
-  'warm-lamp-study'
+  'warm-lamp-study',
+  'chalkboard-hall',
+  'amber-terminal',
+  'dunhuang-star',
+  'swiss-bauhaus'
 ]);
 
 export const ALLOWED_TITLE_IDS = new Set([
@@ -874,7 +878,43 @@ export async function handleMotivationRoutes(request, env, url, path, helpers) {
       let nextTitle = cur.equipped_title || '';
       if (body.equipped_title !== undefined) {
         const tid = String(body.equipped_title || '').trim();
-        if (ALLOWED_TITLE_IDS.has(tid)) nextTitle = tid;
+        if (!ALLOWED_TITLE_IDS.has(tid)) {
+          return jsonResponse(request, { error: '无效的荣誉称号' }, 400);
+        }
+        // Server-side entitlement guard for strictly server-verified titles (prevents leaderboard spoofing)
+        if (tid && tid !== cur.equipped_title) {
+          if (tid === 'beacon_crown') {
+            const hasCrown = Number(cur.crown_count || 0) >= 1;
+            let inTop3Today = false;
+            if (!hasCrown) {
+              const top3 = await env.DB.prepare(
+                `SELECT client_id FROM daily_study_leaderboard
+                 WHERE day_key = ? AND hidden_from_board = 0 AND effective_sec > 0
+                 ORDER BY effective_sec DESC, updated_at ASC LIMIT 3`
+              )
+                .bind(dayKey)
+                .all();
+              inTop3Today = (top3.results || []).some((r) => r.client_id === clientId);
+            }
+            if (!hasCrown && !inTop3Today) {
+              return jsonResponse(request, { error: '尚未解锁「今日自习灯塔」称号，请先进入全站日榜 Top 3' }, 403);
+            }
+          } else if (tid === 'crown_legend') {
+            if (Number(cur.crown_count || 0) < 3 && Number(cur.crown_total_sec || 0) < 3600) {
+              return jsonResponse(request, { error: '尚未解锁「常青灯塔守望者」称号（需累计登顶 3 次或霸榜 60 分钟）' }, 403);
+            }
+          } else if (tid === 'errata_detective' || tid === 'mnemonic_master' || tid === 'wiki_editor') {
+            const honors = await queryContributorHonors(env, clientId);
+            const ok =
+              (tid === 'errata_detective' && honors.resolvedReports >= 1) ||
+              (tid === 'mnemonic_master' && honors.maxCommentLikes >= 5) ||
+              (tid === 'wiki_editor' && honors.approvedWikis >= 1);
+            if (!ok) {
+              return jsonResponse(request, { error: '尚未达成该知识共建荣誉称号的解锁条件' }, 403);
+            }
+          }
+        }
+        nextTitle = tid;
       }
 
       let nextSkin = cur.equipped_skin || 'default';

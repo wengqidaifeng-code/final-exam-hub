@@ -467,6 +467,7 @@
   --elev-3: 0 10px 26px rgba(28, 43, 41, 0.1), 0 26px 56px -14px rgba(28, 43, 41, 0.18);
 
   --skin-bg-opacity: 0.34;
+  --skin-bg-filter: saturate(var(--skin-celadon-sat, 0.85));
   --skin-ambient-overlay:
     var(--grain-light),
     radial-gradient(ellipse 88% 42% at 78% -2%, rgba(180, 214, 203, 0.36), transparent 66%),
@@ -574,7 +575,7 @@
 }
 
 /* Precision instrument corner tick brackets via pure CSS gradients */
-:root[data-skin="oscilloscope"] :is(.mainpaper, .sideCard, .hero, .bookTop, .motivationDialog) {
+:root[data-skin="oscilloscope"] :is(.mainpaper, .sideCard, .motivationDialog) {
   background-image:
     linear-gradient(to right, rgba(50, 201, 141, 0.55) 10px, transparent 10px),
     linear-gradient(to bottom, rgba(50, 201, 141, 0.55) 10px, transparent 10px),
@@ -591,11 +592,6 @@
     bottom right, bottom right;
   background-size: 12px 1.5px, 1.5px 12px;
   background-repeat: no-repeat;
-}
-:root[data-skin="oscilloscope"] :is(.hero, .bookTop) {
-  background-image: var(--skin-hero-scrim), var(--skin-card-img, none);
-  background-size: cover;
-  background-position: right center;
 }
 
 :root[data-skin="oscilloscope"] :is(
@@ -754,7 +750,7 @@
   --elev-2: 0 12px 32px rgba(3, 8, 22, 0.48), inset 0 1px 0 rgba(126, 224, 252, 0.22);
   --elev-3: 0 20px 56px rgba(2, 6, 18, 0.65), inset 0 1px 0 rgba(168, 139, 250, 0.28);
 
-  --skin-bg-opacity: 0.5;
+  --skin-bg-opacity: calc(0.32 + var(--skin-aurora-boost, 0.7) * 0.24);
   --skin-ambient-overlay:
     radial-gradient(ellipse 68% 38% at 20% -6%, rgba(99, 213, 245, 0.2), transparent 64%),
     radial-gradient(ellipse 64% 36% at 84% 4%, rgba(168, 139, 250, 0.2), transparent 62%),
@@ -841,7 +837,7 @@
   --skin-bg-opacity: 0.3;
   --skin-ambient-overlay:
     var(--grain-light),
-    radial-gradient(ellipse 74% 46% at 50% -6%, rgba(240, 192, 114, 0.3), rgba(240, 192, 114, 0.08) 48%, transparent 74%),
+    radial-gradient(ellipse 74% 46% at 50% -6%, rgba(240, 192, 114, calc(0.14 + var(--skin-lamp-warmth, 0.5) * 0.26)), rgba(240, 192, 114, 0.08) 48%, transparent 74%),
     linear-gradient(180deg, rgba(244, 237, 224, 0.24) 0%, rgba(244, 237, 224, 0.86) 58%, rgba(244, 237, 224, 0.96) 100%);
   --skin-hero-scrim: linear-gradient(96deg, rgba(253, 249, 240, 0.96) 0%, rgba(250, 243, 231, 0.84) 56%, rgba(243, 230, 208, 0.34) 100%);
   --skin-hero-border: #d8ba92;
@@ -850,6 +846,275 @@
 
 :root[data-skin="warm-lamp-study"] :is(.sheet, .studyPanel, .mainpaper, .sideCard, .courseCard) {
   background-image: var(--grain-light);
+}
+
+/* ==========================================================================
+   SKIN 7: CHALKBOARD HALL (阶梯黑板 · 考场沉浸)
+   Material: Deep matte forest slate chalkboard + chalk dust grain + warm yellow chalk accents
+   ========================================================================== */
+:root[data-skin="chalkboard-hall"] {
+  --bg: #10211a;
+  --bg-glow: #142a21;
+  --paper: #172d24;
+  --sheet: #172d24;
+  --card: #1b342a;
+  --skin-elevated: #203c31;
+  --skin-control-bg: #1f3a2f;
+  --skin-header-bg: rgba(16, 33, 26, 0.9);
+  --ink: #f1f5ef;
+  --muted: #b4c7bc;
+  --sub: #b4c7bc;
+  --faint: #84a090;
+  --line: #2d4c3e;
+  --border-subtle: rgba(241, 245, 239, 0.16);
+  --border-strong: rgba(243, 213, 141, 0.34);
+  --tint: rgba(243, 213, 141, 0.12);
+
+  --brand: #f3d58d;
+  --btn: #d6b25e;
+  --btn-ink: #11221b;
+  --brand-dark: #f7df9f;
+  --brand-soft: rgba(243, 213, 141, 0.13);
+  --brand-border: rgba(243, 213, 141, 0.36);
+  --accent: #9be0b5;
+  --accent-ink: #f1f5ef;
+  --warm-accent: #f3d58d;
+  --shadow-badge: #4c6b58;
+  --ring-bg: #172d24;
+
+  --ok: #8fe3b0;
+  --ok-soft: rgba(143, 227, 176, 0.14);
+  --bad: #f29494;
+  --bad-soft: rgba(242, 148, 148, 0.15);
+  --warn: #f3d58d;
+  --warn-soft: rgba(243, 213, 141, 0.15);
+  --gold: #f5d88e;
+  --gold-soft: rgba(245, 216, 142, 0.15);
+  --blue: #9ad4f5;
+  --blue-soft: rgba(154, 212, 245, 0.14);
+
+  --specular-top: inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  --elev-1: 0 2px 8px rgba(0, 0, 0, 0.34);
+  --elev-2: 0 8px 24px rgba(0, 0, 0, 0.44);
+  --elev-3: 0 16px 44px rgba(0, 0, 0, 0.58);
+
+  --skin-ambient-overlay:
+    var(--grain-dark),
+    radial-gradient(ellipse 80% 42% at 50% 0%, rgba(243, 213, 141, 0.08), transparent 68%),
+    linear-gradient(180deg, rgba(16, 33, 26, 0.2) 0%, #10211a 100%);
+  --skin-hero-scrim: linear-gradient(110deg, rgba(23, 45, 36, 0.96) 0%, rgba(28, 54, 43, 0.92) 100%);
+  --skin-hero-border: rgba(243, 213, 141, 0.32);
+}
+
+:root[data-skin="chalkboard-hall"] :is(.mainpaper, .sideCard, .courseCard) {
+  background-image: var(--grain-dark);
+  border-style: dashed;
+  border-color: rgba(241, 245, 239, 0.22);
+}
+
+/* ==========================================================================
+   SKIN 8: 1983 AMBER TERMINAL (赛博终端 · 1983 琥珀磷光)
+   Material: Vintage IBM monochrome amber CRT + faint scanlines + crisp monospace UI
+   ========================================================================== */
+:root[data-skin="amber-terminal"] {
+  --bg: #120c05;
+  --bg-glow: #181007;
+  --paper: #1b1208;
+  --sheet: #1b1208;
+  --card: #21160a;
+  --skin-elevated: #271a0b;
+  --skin-control-bg: #26190a;
+  --skin-header-bg: rgba(18, 12, 5, 0.94);
+  --ink: #ffe4b5;
+  --muted: #c99c5d;
+  --sub: #c99c5d;
+  --faint: #8f6b3a;
+  --line: #3d2911;
+  --border-subtle: rgba(245, 166, 35, 0.22);
+  --border-strong: rgba(245, 166, 35, 0.42);
+  --tint: rgba(245, 166, 35, 0.13);
+
+  --radius-panel: 6px;
+  --radius-banner: 6px;
+  --radius-card: 5px;
+  --radius-btn: 4px;
+  --radius-control: 4px;
+
+  --brand: #f5a623;
+  --btn: #d98b12;
+  --btn-ink: #140c02;
+  --brand-dark: #ffbc47;
+  --brand-soft: rgba(245, 166, 35, 0.13);
+  --brand-border: rgba(245, 166, 35, 0.42);
+  --accent: #ffd07b;
+  --accent-ink: #ffe4b5;
+  --warm-accent: #f5a623;
+  --shadow-badge: #69410a;
+  --ring-bg: #1b1208;
+
+  --ok: #9ee070;
+  --ok-soft: rgba(158, 224, 112, 0.14);
+  --bad: #ff7b6b;
+  --bad-soft: rgba(255, 123, 107, 0.15);
+  --warn: #f5a623;
+  --warn-soft: rgba(245, 166, 35, 0.16);
+  --gold: #ffcb6b;
+  --gold-soft: rgba(255, 203, 107, 0.16);
+  --blue: #f0b86e;
+  --blue-soft: rgba(240, 184, 110, 0.14);
+
+  --specular-top: inset 0 1px 0 rgba(255, 208, 123, 0.15);
+  --elev-1: 0 2px 6px rgba(0, 0, 0, 0.42);
+  --elev-2: 0 8px 24px rgba(0, 0, 0, 0.54), 0 0 0 1px rgba(245, 166, 35, 0.1);
+  --elev-3: 0 16px 44px rgba(0, 0, 0, 0.68), 0 0 0 1px rgba(245, 166, 35, 0.18);
+
+  --skin-ambient-overlay:
+    repeating-linear-gradient(0deg, rgba(245, 166, 35, 0.03) 0px, rgba(245, 166, 35, 0.03) 1px, transparent 1px, transparent 4px),
+    radial-gradient(ellipse 72% 40% at 50% -4%, rgba(245, 166, 35, 0.14), transparent 68%);
+  --skin-hero-scrim: linear-gradient(100deg, rgba(27, 18, 8, 0.96) 0%, rgba(39, 26, 11, 0.92) 100%);
+  --skin-hero-border: rgba(245, 166, 35, 0.44);
+}
+
+:root[data-skin="amber-terminal"] :is(h1, h2, .qIdxNum, .beaconTimeChip, .lbRankNum, .jumpGrid button, .focusClockNum) {
+  font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+}
+
+/* ==========================================================================
+   SKIN 9: DUNHUANG STAR CHART (敦煌星图 · 藻井金碧)
+   Material: Tang mineral lapis-indigo + malachite turquoise + vermilion & mud-gold
+   ========================================================================== */
+:root[data-skin="dunhuang-star"] {
+  --bg: #111726;
+  --bg-glow: #151e32;
+  --paper: #182236;
+  --sheet: #182236;
+  --card: #1d2840;
+  --skin-elevated: #22304d;
+  --skin-control-bg: #212e49;
+  --skin-header-bg: rgba(17, 23, 38, 0.9);
+  --ink: #f6efe2;
+  --muted: #b5bfd4;
+  --sub: #b5bfd4;
+  --faint: #8493b2;
+  --line: #2d3d5c;
+  --border-subtle: rgba(230, 178, 92, 0.22);
+  --border-strong: rgba(88, 184, 166, 0.38);
+  --tint: rgba(230, 178, 92, 0.13);
+
+  --brand: #e6b25c;
+  --btn: #c9923a;
+  --btn-ink: #171005;
+  --brand-dark: #f2c374;
+  --brand-soft: rgba(230, 178, 92, 0.14);
+  --brand-border: rgba(230, 178, 92, 0.4);
+  --accent: #58b8a6;
+  --accent-ink: #f6efe2;
+  --warm-accent: #d96452;
+  --shadow-badge: #5c4318;
+  --ring-bg: #182236;
+
+  --ok: #58b8a6;
+  --ok-soft: rgba(88, 184, 166, 0.15);
+  --bad: #e87a6b;
+  --bad-soft: rgba(232, 122, 107, 0.16);
+  --warn: #e6b25c;
+  --warn-soft: rgba(230, 178, 92, 0.16);
+  --gold: #f0c271;
+  --gold-soft: rgba(240, 194, 113, 0.16);
+  --blue: #7ab8e8;
+  --blue-soft: rgba(122, 184, 232, 0.15);
+
+  --specular-top: inset 0 1px 0 rgba(230, 178, 92, 0.24);
+  --elev-1: 0 3px 10px rgba(4, 8, 20, 0.38);
+  --elev-2: 0 10px 28px rgba(4, 8, 20, 0.48);
+  --elev-3: 0 18px 48px rgba(4, 8, 20, 0.64);
+
+  --skin-ambient-overlay:
+    radial-gradient(circle at 18% 12%, rgba(88, 184, 166, 0.16), transparent 46%),
+    radial-gradient(circle at 82% 8%, rgba(217, 100, 82, 0.14), transparent 44%),
+    radial-gradient(ellipse 70% 34% at 50% -4%, rgba(230, 178, 92, 0.16), transparent 64%);
+  --skin-hero-scrim: linear-gradient(102deg, rgba(24, 34, 54, 0.96) 0%, rgba(29, 43, 66, 0.9) 100%);
+  --skin-hero-border: rgba(230, 178, 92, 0.42);
+}
+
+:root[data-skin="dunhuang-star"] :is(h1, h2, .readTitle, .heroLead h2) {
+  font-family: var(--font-serif);
+  letter-spacing: 0.04em;
+}
+:root[data-skin="dunhuang-star"] .mainpaper::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 6%;
+  right: 6%;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, #58b8a6, #e6b25c, #d96452, transparent);
+  pointer-events: none;
+}
+
+/* ==========================================================================
+   SKIN 10: SWISS BAUHAUS (瑞士网格 · 包豪斯印刷)
+   Material: Heavy archival off-white print stock + Swiss grid + Vermilion / Cobalt order
+   ========================================================================== */
+:root[data-skin="swiss-bauhaus"] {
+  --bg: #f3f0e8;
+  --bg-glow: #f3f0e8;
+  --paper: #fbf9f3;
+  --sheet: #fbf9f3;
+  --card: #ffffff;
+  --skin-header-bg: rgba(251, 249, 243, 0.92);
+  --ink: #141414;
+  --muted: #52504c;
+  --sub: #52504c;
+  --faint: #7a766e;
+  --line: #d4cec0;
+  --border-subtle: rgba(20, 20, 20, 0.16);
+  --border-strong: rgba(20, 20, 20, 0.34);
+  --tint: #ebe6da;
+
+  --radius-panel: 4px;
+  --radius-banner: 4px;
+  --radius-card: 4px;
+  --radius-btn: 3px;
+  --radius-control: 3px;
+
+  --brand: #d63b2f;
+  --btn: #d63b2f;
+  --btn-ink: #ffffff;
+  --brand-dark: #b32b20;
+  --brand-soft: #fae8e6;
+  --brand-border: #e6a8a2;
+  --accent: #1c4a9c;
+  --accent-ink: #141414;
+  --warm-accent: #e0a81c;
+  --shadow-badge: #c9c1b2;
+  --ring-bg: #fbf9f3;
+
+  --ok: #1b6b4b;
+  --ok-soft: #e6f3ec;
+  --bad: #c92d22;
+  --bad-soft: #fcebea;
+  --warn: #b87a0c;
+  --warn-soft: #fcf4df;
+  --gold: #a66f0c;
+  --gold-soft: #faf1dc;
+  --blue: #1c4a9c;
+  --blue-soft: #e6eefc;
+
+  --specular-top: none;
+  --elev-1: 2px 2px 0 rgba(20, 20, 20, 0.08);
+  --elev-2: 4px 4px 0 rgba(20, 20, 20, 0.1);
+  --elev-3: 6px 6px 0 rgba(20, 20, 20, 0.14);
+
+  --skin-ambient-overlay:
+    linear-gradient(90deg, rgba(20, 20, 20, 0.035) 1px, transparent 1px) 0 0 / 28px 28px,
+    linear-gradient(0deg, rgba(20, 20, 20, 0.035) 1px, transparent 1px) 0 0 / 28px 28px;
+  --skin-hero-scrim: linear-gradient(95deg, rgba(251, 249, 243, 0.98) 0%, rgba(243, 240, 232, 0.95) 100%);
+  --skin-hero-border: #141414;
+}
+
+:root[data-skin="swiss-bauhaus"] .mainpaper {
+  border-top: 3px solid #d63b2f;
 }
 
 /* ==========================================================================
@@ -1057,7 +1322,7 @@
   flex: none;
 }
 
-@media (max-width: 1380px) {
+@media (max-width: 1180px) {
   .headerTitleText {
     display: none;
   }
@@ -2008,6 +2273,92 @@
   --mu-btn-ink: #ffffff;
   --mu-radius: 10px;
 }
+.miniUiFrame[data-mini-skin="chalkboard-hall"] {
+  --mu-surface: rgba(23, 45, 36, 0.92);
+  --mu-opt-bg: rgba(32, 60, 49, 0.9);
+  --mu-border: rgba(241, 245, 239, 0.24);
+  --mu-ink: #f1f5ef;
+  --mu-key-bg: rgba(243, 213, 141, 0.16);
+  --mu-brand: #f3d58d;
+  --mu-brand-soft: rgba(243, 213, 141, 0.14);
+  --mu-accent: #9be0b5;
+  --mu-accent-soft: rgba(155, 224, 181, 0.14);
+  --mu-accent-border: rgba(155, 224, 181, 0.35);
+  --mu-btn-ink: #10211a;
+  --mu-radius: 7px;
+}
+.miniUiFrame[data-mini-skin="amber-terminal"] {
+  --mu-surface: rgba(27, 18, 8, 0.94);
+  --mu-opt-bg: rgba(39, 26, 11, 0.92);
+  --mu-border: rgba(245, 166, 35, 0.38);
+  --mu-ink: #ffe4b5;
+  --mu-key-bg: rgba(245, 166, 35, 0.18);
+  --mu-brand: #f5a623;
+  --mu-brand-soft: rgba(245, 166, 35, 0.16);
+  --mu-accent: #ffd07b;
+  --mu-accent-soft: rgba(245, 166, 35, 0.14);
+  --mu-accent-border: rgba(245, 166, 35, 0.4);
+  --mu-btn-ink: #120c05;
+  --mu-radius: 4px;
+  --mu-pill-radius: 2px;
+}
+.miniUiFrame[data-mini-skin="dunhuang-star"] {
+  --mu-surface: rgba(24, 34, 54, 0.92);
+  --mu-opt-bg: rgba(34, 48, 77, 0.88);
+  --mu-border: rgba(230, 178, 92, 0.34);
+  --mu-ink: #f6efe2;
+  --mu-key-bg: rgba(230, 178, 92, 0.18);
+  --mu-brand: #e6b25c;
+  --mu-brand-soft: rgba(230, 178, 92, 0.15);
+  --mu-accent: #58b8a6;
+  --mu-accent-soft: rgba(88, 184, 166, 0.16);
+  --mu-accent-border: rgba(88, 184, 166, 0.38);
+  --mu-btn-ink: #171005;
+  --mu-radius: 8px;
+}
+.miniUiFrame[data-mini-skin="swiss-bauhaus"] {
+  --mu-surface: rgba(251, 249, 243, 0.96);
+  --mu-opt-bg: #f3f0e8;
+  --mu-border: rgba(20, 20, 20, 0.28);
+  --mu-ink: #141414;
+  --mu-key-bg: rgba(20, 20, 20, 0.1);
+  --mu-brand: #d63b2f;
+  --mu-brand-soft: rgba(214, 59, 47, 0.12);
+  --mu-accent: #1c4a9c;
+  --mu-accent-soft: rgba(28, 74, 156, 0.12);
+  --mu-accent-border: rgba(28, 74, 156, 0.34);
+  --mu-btn-ink: #ffffff;
+  --mu-radius: 3px;
+  --mu-pill-radius: 2px;
+}
+
+/* Procedural Gallery Stage Artwork for the 4 Bespoke Original Material Skins */
+[data-art-skin="chalkboard-hall"] {
+  background:
+    radial-gradient(ellipse 85% 60% at 25% 15%, rgba(243, 213, 141, 0.14), transparent 60%),
+    linear-gradient(135deg, #0d1d17 0%, #193429 55%, #12261e 100%);
+}
+[data-art-skin="amber-terminal"] {
+  background:
+    repeating-linear-gradient(0deg, rgba(245, 166, 35, 0.08) 0px, rgba(245, 166, 35, 0.08) 1px, transparent 1px, transparent 4px),
+    radial-gradient(ellipse 80% 60% at 75% 20%, rgba(245, 166, 35, 0.24), transparent 62%),
+    linear-gradient(145deg, #0f0903 0%, #241607 100%);
+}
+[data-art-skin="dunhuang-star"] {
+  background:
+    radial-gradient(circle at 20% 22%, rgba(88, 184, 166, 0.32), transparent 48%),
+    radial-gradient(circle at 82% 24%, rgba(217, 100, 82, 0.28), transparent 44%),
+    radial-gradient(circle at 52% 10%, rgba(230, 178, 92, 0.3), transparent 52%),
+    linear-gradient(145deg, #0f1524 0%, #1c2944 100%);
+}
+[data-art-skin="swiss-bauhaus"] {
+  background:
+    linear-gradient(90deg, #d63b2f 0 18%, transparent 18%),
+    linear-gradient(0deg, #1c4a9c 0 14%, transparent 14%),
+    linear-gradient(90deg, rgba(20, 20, 20, 0.06) 1px, transparent 1px) 0 0 / 18px 18px,
+    linear-gradient(0deg, rgba(20, 20, 20, 0.06) 1px, transparent 1px) 0 0 / 18px 18px,
+    #f3f0e8;
+}
 
 /* Streamlined Skin Card Body */
 .skinCardBody {
@@ -2280,16 +2631,727 @@
 
 @media (prefers-reduced-motion: reduce) {
   .cheerToast,
+  .unlockCeremonyCard,
   .poolFill,
-  :root[data-skin] body::before {
+  :root[data-skin] body::before,
+  :root[data-skin="aurora-observatory"] .mainpaper::after {
     animation: none;
     transition: none;
   }
 }
 
+/* ==========================================================================
+   PER-SKIN PRACTICE MICRO-JUICE & ARTISTIC SENSORY DETAILS
+   ========================================================================== */
+:root[data-skin="gilded-library"] .paperProgressFill {
+  background: linear-gradient(90deg, #9a7439, #dfc28d, #b28c4e);
+  box-shadow: 0 0 8px rgba(204, 169, 110, 0.35);
+}
+
+:root[data-skin="song-celadon"] .mainpaper .pick.pass {
+  position: relative;
+}
+:root[data-skin="song-celadon"] .mainpaper .pick.pass::after {
+  content: "已悟";
+  margin-left: auto;
+  flex: none;
+  padding: 1px 5px;
+  border-radius: 3px;
+  border: 1px solid rgba(179, 58, 49, 0.45);
+  background: rgba(179, 58, 49, 0.08);
+  color: #a32e25;
+  font-family: var(--font-serif);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+}
+
+:root[data-skin="oscilloscope"] .paperProgressFill {
+  box-shadow: 0 0 calc(8px + var(--skin-scope-lock, 0) * 10px) rgba(50, 201, 141, calc(0.45 + var(--skin-scope-lock, 0) * 0.4));
+}
+:root[data-skin="oscilloscope"] .mainpaper .pick.pass {
+  box-shadow: inset 2px 0 0 #3ad196, 0 0 calc(10px + var(--skin-scope-lock, 0) * 10px) rgba(50, 201, 141, calc(0.12 + var(--skin-scope-lock, 0) * 0.14));
+}
+
+:root[data-skin="gauss-blueprint"] .katex-display {
+  padding: 8px 12px;
+  border-radius: 6px;
+  background: rgba(28, 83, 173, 0.035);
+  border-left: 2px solid rgba(28, 83, 173, 0.34);
+}
+
+@keyframes auroraBreath {
+  0%, 100% { opacity: 0.65; }
+  50% { opacity: 1; }
+}
+:root[data-skin="aurora-observatory"] .mainpaper::after {
+  animation: auroraBreath 14s ease-in-out infinite;
+}
+
+:root[data-skin="warm-lamp-study"] .mainpaper {
+  box-shadow: inset 0 1px 0 rgba(255, 253, 247, 0.95), 0 8px 28px -8px rgba(169, 92, 42, 0.12), var(--elev-2);
+}
+
+/* ==========================================================================
+   4-TIER RARITY TITLE INSIGNIAS, NEAR-MISS STRIP, CRAFT TAGS & UNLOCK CEREMONY
+   ========================================================================== */
+.wardrobeResonancePill {
+  background: linear-gradient(95deg, var(--ok-soft), var(--gold-soft));
+  border-color: color-mix(in srgb, var(--gold) 45%, transparent);
+  color: var(--ink);
+}
+
+.nearMissStrip {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 10px 13px;
+  margin-top: 10px;
+  border-radius: var(--radius-card);
+  border: 1px dashed color-mix(in srgb, var(--brand) 38%, var(--border-subtle));
+  background: color-mix(in srgb, var(--brand-soft) 55%, var(--paper));
+  font-size: 12.5px;
+}
+.nearMissLead {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 700;
+  color: var(--brand);
+  white-space: nowrap;
+}
+.nearMissItems {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+.nearMissChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 9px;
+  border-radius: var(--radius-pill);
+  background: var(--paper);
+  border: 1px solid var(--border-subtle);
+  color: var(--muted);
+}
+.nearMissChip b {
+  color: var(--ink);
+}
+
+.skinCraftTags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.skinCraftTags span {
+  padding: 2px 7px;
+  border-radius: 5px;
+  font-size: 11px;
+  font-weight: 560;
+  background: color-mix(in srgb, var(--brand-soft) 60%, var(--bg));
+  color: var(--brand);
+  border: 1px solid color-mix(in srgb, var(--brand) 20%, transparent);
+}
+.skinCuratorNote {
+  font-size: 12px;
+  color: var(--muted);
+  font-style: italic;
+  line-height: 1.5;
+  padding-left: 8px;
+  border-left: 2px solid color-mix(in srgb, var(--brand) 36%, var(--border-subtle));
+}
+
+/* Title Rarity Tiers */
+.titleBadgeCluster {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+}
+.titleRarityTag {
+  padding: 1px 6px;
+  border-radius: 4px;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  border: 1px solid var(--border-subtle);
+  color: var(--muted);
+  background: color-mix(in srgb, var(--bg) 75%, var(--paper));
+}
+.titleRarityTag.isRarity-rare {
+  color: var(--blue);
+  background: var(--blue-soft);
+  border-color: color-mix(in srgb, var(--blue) 36%, transparent);
+}
+.titleRarityTag.isRarity-epic {
+  color: var(--gold);
+  background: var(--gold-soft);
+  border-color: color-mix(in srgb, var(--gold) 44%, transparent);
+}
+.titleRarityTag.isRarity-legendary {
+  color: #b45309;
+  background: linear-gradient(95deg, rgba(250, 225, 135, 0.36), rgba(168, 139, 250, 0.24));
+  border-color: rgba(217, 155, 38, 0.58);
+}
+:root[data-color-mode="dark"] .titleRarityTag.isRarity-legendary,
+:root[data-skin-tone="dark"] .titleRarityTag.isRarity-legendary {
+  color: #fde68a;
+  background: linear-gradient(95deg, rgba(234, 179, 8, 0.22), rgba(168, 139, 250, 0.24));
+  border-color: rgba(250, 204, 21, 0.55);
+}
+
+.titleCard.unlocked.isRarity-rare {
+  border-color: color-mix(in srgb, var(--blue) 34%, var(--border-subtle));
+}
+.titleCard.unlocked.isRarity-epic {
+  border-color: color-mix(in srgb, var(--gold) 46%, var(--border-subtle));
+  background: linear-gradient(155deg, var(--paper) 68%, color-mix(in srgb, var(--gold-soft) 55%, var(--paper)));
+}
+.titleCard.unlocked.isRarity-legendary {
+  border-color: rgba(217, 155, 38, 0.62);
+  background: linear-gradient(145deg, var(--paper) 55%, color-mix(in srgb, var(--gold-soft) 65%, var(--paper)) 82%, color-mix(in srgb, var(--blue-soft) 45%, var(--paper)));
+  box-shadow: var(--specular-top), 0 6px 20px -6px rgba(217, 155, 38, 0.24);
+}
+.titleProgTrack {
+  height: 4px;
+  border-radius: 99px;
+  background: color-mix(in srgb, var(--ink) 10%, var(--line));
+  overflow: hidden;
+  margin-top: 2px;
+}
+.titleProgTrack > i {
+  display: block;
+  height: 100%;
+  background: var(--brand);
+  border-radius: 99px;
+}
+
+/* Inline Title Chip for Leaderboard Top 5 & Cheer Toast */
+.lbTitleChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 6px;
+  border-radius: var(--radius-pill);
+  font-size: 11px;
+  font-weight: 640;
+  background: var(--brand-soft);
+  color: var(--brand);
+  border: 1px solid color-mix(in srgb, var(--brand) 28%, transparent);
+  vertical-align: middle;
+}
+.lbTitleChip.isRarity-epic {
+  background: var(--gold-soft);
+  color: var(--gold);
+  border-color: color-mix(in srgb, var(--gold) 40%, transparent);
+}
+.lbTitleChip.isRarity-legendary {
+  background: linear-gradient(95deg, rgba(250, 225, 135, 0.34), rgba(168, 139, 250, 0.24));
+  color: var(--gold);
+  border-color: rgba(217, 155, 38, 0.56);
+}
+
+.headerTitleTag.isRarity-rare {
+  background: var(--blue-soft);
+  color: var(--blue);
+  border-color: color-mix(in srgb, var(--blue) 36%, transparent);
+}
+.headerTitleTag.isRarity-legendary {
+  background: linear-gradient(95deg, rgba(250, 225, 135, 0.34), rgba(168, 139, 250, 0.24));
+  border-color: rgba(217, 155, 38, 0.56);
+}
+
+/* Interactive Unlock Ceremony Card */
+.unlockCeremonyCard {
+  position: fixed;
+  right: 20px;
+  bottom: 24px;
+  z-index: 940;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: var(--radius-panel);
+  background: var(--paper);
+  color: var(--ink);
+  border: 1.5px solid color-mix(in srgb, var(--gold) 55%, var(--brand));
+  box-shadow: var(--specular-top), var(--elev-3);
+  max-width: min(410px, calc(100vw - 28px));
+  animation: cheerSlideIn 0.32s var(--ease-spring);
+}
+.unlockThumb {
+  width: 50px;
+  height: 50px;
+  border-radius: 11px;
+  background-size: cover;
+  background-position: center;
+  background-color: var(--brand-soft);
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  display: grid;
+  place-items: center;
+  flex: none;
+  box-shadow: inset 0 0 0 100px rgba(10, 14, 24, 0.32);
+}
+.unlockThumb.isTitleThumb {
+  box-shadow: none;
+  color: var(--gold);
+  background: var(--gold-soft);
+  border-color: color-mix(in srgb, var(--gold) 38%, transparent);
+}
+.unlockCeremonyBody {
+  flex: 1;
+  min-width: 0;
+  cursor: pointer;
+}
+.unlockTierTag {
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--gold);
+  letter-spacing: 0.04em;
+}
+.unlockCeremonyTitle {
+  font-size: 14.5px;
+  font-weight: 720;
+  color: var(--ink);
+  margin-top: 1px;
+}
+.unlockCeremonySub {
+  font-size: 12px;
+  color: var(--muted);
+  margin-top: 2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.unlockCeremonyActions {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex: none;
+}
+.unlockCloseBtn {
+  min-width: 28px;
+  min-height: 28px;
+  width: 28px;
+  height: 28px;
+}
+
+.reportModalTopBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+.reportPrivacyToggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  color: var(--muted);
+  cursor: pointer;
+  user-select: none;
+}
+
+@media (max-width: 760px) {
+  .unlockCeremonyCard {
+    right: 12px;
+    left: 12px;
+    bottom: 74px;
+    max-width: none;
+  }
+}
+
+/* ==========================================================================
+   3D HOLOGRAPHIC FOIL SHADERS, TITLE FORGE, SEASON STAMPS, STUDY CARD & CEREMONY
+   ========================================================================== */
+.wardrobeHeadBtns {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.holoInteractive {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  transform: perspective(900px) rotateX(var(--holo-rx, 0deg)) rotateY(var(--holo-ry, 0deg));
+  transition: transform 0.16s ease-out, border-color 0.18s ease, box-shadow 0.2s ease;
+  will-change: transform;
+}
+.holoInteractive::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: 6;
+  opacity: calc(var(--holo-o, 0) * 0.42);
+  background:
+    radial-gradient(circle at var(--holo-px, 50%) var(--holo-py, 50%), rgba(255, 255, 255, 0.55) 0%, transparent 52%),
+    linear-gradient(125deg, transparent 20%, rgba(250, 225, 135, 0.22) 45%, rgba(99, 213, 245, 0.22) 60%, transparent 80%);
+  mix-blend-mode: overlay;
+  transition: opacity 0.25s ease;
+}
+.holoInteractive.isRarity-legendary::after,
+.holoInteractive[data-skin-card="aurora-observatory"]::after,
+.holoInteractive[data-skin-card="dunhuang-star"]::after {
+  opacity: calc(var(--holo-o, 0) * 0.62);
+  background:
+    radial-gradient(circle at var(--holo-px, 50%) var(--holo-py, 50%), rgba(255, 255, 255, 0.65) 0%, rgba(99, 213, 245, 0.35) 28%, rgba(168, 139, 250, 0.3) 50%, transparent 74%);
+  mix-blend-mode: color-dodge;
+}
+.holoInteractive[data-skin-card="gilded-library"]::after {
+  background:
+    radial-gradient(circle at var(--holo-px, 50%) var(--holo-py, 50%), rgba(243, 213, 141, 0.55) 0%, transparent 56%),
+    repeating-linear-gradient(135deg, rgba(223, 194, 141, 0.08) 0 2px, transparent 2px 5px);
+}
+
+/* Evolving Title Tier Badge */
+.titleTierPip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 5px;
+  min-height: 17px;
+  border-radius: 4px;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  background: var(--brand-soft);
+  color: var(--brand);
+  border: 1px solid color-mix(in srgb, var(--brand) 36%, transparent);
+}
+.titleTierPip.isTier-2 {
+  background: var(--blue-soft);
+  color: var(--blue);
+  border-color: color-mix(in srgb, var(--blue) 45%, transparent);
+}
+.titleTierPip.isTier-3,
+.titleTierPip.isTier-4 {
+  background: linear-gradient(95deg, rgba(250, 225, 135, 0.38), rgba(168, 139, 250, 0.25));
+  color: var(--gold);
+  border-color: rgba(217, 155, 38, 0.56);
+}
+.titleProgTrack.isEvolve > i {
+  background: linear-gradient(90deg, var(--gold), var(--brand));
+}
+
+/* Title Forge & Season Stamps Panel */
+.titleForgePanel {
+  margin-top: 16px;
+  padding: 15px 16px;
+  border-radius: var(--radius-card);
+  border: 1px solid color-mix(in srgb, var(--gold) 30%, var(--border-subtle));
+  background: color-mix(in srgb, var(--bg) 68%, var(--paper));
+}
+.titleForgeHead {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.titleForgeHeading {
+  margin: 7px 0 0;
+  font-size: 15px;
+  font-weight: 640;
+}
+.seasonStampRow {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.seasonStampBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 9px;
+  border-radius: 5px;
+  font-size: 11.5px;
+  font-weight: 700;
+  background: rgba(179, 58, 49, 0.1);
+  color: #b33a31;
+  border: 1px solid rgba(179, 58, 49, 0.38);
+}
+:root[data-skin-tone="dark"] .seasonStampBadge,
+:root[data-color-mode="dark"] .seasonStampBadge {
+  color: #f6b3a8;
+  background: rgba(232, 122, 107, 0.14);
+  border-color: rgba(232, 122, 107, 0.42);
+}
+.titleForgeControls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+.titleForgeControls select {
+  min-height: 34px;
+  padding: 4px 10px;
+  border-radius: var(--radius-control);
+  border: 1px solid var(--border-strong);
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 13px;
+}
+.titleForgeDot {
+  font-weight: 800;
+  color: var(--muted);
+}
+
+/* Clickable Leaderboard Row -> Peer Study Namecard Modal */
+.lbRow.isClickablePeer {
+  cursor: pointer;
+  transition: border-color 0.16s ease, transform 0.16s ease;
+}
+.lbRow.isClickablePeer:hover {
+  border-color: var(--brand);
+  transform: translateY(-1px);
+}
+
+.studyCardDialog,
+.ceremonyDialog {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  overflow: visible;
+  max-width: min(460px, 94vw);
+  width: 100%;
+}
+.studyCardDialog::backdrop,
+.ceremonyDialog::backdrop {
+  background: rgba(6, 9, 18, 0.68);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+.studyCardPlaque {
+  position: relative;
+  border-radius: 20px;
+  overflow: hidden;
+  background-size: cover;
+  background-position: center;
+  border: 1.5px solid rgba(255, 255, 255, 0.24);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.56);
+  color: #f8fafc;
+}
+.studyCardPlaque.isTone-light {
+  color: #182235;
+  border-color: rgba(27, 34, 64, 0.2);
+}
+.studyCardScrim {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(155deg, rgba(12, 16, 28, 0.62) 0%, rgba(12, 16, 28, 0.9) 75%);
+  pointer-events: none;
+}
+.studyCardPlaque.isTone-light .studyCardScrim {
+  background: linear-gradient(155deg, rgba(255, 255, 255, 0.72) 0%, rgba(250, 249, 245, 0.94) 75%);
+}
+.studyCardInner {
+  position: relative;
+  z-index: 2;
+  padding: 20px 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.studyCardTop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.studyCardCloseBtn {
+  background: rgba(12, 16, 28, 0.45);
+  color: #ffffff;
+  border-color: rgba(255, 255, 255, 0.22);
+}
+.studyCardPlaque.isTone-light .studyCardCloseBtn {
+  background: rgba(27, 34, 64, 0.08);
+  color: #182235;
+  border-color: rgba(27, 34, 64, 0.18);
+}
+.studyCardNameRow {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.studyCardNameRow h3 {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 740;
+}
+.studyCardBadges {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+.studyCardMotto {
+  margin: 8px 0 0;
+  font-size: 13.5px;
+  opacity: 0.86;
+  line-height: 1.55;
+}
+.studyCardStats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  padding: 12px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+}
+.studyCardPlaque.isTone-light .studyCardStats {
+  background: rgba(27, 34, 64, 0.05);
+  border-color: rgba(27, 34, 64, 0.1);
+}
+.studyCardStats small {
+  display: block;
+  font-size: 11.5px;
+  opacity: 0.78;
+}
+.studyCardStats strong {
+  display: block;
+  margin-top: 3px;
+  font-size: 17px;
+  font-weight: 740;
+}
+.studyCardFoot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.studyCardSubMeta {
+  font-size: 12.5px;
+  opacity: 0.78;
+}
+
+/* Grand Museum Unveiling Ceremony Modal */
+.ceremonyStage {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  padding: 12px;
+  animation: ceremonyPop 0.42s var(--ease-spring);
+}
+@keyframes ceremonyPop {
+  from { opacity: 0; transform: scale(0.88) translateY(16px); }
+  to { opacity: 1; transform: scale(1) translateY(0); }
+}
+.ceremonyEyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 14px;
+  border-radius: var(--radius-pill);
+  background: rgba(250, 225, 135, 0.18);
+  border: 1px solid rgba(250, 225, 135, 0.5);
+  color: #fde68a;
+  font-size: 12.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+}
+.ceremonyRevealCard {
+  position: relative;
+  width: min(360px, 88vw);
+  min-height: 240px;
+  border-radius: 20px;
+  overflow: hidden;
+  background: linear-gradient(145deg, #171c2e 0%, #242b47 100%);
+  background-size: cover;
+  background-position: center;
+  border: 1.5px solid rgba(250, 225, 135, 0.55);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.62), 0 0 36px rgba(250, 225, 135, 0.18);
+  padding: 18px 20px 22px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  color: #f8fafc;
+}
+.ceremonyCardScrim {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(10, 14, 24, 0.42) 0%, rgba(10, 14, 24, 0.86) 72%);
+  pointer-events: none;
+}
+.ceremonyCardTop,
+.ceremonyCardCenter {
+  position: relative;
+  z-index: 2;
+}
+.ceremonyCardTop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.ceremonyDateStamp {
+  font-size: 11.5px;
+  font-family: ui-monospace, Consolas, monospace;
+  opacity: 0.8;
+}
+.ceremonyCardCenter {
+  text-align: center;
+  padding: 18px 4px 4px;
+}
+.ceremonyGlyph {
+  width: 54px;
+  height: 54px;
+  margin: 0 auto 12px;
+  border-radius: 16px;
+  background: rgba(250, 225, 135, 0.16);
+  border: 1px solid rgba(250, 225, 135, 0.45);
+  color: #fde68a;
+  display: grid;
+  place-items: center;
+}
+.ceremonyCardCenter h3 {
+  margin: 0 0 6px;
+  font-size: 22px;
+  font-weight: 760;
+}
+.ceremonyCardCenter p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.55;
+  opacity: 0.86;
+}
+.ceremonyActions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .holoInteractive,
+  .ceremonyStage {
+    transform: none !important;
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
 /* Strict Focus Mode & Print Hygiene: never distract during strict focus or pollute A4 cram printouts */
 body.focus-mode-strict .beaconHost,
-body.focus-mode-strict .cheerToast {
+body.focus-mode-strict .cheerToast,
+body.focus-mode-strict .unlockCeremonyCard {
   display: none !important;
 }
 
@@ -2297,6 +3359,7 @@ body.focus-mode-strict .cheerToast {
   .beaconHost,
   .skinPreviewBanner,
   .cheerToast,
+  .unlockCeremonyCard,
   .subjectBeaconBar,
   :root[data-skin] body::before,
   :root[data-skin] body::after {
