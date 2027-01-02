@@ -3,11 +3,13 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 
-import { validateNickname, PRESET_ANON_ALIASES, PRESET_MOTTOS } from '../workers/comments-api/src/motivation.js';
+import { validateNickname, validateMotto, PRESET_ANON_ALIASES, PRESET_MOTTOS } from '../workers/comments-api/src/motivation.js';
 import {
   SKIN_CATALOG,
   TITLE_CATALOG,
   validateNicknameLocal,
+  validateMottoLocal,
+  resolveCosmeticsMotto,
   evaluateSkinsAndTitles,
   equipSkin,
   equipTitle,
@@ -124,7 +126,9 @@ function createInMemoryMotivationDB() {
                 if (subLike && !String(r.subject_sec_json || '').includes(subLike)) return false;
                 if (nickOnly) {
                   const p = profiles.get(r.client_id);
-                  if (!p || p.display_mode !== 'nickname' || !p.nickname) return false;
+                  const hasNick = Boolean(p && p.display_mode === 'nickname' && p.nickname);
+                  const hasCustomMotto = Boolean(p && String(p.motto_id || '').startsWith('custom:'));
+                  if (!hasNick && !hasCustomMotto) return false;
                 }
                 return true;
               })
@@ -264,10 +268,24 @@ function createInMemoryMotivationDB() {
             }
             return { success: true };
           }
-          if (sql.includes('UPDATE study_profiles SET display_mode = \'anon\', nickname = \'\', nickname_banned = 1')) {
+          if (sql.includes("UPDATE study_profiles SET display_mode = 'anon', nickname = '', nickname_banned = 1")) {
             const [now, cid] = args;
             const p = profiles.get(cid);
-            if (p) Object.assign(p, { display_mode: 'anon', nickname: '', nickname_banned: 1, updated_at: now });
+            if (p) {
+              Object.assign(p, {
+                display_mode: 'anon',
+                nickname: '',
+                nickname_banned: 1,
+                motto_id: String(p.motto_id || '').startsWith('custom:') ? 'steady' : p.motto_id,
+                updated_at: now
+              });
+            }
+            return { success: true };
+          }
+          if (sql.includes("UPDATE study_profiles SET motto_id = 'steady', updated_at = ?")) {
+            const [now, cid] = args;
+            const p = profiles.get(cid);
+            if (p) Object.assign(p, { motto_id: 'steady', updated_at: now });
             return { success: true };
           }
           if (sql.includes('UPDATE study_profiles SET display_mode = \'anon\', nickname = \'\', updated_at = ?')) {
@@ -640,4 +658,141 @@ test('Skins Assets, Wardrobe Progression, Weekly Contract, CSS Balance & Cloud S
   } finally {
     globalThis.localStorage = prevLS;
   }
+});
+
+test('Custom Lighthouse Motto: compliance validation, Worker E2E persistence, daily limit, report & admin reset/ban', async () => {
+  // 1. Local & server validation parity
+  for (const okMotto of ['稳住节奏，期末高分上岸！', '毛概必过，冲鸭~', 'Gauss 2026，每天攻克一章', '今天把模电刷穿！']) {
+    assert.equal(validateMotto(okMotto).ok, true, `Expected valid server motto: ${okMotto}`);
+    assert.equal(validateMottoLocal(okMotto).ok, true, `Expected valid local motto: ${okMotto}`);
+  }
+  for (const badMotto of [
+    'a', // too short
+    '这是一句超过二十四个字符限制的超长自定义灯塔宣言测试文本', // too long (>24)
+    '123456', // pure digits
+    '！！！。。。', // pure punctuation
+    '傻逼都别卷了', // profanity
+    '傻1逼加油', // digit-interleaved profanity
+    'f1u2c3k exam', // EN profanity evasion
+    '期末代考包过加v12345', // exam cheating / ad
+    '加微13800138000', // phone/contact
+    'https://spam.xyz', // URL
+    '官方管理员认证', // impersonation
+    '哈哈哈哈哈哈哈' // repeated char spam
+  ]) {
+    assert.equal(validateMotto(badMotto).ok, false, `Expected rejected server motto: ${badMotto}`);
+    assert.equal(validateMottoLocal(badMotto).ok, false, `Expected rejected local motto: ${badMotto}`);
+  }
+
+  // 2. Worker E2E custom motto lifecycle
+  const worker = (await import('../workers/comments-api/src/index.js')).default;
+  const db = createInMemoryMotivationDB();
+  const env = { ADMIN_TOKEN: 'admin-secret-motto', DB: db };
+  const req = (method, p, body = null, extraHeaders = {}) =>
+    worker.fetch(
+      new Request(`https://api.example${p}`, {
+        method,
+        headers: {
+          'Content-Type': 'application/json',
+          'CF-Connecting-IP': '10.0.1.9',
+          ...extraHeaders
+        },
+        body: body != null ? JSON.stringify(body) : undefined
+      }),
+      env
+    );
+
+  // Heartbeat so student appears on board while staying anonymous
+  const hb = await req('POST', '/motivation/heartbeat', {
+    client_id: 'student_motto_001',
+    subject_id: 'maogai',
+    delta_effective_sec: 60,
+    delta_answered: 2
+  });
+  assert.equal(hb.status, 200);
+
+  // Reject offending custom motto
+  const badRes = await req('POST', '/motivation/profile', {
+    client_id: 'student_motto_001',
+    motto_mode: 'custom',
+    custom_motto: '代考包过vx123456'
+  });
+  assert.equal(badRes.status, 400);
+
+  // Accept compliant custom motto on anonymous learner
+  const okRes = await req('POST', '/motivation/profile', {
+    client_id: 'student_motto_001',
+    display_mode: 'anon',
+    motto_mode: 'custom',
+    custom_motto: '稳住节奏，期末满绩上岸！'
+  });
+  assert.equal(okRes.status, 200);
+  const okBody = await okRes.json();
+  assert.equal(okBody.beacon.mottoMode, 'custom');
+  assert.equal(okBody.beacon.isCustomMotto, true);
+  assert.equal(okBody.beacon.mottoText, '稳住节奏，期末满绩上岸！');
+  assert.equal(okBody.me.profile.customMotto, '稳住节奏，期末满绩上岸！');
+  assert.equal(okBody.me.profile.remainingMottoChanges, 2);
+
+  // Another student can report an anonymous learner's custom motto!
+  const repRes = await req('POST', '/motivation/report-nickname', {
+    client_id: 'student_reporter_002',
+    public_ref: okBody.beacon.publicRef,
+    reason: '测试举报自定义宣言'
+  });
+  assert.equal(repRes.status, 201);
+  assert.equal(db.nickReports.size, 1);
+  const storedReport = [...db.nickReports.values()][0];
+  assert.ok(storedReport.reported_nickname.includes('稳住节奏，期末满绩上岸！'));
+
+  // Daily change limit enforced after 3 distinct custom mottos
+  assert.equal(
+    (await req('POST', '/motivation/profile', { client_id: 'student_motto_001', motto_mode: 'custom', custom_motto: '第二条冲刺宣言' })).status,
+    200
+  );
+  assert.equal(
+    (await req('POST', '/motivation/profile', { client_id: 'student_motto_001', motto_mode: 'custom', custom_motto: '第三条冲刺宣言' })).status,
+    200
+  );
+  const fourth = await req('POST', '/motivation/profile', {
+    client_id: 'student_motto_001',
+    motto_mode: 'custom',
+    custom_motto: '第四条应被限流'
+  });
+  assert.equal(fourth.status, 429);
+
+  // Admin can reset custom motto back to preset cleanly
+  const resetRes = await req(
+    'POST',
+    '/admin/motivation/moderate',
+    { action: 'reset_motto', client_id: 'student_motto_001' },
+    { Authorization: 'Bearer admin-secret-motto' }
+  );
+  assert.equal(resetRes.status, 200);
+  const snapAfterReset = await (await req('GET', '/motivation/snapshot', null, { 'X-Client-Id': 'student_motto_001' })).json();
+  assert.equal(snapAfterReset.beacon.isCustomMotto, false);
+  assert.equal(snapAfterReset.beacon.mottoId, 'steady');
+
+  // Admin ban blocks future custom mottos too
+  await req(
+    'POST',
+    '/admin/motivation/moderate',
+    { action: 'ban_nickname', client_id: 'student_motto_001' },
+    { Authorization: 'Bearer admin-secret-motto' }
+  );
+  const bannedMottoRes = await req('POST', '/motivation/profile', {
+    client_id: 'student_motto_001',
+    motto_mode: 'custom',
+    custom_motto: '封禁后尝试自定义宣言'
+  });
+  assert.equal(bannedMottoRes.status, 403);
+
+  // Cosmetics merge preserves custom motto & resolveCosmeticsMotto returns custom text
+  const merged = mergeCosmeticsState(
+    { mottoMode: 'preset', mottoId: 'steady', customMotto: '', updatedAt: 10 },
+    { mottoMode: 'custom', mottoId: 'steady', customMotto: '期末全科冲满绩！', updatedAt: 99 }
+  );
+  assert.equal(merged.mottoMode, 'custom');
+  assert.equal(merged.customMotto, '期末全科冲满绩！');
+  assert.equal(resolveCosmeticsMotto(merged).mottoText, '期末全科冲满绩！');
 });
