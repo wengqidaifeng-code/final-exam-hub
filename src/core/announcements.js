@@ -25,6 +25,41 @@ export const VALID_ACTION_TYPES = [
  */
 export const RELEASE_ANNOUNCEMENTS = [
   {
+    id: '2027-01-02-v4.10.0-skins-titles-polish',
+    version: 'v4.10.0',
+    date: '2027-01-02',
+    tag: '馆藏皮肤与称号升级',
+    title: '馆藏皮肤与荣誉称号全面升级：四阶稀有铭牌、套装共鸣与差异化战报海报',
+    summary:
+      '修复榜首自动穿戴、亮暗切换联动、离线皮肤缓存、战报兜底与服务端称号防伪造校验等核心问题；全新上线四阶稀有度称号铭牌、即将解锁提醒、交互式解锁仪式卡、一肤一材质微反馈及 6 套专属战报海报版式。',
+    highlights: [
+      {
+        title: '四阶稀有称号铭牌与全站可见',
+        desc: '15 个真实学习称号升级为启程/精进/典藏/传说四阶铭牌，全部配备精确进度条与差值提示，并在顶栏（1180px+）、灯塔 Top 5 榜与同频送微光中完整展示。'
+      },
+      {
+        title: '典藏解锁仪式与套装共鸣海报',
+        desc: '本地/云端达成里程碑即弹出可一键穿戴的典藏解锁卡；支持 6 组皮肤×称号套装共鸣、皮肤专属战报海报版式（朱砂方印/示波器刻度/蓝晒网格/双线金框）与隐私隐藏排名开关。'
+      },
+      {
+        title: '核心体验与安全修复',
+        desc: '修复榜首自动激活「鎏金书斋」、顶栏亮暗切换与限定皮肤联动、12 张皮肤图 PWA 离线缓存、Canvas 跨域兜底重绘及后端称号权限防越权校验。'
+      }
+    ],
+    actions: [
+      {
+        type: 'navigate',
+        target: '#/college/ai/achievements',
+        label: '🎨 打开皮肤与称号衣柜',
+        primary: true
+      },
+      {
+        type: 'precache_offline',
+        label: '📥 同步皮肤离线资源'
+      }
+    ]
+  },
+  {
     id: '2027-01-02-v4.9.0-maogai-layout-and-custom-motto',
     version: 'v4.9.0',
     date: '2027-01-02',

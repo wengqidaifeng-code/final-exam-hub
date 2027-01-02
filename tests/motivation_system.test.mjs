@@ -6,7 +6,9 @@ import path from 'node:path';
 import { validateNickname, validateMotto, PRESET_ANON_ALIASES, PRESET_MOTTOS } from '../workers/comments-api/src/motivation.js';
 import {
   SKIN_CATALOG,
+  SKIN_ASSET_URLS,
   TITLE_CATALOG,
+  getActiveResonance,
   validateNicknameLocal,
   validateMottoLocal,
   resolveCosmeticsMotto,
@@ -113,6 +115,15 @@ function createInMemoryMotivationDB() {
         async all() {
           if (sql.includes('FROM site_settings')) {
             return { results: [...settings.entries()].map(([key, value]) => ({ key, value })) };
+          }
+          if (sql.includes('SELECT client_id FROM daily_study_leaderboard')) {
+            const dayKey = args[0];
+            const results = [...board.values()]
+              .filter((r) => r.day_key === dayKey && r.hidden_from_board === 0 && r.effective_sec > 0)
+              .sort((a, b) => b.effective_sec - a.effective_sec || a.updated_at - b.updated_at)
+              .slice(0, 3)
+              .map((r) => ({ client_id: r.client_id }));
+            return { results };
           }
           if (sql.includes('FROM daily_study_leaderboard l') && sql.includes('JOIN study_profiles p')) {
             const dayKey = args[0];
@@ -464,6 +475,19 @@ test('Motivation Worker E2E: anti-cheat heartbeat, beacon crown, subject leader,
   assert.equal(goodProfBody.beacon.displayName, '概率论灯塔侠');
   assert.equal(goodProfBody.beacon.isAnon, false);
 
+  // 2b. Server-side entitlement guard blocks spoofing strictly server-verified titles
+  const spoofLegend = await req('POST', '/motivation/profile', {
+    client_id: 'student_alpha_001',
+    equipped_title: 'crown_legend' // only 1 crown, needs 3 or 60m
+  });
+  assert.equal(spoofLegend.status, 403);
+
+  const spoofContributor = await req('POST', '/motivation/profile', {
+    client_id: 'student_gamma_003',
+    equipped_title: 'wiki_editor'
+  });
+  assert.equal(spoofContributor.status, 403);
+
   // 3. Second student studies Analog Electronics and gets per-subject leader for analog-electronics
   const hb2 = await req('POST', '/motivation/heartbeat', {
     client_id: 'student_beta_002',
@@ -530,10 +554,13 @@ test('Motivation Worker E2E: anti-cheat heartbeat, beacon crown, subject leader,
 });
 
 test('Skins Assets, Wardrobe Progression, Weekly Contract, CSS Balance & Cloud Sync Merge', () => {
-  // 1. All 6 exclusive skins reference real optimized WebP artwork on disk
+  // 1. All 6 exclusive skins reference real optimized WebP artwork on disk & SKIN_ASSET_URLS lists all 12
   const exclusiveSkins = SKIN_CATALOG.filter((s) => s.id !== 'default');
   assert.equal(exclusiveSkins.length, 6);
+  assert.equal(SKIN_ASSET_URLS.length, 12);
   for (const sk of exclusiveSkins) {
+    assert.ok(Array.isArray(sk.craftTags) && sk.craftTags.length >= 2, `Missing craftTags for ${sk.id}`);
+    assert.ok(typeof sk.curatorNote === 'string' && sk.curatorNote.length > 5, `Missing curatorNote for ${sk.id}`);
     const cardPath = path.resolve(process.cwd(), 'public', sk.cardArt.replace(/^\.\//, ''));
     const bgPath = path.resolve(process.cwd(), 'public', sk.bgArt.replace(/^\.\//, ''));
     assert.ok(fs.existsSync(cardPath), `Missing skin card artwork: ${cardPath}`);
@@ -548,7 +575,14 @@ test('Skins Assets, Wardrobe Progression, Weekly Contract, CSS Balance & Cloud S
   for (const sk of exclusiveSkins) {
     assert.ok(css.includes(`[data-skin="${sk.id}"]`), `CSS missing skin rules for ${sk.id}`);
   }
-  assert.ok(TITLE_CATALOG.length >= 15);
+  assert.equal(TITLE_CATALOG.length, 15);
+  for (const t of TITLE_CATALOG) {
+    assert.ok(['common', 'rare', 'epic', 'legendary'].includes(t.rarity), `Invalid rarity on title ${t.id}`);
+    assert.equal(typeof t.progress, 'function', `Missing progress() on title ${t.id}`);
+  }
+  assert.equal(getActiveResonance('gilded-library', 'beacon_crown')?.id, 'gilded_beacon');
+  assert.equal(getActiveResonance('song-celadon', 'wiki_editor')?.id, 'celadon_scholar');
+  assert.equal(getActiveResonance('gilded-library', 'dawn_reader'), null);
 
   // 3. Local evaluation, unlock persistence, equip guard, weekly contract & transfer bundle sync merge
   const prevLS = globalThis.localStorage;

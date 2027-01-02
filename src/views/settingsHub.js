@@ -12,6 +12,7 @@ import {
   getScopedSubjectsForCollege
 } from '../core/userProfile.js';
 import { getColorMode, setColorMode, getExamDate, setExamDate, daysUntil, buildTransferBundle } from '../core/storage.js';
+import { getActiveRenderedSkin, getSkinMeta } from '../core/skinsAndTitles.js';
 import { loadSyncConfig } from '../core/cloudSync.js';
 import { reconcileExamDateAcrossSavedPlans } from '../core/studyPlanner.js';
 import { getStorageHealth } from '../core/dataMigration.js';
@@ -40,6 +41,8 @@ export function renderSettingsHubView(
     onOpenDomainNotice,
     onOpenPwaInstall,
     onOpenAnnouncements,
+    onOpenNativeTools,
+    onOpenAudioRecite,
     onNotify
   }
 ) {
@@ -47,6 +50,9 @@ export function renderSettingsHubView(
   const scopedSubjects = college ? getScopedSubjectsForCollege(college.id, profile) : SUBJECTS;
   function draw() {
     const mode = getColorMode();
+    const activeSkinId = getActiveRenderedSkin();
+    const isCustomSkin = activeSkinId && activeSkinId !== 'default';
+    const activeSkinMeta = isCustomSkin ? getSkinMeta(activeSkinId) : null;
     const health = getStorageHealth();
     const hasId = hasUserProfile(profile);
 
@@ -76,11 +82,15 @@ export function renderSettingsHubView(
       <div class="grid">
         <section>
           <h2>🎨 外观主题与馆藏限定皮肤</h2>
-          <p class="muted">基础护眼三色模式自动保存；完成真实学习里程碑还能解锁 6 套实景馆藏精装皮肤与荣誉称号。</p>
+          <p class="muted">${
+            isCustomSkin
+              ? `当前正在穿戴馆藏限定皮肤 <b>「${esc(activeSkinMeta.name)}」</b>（点击下方基础配色将切换回默认皮肤）。`
+              : '基础护眼三色模式自动保存；完成真实学习里程碑还能解锁 6 套实景馆藏精装皮肤与荣誉称号。'
+          }</p>
           <div class="row" style="margin-bottom:10px">
-            <button type="button" class="${mode === 'light' ? 'primary' : ''}" data-set-theme="light">☀️ 亮色清爽</button>
-            <button type="button" class="${mode === 'warm' ? 'primary' : ''}" data-set-theme="warm">📜 暖纸护眼</button>
-            <button type="button" class="${mode === 'dark' ? 'primary' : ''}" data-set-theme="dark">🌙 夜间深色</button>
+            <button type="button" class="${!isCustomSkin && mode === 'light' ? 'primary' : ''}" data-set-theme="light">☀️ 亮色清爽</button>
+            <button type="button" class="${!isCustomSkin && mode === 'warm' ? 'primary' : ''}" data-set-theme="warm">📜 暖纸护眼</button>
+            <button type="button" class="${!isCustomSkin && mode === 'dark' ? 'primary' : ''}" data-set-theme="dark">🌙 夜间深色</button>
           </div>
           <div class="row">
             <button type="button" class="miniBtn primary" id="btnSettingsOpenWardrobe">🎨 打开 6 套馆藏皮肤与称号衣柜 →</button>
@@ -196,6 +206,8 @@ export function renderSettingsHubView(
           })()}</p>
           <div class="row">
             <button type="button" class="primary" id="btnSettingsInstallPwa">⬇️ 打开客户端下载中心</button>
+            <button type="button" class="miniBtn" id="btnSettingsNativeTools">🎛️ 增强工具箱</button>
+            <button type="button" class="miniBtn" id="btnSettingsAudioRecite">🎧 听背模式</button>
           </div>
         </section>
 
@@ -247,6 +259,8 @@ export function renderSettingsHubView(
     root.querySelector('#btnSettingsIdentity')?.addEventListener('click', () => onOpenIdentity?.());
     root.querySelector('#btnClientUpdate')?.addEventListener('click', () => checkClientUpdate(true));
     root.querySelector('#btnSettingsInstallPwa')?.addEventListener('click', () => onOpenPwaInstall?.());
+    root.querySelector('#btnSettingsNativeTools')?.addEventListener('click', () => onOpenNativeTools?.());
+    root.querySelector('#btnSettingsAudioRecite')?.addEventListener('click', () => onOpenAudioRecite?.());
     root.querySelector('#btnSettingsAnnouncements')?.addEventListener('click', () => onOpenAnnouncements?.());
     root.querySelector('#btnSettingsDomainNotice')?.addEventListener('click', () => onOpenDomainNotice?.());
     root.querySelector('#btnSettingsOpenWardrobe')?.addEventListener('click', () => onOpenWardrobe?.());

@@ -181,6 +181,7 @@ export function showAmbientCheerToast(evt, { onCheerBack } = {}) {
   document.getElementById('fehCheerToast')?.remove();
   const kindMeta = CHEER_KINDS.find((k) => k.id === evt.kind) || CHEER_KINDS[0];
   const subName = subjectShort(evt.subject_id);
+  const senderTitle = getTitleMeta(evt.sender_title);
   const el = document.createElement('div');
   el.id = 'fehCheerToast';
   el.className = 'cheerToast';
@@ -189,8 +190,10 @@ export function showAmbientCheerToast(evt, { onCheerBack } = {}) {
     <span class="cheerToastIcon">${cheerIconSvg(kindMeta.id, 'ic-sm')}</span>
     <div class="cheerToastBody">
       <div class="cheerToastSender">${esc(evt.sender_name || '一位自习室同学')}${
-        subName ? ` <small class="muted">· ${esc(subName)}</small>` : ''
-      }</div>
+        senderTitle
+          ? ` <span class="lbTitleChip isRarity-${esc(senderTitle.rarity || 'common')}">${titleIconSvg(senderTitle.id, 'ic-xs')}<span>${esc(senderTitle.name)}</span></span>`
+          : ''
+      }${subName ? ` <small class="muted">· ${esc(subName)}</small>` : ''}</div>
       <div class="cheerToastMsg">${esc(kindMeta.toast)}</div>
     </div>
     <button type="button" class="miniBtn cheerBackBtn" data-cheer-back="1">${svgIcon('hands', false, 'ic-xs')}<span>回敬</span></button>
@@ -362,14 +365,20 @@ export function openMotivationModal({
         ${
           topList.length
             ? `<div class="lbList">${topList
-                .map(
-                  (row) => `
+                .map((row) => {
+                  const rowTitle = getTitleMeta(row.titleId);
+                  return `
                 <div class="lbRow ${row.rank === 1 ? 'isTop1' : ''} ${row.isSelf ? 'isSelf' : ''}">
                   <div class="lbRowLeft">
                     <span class="lbRankNum">${row.rank === 1 ? svgIcon('crown', false, 'ic-xs') : row.rank}</span>
                     <div class="lbRowInfo">
                       <div class="lbRowNameLine">
                         <b>${esc(row.displayName)}</b>
+                        ${
+                          rowTitle
+                            ? `<span class="lbTitleChip isRarity-${esc(rowTitle.rarity || 'common')}">${titleIconSvg(rowTitle.id, 'ic-xs')}<span>${esc(rowTitle.name)}</span></span>`
+                            : ''
+                        }
                         ${row.isSelf ? '<span class="pill ok">我</span>' : ''}
                         ${row.isActiveNow ? '<span class="liveDot ready" title="正在自习中"></span>' : ''}
                       </div>
@@ -391,8 +400,8 @@ export function openMotivationModal({
                         : ''
                     }
                   </div>
-                </div>`
-                )
+                </div>`;
+                })
                 .join('')}</div>`
             : `<div class="motEmptyState">
                  <div class="motEmptyIcon">${svgIcon('lamp', false, 'ic-lg')}</div>

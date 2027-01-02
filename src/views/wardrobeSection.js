@@ -17,7 +17,9 @@ import {
   cancelSkinPreview,
   getActiveRenderedSkin,
   isSkinPreviewActive,
-  getSkinMeta
+  getSkinPreviewRemainingSec,
+  getSkinMeta,
+  TITLE_RARITY_META
 } from '../core/skinsAndTitles.js';
 import {
   getCachedMotivationSnapshot,
@@ -33,21 +35,101 @@ function safeWardrobeRefresh(onRefresh) {
   onRefresh?.();
 }
 
+let previewCountdownInterval = null;
+
+function clearPreviewCountdown() {
+  if (previewCountdownInterval) {
+    clearInterval(previewCountdownInterval);
+    previewCountdownInterval = null;
+  }
+}
+
 function showSkinPreviewFloatingBar(skinMeta, onRestore) {
+  clearPreviewCountdown();
   document.getElementById('fehSkinPreviewBar')?.remove();
   const bar = document.createElement('div');
   bar.id = 'fehSkinPreviewBar';
   bar.className = 'skinPreviewBanner';
+  const initSec = getSkinPreviewRemainingSec() || 15;
   bar.innerHTML = `
-    <span class="skinPreviewLabel">${svgIcon('eye', false, 'ic-sm')}<span>正在试穿：<b>${esc(skinMeta.name)}</b>（15 秒后自动还原）</span></span>
+    <span class="skinPreviewLabel">${svgIcon('eye', false, 'ic-sm')}<span>正在试穿：<b>${esc(skinMeta.name)}</b>（<strong id="fehPreviewCountdown">${initSec}</strong> 秒后还原）</span></span>
     <button type="button" class="miniBtn primary skinPreviewEndBtn" id="btnCancelSkinPreview">结束预览</button>
   `;
   bar.querySelector('#btnCancelSkinPreview')?.addEventListener('click', () => {
+    clearPreviewCountdown();
     cancelSkinPreview({ restore: true });
     bar.remove();
     safeWardrobeRefresh(onRestore);
   });
   document.body.append(bar);
+
+  previewCountdownInterval = setInterval(() => {
+    const rem = getSkinPreviewRemainingSec();
+    const numEl = document.getElementById('fehPreviewCountdown');
+    if (!bar.isConnected || rem <= 0) {
+      clearPreviewCountdown();
+      return;
+    }
+    if (numEl) numEl.textContent = String(rem);
+  }, 500);
+}
+
+/**
+ * Interactive Museum-Grade Unlock Celebration Card (replaces ephemeral text-only toast).
+ * Allows immediate 1-click equipping of newly unlocked skins or titles.
+ */
+export function showCosmeticUnlockToast({ skin = null, title = null, onEquipSkin, onEquipTitle, onOpenWardrobe } = {}) {
+  if (typeof document === 'undefined' || (!skin && !title)) return;
+  if (document.body?.classList?.contains?.('in-exam-view')) return;
+  document.getElementById('fehUnlockCeremonyToast')?.remove();
+
+  const isSkin = Boolean(skin);
+  const el = document.createElement('div');
+  el.id = 'fehUnlockCeremonyToast';
+  el.className = `unlockCeremonyCard ${isSkin ? 'isSkin' : `isTitle isRarity-${esc(title.rarity || 'common')}`}`;
+  el.setAttribute('role', 'status');
+
+  const rarityLabel = !isSkin ? (TITLE_RARITY_META[title.rarity]?.label || '荣誉') : skin.tier || '馆藏';
+  const thumbHtml = isSkin
+    ? `<div class="unlockThumb" style="${skin.cardArt ? `background-image:url('${esc(skin.cardArt)}')` : ''}">${skinBadgeIconSvg(skin.id, 'ic-sm')}</div>`
+    : `<div class="unlockThumb isTitleThumb">${titleIconSvg(title.id, 'ic-md')}</div>`;
+
+  el.innerHTML = `
+    ${thumbHtml}
+    <div class="unlockCeremonyBody">
+      <div class="unlockCeremonyMeta">
+        <span class="unlockTierTag">${isSkin ? '新馆藏皮肤解锁' : `${esc(rarityLabel)}称号解锁`}</span>
+      </div>
+      <div class="unlockCeremonyTitle">${esc(isSkin ? skin.name : title.name)}</div>
+      <div class="unlockCeremonySub">${esc(isSkin ? (skin.curatorNote || skin.subtitle) : title.desc)}</div>
+    </div>
+    <div class="unlockCeremonyActions">
+      <button type="button" class="miniBtn primary" id="btnUnlockQuickEquip">${isSkin ? '立即穿戴' : '立即佩戴'}</button>
+      <button type="button" class="iconBtn unlockCloseBtn" id="btnUnlockClose" aria-label="关闭">${svgIcon('close', false, 'ic-xs')}</button>
+    </div>
+  `;
+
+  let autoDismissTimer = setTimeout(() => el.remove(), 9000);
+  const close = () => {
+    clearTimeout(autoDismissTimer);
+    el.remove();
+  };
+
+  el.querySelector('#btnUnlockClose')?.addEventListener('click', close);
+  el.querySelector('#btnUnlockQuickEquip')?.addEventListener('click', () => {
+    close();
+    if (isSkin) {
+      onEquipSkin?.(skin.id);
+    } else {
+      onEquipTitle?.(title.id);
+    }
+  });
+  el.querySelector('.unlockCeremonyBody')?.addEventListener('click', () => {
+    close();
+    onOpenWardrobe?.();
+  });
+
+  document.body.append(el);
 }
 
 function openReportCardModal({ evalRes, cloudSnapshot, onNotify }) {
@@ -57,14 +139,20 @@ function openReportCardModal({ evalRes, cloudSnapshot, onNotify }) {
   dlg.className = 'motivationDialog';
   dlg.innerHTML = `
     <div class="motDlgHead">
-      <h2 class="motDlgTitle"><span class="motDlgTitleIcon">${svgIcon('camera', false, 'ic-sm')}</span><span>今日自习战报卡片</span></h2>
+      <h2 class="motDlgTitle"><span class="motDlgTitleIcon">${svgIcon('camera', false, 'ic-sm')}</span><span>今日自习战报海报</span></h2>
       <button type="button" class="iconBtn" id="rcCloseBtn" aria-label="关闭">${svgIcon('close')}</button>
     </div>
-    <p class="motPanelDesc">自动匹配当前穿戴皮肤与荣誉称号，本地高清渲染，可保存分享给学习群或留存复盘。</p>
-    <div id="rcBody" class="reportModalBody">正在渲染高清战报卡片…</div>
+    <div class="reportModalTopBar">
+      <p class="motPanelDesc" style="margin:0">按当前皮肤专属版式与荣誉称号本地高清绘制，可直接保存分享。</p>
+      <label class="reportPrivacyToggle">
+        <input type="checkbox" id="rcHideRank">
+        <span>隐藏全站排名</span>
+      </label>
+    </div>
+    <div id="rcBody" class="reportModalBody">正在渲染高清战报海报…</div>
     <div class="reportModalFoot">
       <button type="button" class="secondaryBtn" id="rcCloseBtn2">关闭</button>
-      <a class="primary reportDownloadLink" id="rcDownloadLink" download="期末自习室-今日战报.png">${svgIcon('download', false, 'ic-sm')}<span>保存高清战报</span></a>
+      <a class="primary reportDownloadLink" id="rcDownloadLink" download="期末自习室-今日战报.png">${svgIcon('download', false, 'ic-sm')}<span>保存高清海报</span></a>
     </div>
   `;
 
@@ -87,37 +175,46 @@ function openReportCardModal({ evalRes, cloudSnapshot, onNotify }) {
       ? evalRes.state.nickname
       : evalRes.state.anonAlias || '自习室同学');
 
-  generateStudyReportCardDataUrl({
-    displayName,
-    skinId: evalRes.state.equippedSkin,
-    titleId: evalRes.state.equippedTitle,
-    mottoMode: prof.mottoMode || evalRes.state.mottoMode,
-    mottoId: prof.mottoId || evalRes.state.mottoId,
-    customMotto: prof.customMotto || evalRes.state.customMotto,
-    mottoText: prof.mottoText || '',
-    todayEffectiveSec: Math.max(todaySum.effectiveSec || 0, me?.effectiveSec || 0),
-    todayAnswered: Math.max(todaySum.answered || 0, me?.answeredCount || 0),
-    conqueredWrongs: evalRes.ctx.conqueredWrongs || 0,
-    currentStreak: evalRes.ctx.currentStreak || 0,
-    rank: me?.rank || null,
-    isCrown: Boolean(me?.isCrown)
-  })
-    .then((dataUrl) => {
-      const body = dlg.querySelector('#rcBody');
-      const dl = dlg.querySelector('#rcDownloadLink');
-      if (body) {
-        body.classList.add('isReady');
-        body.innerHTML = `<img src="${dataUrl}" alt="今日自习战报卡片" class="reportCardPreviewImg">`;
-      }
-      if (dl) {
-        dl.href = dataUrl;
-        dl.download = `期末自习室-战报-${getLocalDateKey()}.png`;
-        dl.classList.add('isVisible');
-      }
+  const renderPoster = (hideRank = false) => {
+    const body = dlg.querySelector('#rcBody');
+    const dl = dlg.querySelector('#rcDownloadLink');
+    generateStudyReportCardDataUrl({
+      displayName,
+      skinId: evalRes.state.equippedSkin,
+      titleId: evalRes.state.equippedTitle,
+      mottoMode: prof.mottoMode || evalRes.state.mottoMode,
+      mottoId: prof.mottoId || evalRes.state.mottoId,
+      customMotto: prof.customMotto || evalRes.state.customMotto,
+      mottoText: prof.mottoText || '',
+      todayEffectiveSec: Math.max(todaySum.effectiveSec || 0, me?.effectiveSec || 0),
+      todayAnswered: Math.max(todaySum.answered || 0, me?.answeredCount || 0),
+      conqueredWrongs: evalRes.ctx.conqueredWrongs || 0,
+      currentStreak: evalRes.ctx.currentStreak || 0,
+      rank: me?.rank || null,
+      isCrown: Boolean(me?.isCrown),
+      hideRank
     })
-    .catch(() => {
-      onNotify?.('生成战报卡片失败，请稍后重试');
-    });
+      .then((dataUrl) => {
+        if (body) {
+          body.classList.add('isReady');
+          body.innerHTML = `<img src="${dataUrl}" alt="今日自习战报海报" class="reportCardPreviewImg">`;
+        }
+        if (dl) {
+          dl.href = dataUrl;
+          dl.download = `期末自习室-战报-${getLocalDateKey()}.png`;
+          dl.classList.add('isVisible');
+        }
+      })
+      .catch(() => {
+        onNotify?.('生成战报海报失败，请稍后重试');
+      });
+  };
+
+  dlg.querySelector('#rcHideRank')?.addEventListener('change', (e) => {
+    renderPoster(Boolean(e.target.checked));
+  });
+
+  renderPoster(false);
 }
 
 function renderSkinMiniUiPreview(skin) {
@@ -165,16 +262,37 @@ export function renderWardrobeSectionsHtml({ subjectDataMap = {}, scopeId = null
             <div class="wardrobeBadgeRow">
               <span class="pill gold">${svgIcon('palette', false, 'ic-xs')}<span>馆藏限定皮肤 · 已解锁 ${evalRes.unlockedSkinsCount} / ${evalRes.totalExclusiveSkins}</span></span>
               ${
+                evalRes.resonance
+                  ? `<span class="pill ok wardrobeResonancePill" title="${esc(evalRes.resonance.desc)}">${svgIcon('sparkles', false, 'ic-xs')}<span>套装共鸣 · ${esc(evalRes.resonance.label)}</span></span>`
+                  : ''
+              }
+              ${
                 isSkinPreviewActive()
                   ? `<span class="pill blue">${svgIcon('eye', false, 'ic-xs')}<span>试穿预览中：${esc(getSkinMeta(activeRenderedSkin).name)}</span></span>`
                   : ''
               }
             </div>
             <h2 class="wardrobeHeading">限定主题皮肤衣柜</h2>
-            <small class="wardrobeSub">每套皮肤独立定制材质肌理、边框高光与做题界面配色；任意未解锁皮肤均支持 15 秒全站实时试穿。</small>
+            <small class="wardrobeSub">每套皮肤独立定制材质肌理、边框高光、刷题反馈与战报海报版式；任意未解锁皮肤均支持 15 秒全站实时试穿。</small>
           </div>
-          <button type="button" class="miniBtn" id="btnOpenReportCard">${svgIcon('camera', false, 'ic-sm')}<span>生成今日战报卡</span></button>
+          <button type="button" class="miniBtn" id="btnOpenReportCard">${svgIcon('camera', false, 'ic-sm')}<span>生成今日战报海报</span></button>
         </div>
+
+        ${
+          evalRes.nearMissTargets?.length
+            ? `<div class="nearMissStrip">
+                 <span class="nearMissLead">${svgIcon('bolt', false, 'ic-xs')}<span>即将解锁</span></span>
+                 <div class="nearMissItems">
+                   ${evalRes.nearMissTargets
+                     .map((item) => {
+                       const rem = Math.max(1, (item.progress?.target || 1) - (item.progress?.current || 0));
+                       return `<span class="nearMissChip">${item.kind === 'skin' ? '🎨' : '🏅'} <b>${esc(item.name)}</b> · 还差 ${rem}${esc(item.progress?.unit || '')}（${item.progressPct}%）</span>`;
+                     })
+                     .join('')}
+                 </div>
+               </div>`
+            : ''
+        }
 
         <div class="skinGalleryGrid">
           ${evalRes.skins
@@ -182,6 +300,9 @@ export function renderWardrobeSectionsHtml({ subjectDataMap = {}, scopeId = null
               const isDefault = sk.id === 'default';
               const artStyle = !isDefault && sk.cardArt ? `background-image:url('${esc(sk.cardArt)}')` : '';
               const toneLabel = sk.tone === 'dark' ? '深色沉浸' : sk.tone === 'light' ? '日间清雅' : '自适应';
+              const progText = !sk.unlocked && sk.progress?.target > 1
+                ? `${sk.progress.current} / ${sk.progress.target} ${sk.progress.unit || ''} · ${sk.progressPct}%`
+                : `${sk.progressPct}%`;
               return `
                 <article class="skinCard ${sk.equipped ? 'isEquipped' : ''}">
                   <div class="skinCardArt ${isDefault ? 'isDefaultArt' : ''} ${sk.tone === 'light' ? 'isLightArt' : ''}" style="${artStyle}">
@@ -203,10 +324,16 @@ export function renderWardrobeSectionsHtml({ subjectDataMap = {}, scopeId = null
                       <span class="subtleTag">${toneLabel}</span>
                     </div>
                     <div class="skinCardDesc">${esc(sk.subtitle)}</div>
+                    ${
+                      sk.craftTags?.length
+                        ? `<div class="skinCraftTags">${sk.craftTags.map((tg) => `<span>${esc(tg)}</span>`).join('')}</div>`
+                        : ''
+                    }
+                    ${sk.curatorNote ? `<div class="skinCuratorNote">${esc(sk.curatorNote)}</div>` : ''}
                     <div class="skinUnlockBox">
                       <div class="skinUnlockTop">
-                        <span>${sk.unlocked ? '已永久收藏' : '解锁条件'}</span>
-                        <span>${sk.unlocked ? '100%' : `${sk.progressPct}%`}</span>
+                        <span>${sk.unlocked ? '已永久收藏' : '解锁进度'}</span>
+                        <span>${sk.unlocked ? '100%' : esc(progText)}</span>
                       </div>
                       ${!sk.unlocked ? `<div class="skinUnlockTrack"><i style="width:${sk.progressPct}%"></i></div>` : ''}
                       <div>${esc(sk.unlockDesc)}</div>
@@ -242,7 +369,7 @@ export function renderWardrobeSectionsHtml({ subjectDataMap = {}, scopeId = null
         <div class="wardrobeSectionHead">
           <div>
             <h2 class="wardrobeHeading">可佩戴荣誉称号（已解锁 ${evalRes.unlockedTitlesCount} / ${evalRes.totalTitlesCount}）</h2>
-            <small class="wardrobeSub">佩戴后将展示在全站顶栏、今日灯塔榜及战报卡片上，全部源自真实不可刷取的学习与共建里程碑。</small>
+            <small class="wardrobeSub">按「启程 / 精进 / 典藏 / 传说」四阶铭牌呈现，佩戴后展示在顶栏、灯塔 Top 5 榜、微光鼓励及战报海报上。</small>
           </div>
           ${
             evalRes.state.equippedTitle
@@ -252,16 +379,30 @@ export function renderWardrobeSectionsHtml({ subjectDataMap = {}, scopeId = null
         </div>
         <div class="titleGrid">
           ${evalRes.titles
-            .map(
-              (t) => `
-              <article class="titleCard ${t.unlocked ? 'unlocked' : ''} ${t.equipped ? 'equipped' : ''}">
+            .map((t) => {
+              const rem = Math.max(0, (t.progress?.target || 1) - (t.progress?.current || 0));
+              const progLabel = t.unlocked
+                ? (t.unlockedAt ? `解锁于 ${getLocalDateKey(t.unlockedAt)}` : '已解锁')
+                : t.progress?.target > 1
+                  ? `${t.progress.current} / ${t.progress.target} ${t.progress.unit || ''}（还差 ${rem}）`
+                  : '待达成条件';
+              return `
+              <article class="titleCard isRarity-${esc(t.rarity || 'common')} ${t.unlocked ? 'unlocked' : ''} ${t.equipped ? 'equipped' : ''}">
                 <div class="titleCardHead">
                   <span class="titleCardName">${titleIconSvg(t.id, 'ic-sm')}<span>${esc(t.name)}</span></span>
-                  <span class="pill ${t.unlocked ? esc(t.tone) : ''}">${esc(t.track)}</span>
+                  <div class="titleBadgeCluster">
+                    <span class="titleRarityTag isRarity-${esc(t.rarity || 'common')}">${esc(t.rarityLabel || '启程')}</span>
+                    <span class="pill ${t.unlocked ? esc(t.tone) : ''}">${esc(t.track)}</span>
+                  </div>
                 </div>
                 <div class="titleCardDesc">${esc(t.desc)}</div>
+                ${
+                  !t.unlocked
+                    ? `<div class="titleProgTrack"><i style="width:${t.progressPct}%"></i></div>`
+                    : ''
+                }
                 <div class="titleCardFoot">
-                  <small class="muted">${t.unlocked ? (t.unlockedAt ? `解锁于 ${getLocalDateKey(t.unlockedAt)}` : '已解锁') : '待解锁'}</small>
+                  <small class="muted">${esc(progLabel)}</small>
                   ${
                     t.unlocked
                       ? `<button type="button" class="miniBtn titleEquipBtn ${t.equipped ? 'on' : 'primary'}" data-equip-title="${esc(
@@ -270,8 +411,8 @@ export function renderWardrobeSectionsHtml({ subjectDataMap = {}, scopeId = null
                       : ''
                   }
                 </div>
-              </article>`
-            )
+              </article>`;
+            })
             .join('')}
         </div>
       </section>
@@ -354,6 +495,7 @@ export function bindWardrobeSectionEvents(container, { evalRes, cloudSnap, onRef
         onNotify?.(res.error || '无法切换皮肤');
         return;
       }
+      clearPreviewCountdown();
       document.getElementById('fehSkinPreviewBar')?.remove();
       updateMotivationProfile({ equipped_skin: sid }).catch(() => {});
       onNotify?.(`已切换皮肤：${res.skin.name}`);

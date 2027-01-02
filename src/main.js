@@ -69,13 +69,19 @@ import {
   openDomainNoticeModal
 } from './views/domainNoticeUI.js';
 import {
+  COSMETICS_KEY,
   applySkinToDocument,
   loadCosmeticsState,
+  evaluateSkinsAndTitles,
+  getActiveRenderedSkin,
+  getSkinMeta,
   getTitleMeta,
   onSkinChange,
   equipSkin,
+  equipTitle,
   cancelSkinPreview
 } from './core/skinsAndTitles.js';
+import { showCosmeticUnlockToast } from './views/wardrobeSection.js';
 import {
   startMotivationEngine,
   onMotivationSnapshot,
@@ -174,6 +180,24 @@ const COLLEGE_TABS = [
   { id: 'settings', label: '设置与同步', icon: 'settings' }
 ];
 
+function syncThemeToggleUi() {
+  if (!themeToggleBtn) return;
+  const activeSkinId = getActiveRenderedSkin();
+  const isCustomSkin = activeSkinId && activeSkinId !== 'default';
+  const isDark = document.documentElement.dataset.colorMode === 'dark';
+  themeToggleBtn.innerHTML = svgIcon(isDark ? 'sun' : 'moon');
+  const label = isCustomSkin
+    ? isDark
+      ? `当前穿戴深色皮肤「${getSkinMeta(activeSkinId).name}」，点击退出并切换为明亮主题`
+      : `当前穿戴浅色皮肤「${getSkinMeta(activeSkinId).name}」，点击退出并切换为夜间主题`
+    : isDark
+      ? '切换为明亮主题'
+      : '切换为夜间主题';
+  themeToggleBtn.setAttribute('aria-label', label);
+  themeToggleBtn.setAttribute('title', label);
+  themeToggleBtn.classList.toggle('isActive', isDark);
+}
+
 function applyColorMode(mode) {
   const safe = COLOR_MODES.some((m) => m.id === mode) ? mode : 'light';
   document.documentElement.dataset.colorMode = safe;
@@ -181,13 +205,7 @@ function applyColorMode(mode) {
   const themeColor = safe === 'dark' ? '#151829' : safe === 'warm' ? '#f7f4ec' : '#f7f8fc';
   const meta = document.getElementById('themeColorMeta');
   if (meta) meta.setAttribute('content', themeColor);
-  if (themeToggleBtn) {
-    const isDark = safe === 'dark';
-    themeToggleBtn.innerHTML = svgIcon(isDark ? 'sun' : 'moon');
-    themeToggleBtn.setAttribute('aria-label', isDark ? '切换为明亮主题' : '切换为夜间主题');
-    themeToggleBtn.setAttribute('title', isDark ? '切换为明亮主题' : '切换为夜间主题');
-    themeToggleBtn.classList.toggle('isActive', isDark);
-  }
+  syncThemeToggleUi();
 }
 
 // Initialize brand logo, reading typography size, and theme mode
@@ -200,6 +218,7 @@ if (readSettingsBtn) readSettingsBtn.innerHTML = svgIcon('type');
 applyReadFontSize(getReadFontSize());
 applyColorMode(getColorMode());
 applySkinToDocument();
+syncThemeToggleUi();
 
 let sciCalcBusy = false;
 function syncSciCalcLauncherState(open) {
@@ -496,12 +515,50 @@ onSyncStateChange(() => {
   refreshSyncStatusBtn();
   refreshBackupNudgeBanner();
 });
-window.addEventListener('feh-storage-mutated', () => {
+let localUnlockCheckTimer = null;
+
+function announceCosmeticUnlocks(evalRes) {
+  if (!evalRes) return;
+  const skin = evalRes.newlyUnlockedSkins?.[0] || null;
+  const title = !skin ? evalRes.newlyUnlockedTitles?.[0] || null : null;
+  if (!skin && !title) return;
+  showCosmeticUnlockToast({
+    skin,
+    title,
+    onEquipSkin: (sid) => {
+      const r = equipSkin(sid);
+      if (r.ok) {
+        updateMotivationProfile({ equipped_skin: sid }).catch(() => {});
+        notify(`已穿戴皮肤：${r.skin.name}`);
+      }
+    },
+    onEquipTitle: (tid) => {
+      const r = equipTitle(tid);
+      if (r.ok) {
+        updateMotivationProfile({ equipped_title: tid }).catch(() => {});
+        notify(`已佩戴称号：${r.title.name}`);
+      }
+    },
+    onOpenWardrobe: openWardrobeView
+  });
+}
+
+window.addEventListener('feh-storage-mutated', (ev) => {
   refreshBackupNudgeBanner();
+  const key = ev?.detail?.key || '';
+  if (!key || key === COSMETICS_KEY || key.startsWith('feh-achievements')) return;
+  if (key === 'feh-daily-summaries-v3' || key === 'feh-study-events-v3' || key.startsWith('feh-sub-')) {
+    clearTimeout(localUnlockCheckTimer);
+    localUnlockCheckTimer = setTimeout(() => {
+      const res = evaluateSkinsAndTitles({ cloudSnapshot: getCachedMotivationSnapshot() });
+      announceCosmeticUnlocks(res);
+    }, 900);
+  }
 });
 
 function resetSkinToBaseColorMode(nextMode) {
   const curSkin = loadCosmeticsState().equippedSkin;
+  const prevSkinName = curSkin && curSkin !== 'default' ? getSkinMeta(curSkin).name : '';
   cancelSkinPreview({ restore: false });
   if (curSkin && curSkin !== 'default') {
     equipSkin('default');
@@ -509,15 +566,15 @@ function resetSkinToBaseColorMode(nextMode) {
   }
   const safe = setColorMode(nextMode);
   applyColorMode(safe);
-  return safe;
+  return { mode: safe, exitedSkinName: prevSkinName };
 }
 
 readSettingsBtn?.addEventListener('click', () => {
   openReadingSettingsModal({
     onColorModeChange: (next) => {
-      resetSkinToBaseColorMode(next);
-      const info = COLOR_MODES.find((m) => m.id === next);
-      notify(`已切换至${info?.label || next}`);
+      const { mode, exitedSkinName } = resetSkinToBaseColorMode(next);
+      const info = COLOR_MODES.find((m) => m.id === mode);
+      notify(exitedSkinName ? `已退出「${exitedSkinName}」皮肤，切换至${info?.label || mode}` : `已切换至${info?.label || mode}`);
     },
     onFontSizeChange: (px) => {
       const sel = document.getElementById('selSgReadSize');
@@ -528,9 +585,11 @@ readSettingsBtn?.addEventListener('click', () => {
 });
 
 themeToggleBtn?.addEventListener('click', () => {
-  const cur = getColorMode();
-  const next = resetSkinToBaseColorMode(cur === 'dark' ? 'light' : 'dark');
-  notify(next === 'dark' ? '已切换至夜间星空主题' : '已切换至明亮纸面主题');
+  // Always toggle based on the ACTUALLY RENDERED light/dark state (including active exclusive skins)
+  const isCurrentlyDark = document.documentElement.dataset.colorMode === 'dark';
+  const { mode, exitedSkinName } = resetSkinToBaseColorMode(isCurrentlyDark ? 'light' : 'dark');
+  const label = mode === 'dark' ? '夜间星空主题' : '明亮纸面主题';
+  notify(exitedSkinName ? `已退出「${exitedSkinName}」皮肤，切换至${label}` : `已切换至${label}`);
 });
 
 function openWardrobeView() {
@@ -579,7 +638,7 @@ function refreshIdentityBtn() {
   const cos = loadCosmeticsState();
   const titleMeta = getTitleMeta(cos.equippedTitle);
   const titleBadge = titleMeta
-    ? `<span class="headerTitleTag" title="佩戴称号：${esc(titleMeta.name)}">${titleIconSvg(titleMeta.id, 'ic-xs')}<span class="headerTitleText">${esc(titleMeta.name)}</span></span>`
+    ? `<span class="headerTitleTag isRarity-${esc(titleMeta.rarity || 'common')}" title="佩戴称号：${esc(titleMeta.name)}">${titleIconSvg(titleMeta.id, 'ic-xs')}<span class="headerTitleText">${esc(titleMeta.name)}</span></span>`
     : '';
   const label = hasId ? formatProfileShort(profile) : activeCollegeId ? getCollegeMeta(activeCollegeId)?.shortName || '选择身份' : '选择身份';
   identityBtn.innerHTML = `<span class="identityBubble">${svgIcon('hat')}</span>${titleBadge}<span class="identityText">${esc(label)}</span>${svgIcon('down')}`;
@@ -588,6 +647,7 @@ function refreshIdentityBtn() {
 }
 
 onSkinChange(() => {
+  syncThemeToggleUi();
   refreshIdentityBtn();
   refreshBeaconBar();
 });
@@ -1701,12 +1761,8 @@ const motivationHandle = startMotivationEngine({
 onMotivationSnapshot((snap, evalRes) => {
   refreshBeaconBar(snap);
   refreshIdentityBtn();
-  if (evalRes?.newlyUnlockedSkins?.length) {
-    notify(`🎨 新皮肤解锁：「${evalRes.newlyUnlockedSkins[0].name}」，可前往自律与成就衣柜穿戴！`);
-  } else if (evalRes?.newlyUnlockedTitles?.length) {
-    const t = evalRes.newlyUnlockedTitles[0];
-    notify(`🏅 新称号解锁：${t.icon} ${t.name}！`);
-  }
+  syncThemeToggleUi();
+  announceCosmeticUnlocks(evalRes);
 });
 
 onStudyCheer((evt) => {
