@@ -47,7 +47,7 @@
 }
 
 :root[data-skin-tone="dark"] :is(
-  section, nav, .courseCard, .qCard, .statCard, .flashCard,
+  section, nav:not(.globalNav), .courseCard, .qCard, .statCard, .flashCard,
   .lobbyMasthead, .lobbyFooter, .transferDialog, .cheatsheetDialog,
   .lightboxDialog, .bookTools, aside, .cleanDialog, .sheet, .studyPanel,
   .summaryKpi, .dayDetailPanel, .achCard, .discDayCard, .adminItemCard,
@@ -1053,11 +1053,17 @@
   background: var(--gold-soft);
   color: var(--gold);
   border: 1px solid color-mix(in srgb, var(--gold) 32%, transparent);
-  margin-right: 2px;
+  margin-right: 1px;
+  max-width: 8.5em;
   flex: none;
 }
+.headerTitleText {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 
-@media (max-width: 1380px) {
+@media (max-width: 1280px) {
   .headerTitleText {
     display: none;
   }

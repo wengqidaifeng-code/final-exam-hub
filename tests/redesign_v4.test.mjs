@@ -248,3 +248,37 @@ test('v4 UI: structured explanation fold summary matches actual folded blocks an
     assert.ok(ansBody.split('\n').filter(Boolean).length >= 2, `${q.id} reference answer must be split into multiple paragraphs`);
   }
 });
+
+test('v4 UI: global header avoids backdrop/dark-skin nav bleed and keeps all 6 primary destinations spacious', () => {
+  const indexHtml = fs.readFileSync(path.resolve('index.html'), 'utf8');
+  const headerCss = fs.readFileSync(path.resolve('src/styles/redesign/01-primitives-and-header.css'), 'utf8');
+  const responsiveCss = fs.readFileSync(path.resolve('src/styles/redesign/05-dialogs-media-and-responsive.css'), 'utf8');
+  const darkThemesCss = fs.readFileSync(path.resolve('src/styles/modules/05-themes-and-workbenches.css'), 'utf8');
+  const skinsCss = fs.readFileSync(path.resolve('src/styles/motivationSkins.css'), 'utf8');
+  const pwaCss = fs.readFileSync(path.resolve('src/styles/pwaAndAnnouncements.css'), 'utf8');
+  const uiAssetsJs = fs.readFileSync(path.resolve('src/core/uiAssets.js'), 'utf8');
+
+  // 1. Unified appearance button replaces redundant themeToggleBtn in headerTools
+  assert.ok(indexHtml.includes('id="readSettingsBtn"'), 'header must keep unified #readSettingsBtn');
+  assert.equal(indexHtml.includes('id="themeToggleBtn"'), false, 'redundant #themeToggleBtn should be merged into appearance panel');
+  assert.ok(indexHtml.includes('class="headerIconCluster"'), 'header icons must be grouped cleanly');
+
+  // 2. .globalNav explicitly clears backdrop-filter and is excluded from opaque dark nav surface fills
+  assert.match(headerCss, /\.globalNav\s*\{[^}]*backdrop-filter:\s*none;/, '.globalNav must disable nested backdrop-filter');
+  assert.match(headerCss, /--header-max,\s*1320px/, '.headerInner should expand to --header-max so 6 tabs fit cleanly');
+  assert.ok(darkThemesCss.includes('nav:not(.globalNav)'), 'dark mode nav background rule must exclude .globalNav');
+  assert.ok(skinsCss.includes('nav:not(.globalNav)'), 'dark skin nav surface rule must exclude .globalNav');
+
+  // 3. Online badge no longer hides identity text, and install button hover respects --btn / --btn-ink
+  assert.equal(
+    responsiveCss.includes('.headerTools:has(:is(.onlineBadge, .netPill):not([hidden])) .identityText'),
+    false,
+    'online badge must not hide student identity chip text on wide screens'
+  );
+  assert.match(pwaCss, /\.installAppBtn:hover:enabled\s*\{[^}]*color:\s*var\(--btn-ink/, 'install button hover must use --btn-ink for dark skin contrast');
+
+  // 4. Unified appearance panel supports active custom skin exit & wardrobe shortcut
+  assert.ok(uiAssetsJs.includes('rsActiveSkinBar'), 'appearance modal must show active custom skin status & one-click base theme exit');
+  assert.ok(uiAssetsJs.includes('data-rs-mode'), 'appearance modal must provide one-click base theme cards');
+  assert.ok(uiAssetsJs.includes('data-rs-size'), 'appearance modal must provide one-click font size buttons');
+});

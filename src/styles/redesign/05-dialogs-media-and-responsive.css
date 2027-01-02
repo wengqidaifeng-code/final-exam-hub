@@ -37,6 +37,124 @@ dialog.cleanDialog::backdrop {
   color: var(--ink);
 }
 
+/* ---- Unified Appearance & Reading Typography Quick Panel ---- */
+dialog.readingAppearanceDialog {
+  max-width: min(440px, 100% - 24px);
+}
+.rsActiveSkinBar {
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--brand-border);
+  background: var(--tint);
+  margin-bottom: 12px;
+  font-size: 13px;
+  line-height: 1.45;
+}
+.rsActiveSkinInfo {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  color: var(--ink);
+}
+.rsActiveSkinInfo .ic {
+  color: var(--brand);
+  margin-top: 2px;
+}
+.rsBlock {
+  margin-top: 12px;
+}
+.rsBlockLabel {
+  font-size: 13px;
+  font-weight: 620;
+  color: var(--muted);
+  margin-bottom: 8px;
+}
+.rsModeGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.rsChoiceCard,
+.rsSizeBtn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  padding: 10px 6px;
+  min-height: 64px;
+  border-radius: 11px;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  color: var(--ink);
+  text-align: center;
+}
+.rsChoiceCard strong,
+.rsSizeBtn strong {
+  font-size: 13.5px;
+  font-weight: 650;
+}
+.rsChoiceCard small,
+.rsSizeBtn small {
+  font-size: 11.5px;
+  color: var(--muted);
+  font-weight: 450;
+}
+.rsChoiceIcon {
+  display: inline-flex;
+  color: var(--muted);
+}
+.rsChoiceCard:hover:enabled,
+.rsSizeBtn:hover:enabled {
+  background: var(--tint);
+  border-color: var(--brand-border);
+  color: var(--brand);
+}
+.rsChoiceCard.isSelected,
+.rsSizeBtn.isSelected {
+  background: var(--tint);
+  border-color: var(--brand);
+  color: var(--brand);
+  box-shadow: inset 0 0 0 1px var(--brand);
+}
+.rsChoiceCard.isSelected .rsChoiceIcon,
+.rsChoiceCard.isSelected small,
+.rsSizeBtn.isSelected small {
+  color: var(--brand);
+}
+.rsSizeGrid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+.rsSizeBtn {
+  min-height: 54px;
+}
+.rsFooterRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+.rsWardrobeBtn {
+  min-height: 40px;
+  padding: 0 12px;
+  font-size: 13px;
+}
+.rsFooterRow .primary {
+  min-height: 40px;
+  padding: 0 18px;
+}
+@media (max-width: 420px) {
+  .rsFooterRow {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}
+
 .wmIdentityCard {
   padding: 16px;
   border-radius: 14px;
@@ -138,58 +256,26 @@ dialog.cleanDialog::backdrop {
   .readerPaper { padding: 28px 34px; }
 }
 
+@media (max-width: 1200px) {
+  .headerTools .onlineBadge { display: none; }
+}
+
 @media (min-width: 761px) and (max-width: 1100px) {
   .heroLead { padding: 24px; }
   .heroLead .campus { width: min(66%, 640px); }
   .coachContext { max-width: 51%; }
   .todayProgressLine progress { width: 68px; }
-}
-
-@media (max-width: 1100px) {
-  .headerTools .onlineBadge { display: none; }
-}
-.headerTools:has(:is(.onlineBadge, .netPill):not([hidden])) .identityText {
-  display: none;
-}
-
-/* Keep the sync status and study group controls reachable beside all six destinations. */
-@media (min-width: 1201px) {
-  .headerInner:has(.syncStatusBtn:not([hidden])) { gap: 14px; }
-  .headerInner:has(.syncStatusBtn:not([hidden])) .globalNav { gap: 12px; }
-  .headerTools:has(.syncStatusBtn:not([hidden])) .identityText {
-    max-width: 7em;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-}
-@media (min-width: 761px) and (max-width: 1050px) {
-  .headerTools .syncStatusBtn { padding-inline: 10px; }
-  .headerTools .syncStatusLabel { display: none; }
-}
-@media (min-width: 761px) and (max-width: 1200px) {
-  .headerInner { gap: 14px; }
-  .headerInner .globalNav { gap: 12px; }
   .identityChipBtn .identityText,
   .identityChipBtn > .ic:last-child,
   .toolSep { display: none; }
-  .identityChipBtn { padding: 4px; min-width: 40px; min-height: 40px; }
+  .identityChipBtn { padding: 3px; min-width: 36px; min-height: 36px; }
 }
-@media (min-width: 761px) and (max-width: 855px) {
-  .headerInner:has(.globalNav:not([hidden])) .brandLink strong {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    clip-path: inset(50%);
-    overflow: hidden;
-  }
-}
-@media (min-width: 761px) and (max-width: 980px) {
-  .headerInner { width: calc(100% - 32px); }
-  .headerInner .globalNav { gap: 6px; }
-  .headerInner .globalNav button,
-  :root[data-color-mode="dark"] .headerInner .globalNav button { padding: 0 3px; font-size: 14px; }
-  .headerInner .brandLink { font-size: 17px; gap: 6px; }
-  .headerInner .headerTools { gap: 0; }
+
+@media (min-width: 761px) and (max-width: 1020px) {
+  .headerTools .syncStatusBtn { padding-inline: 9px; }
+  .headerTools .syncStatusLabel { display: none; }
+  .headerTools .headerPillLabel { display: none; }
+  .headerTools .headerPillBtn { min-width: 34px; padding: 0 8px; }
 }
 
 @media (min-width: 761px) and (max-width: 920px) {
@@ -198,13 +284,11 @@ dialog.cleanDialog::backdrop {
 }
 
 @media (max-width: 920px) {
-  .headerInner { height: 64px; gap: 14px; }
-  .globalNav { gap: 12px; }
-  .globalNav button { font-size: 14.5px; }
+  .headerInner { height: 64px; gap: 10px; }
   .identityChipBtn .identityText,
   .identityChipBtn > .ic:last-child,
   .toolSep { display: none; }
-  .identityChipBtn { padding: 4px; min-width: 40px; min-height: 40px; }
+  .identityChipBtn { padding: 3px; min-width: 36px; min-height: 36px; }
 
   .todayCols { grid-template-columns: 1fr; }
 
@@ -214,6 +298,25 @@ dialog.cleanDialog::backdrop {
   .readerSidebar { display: none; }
   .mobileSheetTrigger,
   .mobileDirTrigger { display: inline-flex; }
+}
+
+@media (min-width: 761px) and (max-width: 940px) {
+  .headerInner { width: calc(100% - 28px); gap: 8px; }
+  .headerInner .globalNav { gap: 5px; }
+  .headerInner .globalNav button,
+  :root[data-color-mode="dark"] .headerInner .globalNav button { padding: 0 3px; font-size: 13.5px; }
+  .headerInner .brandLink { font-size: 17px; gap: 6px; }
+  .headerInner .headerTools { gap: 3px; }
+}
+
+@media (min-width: 761px) and (max-width: 830px) {
+  .headerInner:has(.globalNav:not([hidden])) .brandLink strong {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+    overflow: hidden;
+  }
 }
 
 @media (max-width: 760px) {
@@ -281,10 +384,12 @@ dialog.cleanDialog::backdrop {
   .hubBackBtn { flex: none; min-height: 32px; padding: 0 7px 0 4px; font-size: 12.5px; gap: 3px; }
   .brandLogoWrap, .brandMark { width: 26px; height: 26px; }
   .identityBubble { width: 28px; height: 28px; }
-  .headerTools { gap: 3px; flex: none; }
-  .headerTools .miniBtn { min-height: 32px; padding: 0 8px; font-size: 12px; }
+  .headerTools { gap: 4px; flex: none; }
+  .headerTools :is(#installAppBtn, #calcToggleBtn, #announcementsBtn) { display: none; }
+  .headerTools .headerPillBtn { min-height: 32px; padding: 0 9px; font-size: 12px; }
   .headerTools .iconBtn,
-  .headerTools .identityChipBtn { min-width: 34px; min-height: 34px; padding: 2px; }
+  .headerTools .identityChipBtn { min-width: 34px; min-height: 34px; width: auto; height: auto; padding: 2px; }
+  .identityChipBtn .headerTitleTag { display: none; }
   .syncStatusBtn { min-height: 32px; padding: 0 7px; gap: 4px; font-size: 12px; }
   .syncStatusBtn .syncStatusLabel { display: none; }
   .domainNoticeHost,
@@ -454,16 +559,11 @@ dialog.cleanDialog::backdrop {
 }
 
 @media (max-width: 440px) {
-  .headerLeft .hubBackBtn { min-width: 38px; padding: 0; }
+  .headerLeft .hubBackBtn { min-width: 36px; padding: 0; }
   .headerLeft .hubBackBtn span,
   .hubBackBtn:not([hidden]) + .brandLink .brandLogoWrap { display: none; }
-}
-@media (max-width: 360px) {
-  .headerInner { width: calc(100% - 20px); }
-  .headerTools #groupsNavBtn { padding-inline: 6px; }
-  .headerTools { gap: 0; }
-  .headerInner .brandLink { gap: 4px; }
-  .headerLeft .brandLogoWrap { display: none; }
+  .headerTools .headerPillLabel { display: none; }
+  .headerTools .headerPillBtn { min-width: 32px; padding: 0 7px; }
 }
 @media (max-width: 380px) {
   .headerLeft .hubBackBtn { padding-inline: 4px; gap: 3px; }
@@ -477,6 +577,12 @@ dialog.cleanDialog::backdrop {
   .taskRowMain { gap: 8px; }
   .taskRowTime { font-size: 12.5px; }
   .mainpaper, .readerPaper { padding: 16px 14px; }
+}
+@media (max-width: 360px) {
+  .headerInner { width: calc(100% - 20px); }
+  .headerTools { gap: 2px; }
+  .headerInner .brandLink { gap: 4px; }
+  .headerLeft .brandLogoWrap { display: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {
