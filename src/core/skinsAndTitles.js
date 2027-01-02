@@ -777,10 +777,9 @@ export function normalizeCosmeticsState(raw) {
   if (raw.forgedTitle && typeof raw.forgedTitle === 'object') {
     const pid = String(raw.forgedTitle.prefixId || '');
     const sid = String(raw.forgedTitle.suffixId || '');
-    if (
-      TITLE_FORGE_PREFIXES.some((x) => x.id === pid) &&
-      TITLE_FORGE_SUFFIXES.some((x) => x.id === sid)
-    ) {
+    const p = TITLE_FORGE_PREFIXES.find((x) => x.id === pid);
+    const s = TITLE_FORGE_SUFFIXES.find((x) => x.id === sid);
+    if (p && s && unlockedTitles[p.requiresTitle] && unlockedTitles[s.requiresTitle]) {
       forgedTitle = { prefixId: pid, suffixId: sid };
     }
   }
@@ -845,11 +844,21 @@ export function mergeCosmeticsState(localRaw, remoteRaw) {
     if (!seasonStamps[k] || ts < seasonStamps[k]) seasonStamps[k] = ts;
   }
   const pick = remote.updatedAt > local.updatedAt ? remote : local;
+  const validForged =
+    pick.forgedTitle &&
+    TITLE_FORGE_PREFIXES.some(
+      (p) => p.id === pick.forgedTitle.prefixId && unlockedTitles[p.requiresTitle]
+    ) &&
+    TITLE_FORGE_SUFFIXES.some(
+      (s) => s.id === pick.forgedTitle.suffixId && unlockedTitles[s.requiresTitle]
+    )
+      ? pick.forgedTitle
+      : null;
   return {
     version: 1,
     equippedSkin: unlockedSkins[pick.equippedSkin] ? pick.equippedSkin : 'default',
     equippedTitle: pick.equippedTitle && unlockedTitles[pick.equippedTitle] ? pick.equippedTitle : '',
-    forgedTitle: pick.forgedTitle || null,
+    forgedTitle: validForged,
     unlockedSkins,
     unlockedTitles,
     seasonStamps,
@@ -1307,6 +1316,7 @@ export function equipTitle(titleId) {
   const state = loadCosmeticsState();
   if (!titleId) {
     state.equippedTitle = '';
+    state.forgedTitle = null;
     saveCosmeticsState(state);
     notifySkinListeners();
     return { ok: true, title: null };
@@ -1317,6 +1327,8 @@ export function equipTitle(titleId) {
     return { ok: false, error: '该称号尚未解锁' };
   }
   state.equippedTitle = meta.id;
+  // Switching to a standard title clears any active forged title override so the chosen title displays immediately
+  state.forgedTitle = null;
   saveCosmeticsState(state);
   notifySkinListeners();
   return { ok: true, title: meta };

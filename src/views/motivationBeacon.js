@@ -14,6 +14,7 @@ import {
   CHEER_KINDS,
   getSkinMeta,
   getTitleMeta,
+  getEffectiveDisplayTitle,
   getActiveResonance,
   loadCosmeticsState,
   validateNicknameLocal,
@@ -65,7 +66,7 @@ export function renderBeaconBar(
   const subLeader = subjectId && snapshot?.subjectLeader?.subjectId === subjectId ? snapshot.subjectLeader : null;
   const me = snapshot?.me || null;
   const localCos = loadCosmeticsState();
-  const activeTitle = getTitleMeta(localCos.equippedTitle);
+  const activeTitle = getEffectiveDisplayTitle(localCos);
   const isSubjectPage = routeView === 'subject' && Boolean(subjectId);
   const subLabel = subjectName || subjectShort(subjectId);
 

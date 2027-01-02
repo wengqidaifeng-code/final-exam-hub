@@ -314,7 +314,7 @@ export async function generateStudyReportCardDataUrl({
       ctx.font = '700 19px "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif';
       for (const p of pills) {
         const tw = ctx.measureText(p.text).width + 32;
-        if (px + tw > W - 140) break;
+        if (px + tw > W - 156) break;
         drawRoundedRect(ctx, px, 124, tw, 38, skin.id === 'song-celadon' ? 6 : 19);
         ctx.fillStyle = isDark ? 'rgba(255,255,255,0.11)' : 'rgba(255,255,255,0.86)';
         ctx.fill();

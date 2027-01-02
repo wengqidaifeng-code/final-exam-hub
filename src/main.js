@@ -524,10 +524,12 @@ function announceCosmeticUnlocks(evalRes) {
   if (!evalRes) return;
   const skin = evalRes.newlyUnlockedSkins?.[0] || null;
   const title = !skin ? evalRes.newlyUnlockedTitles?.[0] || null : null;
+  const batchCount = (evalRes.newlyUnlockedSkins?.length || 0) + (evalRes.newlyUnlockedTitles?.length || 0);
   if (!skin && !title) return;
   showCosmeticUnlockToast({
     skin,
     title,
+    batchCount,
     onEquipSkin: (sid) => {
       const r = equipSkin(sid);
       if (r.ok) {

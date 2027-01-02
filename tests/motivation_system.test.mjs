@@ -623,8 +623,15 @@ test('Skins Assets, Wardrobe Progression, Weekly Contract, CSS Balance & Cloud S
     const forgeRes = equipForgedTitle('beacon', 'watcher');
     assert.equal(forgeRes.ok, true);
     assert.equal(getEffectiveDisplayTitle().name, '灯塔·守望者');
-    equipForgedTitle('', '');
+    // Equipping a regular title must clear forgedTitle override immediately
+    assert.equal(equipTitle('errata_detective').ok, true);
+    assert.equal(getEffectiveDisplayTitle().name, '题库侦探');
+    assert.equal(equipTitle('beacon_crown').ok, true);
     assert.equal(getEffectiveDisplayTitle().name, '今日自习灯塔');
+
+    // Wardrobe HTML must contain exactly 1 Title Forge panel (no duplicate IDs)
+    const wardrobeSrc = fs.readFileSync(path.resolve(process.cwd(), 'src/views/wardrobeSection.js'), 'utf8');
+    assert.equal((wardrobeSrc.match(/class="titleForgePanel"/g) || []).length, 1);
 
     assert.equal(isSkinSfxEnabled(), true);
     setSkinSfxEnabled(false);
@@ -667,11 +674,13 @@ test('Skins Assets, Wardrobe Progression, Weekly Contract, CSS Balance & Cloud S
         nickname: '', // intentionally cleared on newer device -> must NOT resurrect '旧昵称'
         unlockedSkins: { default: 1, 'song-celadon': 200 },
         unlockedTitles: {},
+        forgedTitle: { prefixId: 'beacon', suffixId: 'watcher' }, // NOT unlocked in merged -> must be cleared!
         updatedAt: 300
       }
     );
     assert.equal(merged.equippedSkin, 'song-celadon');
     assert.equal(merged.equippedTitle, '');
+    assert.equal(merged.forgedTitle, null);
     assert.equal(merged.nickname, '');
     assert.equal(merged.unlockedSkins.oscilloscope, 100);
     assert.equal(merged.unlockedSkins['song-celadon'], 200);

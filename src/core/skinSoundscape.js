@@ -32,9 +32,6 @@ function getAudioContext() {
       return null;
     }
   }
-  if (sharedCtx.state === 'suspended') {
-    sharedCtx.resume().catch(() => {});
-  }
   return sharedCtx;
 }
 
@@ -120,39 +117,51 @@ export function playSkinSfx(eventKind = 'correct', skinId = 'default') {
   const ctx = getAudioContext();
   if (!ctx) return;
 
-  try {
-    if (eventKind === 'correct') {
-      const notes = SKIN_CHIME_PROFILES[skinId] || SKIN_CHIME_PROFILES.default;
-      for (const n of notes) playTone(ctx, n);
-      return;
-    }
-
-    if (eventKind === 'unlock') {
-      // Museum unveiling arpeggio (C5 - E5 - G5 - B5 - C6)
-      const seq = [523.25, 659.25, 783.99, 987.77, 1046.5];
-      seq.forEach((f, i) => {
-        playTone(ctx, { freq: f, type: i === 4 ? 'triangle' : 'sine', start: i * 0.075, dur: 0.34, gain: 0.038 });
-      });
-      if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
-        navigator.vibrate([14, 30, 22]);
+  const schedule = () => {
+    try {
+      if (ctx.state !== 'running') return;
+      if (eventKind === 'correct') {
+        const notes = SKIN_CHIME_PROFILES[skinId] || SKIN_CHIME_PROFILES.default;
+        for (const n of notes) playTone(ctx, n);
+        return;
       }
-      return;
-    }
 
-    if (eventKind === 'equip' || eventKind === 'seal') {
-      playTone(ctx, { freq: 440, type: 'triangle', start: 0, dur: 0.1, gain: 0.032 });
-      playTone(ctx, { freq: 659.25, type: 'sine', start: 0.055, dur: 0.18, gain: 0.034 });
-      if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
-        navigator.vibrate(10);
+      if (eventKind === 'unlock') {
+        // Museum unveiling arpeggio (C5 - E5 - G5 - B5 - C6)
+        const seq = [523.25, 659.25, 783.99, 987.77, 1046.5];
+        seq.forEach((f, i) => {
+          playTone(ctx, { freq: f, type: i === 4 ? 'triangle' : 'sine', start: i * 0.075, dur: 0.34, gain: 0.038 });
+        });
+        if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+          navigator.vibrate([14, 30, 22]);
+        }
+        return;
       }
-      return;
-    }
 
-    if (eventKind === 'cheer') {
-      playTone(ctx, { freq: 659.25, type: 'sine', start: 0, dur: 0.16, gain: 0.03 });
-      playTone(ctx, { freq: 987.77, type: 'sine', start: 0.08, dur: 0.22, gain: 0.028 });
+      if (eventKind === 'equip' || eventKind === 'seal') {
+        playTone(ctx, { freq: 440, type: 'triangle', start: 0, dur: 0.1, gain: 0.032 });
+        playTone(ctx, { freq: 659.25, type: 'sine', start: 0.055, dur: 0.18, gain: 0.034 });
+        if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+          navigator.vibrate(10);
+        }
+        return;
+      }
+
+      if (eventKind === 'cheer') {
+        playTone(ctx, { freq: 659.25, type: 'sine', start: 0, dur: 0.16, gain: 0.03 });
+        playTone(ctx, { freq: 987.77, type: 'sine', start: 0.08, dur: 0.22, gain: 0.028 });
+      }
+    } catch {
+      // Ignore audio policy restrictions gracefully
     }
-  } catch {
-    // Ignore audio policy restrictions gracefully
+  };
+
+  // Prevent scheduling oscillators while AudioContext is suspended (avoids delayed burst on later click)
+  if (ctx.state === 'suspended') {
+    const isUserGestureEvent = eventKind === 'correct' || eventKind === 'equip' || eventKind === 'seal';
+    if (!isUserGestureEvent) return;
+    ctx.resume().then(schedule).catch(() => {});
+    return;
   }
+  schedule();
 }

@@ -3176,6 +3176,11 @@
   color: #ffffff;
   border-color: rgba(255, 255, 255, 0.22);
 }
+.studyCardPlaque.isTone-light .studyCardCloseBtn {
+  background: rgba(27, 34, 64, 0.08);
+  color: #182235;
+  border-color: rgba(27, 34, 64, 0.18);
+}
 .studyCardNameRow {
   display: flex;
   align-items: center;
