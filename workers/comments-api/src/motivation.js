@@ -74,7 +74,11 @@ export const ALLOWED_SKIN_IDS = new Set([
   'oscilloscope',
   'gauss-blueprint',
   'aurora-observatory',
-  'warm-lamp-study'
+  'warm-lamp-study',
+  'chalkboard-hall',
+  'amber-terminal',
+  'dunhuang-star',
+  'swiss-bauhaus'
 ]);
 
 export const ALLOWED_TITLE_IDS = new Set([

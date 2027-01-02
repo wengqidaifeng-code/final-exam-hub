@@ -9,6 +9,9 @@ import {
   SKIN_ASSET_URLS,
   TITLE_CATALOG,
   getActiveResonance,
+  getCurrentSeasonStamp,
+  equipForgedTitle,
+  getEffectiveDisplayTitle,
   validateNicknameLocal,
   validateMottoLocal,
   resolveCosmeticsMotto,
@@ -21,6 +24,7 @@ import {
   loadCosmeticsState,
   applySkinToDocument
 } from '../src/core/skinsAndTitles.js';
+import { isSkinSfxEnabled, setSkinSfxEnabled } from '../src/core/skinSoundscape.js';
 import { reconcileReportedLedgerAfterSync, loadReportedLedger } from '../src/core/motivationApi.js';
 import { recordFocusChunk } from '../src/core/studyEvents.js';
 import { buildTransferBundle, previewAndMergeBundle, commitMergedBundle } from '../src/core/storage/transferBundle.js';
@@ -554,22 +558,24 @@ test('Motivation Worker E2E: anti-cheat heartbeat, beacon crown, subject leader,
 });
 
 test('Skins Assets, Wardrobe Progression, Weekly Contract, CSS Balance & Cloud Sync Merge', () => {
-  // 1. All 6 exclusive skins reference real optimized WebP artwork on disk & SKIN_ASSET_URLS lists all 12
+  // 1. All 10 exclusive skins (6 museum artwork + 4 bespoke procedural material skins) are valid
   const exclusiveSkins = SKIN_CATALOG.filter((s) => s.id !== 'default');
-  assert.equal(exclusiveSkins.length, 6);
+  assert.equal(exclusiveSkins.length, 10);
   assert.equal(SKIN_ASSET_URLS.length, 12);
   for (const sk of exclusiveSkins) {
     assert.ok(Array.isArray(sk.craftTags) && sk.craftTags.length >= 2, `Missing craftTags for ${sk.id}`);
     assert.ok(typeof sk.curatorNote === 'string' && sk.curatorNote.length > 5, `Missing curatorNote for ${sk.id}`);
-    const cardPath = path.resolve(process.cwd(), 'public', sk.cardArt.replace(/^\.\//, ''));
-    const bgPath = path.resolve(process.cwd(), 'public', sk.bgArt.replace(/^\.\//, ''));
-    assert.ok(fs.existsSync(cardPath), `Missing skin card artwork: ${cardPath}`);
-    assert.ok(fs.existsSync(bgPath), `Missing skin bg artwork: ${bgPath}`);
-    assert.ok(fs.statSync(cardPath).size > 5000, `Skin card artwork unexpectedly empty: ${sk.id}`);
-    assert.ok(fs.statSync(cardPath).size < 180_000, `Skin card artwork too heavy: ${sk.id}`);
+    if (sk.cardArt) {
+      const cardPath = path.resolve(process.cwd(), 'public', sk.cardArt.replace(/^\.\//, ''));
+      const bgPath = path.resolve(process.cwd(), 'public', sk.bgArt.replace(/^\.\//, ''));
+      assert.ok(fs.existsSync(cardPath), `Missing skin card artwork: ${cardPath}`);
+      assert.ok(fs.existsSync(bgPath), `Missing skin bg artwork: ${bgPath}`);
+      assert.ok(fs.statSync(cardPath).size > 5000, `Skin card artwork unexpectedly empty: ${sk.id}`);
+      assert.ok(fs.statSync(cardPath).size < 180_000, `Skin card artwork too heavy: ${sk.id}`);
+    }
   }
 
-  // 2. motivationSkins.css exists with balanced braces and defines all 6 skins
+  // 2. motivationSkins.css exists with balanced braces and defines all 10 skins
   const css = fs.readFileSync(path.resolve(process.cwd(), 'src/styles/motivationSkins.css'), 'utf8');
   assert.equal((css.match(/\{/g) || []).length, (css.match(/\}/g) || []).length, 'Unbalanced braces in motivationSkins.css');
   for (const sk of exclusiveSkins) {
@@ -582,7 +588,10 @@ test('Skins Assets, Wardrobe Progression, Weekly Contract, CSS Balance & Cloud S
   }
   assert.equal(getActiveResonance('gilded-library', 'beacon_crown')?.id, 'gilded_beacon');
   assert.equal(getActiveResonance('song-celadon', 'wiki_editor')?.id, 'celadon_scholar');
+  assert.equal(getActiveResonance('amber-terminal', 'error_reaper')?.id, 'terminal_hacker');
+  assert.equal(getActiveResonance('swiss-bauhaus', 'steady_streak')?.id, 'bauhaus_order');
   assert.equal(getActiveResonance('gilded-library', 'dawn_reader'), null);
+  assert.ok(getCurrentSeasonStamp(new Date('2027-01-02')).includes('期末季'));
 
   // 3. Local evaluation, unlock persistence, equip guard, weekly contract & transfer bundle sync merge
   const prevLS = globalThis.localStorage;
@@ -608,6 +617,19 @@ test('Skins Assets, Wardrobe Progression, Weekly Contract, CSS Balance & Cloud S
 
     assert.equal(equipSkin('gilded-library').ok, true);
     assert.equal(equipTitle('beacon_crown').ok, true);
+
+    // Season stamp & Title Forge & SFX preference
+    assert.ok(eval1.seasonStamps.length >= 1);
+    const forgeRes = equipForgedTitle('beacon', 'watcher');
+    assert.equal(forgeRes.ok, true);
+    assert.equal(getEffectiveDisplayTitle().name, '灯塔·守望者');
+    equipForgedTitle('', '');
+    assert.equal(getEffectiveDisplayTitle().name, '今日自习灯塔');
+
+    assert.equal(isSkinSfxEnabled(), true);
+    setSkinSfxEnabled(false);
+    assert.equal(isSkinSfxEnabled(), false);
+    setSkinSfxEnabled(true);
 
     // Weekly contract signing works
     const c = signWeeklyContract({ targetDays: 5, minDailyMin: 20 });

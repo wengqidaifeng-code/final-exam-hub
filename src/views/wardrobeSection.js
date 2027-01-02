@@ -13,13 +13,16 @@ import {
   signWeeklyContract,
   equipSkin,
   equipTitle,
+  equipForgedTitle,
   startSkinPreview,
   cancelSkinPreview,
   getActiveRenderedSkin,
   isSkinPreviewActive,
   getSkinPreviewRemainingSec,
   getSkinMeta,
-  TITLE_RARITY_META
+  TITLE_RARITY_META,
+  TITLE_FORGE_PREFIXES,
+  TITLE_FORGE_SUFFIXES
 } from '../core/skinsAndTitles.js';
 import {
   getCachedMotivationSnapshot,
@@ -27,6 +30,8 @@ import {
 } from '../core/motivationApi.js';
 import { generateStudyReportCardDataUrl } from '../core/reportCardGenerator.js';
 import { svgIcon, titleIconSvg, skinBadgeIconSvg } from '../core/uiAssets.js';
+import { bindHoloCardsInContainer, attachHoloTilt } from '../core/holoCardEffect.js';
+import { isSkinSfxEnabled, setSkinSfxEnabled, playSkinSfx } from '../core/skinSoundscape.js';
 
 function safeWardrobeRefresh(onRefresh) {
   if (typeof document !== 'undefined' && !document.getElementById('wardrobeSkinsSection')?.isConnected) {
@@ -75,41 +80,89 @@ function showSkinPreviewFloatingBar(skinMeta, onRestore) {
 }
 
 /**
- * Interactive Museum-Grade Unlock Celebration Card (replaces ephemeral text-only toast).
- * Allows immediate 1-click equipping of newly unlocked skins or titles.
+ * High-Rarity Museum Unveiling Ceremony Modal (for Exclusive Skins & Epic/Legendary Titles)
+ * or Lightweight Interactive Unlock Card (for Common/Rare Titles).
  */
 export function showCosmeticUnlockToast({ skin = null, title = null, onEquipSkin, onEquipTitle, onOpenWardrobe } = {}) {
   if (typeof document === 'undefined' || (!skin && !title)) return;
   if (document.body?.classList?.contains?.('in-exam-view')) return;
-  document.getElementById('fehUnlockCeremonyToast')?.remove();
 
   const isSkin = Boolean(skin);
+  const isGrandCeremony = isSkin || title?.rarity === 'epic' || title?.rarity === 'legendary';
+  playSkinSfx('unlock', isSkin ? skin.id : getActiveRenderedSkin());
+
+  if (isGrandCeremony) {
+    document.getElementById('fehGrandCeremonyDialog')?.remove();
+    const dlg = document.createElement('dialog');
+    dlg.id = 'fehGrandCeremonyDialog';
+    dlg.className = 'ceremonyDialog';
+    const rarityLabel = isSkin ? (skin.tier || '馆藏限定') : (TITLE_RARITY_META[title.rarity]?.label || '典藏');
+    const artBg = isSkin && skin.cardArt ? `background-image:url('${esc(skin.cardArt)}')` : '';
+
+    dlg.innerHTML = `
+      <div class="ceremonyBackdropGlow"></div>
+      <div class="ceremonyStage">
+        <span class="ceremonyEyebrow">${svgIcon('sparkles', false, 'ic-xs')}<span>${isSkin ? '馆藏限定皮肤揭幕' : `${esc(rarityLabel)}荣誉称号揭幕`}</span></span>
+        <div class="ceremonyRevealCard ${isSkin ? `isSkinReveal` : `isTitleReveal isRarity-${esc(title.rarity || 'epic')}`}" data-art-skin="${isSkin ? esc(skin.id) : ''}" style="${artBg}">
+          <div class="ceremonyCardScrim"></div>
+          <div class="ceremonyCardTop">
+            <span class="skinTierPill">${isSkin ? skinBadgeIconSvg(skin.id, 'ic-xs') : titleIconSvg(title.id, 'ic-xs')}<span>${esc(rarityLabel)}</span></span>
+            <span class="ceremonyDateStamp">${esc(getLocalDateKey())}</span>
+          </div>
+          <div class="ceremonyCardCenter">
+            <div class="ceremonyGlyph">${isSkin ? skinBadgeIconSvg(skin.id, 'ic-lg') : titleIconSvg(title.id, 'ic-lg')}</div>
+            <h3>${esc(isSkin ? skin.name : title.name)}</h3>
+            <p>${esc(isSkin ? (skin.curatorNote || skin.subtitle) : title.desc)}</p>
+          </div>
+        </div>
+        <div class="ceremonyActions">
+          <button type="button" class="secondaryBtn" id="btnCeremonyLater">稍后查看</button>
+          <button type="button" class="primary" id="btnCeremonyEquip">${svgIcon('sparkles', false, 'ic-sm')}<span>${isSkin ? '立即穿戴此皮肤' : '立即佩戴此称号'}</span></button>
+        </div>
+      </div>
+    `;
+
+    dlg.querySelector('#btnCeremonyLater')?.addEventListener('click', () => dlg.close());
+    dlg.querySelector('#btnCeremonyEquip')?.addEventListener('click', () => {
+      dlg.close();
+      if (isSkin) onEquipSkin?.(skin.id);
+      else onEquipTitle?.(title.id);
+    });
+    dlg.addEventListener('click', (e) => {
+      if (e.target === dlg) dlg.close();
+    });
+    dlg.addEventListener('close', () => dlg.remove());
+
+    document.body.append(dlg);
+    dlg.showModal();
+    const cardEl = dlg.querySelector('.ceremonyRevealCard');
+    if (cardEl) attachHoloTilt(cardEl, { maxTilt: 10, glareOpacity: 0.95 });
+    return;
+  }
+
+  document.getElementById('fehUnlockCeremonyToast')?.remove();
   const el = document.createElement('div');
   el.id = 'fehUnlockCeremonyToast';
-  el.className = `unlockCeremonyCard ${isSkin ? 'isSkin' : `isTitle isRarity-${esc(title.rarity || 'common')}`}`;
+  el.className = `unlockCeremonyCard isTitle isRarity-${esc(title.rarity || 'common')}`;
   el.setAttribute('role', 'status');
 
-  const rarityLabel = !isSkin ? (TITLE_RARITY_META[title.rarity]?.label || '荣誉') : skin.tier || '馆藏';
-  const thumbHtml = isSkin
-    ? `<div class="unlockThumb" style="${skin.cardArt ? `background-image:url('${esc(skin.cardArt)}')` : ''}">${skinBadgeIconSvg(skin.id, 'ic-sm')}</div>`
-    : `<div class="unlockThumb isTitleThumb">${titleIconSvg(title.id, 'ic-md')}</div>`;
-
+  const rarityLabel = TITLE_RARITY_META[title.rarity]?.label || '荣誉';
   el.innerHTML = `
-    ${thumbHtml}
+    <div class="unlockThumb isTitleThumb">${titleIconSvg(title.id, 'ic-md')}</div>
     <div class="unlockCeremonyBody">
       <div class="unlockCeremonyMeta">
-        <span class="unlockTierTag">${isSkin ? '新馆藏皮肤解锁' : `${esc(rarityLabel)}称号解锁`}</span>
+        <span class="unlockTierTag">${esc(rarityLabel)}称号解锁</span>
       </div>
-      <div class="unlockCeremonyTitle">${esc(isSkin ? skin.name : title.name)}</div>
-      <div class="unlockCeremonySub">${esc(isSkin ? (skin.curatorNote || skin.subtitle) : title.desc)}</div>
+      <div class="unlockCeremonyTitle">${esc(title.name)}</div>
+      <div class="unlockCeremonySub">${esc(title.desc)}</div>
     </div>
     <div class="unlockCeremonyActions">
-      <button type="button" class="miniBtn primary" id="btnUnlockQuickEquip">${isSkin ? '立即穿戴' : '立即佩戴'}</button>
+      <button type="button" class="miniBtn primary" id="btnUnlockQuickEquip">立即佩戴</button>
       <button type="button" class="iconBtn unlockCloseBtn" id="btnUnlockClose" aria-label="关闭">${svgIcon('close', false, 'ic-xs')}</button>
     </div>
   `;
 
-  let autoDismissTimer = setTimeout(() => el.remove(), 9000);
+  const autoDismissTimer = setTimeout(() => el.remove(), 9000);
   const close = () => {
     clearTimeout(autoDismissTimer);
     el.remove();
@@ -118,11 +171,7 @@ export function showCosmeticUnlockToast({ skin = null, title = null, onEquipSkin
   el.querySelector('#btnUnlockClose')?.addEventListener('click', close);
   el.querySelector('#btnUnlockQuickEquip')?.addEventListener('click', () => {
     close();
-    if (isSkin) {
-      onEquipSkin?.(skin.id);
-    } else {
-      onEquipTitle?.(title.id);
-    }
+    onEquipTitle?.(title.id);
   });
   el.querySelector('.unlockCeremonyBody')?.addEventListener('click', () => {
     close();
@@ -182,6 +231,8 @@ function openReportCardModal({ evalRes, cloudSnapshot, onNotify }) {
       displayName,
       skinId: evalRes.state.equippedSkin,
       titleId: evalRes.state.equippedTitle,
+      forgedTitleText: evalRes.forgedTitleText || '',
+      seasonStamp: evalRes.seasonStamps?.[evalRes.seasonStamps.length - 1] || '',
       mottoMode: prof.mottoMode || evalRes.state.mottoMode,
       mottoId: prof.mottoId || evalRes.state.mottoId,
       customMotto: prof.customMotto || evalRes.state.customMotto,
@@ -218,7 +269,16 @@ function openReportCardModal({ evalRes, cloudSnapshot, onNotify }) {
 }
 
 function renderSkinMiniUiPreview(skin) {
-  const pillText = skin.id === 'song-celadon' ? '朱印' : skin.id === 'oscilloscope' ? 'CH1' : skin.id === 'gauss-blueprint' ? 'FIG.1' : '单选';
+  const pillMap = {
+    'song-celadon': '朱印',
+    oscilloscope: 'CH1',
+    'gauss-blueprint': 'FIG.1',
+    'chalkboard-hall': '板书',
+    'amber-terminal': 'SYS>',
+    'dunhuang-star': '星象',
+    'swiss-bauhaus': 'NO.01'
+  };
+  const pillText = pillMap[skin.id] || '单选';
   return `
     <div class="miniUiFrame" data-mini-skin="${esc(skin.id)}" aria-hidden="true">
       <div class="miniUiNav">
@@ -275,7 +335,12 @@ export function renderWardrobeSectionsHtml({ subjectDataMap = {}, scopeId = null
             <h2 class="wardrobeHeading">限定主题皮肤衣柜</h2>
             <small class="wardrobeSub">每套皮肤独立定制材质肌理、边框高光、刷题反馈与战报海报版式；任意未解锁皮肤均支持 15 秒全站实时试穿。</small>
           </div>
-          <button type="button" class="miniBtn" id="btnOpenReportCard">${svgIcon('camera', false, 'ic-sm')}<span>生成今日战报海报</span></button>
+          <div class="wardrobeHeadBtns">
+            <button type="button" class="miniBtn ${isSkinSfxEnabled() ? 'on' : ''}" id="btnToggleSkinSfx" title="开启或静音一肤一声景触感音效">
+              ${svgIcon('bell', false, 'ic-sm')}<span>${isSkinSfxEnabled() ? '声景音效：开' : '声景音效：关'}</span>
+            </button>
+            <button type="button" class="miniBtn" id="btnOpenReportCard">${svgIcon('camera', false, 'ic-sm')}<span>生成今日战报海报</span></button>
+          </div>
         </div>
 
         ${
@@ -304,8 +369,8 @@ export function renderWardrobeSectionsHtml({ subjectDataMap = {}, scopeId = null
                 ? `${sk.progress.current} / ${sk.progress.target} ${sk.progress.unit || ''} · ${sk.progressPct}%`
                 : `${sk.progressPct}%`;
               return `
-                <article class="skinCard ${sk.equipped ? 'isEquipped' : ''}">
-                  <div class="skinCardArt ${isDefault ? 'isDefaultArt' : ''} ${sk.tone === 'light' ? 'isLightArt' : ''}" style="${artStyle}">
+                <article class="skinCard ${sk.equipped ? 'isEquipped' : ''}" data-skin-card="${esc(sk.id)}">
+                  <div class="skinCardArt ${isDefault ? 'isDefaultArt' : ''} ${sk.tone === 'light' ? 'isLightArt' : ''}" data-art-skin="${esc(sk.id)}" style="${artStyle}">
                     <div class="skinCardArtScrim"></div>
                     <div class="skinCardArtTop">
                       <span class="skinTierPill ${sk.equipped ? 'isEquippedPill' : ''}">
@@ -363,6 +428,52 @@ export function renderWardrobeSectionsHtml({ subjectDataMap = {}, scopeId = null
             })
             .join('')}
         </div>
+
+        ${(() => {
+          const unlockedPrefixes = TITLE_FORGE_PREFIXES.filter((p) => evalRes.state.unlockedTitles[p.requiresTitle]);
+          const unlockedSuffixes = TITLE_FORGE_SUFFIXES.filter((s) => evalRes.state.unlockedTitles[s.requiresTitle]);
+          const curForge = evalRes.state.forgedTitle || {};
+          return `
+            <div class="titleForgePanel">
+              <div class="titleForgeHead">
+                <div>
+                  <span class="pill gold">${svgIcon('sparkles', false, 'ic-xs')}<span>自由词缀拼装工坊</span></span>
+                  <h3 class="titleForgeHeading">${
+                    evalRes.forgedTitleText
+                      ? `当前拼装头衔：<b>「${esc(evalRes.forgedTitleText)}」</b>`
+                      : '用已解锁称号的词缀，自由拼装你的专属头衔'
+                  }</h3>
+                </div>
+                ${
+                  evalRes.seasonStamps?.length
+                    ? `<div class="seasonStampRow">${evalRes.seasonStamps
+                        .map((st) => `<span class="seasonStampBadge">${svgIcon('seal', false, 'ic-xs')}<span>${esc(st)}</span></span>`)
+                        .join('')}</div>`
+                    : `<span class="muted" style="font-size:12px">达成灯塔榜或周契约即可永久铭刻「${esc(evalRes.currentSeason)}」绝版印记</span>`
+                }
+              </div>
+              ${
+                unlockedPrefixes.length && unlockedSuffixes.length
+                  ? `<div class="titleForgeControls">
+                       <select id="selForgePrefix" aria-label="选择称号前缀">
+                         ${unlockedPrefixes
+                           .map((p) => `<option value="${esc(p.id)}" ${curForge.prefixId === p.id ? 'selected' : ''}>${esc(p.text)}</option>`)
+                           .join('')}
+                       </select>
+                       <span class="titleForgeDot">·</span>
+                       <select id="selForgeSuffix" aria-label="选择称号后缀">
+                         ${unlockedSuffixes
+                           .map((s) => `<option value="${esc(s.id)}" ${curForge.suffixId === s.id ? 'selected' : ''}>${esc(s.text)}</option>`)
+                           .join('')}
+                       </select>
+                       <button type="button" class="miniBtn primary" id="btnApplyForgeTitle">启用拼装头衔</button>
+                       ${evalRes.forgedTitleText ? '<button type="button" class="miniBtn" id="btnClearForgeTitle">恢复原称号</button>' : ''}
+                     </div>`
+                  : `<p class="muted" style="margin:6px 0 0;font-size:12.5px">解锁任意含前缀与后缀的称号（如「星夜同窗」「晨读先锋」「错题收割机」）即可开启自由词缀拼装。</p>`
+              }
+            </div>
+          `;
+        })()}
       </section>
 
       <section id="wardrobeTitlesSection">
@@ -389,7 +500,11 @@ export function renderWardrobeSectionsHtml({ subjectDataMap = {}, scopeId = null
               return `
               <article class="titleCard isRarity-${esc(t.rarity || 'common')} ${t.unlocked ? 'unlocked' : ''} ${t.equipped ? 'equipped' : ''}">
                 <div class="titleCardHead">
-                  <span class="titleCardName">${titleIconSvg(t.id, 'ic-sm')}<span>${esc(t.name)}</span></span>
+                  <span class="titleCardName">${titleIconSvg(t.id, 'ic-sm')}<span>${esc(t.name)}</span>${
+                    t.unlocked && t.tierRoman
+                      ? `<span class="titleTierPip isTier-${t.tierLevel}">${esc(t.tierRoman)}</span>`
+                      : ''
+                  }</span>
                   <div class="titleBadgeCluster">
                     <span class="titleRarityTag isRarity-${esc(t.rarity || 'common')}">${esc(t.rarityLabel || '启程')}</span>
                     <span class="pill ${t.unlocked ? esc(t.tone) : ''}">${esc(t.track)}</span>
@@ -399,10 +514,16 @@ export function renderWardrobeSectionsHtml({ subjectDataMap = {}, scopeId = null
                 ${
                   !t.unlocked
                     ? `<div class="titleProgTrack"><i style="width:${t.progressPct}%"></i></div>`
-                    : ''
+                    : t.nextTierTarget
+                      ? `<div class="titleProgTrack isEvolve" title="进化至下一阶进度"><i style="width:${t.nextTierPct}%"></i></div>`
+                      : ''
                 }
                 <div class="titleCardFoot">
-                  <small class="muted">${esc(progLabel)}</small>
+                  <small class="muted">${esc(
+                    t.unlocked && t.nextTierTarget
+                      ? `当前 ${t.tierRoman} 阶 · 冲刺下一阶目标 ${t.nextTierTarget}`
+                      : progLabel
+                  )}</small>
                   ${
                     t.unlocked
                       ? `<button type="button" class="miniBtn titleEquipBtn ${t.equipped ? 'on' : 'primary'}" data-equip-title="${esc(
@@ -415,6 +536,52 @@ export function renderWardrobeSectionsHtml({ subjectDataMap = {}, scopeId = null
             })
             .join('')}
         </div>
+
+        ${(() => {
+          const unlockedPrefixes = TITLE_FORGE_PREFIXES.filter((p) => evalRes.state.unlockedTitles[p.requiresTitle]);
+          const unlockedSuffixes = TITLE_FORGE_SUFFIXES.filter((s) => evalRes.state.unlockedTitles[s.requiresTitle]);
+          const curForge = evalRes.state.forgedTitle || {};
+          return `
+            <div class="titleForgePanel">
+              <div class="titleForgeHead">
+                <div>
+                  <span class="pill gold">${svgIcon('sparkles', false, 'ic-xs')}<span>自由词缀拼装工坊</span></span>
+                  <h3 class="titleForgeHeading">${
+                    evalRes.forgedTitleText
+                      ? `当前拼装头衔：<b>「${esc(evalRes.forgedTitleText)}」</b>`
+                      : '用已解锁称号的词缀，自由拼装你的专属头衔'
+                  }</h3>
+                </div>
+                ${
+                  evalRes.seasonStamps?.length
+                    ? `<div class="seasonStampRow">${evalRes.seasonStamps
+                        .map((st) => `<span class="seasonStampBadge">${svgIcon('seal', false, 'ic-xs')}<span>${esc(st)}</span></span>`)
+                        .join('')}</div>`
+                    : `<span class="muted" style="font-size:12px">达成灯塔榜或周契约即可永久铭刻「${esc(evalRes.currentSeason)}」绝版印记</span>`
+                }
+              </div>
+              ${
+                unlockedPrefixes.length && unlockedSuffixes.length
+                  ? `<div class="titleForgeControls">
+                       <select id="selForgePrefix" aria-label="选择称号前缀">
+                         ${unlockedPrefixes
+                           .map((p) => `<option value="${esc(p.id)}" ${curForge.prefixId === p.id ? 'selected' : ''}>${esc(p.text)}</option>`)
+                           .join('')}
+                       </select>
+                       <span class="titleForgeDot">·</span>
+                       <select id="selForgeSuffix" aria-label="选择称号后缀">
+                         ${unlockedSuffixes
+                           .map((s) => `<option value="${esc(s.id)}" ${curForge.suffixId === s.id ? 'selected' : ''}>${esc(s.text)}</option>`)
+                           .join('')}
+                       </select>
+                       <button type="button" class="miniBtn primary" id="btnApplyForgeTitle">启用拼装头衔</button>
+                       ${evalRes.forgedTitleText ? '<button type="button" class="miniBtn" id="btnClearForgeTitle">恢复原称号</button>' : ''}
+                     </div>`
+                  : `<p class="muted" style="margin:6px 0 0;font-size:12.5px">解锁任意含前缀与后缀的称号（如「星夜同窗」「晨读先锋」「错题收割机」）即可开启自由词缀拼装。</p>`
+              }
+            </div>
+          `;
+        })()}
       </section>
 
       <div class="grid">
@@ -487,6 +654,17 @@ export function renderWardrobeSectionsHtml({ subjectDataMap = {}, scopeId = null
 export function bindWardrobeSectionEvents(container, { evalRes, cloudSnap, onRefresh, onNotify } = {}) {
   if (!container) return;
 
+  // Bind 3D holographic tilt & glare shaders to all gallery skin cards & unlocked title plaques
+  bindHoloCardsInContainer(container);
+
+  container.querySelector('#btnToggleSkinSfx')?.addEventListener('click', () => {
+    const next = !isSkinSfxEnabled();
+    setSkinSfxEnabled(next);
+    if (next) playSkinSfx('equip', getActiveRenderedSkin());
+    onNotify?.(next ? '已开启一肤一声景触感音效' : '已静音皮肤声景音效');
+    onRefresh?.();
+  });
+
   container.querySelectorAll('[data-equip-skin]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const sid = btn.dataset.equipSkin;
@@ -495,6 +673,7 @@ export function bindWardrobeSectionEvents(container, { evalRes, cloudSnap, onRef
         onNotify?.(res.error || '无法切换皮肤');
         return;
       }
+      playSkinSfx('equip', sid);
       clearPreviewCountdown();
       document.getElementById('fehSkinPreviewBar')?.remove();
       updateMotivationProfile({ equipped_skin: sid }).catch(() => {});
@@ -509,12 +688,14 @@ export function bindWardrobeSectionEvents(container, { evalRes, cloudSnap, onRef
       const meta = startSkinPreview(sid, {
         durationMs: 15000,
         onEnd: () => {
+          clearPreviewCountdown();
           document.getElementById('fehSkinPreviewBar')?.remove();
           onNotify?.('试穿预览已结束，已还原你当前穿戴的皮肤');
           safeWardrobeRefresh(onRefresh);
         }
       });
       if (meta) {
+        playSkinSfx('equip', sid);
         showSkinPreviewFloatingBar(meta, onRefresh);
         onNotify?.(`正在试穿「${meta.name}」，可自由切换页面体验 15 秒`);
         safeWardrobeRefresh(onRefresh);
@@ -530,6 +711,7 @@ export function bindWardrobeSectionEvents(container, { evalRes, cloudSnap, onRef
         onNotify?.(res.error || '无法佩戴称号');
         return;
       }
+      playSkinSfx('equip', getActiveRenderedSkin());
       updateMotivationProfile({ equipped_title: tid }).catch(() => {});
       onNotify?.(`已佩戴称号：${res.title.name}`);
       onRefresh?.();
@@ -538,13 +720,34 @@ export function bindWardrobeSectionEvents(container, { evalRes, cloudSnap, onRef
 
   container.querySelector('#btnUnequipTitle')?.addEventListener('click', () => {
     equipTitle('');
+    equipForgedTitle('', '');
     updateMotivationProfile({ equipped_title: '' }).catch(() => {});
     onNotify?.('已卸下当前称号');
     onRefresh?.();
   });
 
+  container.querySelector('#btnApplyForgeTitle')?.addEventListener('click', () => {
+    const pid = container.querySelector('#selForgePrefix')?.value || '';
+    const sid = container.querySelector('#selForgeSuffix')?.value || '';
+    const res = equipForgedTitle(pid, sid);
+    if (!res.ok) {
+      onNotify?.(res.error || '拼装失败');
+      return;
+    }
+    playSkinSfx('seal', getActiveRenderedSkin());
+    onNotify?.(`已启用专属拼装头衔：「${res.forgedText}」`);
+    onRefresh?.();
+  });
+
+  container.querySelector('#btnClearForgeTitle')?.addEventListener('click', () => {
+    equipForgedTitle('', '');
+    onNotify?.('已恢复使用原荣誉称号');
+    onRefresh?.();
+  });
+
   container.querySelector('#btnSignContract')?.addEventListener('click', () => {
     signWeeklyContract({ targetDays: 5, minDailyMin: 20 });
+    playSkinSfx('seal', getActiveRenderedSkin());
     onNotify?.('已签署本周 7 天自律契约，达标 5 天即可点亮印章');
     onRefresh?.();
   });

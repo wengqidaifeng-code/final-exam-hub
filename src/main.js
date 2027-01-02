@@ -71,9 +71,11 @@ import {
 import {
   COSMETICS_KEY,
   applySkinToDocument,
+  updateLivingSkinAtmosphere,
   loadCosmeticsState,
   evaluateSkinsAndTitles,
   getActiveRenderedSkin,
+  getEffectiveDisplayTitle,
   getSkinMeta,
   getTitleMeta,
   onSkinChange,
@@ -81,6 +83,7 @@ import {
   equipTitle,
   cancelSkinPreview
 } from './core/skinsAndTitles.js';
+import { playSkinSfx } from './core/skinSoundscape.js';
 import { showCosmeticUnlockToast } from './views/wardrobeSection.js';
 import {
   startMotivationEngine,
@@ -550,7 +553,9 @@ window.addEventListener('feh-storage-mutated', (ev) => {
   if (key === 'feh-daily-summaries-v3' || key === 'feh-study-events-v3' || key.startsWith('feh-sub-')) {
     clearTimeout(localUnlockCheckTimer);
     localUnlockCheckTimer = setTimeout(() => {
-      const res = evaluateSkinsAndTitles({ cloudSnapshot: getCachedMotivationSnapshot() });
+      const snap = getCachedMotivationSnapshot();
+      updateLivingSkinAtmosphere({ poolPct: snap?.pool?.pct || 0 });
+      const res = evaluateSkinsAndTitles({ cloudSnapshot: snap });
       announceCosmeticUnlocks(res);
     }, 900);
   }
@@ -636,7 +641,7 @@ function refreshIdentityBtn() {
   const profile = loadUserProfile();
   const hasId = hasUserProfile(profile);
   const cos = loadCosmeticsState();
-  const titleMeta = getTitleMeta(cos.equippedTitle);
+  const titleMeta = getEffectiveDisplayTitle(cos);
   const titleBadge = titleMeta
     ? `<span class="headerTitleTag isRarity-${esc(titleMeta.rarity || 'common')}" title="佩戴称号：${esc(titleMeta.name)}">${titleIconSvg(titleMeta.id, 'ic-xs')}<span class="headerTitleText">${esc(titleMeta.name)}</span></span>`
     : '';
@@ -1759,6 +1764,7 @@ const motivationHandle = startMotivationEngine({
 });
 
 onMotivationSnapshot((snap, evalRes) => {
+  updateLivingSkinAtmosphere({ poolPct: snap?.pool?.pct || 0 });
   refreshBeaconBar(snap);
   refreshIdentityBtn();
   syncThemeToggleUi();
@@ -1767,6 +1773,7 @@ onMotivationSnapshot((snap, evalRes) => {
 
 onStudyCheer((evt) => {
   if (document.body?.classList?.contains?.('in-exam-view')) return;
+  playSkinSfx('cheer', getActiveRenderedSkin());
   showAmbientCheerToast(evt, {
     onCheerBack: async (kind) => {
       const r = parseRoute();

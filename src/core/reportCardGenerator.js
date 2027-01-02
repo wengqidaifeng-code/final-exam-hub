@@ -140,14 +140,45 @@ function drawSkinPosterOrnaments(ctx, { W, H, skinId, accent, isDark, resonance 
     ctx.textAlign = 'center';
     ctx.fillText(sealText.slice(0, 2), sx + 25, sy + 32);
     ctx.textAlign = 'left';
+  } else if (skinId === 'chalkboard-hall') {
+    ctx.setLineDash([8, 6]);
+    drawRoundedRect(ctx, 44, 44, W - 88, H - 88, 18);
+    ctx.strokeStyle = 'rgba(241, 245, 239, 0.22)';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+    ctx.setLineDash([]);
+  } else if (skinId === 'amber-terminal') {
+    ctx.fillStyle = 'rgba(245, 166, 35, 0.045)';
+    for (let y = 36; y < H - 36; y += 6) {
+      ctx.fillRect(36, y, W - 72, 1.5);
+    }
+  } else if (skinId === 'dunhuang-star') {
+    const g = ctx.createLinearGradient(72, 110, W - 72, 110);
+    g.addColorStop(0, 'rgba(88, 184, 166, 0.7)');
+    g.addColorStop(0.5, 'rgba(230, 178, 92, 0.85)');
+    g.addColorStop(1, 'rgba(217, 100, 82, 0.7)');
+    ctx.strokeStyle = g;
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.moveTo(72, 110);
+    ctx.lineTo(W - 72, 110);
+    ctx.stroke();
+  } else if (skinId === 'swiss-bauhaus') {
+    ctx.fillStyle = '#d63b2f';
+    ctx.fillRect(32, 32, 16, H - 64);
+    ctx.fillStyle = '#1c4a9c';
+    ctx.fillRect(W - 48, 32, 16, 120);
   }
 
   // Outer editorial frame
-  drawRoundedRect(ctx, 32, 32, W - 64, H - 64, 28);
+  drawRoundedRect(ctx, 32, 32, W - 64, H - 64, skinId === 'swiss-bauhaus' ? 6 : 28);
   ctx.strokeStyle = isDark ? 'rgba(255,255,255,0.16)' : 'rgba(27,34,64,0.13)';
   if (skinId === 'gilded-library') ctx.strokeStyle = 'rgba(204, 169, 110, 0.42)';
   if (skinId === 'oscilloscope') ctx.strokeStyle = 'rgba(50, 201, 141, 0.3)';
   if (skinId === 'gauss-blueprint') ctx.strokeStyle = 'rgba(28, 83, 173, 0.28)';
+  if (skinId === 'amber-terminal') ctx.strokeStyle = 'rgba(245, 166, 35, 0.45)';
+  if (skinId === 'dunhuang-star') ctx.strokeStyle = 'rgba(230, 178, 92, 0.42)';
+  if (skinId === 'swiss-bauhaus') ctx.strokeStyle = '#141414';
   ctx.lineWidth = 2;
   ctx.stroke();
   ctx.restore();
@@ -157,6 +188,8 @@ export async function generateStudyReportCardDataUrl({
   displayName = '自习室同学',
   skinId = 'default',
   titleId = '',
+  forgedTitleText = '',
+  seasonStamp = '',
   mottoMode = 'preset',
   mottoId = 'steady',
   customMotto = '',
@@ -202,8 +235,12 @@ export async function generateStudyReportCardDataUrl({
   const accent = skin.id === 'default' && isDark ? '#8b87ff' : skin.swatches[2] || '#514ed6';
   const ink = isDark ? '#f5f2eb' : '#1b2240';
   const muted = isDark ? 'rgba(245,242,235,0.72)' : 'rgba(27,34,64,0.68)';
-  const isSerifSkin = skin.id === 'gilded-library' || skin.id === 'song-celadon' || skin.id === 'warm-lamp-study';
-  const isMonoSkin = skin.id === 'oscilloscope' || skin.id === 'gauss-blueprint';
+  const isSerifSkin =
+    skin.id === 'gilded-library' ||
+    skin.id === 'song-celadon' ||
+    skin.id === 'warm-lamp-study' ||
+    skin.id === 'dunhuang-star';
+  const isMonoSkin = skin.id === 'oscilloscope' || skin.id === 'gauss-blueprint' || skin.id === 'amber-terminal';
 
   const artImg = await loadImageSafe(skin.cardArt);
 
@@ -236,9 +273,13 @@ export async function generateStudyReportCardDataUrl({
     const headerBrand =
       skin.id === 'oscilloscope'
         ? 'CH1 // 期末自习室 · 真实有效学习校准记录'
-        : skin.id === 'gauss-blueprint'
-          ? 'FIG.01 · 期末自习室 · 数理手稿学习战报'
-          : '期末自习室 · 真实有效学习战报';
+        : skin.id === 'amber-terminal'
+          ? 'SYS> FINAL_EXAM_HUB // 1983 有效学习日志'
+          : skin.id === 'gauss-blueprint'
+            ? 'FIG.01 · 期末自习室 · 数理手稿学习战报'
+            : skin.id === 'swiss-bauhaus'
+              ? 'NO.01 / 期末自习室 · 秩序学习战报'
+              : '期末自习室 · 真实有效学习战报';
     ctx.fillStyle = accent;
     ctx.font = isMonoSkin
       ? '700 20px Consolas, "Cascadia Mono", "PingFang SC", monospace'
@@ -254,14 +295,19 @@ export async function generateStudyReportCardDataUrl({
     // Title & Crown & Resonance Pills (never erase equipped title when isCrown!)
     let nameY = 176;
     const pills = [];
-    if (title) {
+    if (forgedTitleText) {
+      pills.push({ text: `✦ ${forgedTitleText}`, primary: true });
+    } else if (title) {
       pills.push({ text: `${title.icon} ${title.name}`, primary: true });
     }
     if (isCrown && title?.id !== 'beacon_crown') {
-      pills.push({ text: '👑 今日全站灯塔', primary: !title });
+      pills.push({ text: '👑 今日全站灯塔', primary: !title && !forgedTitleText });
     }
     if (resonance) {
       pills.push({ text: `✦ 共鸣 · ${resonance.label}`, primary: false });
+    }
+    if (seasonStamp) {
+      pills.push({ text: `🔖 ${seasonStamp}`, primary: false });
     }
     if (pills.length) {
       let px = 72;

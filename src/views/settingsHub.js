@@ -85,7 +85,7 @@ export function renderSettingsHubView(
           <p class="muted">${
             isCustomSkin
               ? `当前正在穿戴馆藏限定皮肤 <b>「${esc(activeSkinMeta.name)}」</b>（点击下方基础配色将切换回默认皮肤）。`
-              : '基础护眼三色模式自动保存；完成真实学习里程碑还能解锁 6 套实景馆藏精装皮肤与荣誉称号。'
+              : '基础护眼三色模式自动保存；完成真实学习里程碑还能解锁 10 套馆藏精装皮肤与可进化荣誉称号。'
           }</p>
           <div class="row" style="margin-bottom:10px">
             <button type="button" class="${!isCustomSkin && mode === 'light' ? 'primary' : ''}" data-set-theme="light">☀️ 亮色清爽</button>
@@ -93,7 +93,7 @@ export function renderSettingsHubView(
             <button type="button" class="${!isCustomSkin && mode === 'dark' ? 'primary' : ''}" data-set-theme="dark">🌙 夜间深色</button>
           </div>
           <div class="row">
-            <button type="button" class="miniBtn primary" id="btnSettingsOpenWardrobe">🎨 打开 6 套馆藏皮肤与称号衣柜 →</button>
+            <button type="button" class="miniBtn primary" id="btnSettingsOpenWardrobe">🎨 打开 10 套馆藏皮肤与称号衣柜 →</button>
             <button type="button" class="miniBtn" id="btnSettingsOpenBeacon">🪪 设置灯塔榜昵称与宣言</button>
           </div>
         </section>

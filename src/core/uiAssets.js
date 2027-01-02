@@ -126,7 +126,11 @@ export const SKIN_BADGE_ICON_MAP = {
   oscilloscope: 'bolt',
   'gauss-blueprint': 'ruler',
   'aurora-observatory': 'orbit',
-  'warm-lamp-study': 'lamp'
+  'warm-lamp-study': 'lamp',
+  'chalkboard-hall': 'pencil',
+  'amber-terminal': 'calculator',
+  'dunhuang-star': 'star',
+  'swiss-bauhaus': 'grid'
 };
 
 export function titleIconSvg(titleId, extraClass = '') {
