@@ -1,4 +1,4 @@
-import { svgIcon } from '../../core/uiAssets.js';
+import { svgIcon, formatStructuredExplanation } from '../../core/uiAssets.js';
 import { pageHeading, progressTrack, measure, questionStem } from '../studyPanels.js';
 import { esc, renderRich, renderImageGallery } from '../../core/render.js';
 import {
@@ -315,7 +315,7 @@ export function createExamHandlers(ctx) {
                 ${isSubjective(x) ? `<div class="examScratchPreviewHost" data-exam-sp-preview="${esc(x.id)}"></div>` : ''}
                 <div class="ansPanel">
                   <b>标准答案：${renderRich(formatCorrectAnswer(x) || '见下方解析')}</b>
-                  ${x.ans ? `<div class="ansText">${renderRich(x.ans, x.img)}</div>` : ''}
+                  ${x.ans ? formatStructuredExplanation(x.ans, renderRich, x.img, { expandDetails: true }) : ''}
                 </div>
               `
             );
@@ -485,7 +485,7 @@ export function createExamHandlers(ctx) {
                 <div class="qStem">${renderRich(questionStem(t), t.img)}</div>
                 <div class="txt"><b>你的作答：</b>\n${esc((e.a[t.id] || [''])[0] || (paperDone ? '（已确认答题纸 / 纸笔作答）' : '（未作答 / 空白）'))}</div>
                 <div class="examScratchPreviewHost" data-exam-sp-preview="${esc(t.id)}"></div>
-                <div class="ansPanel"><b>参考答案</b><div class="ansText">${renderRich(t.ans, t.img)}</div></div>
+                <div class="ansPanel">${String(t.ans || '').includes('【参考答案】') ? '' : '<b>参考答案</b>'}${formatStructuredExplanation(t.ans, renderRich, t.img, { expandDetails: true })}</div>
                 <hr>
                 <div class="row" style="gap:16px;flex-wrap:wrap;align-items:center">
                   <label class="inlineCheck">

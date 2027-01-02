@@ -25,6 +25,42 @@ export const VALID_ACTION_TYPES = [
  */
 export const RELEASE_ANNOUNCEMENTS = [
   {
+    id: '2027-01-02-v4.6.1-maogai-explanation-layout',
+    version: 'v4.6.1',
+    date: '2027-01-02',
+    tag: '体验优化',
+    title: '毛概解析分层升级：参考答案与教材依据分离、大题逐点分段排版',
+    summary:
+      '根据同学真实刷题反馈，修复折叠解析提示与实际展开内容不符的问题，将毛概大题的「参考答案」与「教材依据」清晰拆分，并把全部 78 道毛概主观大题及例题升级为逐点分段排版，告别整块密密麻麻的文字墙。',
+    highlights: [
+      {
+        title: '折叠区文案按实际内容动态生成',
+        desc: '不再对非选择题或无错项排雷的题目误标「逐项错因、教材原文」，展开栏精准提示实际包含的模块（如「展开教材依据与顺口溜」），单句短顺口溜直接展示无需多余点击。'
+      },
+      {
+        title: '毛概大题「参考答案」与「教材依据」分离',
+        desc: '全部 78 道毛概简答、材料分析与论述题将按设问整理的「参考答案」与 2023 版教材页码及对应章节「教材依据」独立分区呈现，复习核对更清晰。'
+      },
+      {
+        title: '大题逐点分段 + 层级缩进排版',
+        desc: '修复解析正文换行被合并的问题，按 (1)/(2) 大点与 ①/② 子点独立分段并拉开行距与段距，刷题、背诵、主观题专练与模考复盘全面生效。'
+      }
+    ],
+    actions: [
+      {
+        type: 'navigate',
+        target: '#/subject/maogai/subjective',
+        label: '📖 体验毛概大题新排版',
+        primary: true
+      },
+      {
+        type: 'navigate',
+        target: '#/subject/maogai/practice',
+        label: '⚡ 去毛概刷题查看新解析'
+      }
+    ]
+  },
+  {
     id: '2027-01-01-v4.6.0-native-clients-direct-download',
     version: 'v4.6.0',
     date: '2027-01-01',

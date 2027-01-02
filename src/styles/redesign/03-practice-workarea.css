@@ -668,11 +668,17 @@
   flex-direction: column;
   gap: 12px;
 }
+.ansPanel .expStructured {
+  margin-top: 6px;
+}
 .expSegment {
   padding: 14px 18px;
   border-radius: var(--radius-card);
   background: color-mix(in srgb, var(--bg) 72%, var(--paper));
   border: 1px solid var(--border-subtle);
+}
+.expSegment.isAnswer {
+  border-left: 3px solid var(--ok);
 }
 .expSegment.isTextbook {
   border-left: 3px solid var(--brand);
@@ -687,10 +693,35 @@
   font-size: 13.5px;
   font-weight: 660;
   color: var(--brand);
-  margin-bottom: 6px;
+  margin-bottom: 8px;
 }
+.expSegment.isAnswer .expSegTitle { color: var(--ok); }
 .expSegment.isDistractor .expSegTitle { color: var(--bad); }
 .expSegment.isTip .expSegTitle { color: var(--warn); }
+.expSegBody {
+  white-space: pre-wrap;
+  line-height: 1.82;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+.expSegBody.isParagraphs {
+  white-space: normal;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.expPara {
+  margin: 0;
+  white-space: pre-wrap;
+  line-height: 1.82;
+}
+.expPara.isPoint {
+  padding-top: 2px;
+}
+.expPara.isSubPoint {
+  padding-left: 1em;
+  border-left: 2px solid color-mix(in srgb, var(--border-subtle) 78%, var(--brand));
+}
 .expDistractorList {
   margin: 0;
   padding-left: 1.25em;
@@ -708,6 +739,8 @@
   font-size: 14px;
   font-weight: 560;
   color: var(--brand);
+  cursor: pointer;
+  user-select: none;
 }
 .expMoreBody {
   padding: 0 14px 14px;
