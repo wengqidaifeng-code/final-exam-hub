@@ -25,6 +25,19 @@ export const VALID_ACTION_TYPES = [
  */
 export const RELEASE_ANNOUNCEMENTS = [
   {
+    id: '2027-01-02-v4.8.0-native-updates',
+    version: 'v4.8.0',
+    date: '2027-01-02',
+    tag: '客户端更新',
+    title: 'Windows、macOS 和 Android 支持应用内更新',
+    summary: '首次请手动安装支持更新的新版客户端。以后启动时会检查正式发行版，确认后下载并安装。',
+    highlights: [
+      { title: '保留作答时间', desc: '可选稍后再说，保存进度后在设置与同步中检查更新。' },
+      { title: '安装前校验', desc: '桌面端验证更新签名，Android 核对安装包与原签名后交给系统确认。' }
+    ],
+    actions: [{ type: 'navigate', target: '#/settings', label: '打开设置与同步', primary: true }]
+  },
+  {
     id: '2027-01-02-v4.7.0-answer-layout',
     version: 'v4.7.0',
     date: '2027-01-02',

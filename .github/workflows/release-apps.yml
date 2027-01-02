@@ -1,21 +1,21 @@
 name: Build & Release Native Clients (Windows / macOS / Android)
-
 on:
+  pull_request:
+    paths:
+      - '.github/workflows/release-apps.yml'
+      - 'scripts/native/**'
+      - 'src-tauri/**'
+      - 'capacitor.config.json'
+      - 'src/core/nativeUpdates.js'
   push:
-    tags:
-      - "v*"
+    tags: ['v*']
   workflow_dispatch:
-    inputs:
-      tag_name:
-        description: "Release tag (leave empty to use v<package.json version>)"
-        required: false
-        default: ""
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
-  group: "native-release-${{ github.ref }}"
+  group: native-release-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
@@ -23,85 +23,73 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       tag: ${{ steps.ver.outputs.tag }}
-      version: ${{ steps.ver.outputs.version }}
     steps:
       - uses: actions/checkout@v4
       - id: ver
-        shell: bash
         run: |
-          PKG_VER=$(node -p "require('./package.json').version")
-          if [ "${{ github.event_name }}" = "push" ]; then
-            TAG="${GITHUB_REF_NAME}"
-          elif [ -n "${{ inputs.tag_name }}" ]; then
-            TAG="${{ inputs.tag_name }}"
+          TAG=v$(node -p "require('./package.json').version")
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          if [[ "$GITHUB_EVENT_NAME" == push ]]; then test "$GITHUB_REF_NAME" = "$TAG"; fi
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then test "$GITHUB_REF" = refs/heads/main; fi
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+
+  desktop:
+    needs: resolve-version
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    env:
+      TAG: ${{ needs.resolve-version.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+      - if: runner.os == 'macOS'
+        run: rustup target add x86_64-apple-darwin aarch64-apple-darwin
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: "./src-tauri -> target"
+      - run: npm ci
+      - name: Compile clients on PR without access to signing credentials
+        if: github.event_name == 'pull_request'
+        run: npx -y @tauri-apps/cli@2 build --debug --no-bundle
+      - name: Build signed updater bundles
+        if: github.event_name != 'pull_request'
+        shell: bash
+        env:
+          TAURI_UPDATER_PUBLIC_KEY: ${{ vars.TAURI_UPDATER_PUBLIC_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          node scripts/native/release.mjs desktop
+          mkdir release-artifacts
+          stem="release-artifacts/Final-Exam-Hub_${TAG}"
+          if [[ "$RUNNER_OS" == Windows ]]; then
+            npx -y @tauri-apps/cli@2 build --bundles nsis
+            src=(src-tauri/target/release/bundle/nsis/*.exe)
+            dst="${stem}_windows_x64-setup.exe"
           else
-            TAG="v${PKG_VER}"
+            npx -y @tauri-apps/cli@2 build --target universal-apple-darwin --bundles app,dmg
+            base=src-tauri/target/universal-apple-darwin/release/bundle
+            cp "$base"/dmg/*.dmg "${stem}_macos_universal.dmg"
+            src=("$base"/macos/*.app.tar.gz)
+            dst="${stem}_macos_universal.app.tar.gz"
           fi
-          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
-          echo "version=${PKG_VER}" >> "$GITHUB_OUTPUT"
-
-  build-windows:
-    needs: resolve-version
-    runs-on: windows-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-      - uses: dtolnay/rust-toolchain@stable
-      - uses: swatinem/rust-cache@v2
-        with:
-          workspaces: "./src-tauri -> target"
-      - name: Install web dependencies & build dist
-        run: npm ci && npm run build
-      - name: Build Tauri v2 Windows NSIS installer (.exe)
-        run: npx -y @tauri-apps/cli@2 build --bundles nsis
-      - name: Collect Windows installer artifact
-        shell: pwsh
-        run: |
-          New-Item -ItemType Directory -Force -Path release-artifacts | Out-Null
-          $exe = Get-ChildItem -Path "src-tauri/target/release/bundle/nsis" -Filter "*.exe" | Select-Object -First 1
-          if (-not $exe) { throw "No NSIS .exe installer found" }
-          $target = "release-artifacts/Final-Exam-Hub_${{ needs.resolve-version.outputs.tag }}_windows_x64-setup.exe"
-          Copy-Item $exe.FullName $target
-          Get-Item $target
+          cp "${src[0]}" "$dst"
+          cp "${src[0]}.sig" "$dst.sig"
       - uses: actions/upload-artifact@v4
+        if: github.event_name != 'pull_request'
         with:
-          name: installer-windows
-          path: release-artifacts/*.exe
+          name: installer-${{ runner.os }}
+          path: release-artifacts/*
+          if-no-files-found: error
 
-  build-macos:
-    needs: resolve-version
-    runs-on: macos-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-      - uses: dtolnay/rust-toolchain@stable
-      - uses: swatinem/rust-cache@v2
-        with:
-          workspaces: "./src-tauri -> target"
-      - name: Install web dependencies & build dist
-        run: npm ci && npm run build
-      - name: Build Tauri v2 macOS DMG installer (.dmg)
-        run: npx -y @tauri-apps/cli@2 build --bundles dmg
-      - name: Collect macOS installer artifact
-        shell: bash
-        run: |
-          mkdir -p release-artifacts
-          DMG=$(find src-tauri/target/release/bundle/dmg -name "*.dmg" | head -n 1)
-          if [ -z "$DMG" ]; then echo "No DMG found"; exit 1; fi
-          cp "$DMG" "release-artifacts/Final-Exam-Hub_${{ needs.resolve-version.outputs.tag }}_macos_aarch64.dmg"
-          ls -lh release-artifacts/
-      - uses: actions/upload-artifact@v4
-        with:
-          name: installer-macos
-          path: release-artifacts/*.dmg
-
-  build-android:
+  android:
     needs: resolve-version
     runs-on: ubuntu-latest
     steps:
@@ -116,83 +104,65 @@ jobs:
           java-version: 21
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.12"
-      - name: Install Pillow for Android launcher icons
-        run: python3 -m pip install --quiet Pillow
-      - name: Install web dependencies & build dist
-        run: npm ci && npm run build
-      - name: Initialize Capacitor Android project
+          python-version: '3.12'
+      - name: Prepare and compile Android client
         run: |
-          npm install --no-save @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6 @capacitor/app@6
+          python3 -m pip install --quiet Pillow
+          npm ci
+          npm run build
+          npm install --no-save @capacitor/cli@6 @capacitor/android@6 @capacitor/app@6
           npx cap add android
           python3 scripts/prepare_android_icons.py
+          node scripts/native/release.mjs android
           npx cap sync android
-      - name: Build & sign Android release APK
-        shell: bash
-        run: |
           cd android
           chmod +x gradlew
           ./gradlew assembleRelease
-          UNSIGNED_APK=$(find app/build/outputs/apk/release -name "*.apk" | head -n 1)
-          if [ -z "$UNSIGNED_APK" ]; then echo "No APK produced"; exit 1; fi
-
-          BUILD_TOOLS_DIR=$(ls -d "${ANDROID_SDK_ROOT:-$ANDROID_HOME}/build-tools/"* | sort -V | tail -n 1)
-          mkdir -p ../release-artifacts
-          ALIGNED_APK="../release-artifacts/aligned.apk"
-          FINAL_APK="../release-artifacts/Final-Exam-Hub_${{ needs.resolve-version.outputs.tag }}_android.apk"
-
-          "$BUILD_TOOLS_DIR/zipalign" -v -p 4 "$UNSIGNED_APK" "$ALIGNED_APK"
-
-          KEYSTORE_PATH="/tmp/feh-release.keystore"
-          if [ -n "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" ]; then
-            echo "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" | base64 --decode > "$KEYSTORE_PATH"
-            KS_PASS="${{ secrets.ANDROID_KEYSTORE_PASS }}"
-            KEY_ALIAS="${{ secrets.ANDROID_KEY_ALIAS }}"
-            KEY_PASS="${{ secrets.ANDROID_KEY_PASS }}"
-          else
-            KS_PASS="feh2026release"
-            KEY_ALIAS="feh"
-            KEY_PASS="feh2026release"
-            keytool -genkeypair -v -keystore "$KEYSTORE_PATH" \
-              -alias "$KEY_ALIAS" -keyalg RSA -keysize 2048 -validity 10000 \
-              -storepass "$KS_PASS" -keypass "$KEY_PASS" \
-              -dname "CN=Final Exam Hub, OU=Study, O=FinalExamHub, L=Guangzhou, ST=GD, C=CN"
-          fi
-
-          "$BUILD_TOOLS_DIR/apksigner" sign \
-            --ks "$KEYSTORE_PATH" \
-            --ks-key-alias "$KEY_ALIAS" \
-            --ks-pass "pass:${KS_PASS}" \
-            --key-pass "pass:${KEY_PASS}" \
-            --out "$FINAL_APK" "$ALIGNED_APK"
-          "$BUILD_TOOLS_DIR/apksigner" verify "$FINAL_APK"
-          rm -f "$ALIGNED_APK"
-          ls -lh "$FINAL_APK"
+      - name: Sign with persistent Android identity
+        if: github.event_name != 'pull_request'
+        env:
+          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASS }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.ANDROID_KEY_PASS }}
+          TAG: ${{ needs.resolve-version.outputs.tag }}
+        run: |
+          : "${KEYSTORE:?Persistent Android signing key required}" "${KS_PASS:?}" "${KEY_ALIAS:?}" "${KEY_PASS:?}"
+          umask 077
+          trap 'rm -f "$RUNNER_TEMP/release.keystore"' EXIT
+          printf '%s' "$KEYSTORE" | base64 --decode > "$RUNNER_TEMP/release.keystore"
+          tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          mkdir release-artifacts
+          apk="release-artifacts/Final-Exam-Hub_${TAG}_android.apk"
+          "$tools/zipalign" -p 4 android/app/build/outputs/apk/release/*-unsigned.apk "$RUNNER_TEMP/aligned.apk"
+          "$tools/apksigner" sign --ks "$RUNNER_TEMP/release.keystore" --ks-key-alias "$KEY_ALIAS" \
+            --ks-pass env:KS_PASS --key-pass env:KEY_PASS --out "$apk" "$RUNNER_TEMP/aligned.apk"
+          "$tools/apksigner" verify "$apk"
       - uses: actions/upload-artifact@v4
+        if: github.event_name != 'pull_request'
         with:
           name: installer-android
           path: release-artifacts/*.apk
+          if-no-files-found: error
 
   publish-release:
-    needs: [resolve-version, build-windows, build-macos, build-android]
-    if: always() && (needs.build-windows.result == 'success' || needs.build-macos.result == 'success' || needs.build-android.result == 'success')
+    if: github.event_name != 'pull_request'
+    needs: [resolve-version, desktop, android]
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
           path: all-installers
           merge-multiple: true
-      - name: Publish installers to GitHub Release (served directly via 20268686.xyz)
+      - name: Publish complete version once
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ needs.resolve-version.outputs.tag }}
         run: |
-          TAG="${{ needs.resolve-version.outputs.tag }}"
-          ls -lh all-installers/
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" all-installers/* --clobber
-          else
-            gh release create "$TAG" all-installers/* \
-              --title "期末自习室 ${TAG} 原生客户端" \
-              --notes "本版本包含 Windows (.exe)、macOS (.dmg) 与 Android (.apk) 原生独立客户端，可直接通过官网 https://20268686.xyz/ 顶栏「下载客户端」直连高速下载。"
-          fi
+          node scripts/native/release.mjs manifest
+          gh release create "$TAG" all-installers/* --target "$GITHUB_SHA" \
+            --title "期末自习室 ${TAG} 原生客户端" \
+            --notes "首次安装请选择 Windows .exe、macOS .dmg 或 Android .apk。支持应用内检查更新。"

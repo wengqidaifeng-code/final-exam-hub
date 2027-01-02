@@ -1,6 +1,6 @@
 [package]
 name = "final-exam-hub"
-version = "4.7.0"
+version = "4.8.0"
 description = "期末自习室 · Final Exam Hub 桌面客户端"
 authors = ["Final Exam Hub Contributors"]
 edition = "2021"
@@ -13,6 +13,7 @@ crate-type = ["staticlib", "cdylib", "rlib"]
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
+tauri-plugin-updater = "2"
 tauri = { version = "2", features = [] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"

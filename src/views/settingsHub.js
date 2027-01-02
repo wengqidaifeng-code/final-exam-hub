@@ -2,6 +2,8 @@
  * Unified Settings, Theme, Cross-Device Sync, Offline Cache & Storage Health View.
  */
 import { esc } from '../core/escape.js';
+import { isNativeClient } from '../core/nativeApp.js';
+import { checkClientUpdate } from '../core/nativeUpdates.js';
 import { COLLEGES, SUBJECTS } from '../subjects/registry.js';
 import {
   loadUserProfile,
@@ -182,6 +184,9 @@ export function renderSettingsHubView(
       <div class="grid">
         <section>
           <h2>⬇️ 下载原生客户端（Windows / macOS / Android）</h2>
+          ${isNativeClient() ? `<p>当前版本 ${esc(getLatestAnnouncement().version)} · 启动时自动检查，确认后安装。</p>
+            <button class="primary" type="button" id="btnClientUpdate">检查更新</button>
+            <p class="muted" role="status" id="clientUpdateStatus"></p>` : ''}
           <p class="muted">${(() => {
             const pwa = getPwaInstallState();
             if (pwa.standalone) {
@@ -240,6 +245,7 @@ export function renderSettingsHubView(
     `;
 
     root.querySelector('#btnSettingsIdentity')?.addEventListener('click', () => onOpenIdentity?.());
+    root.querySelector('#btnClientUpdate')?.addEventListener('click', () => checkClientUpdate(true));
     root.querySelector('#btnSettingsInstallPwa')?.addEventListener('click', () => onOpenPwaInstall?.());
     root.querySelector('#btnSettingsAnnouncements')?.addEventListener('click', () => onOpenAnnouncements?.());
     root.querySelector('#btnSettingsDomainNotice')?.addEventListener('click', () => onOpenDomainNotice?.());

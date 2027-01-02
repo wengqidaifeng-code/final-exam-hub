@@ -97,6 +97,7 @@ import {
   onPwaInstallStateChange
 } from './core/pwaInstall.js';
 import { initNativeAppRuntime, isNativeClient } from './core/nativeApp.js';
+import { startClientUpdates } from './core/nativeUpdates.js';
 import { openPwaInstallModal } from './views/pwaInstallUI.js';
 import {
   getLatestAnnouncement,
@@ -251,6 +252,7 @@ groupsNavBtn?.addEventListener('click', () => {
 let hasPendingSwUpdate = false;
 
 initNativeAppRuntime();
+startClientUpdates();
 initPwaInstallCapture();
 
 function refreshInstallAppBtn() {
@@ -1830,7 +1832,7 @@ function initOfflineIndicator() {
     }
   });
 
-  if (location.protocol !== 'file:' && 'serviceWorker' in navigator) {
+  if (!isNativeClient() && location.protocol !== 'file:' && 'serviceWorker' in navigator) {
     const showAppUpdateToast = () => {
       hasPendingSwUpdate = true;
       refreshAnnouncementsBtn();
