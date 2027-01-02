@@ -434,7 +434,7 @@ export function renderAdminDashboard(root, { onNotify, onPresenceSettingChanged 
         </div>
       </div>
 
-      <h3 style="margin:12px 0 8px">🚩 违规昵称举报队列 (${reports.filter((x) => x.status === 'open').length} 待处理)</h3>
+      <h3 style="margin:12px 0 8px">🚩 违规昵称 / 宣言举报队列 (${reports.filter((x) => x.status === 'open').length} 待处理)</h3>
       ${
         reports.length
           ? `<div class="adminList" style="margin-bottom:16px">${reports
@@ -444,15 +444,16 @@ export function renderAdminDashboard(root, { onNotify, onPresenceSettingChanged 
                 <div class="between" style="margin-bottom:6px">
                   <div class="row">
                     <span class="pill ${r.status === 'open' ? 'warn' : 'ok'}">${esc(r.status)}</span>
-                    <b>被举报昵称：${esc(r.reported_nickname)}</b>
+                    <b>被举报内容：${esc(r.reported_nickname)}</b>
                     <small class="muted">设备 ${esc(r.target_client_id.slice(0, 12))}…</small>
                   </div>
                   <small class="muted">${esc(fmtDate(r.created_at))}</small>
                 </div>
                 <div class="muted" style="font-size:13.5px;margin-bottom:8px">${esc(r.reason)}</div>
                 <div class="row">
-                  <button type="button" class="miniBtn bad" data-mot-act="ban_nickname" data-cid="${esc(r.target_client_id)}">🚫 强制匿名并禁止自定义昵称</button>
+                  <button type="button" class="miniBtn bad" data-mot-act="ban_nickname" data-cid="${esc(r.target_client_id)}">🚫 禁自定义昵称与宣言</button>
                   <button type="button" class="miniBtn" data-mot-act="reset_nickname" data-cid="${esc(r.target_client_id)}">重置为匿名</button>
+                  <button type="button" class="miniBtn" data-mot-act="reset_motto" data-cid="${esc(r.target_client_id)}">重置宣言</button>
                   ${
                     r.status === 'open'
                       ? `<button type="button" class="miniBtn good" data-mot-act="resolve_report" data-rid="${esc(r.id)}">✓ 标记已处理</button>
@@ -478,12 +479,14 @@ export function renderAdminDashboard(root, { onNotify, onPresenceSettingChanged 
                     <span class="pill ${idx === 0 ? 'gold' : 'blue'}">#${idx + 1}</span>
                     <b>${esc(b.nickname || b.anon_alias || '匿名同学')}</b>
                     <span class="pill">${b.display_mode === 'nickname' ? '自定义昵称' : '匿名'}</span>
-                    ${b.nickname_banned ? '<span class="pill bad">已禁昵称</span>' : ''}
+                    ${b.is_custom_motto ? '<span class="pill blue">自定义宣言</span>' : ''}
+                    ${b.nickname_banned ? '<span class="pill bad">已禁自定义</span>' : ''}
                     ${b.hidden_from_board ? '<span class="pill warn">已下榜</span>' : ''}
                     ${b.suspicious_flags > 0 ? `<span class="pill warn">⚠️ 异常标记 ${b.suspicious_flags}</span>` : ''}
                   </div>
                   <span><b>${esc(fmtDuration(b.effective_sec))}</b> · ${b.answered_count} 题 · ${esc(subjectName(b.active_subject_id))}</span>
                 </div>
+                ${b.motto_text ? `<div class="muted" style="font-size:13px;margin-top:6px">灯塔宣言：“${esc(b.motto_text)}”</div>` : ''}
                 <div class="row" style="margin-top:8px">
                   ${
                     b.nickname
@@ -491,9 +494,14 @@ export function renderAdminDashboard(root, { onNotify, onPresenceSettingChanged 
                       : ''
                   }
                   ${
+                    b.is_custom_motto
+                      ? `<button type="button" class="miniBtn" data-mot-act="reset_motto" data-cid="${esc(b.client_id)}">重置宣言</button>`
+                      : ''
+                  }
+                  ${
                     b.nickname_banned
-                      ? `<button type="button" class="miniBtn good" data-mot-act="unban_nickname" data-cid="${esc(b.client_id)}">解除禁名</button>`
-                      : `<button type="button" class="miniBtn bad" data-mot-act="ban_nickname" data-cid="${esc(b.client_id)}">禁自定义昵称</button>`
+                      ? `<button type="button" class="miniBtn good" data-mot-act="unban_nickname" data-cid="${esc(b.client_id)}">解除禁限</button>`
+                      : `<button type="button" class="miniBtn bad" data-mot-act="ban_nickname" data-cid="${esc(b.client_id)}">禁自定义昵称与宣言</button>`
                   }
                   ${
                     b.hidden_from_board

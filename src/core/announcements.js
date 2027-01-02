@@ -25,6 +25,42 @@ export const VALID_ACTION_TYPES = [
  */
 export const RELEASE_ANNOUNCEMENTS = [
   {
+    id: '2027-01-02-v4.7.0-custom-motto-and-content-filter',
+    version: 'v4.7.0',
+    date: '2027-01-02',
+    tag: '功能上新',
+    title: '支持自定义灯塔宣言，并上线全站昵称 / 宣言 / 评论区前后端违禁词防护',
+    summary:
+      '现在可以像设置自定义昵称一样，在灯塔榜与今日战报卡中展示自己的专属冲刺宣言（2–24 字）；同时补齐课程与单题讨论区评论的前后端违禁词拦截，守住安静纯净的自习氛围。',
+    highlights: [
+      {
+        title: '自定义灯塔宣言（预设 / 自定义双模式）',
+        desc: '在「自习灯塔 → 昵称与宣言」中可自由切换 10 条精选预设或 2–24 字自定义冲刺宣言，实时校验合规性，并同步展示于今日灯塔榜与高清战报卡片。'
+      },
+      {
+        title: '昵称 / 宣言 / 评论区前后端统一违禁词防护',
+        desc: '前后端统一拦截中繁英辱骂、代考广告引流、涉黄赌毒违法词与冒充官方昵称；同时针对课程讨论区做防误杀分级，毛概政治术语、Linux/计网技术词与公式数字正常放行。'
+      },
+      {
+        title: '榜单举报与管理员后台同步支持宣言治理',
+        desc: '自定义宣言支持一键举报，管理员后台新增「重置宣言」与联合封禁自定义昵称/宣言能力。'
+      }
+    ],
+    actions: [
+      {
+        type: 'navigate',
+        target: '#/settings',
+        label: '🪪 前往设置自定义昵称与宣言',
+        primary: true
+      },
+      {
+        type: 'navigate',
+        target: '#/subject/maogai/practice',
+        label: '💬 去刷题区体验讨论与学习'
+      }
+    ]
+  },
+  {
     id: '2027-01-01-v4.6.0-native-clients-direct-download',
     version: 'v4.6.0',
     date: '2027-01-01',
