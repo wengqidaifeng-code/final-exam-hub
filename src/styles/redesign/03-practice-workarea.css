@@ -722,6 +722,13 @@
   padding-left: 1em;
   border-left: 2px solid color-mix(in srgb, var(--border-subtle) 78%, var(--brand));
 }
+.expSegment.isTextbook .expPara.isSubPoint {
+  padding: 6px 12px;
+  border-left: 3px solid color-mix(in srgb, var(--brand) 55%, var(--border-subtle));
+  border-radius: 0 8px 8px 0;
+  background: color-mix(in srgb, var(--paper) 75%, var(--bg));
+  color: color-mix(in srgb, var(--ink) 92%, var(--muted));
+}
 .expDistractorList {
   margin: 0;
   padding-left: 1.25em;

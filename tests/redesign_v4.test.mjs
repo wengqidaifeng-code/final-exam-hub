@@ -182,15 +182,20 @@ test('v4 UI: structured explanation fold summary matches actual folded blocks an
     '① 分点一：' + '深入阐释'.repeat(25) + '\n' +
     '② 分点二：' + '总结提升'.repeat(25) + '\n' +
     '【教材依据】\n' +
-    '出处：2023版教材第35–37页\n' +
-    '对应章节：第一章 第三节 毛泽东思想的历史地位\n' +
+    '出处：2023版教材第35–37页 · 第一章 第三节 毛泽东思想的历史地位\n' +
+    '教材原文：\n' +
+    '· 毛泽东是伟大的马克思主义者，伟大的无产阶级革命家、战略家和理论家。（第36页）\n' +
     '【顺口溜】一错凡是搞教条，功一过二坚持好。';
 
   const collapsedHtml = formatStructuredExplanation(subjectiveAns, renderRich, [], { expandDetails: false });
   assert.ok(collapsedHtml.includes('expSegment isAnswer'), 'reference answer should use .isAnswer segment');
   assert.ok(collapsedHtml.includes('expSegBody isParagraphs'), 'multi-point answer must render as paragraph list');
   assert.ok(collapsedHtml.includes('class="expPara isPoint"'), 'major points should render with .isPoint paragraph');
-  assert.ok(collapsedHtml.includes('class="expPara isSubPoint"'), 'nested sub-points should render with .isSubPoint');
+  assert.ok(collapsedHtml.includes('class="expPara isSubPoint"'), 'nested sub-points and textbook quotes should render with .isSubPoint');
+  assert.ok(
+    collapsedHtml.includes('expSegment isTextbook') && collapsedHtml.includes('教材原文：'),
+    'textbook basis segment must render original textbook excerpt quotes'
+  );
   assert.ok(
     collapsedHtml.includes('<summary>展开教材依据与顺口溜（共 2 项）</summary>'),
     'fold summary must list only the actual folded sections'
@@ -227,7 +232,7 @@ test('v4 UI: structured explanation fold summary matches actual folded blocks an
   const practiceCss = fs.readFileSync(path.resolve('src/styles/redesign/03-practice-workarea.css'), 'utf8');
   assert.match(practiceCss, /\.expSegBody\s*\{[^}]*white-space:\s*pre-wrap;/, '.expSegBody must preserve newlines');
 
-  // 5. Data regression guard: all 78 Maogai subjective questions separate 【参考答案】 and 【教材依据】 with multi-line paragraphs
+  // 5. Data regression guard: all 78 Maogai subjective questions separate 【参考答案】 and 【教材依据】 with textbook excerpts & multi-line paragraphs
   const maogai = JSON.parse(fs.readFileSync(path.resolve('public/data/subjects/maogai.json'), 'utf8'));
   const subTypes = new Set(['简答题', '材料分析题', '论述题']);
   const maogaiSubs = maogai.questions.filter((q) => subTypes.has(q.t));
@@ -235,7 +240,10 @@ test('v4 UI: structured explanation fold summary matches actual folded blocks an
   for (const q of maogaiSubs) {
     assert.ok(q.ans.startsWith('【参考答案】\n'), `${q.id} must start with 【参考答案】`);
     assert.ok(q.ans.includes('\n【教材依据】\n出处：'), `${q.id} must separate 【教材依据】 with page citation`);
-    assert.ok(q.ans.includes('对应章节：'), `${q.id} must include 2023 textbook chapter mapping in 【教材依据】`);
+    assert.ok(q.ans.includes('\n教材原文：\n· '), `${q.id} must include verbatim 2023 textbook excerpts inside 【教材依据】`);
+    const basisBlock = (q.ans.split('\n【教材依据】\n')[1] || '').split('\n【顺口溜】')[0];
+    const quoteLines = basisBlock.split('\n').filter((l) => l.startsWith('· '));
+    assert.ok(quoteLines.length >= 2, `${q.id} must have at least 2 textbook excerpt items`);
     const ansBody = q.ans.split('\n【教材依据】')[0].replace(/^【参考答案】\n/, '');
     assert.ok(ansBody.split('\n').filter(Boolean).length >= 2, `${q.id} reference answer must be split into multiple paragraphs`);
   }

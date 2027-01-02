@@ -318,7 +318,7 @@ export function formatMonthDayZh(date = new Date()) {
 
 const STRUCTURED_SECTION_RE = /【(?:参考答案|教材原文解析|教材依据|教材原文|错项排雷|顺口溜|易错提示|考点速记)】/;
 const STRUCTURED_SPLIT_RE = /(?=【(?:参考答案|教材原文解析|教材依据|教材原文|错项排雷|顺口溜|易错提示|考点速记)】)/g;
-const MAJOR_POINT_RE = /^(?:[（(]\d+[)）]|[一二三四五六七八九十]+[、.．]|第[一二三四五六七八九十]+[，,、：:]|【[^】]+】)/;
+const MAJOR_POINT_RE = /^(?:[（(]\d+[)）]|[一二三四五六七八九十]+[、.．]|第[一二三四五六七八九十]+[，,、：:]|【[^】]+】|(?:出处|对应章节|教材原文)[：:])/;
 const SUB_POINT_RE = /^(?:[①②③④⑤⑥⑦⑧⑨⑩]|\d+[.．、]\s*|[•·]\s*)/;
 
 function renderStructuredBody(body, renderRichFn, images) {
