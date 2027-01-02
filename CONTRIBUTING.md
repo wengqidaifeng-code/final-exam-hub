@@ -193,6 +193,7 @@
 2. 复用上一版 APK 的 keystore，设置 Secrets `ANDROID_KEYSTORE_BASE64`、`ANDROID_KEYSTORE_PASS`、`ANDROID_KEY_ALIAS`、`ANDROID_KEY_PASS`。用 `apksigner verify --print-certs` 比较新旧证书。若旧临时密钥已丢失，先通知用户备份，新的固定签名无法覆盖旧包。
 3. 同步 package、Tauri、Cargo、公告版本，使用递增的稳定版 x.y.z（次版本、修订各不超过 999）。推送对应 vX.Y.Z 标签，或从 main 或 release/native-X.Y.Z 手动运行 release-apps 仅暂存 signed-candidate 验证包，手动运行不直接发布。PR 仅编译，发布要求三端成功，不覆盖已有 Release。脚本生成 latest.json 和 android.json，缺少签名将阻止发版。
 4. 首次手动安装签名版。下一版用测试设备检查稍后再说、设置手动检查、离线启动、升级后保留记录与异常签名拒绝。macOS 先将应用拖入 Applications，Android 按系统提示授权并再次检查更新。
+5. 手动构建结束后，在同一分支再次运行 release-apps，将上次的 Actions run ID 填到 candidate_run。只在临时执行器内生成 4.8.0 测试基线，更新源指向本机回环地址，候选包保持原样。验证三端收到清单并下载，Windows 和 macOS 检查安装版本，Android 还检查 UID 与 versionCode。测试基线不得上传。标签发布也必须通过这三项验证。
   - `public/manifest.webmanifest` 必须保持 `icon-192.png`、`icon-512.png`、`icon-maskable-512.png` 与 `apple-touch-icon.png` 完整（修改 `public/icon.svg` 后请运行 `python scripts/generate_pwa_icons.py` 同步重新生成 PWA 与 Tauri 图标）。`public/sw.js` 当前使用 `CACHE_NAME = 'final-exam-hub-v8'`，若修改了核心入口资源或发生破坏性缓存结构变更，请同步递增版本号（如 `v9`）。
 
 ---
