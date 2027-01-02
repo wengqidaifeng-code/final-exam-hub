@@ -25,6 +25,42 @@ export const VALID_ACTION_TYPES = [
  */
 export const RELEASE_ANNOUNCEMENTS = [
   {
+    id: '2027-01-02-v4.9.0-maogai-layout-and-custom-motto',
+    version: 'v4.9.0',
+    date: '2027-01-02',
+    tag: '体验与社区升级',
+    title: '毛概大题解析分层排版升级，新增自定义灯塔宣言与全站违禁词防护',
+    summary:
+      '合并两项重点改进：毛概全部 78 道主观大题完成「参考答案」与「教材依据（含原文）」分离并逐点分段排版；同时上线自定义灯塔宣言（2–24 字）及覆盖昵称、宣言与评论区的前后端统一违禁词防护。',
+    highlights: [
+      {
+        title: '毛概解析分层与折叠文案修正',
+        desc: '折叠摘要按实际包含的模块动态生成，不再误标「逐项错因/教材原文」；全部 78 道主观大题分离参考答案与 2023 版教材页码及原文摘录，按大点与子点分段缩进。'
+      },
+      {
+        title: '自定义灯塔宣言（2–24 字）',
+        desc: '支持「精选预设 / 自定义宣言」双模式切换，实时合规校验与每日 3 次限额，同步至灯塔榜、本科领航、高清战报卡与跨设备同步，支持举报与管理员重置。'
+      },
+      {
+        title: '前后端统一分级内容合规防护',
+        desc: '昵称、宣言与课程/单题评论全部 4 条提交链路及 Worker 接口统一启用抗绕过检测，严格拦截违规内容且不误杀正常学术讨论。'
+      }
+    ],
+    actions: [
+      {
+        type: 'navigate',
+        target: '#/subject/maogai/subjective',
+        label: '📖 体验毛概大题新排版',
+        primary: true
+      },
+      {
+        type: 'navigate',
+        target: '#/settings',
+        label: '✨ 设置自定义灯塔宣言'
+      }
+    ]
+  },
+  {
     id: '2027-01-02-v4.8.1-signed-release',
     version: 'v4.8.1',
     date: '2027-01-02',

@@ -14,7 +14,8 @@ import {
   CHEER_KINDS,
   getTitleMeta,
   loadCosmeticsState,
-  validateNicknameLocal
+  validateNicknameLocal,
+  validateMottoLocal
 } from '../core/skinsAndTitles.js';
 import {
   updateMotivationProfile,
@@ -230,9 +231,12 @@ export function openMotivationModal({
       anonAlias: cos.anonAlias || PRESET_ANON_ALIASES[0],
       nickname: cos.nickname || '',
       displayName: cos.displayMode === 'nickname' && cos.nickname ? cos.nickname : cos.anonAlias || '匿名自习同学',
+      mottoMode: cos.mottoMode || 'preset',
       mottoId: cos.mottoId || 'steady',
+      customMotto: cos.customMotto || '',
       nicknameBanned: false,
       remainingNicknameChanges: 2,
+      remainingMottoChanges: 3,
       crownCount: 0,
       cheersSent: cos.localCheersSent || 0
     };
@@ -255,10 +259,10 @@ export function openMotivationModal({
           <div class="crownSpotlightTop">
             <span class="beaconCrownBadge">${svgIcon('crown', false, 'ic-xs')}<span>今日有效专注榜首 · 防挂机认证</span></span>
             ${
-              beacon && !beacon.isAnon && !beacon.isSelf
+              beacon && (!beacon.isAnon || beacon.isCustomMotto) && !beacon.isSelf
                 ? `<button type="button" class="miniBtn lbReportBtn" data-report-ref="${esc(beacon.publicRef)}" data-report-name="${esc(
                     beacon.displayName
-                  )}">${svgIcon('flag', false, 'ic-xs')}<span>举报违规昵称</span></button>`
+                  )}" data-report-motto="${esc(beacon.isCustomMotto ? beacon.mottoText || '' : '')}">${svgIcon('flag', false, 'ic-xs')}<span>举报违规昵称/宣言</span></button>`
                 : ''
             }
           </div>
@@ -340,10 +344,10 @@ export function openMotivationModal({
                  <div class="lbRowRight">
                    <b class="lbTimeVal">${esc(fmtHoursMin(subLeader.subjectEffectiveSec))}</b>
                    ${
-                     !subLeader.isAnon && !subLeader.isSelf && subLeader.publicRef
+                     (!subLeader.isAnon || subLeader.isCustomMotto) && !subLeader.isSelf && subLeader.publicRef
                        ? `<button type="button" class="miniBtn lbReportBtn" data-report-ref="${esc(subLeader.publicRef)}" data-report-name="${esc(
                            subLeader.displayName
-                         )}" title="举报违规昵称">${svgIcon('flag', false, 'ic-xs')}</button>`
+                         )}" data-report-motto="${esc(subLeader.isCustomMotto ? subLeader.mottoText || '' : '')}" title="举报违规昵称或宣言">${svgIcon('flag', false, 'ic-xs')}</button>`
                        : ''
                    }
                  </div>
@@ -380,10 +384,10 @@ export function openMotivationModal({
                       <small class="muted">${row.answeredCount} 题</small>
                     </div>
                     ${
-                      !row.isAnon && !row.isSelf
+                      (!row.isAnon || row.isCustomMotto) && !row.isSelf
                         ? `<button type="button" class="miniBtn lbReportBtn" data-report-ref="${esc(row.publicRef)}" data-report-name="${esc(
                             row.displayName
-                          )}" title="举报违规昵称">${svgIcon('flag', false, 'ic-xs')}</button>`
+                          )}" data-report-motto="${esc(row.isCustomMotto ? row.mottoText || '' : '')}" title="举报违规昵称或宣言">${svgIcon('flag', false, 'ic-xs')}</button>`
                         : ''
                     }
                   </div>
@@ -399,10 +403,11 @@ export function openMotivationModal({
         }
       `;
     } else if (activeTab === 'profile') {
+      const isCustomMottoActive = prof.mottoMode === 'custom' && !prof.nicknameBanned;
       tabHtml = `
         <form id="motProfileForm" class="motPanel">
-          <h3 class="motPanelTitle">榜单展示身份</h3>
-          <p class="motPanelDesc">登上今日灯塔或专注榜单时，可随时切换安全匿名代号或合规自定义昵称，不泄露任何个人隐私。</p>
+          <h3 class="motPanelTitle">榜单展示身份与灯塔宣言</h3>
+          <p class="motPanelDesc">登上今日灯塔或专注榜单时，可随时切换安全匿名代号 / 合规自定义昵称，以及预设 / 自定义灯塔宣言，不泄露任何个人隐私。</p>
 
           <div class="motRuleCallout">
             ${svgIcon('shield', false, 'ic-sm')}
@@ -411,7 +416,7 @@ export function openMotivationModal({
 
           ${
             prof.nicknameBanned
-              ? `<div class="warn">当前设备因违规昵称已被限制自定义昵称，已自动切换为安全匿名代号展示。</div>`
+              ? `<div class="warn">当前设备因违规记录已被限制自定义昵称与宣言，已自动切换为安全匿名代号与精选预设宣言。</div>`
               : ''
           }
 
@@ -457,17 +462,50 @@ export function openMotivationModal({
               )}" placeholder="例如：概率论稳赢、模电小能手" ${prof.nicknameBanned ? 'disabled' : ''}>
               <span id="motNickHint" class="motFieldHint">自动校验合规性并拦截联系方式与违规词</span>
             </label>
+          </div>
 
+          <h4 class="motFieldLabel" style="margin:6px 0 10px">灯塔宣言展示方式</h4>
+          <div class="motRadioGroup">
+            <label class="motRadioCard">
+              <input type="radio" name="motto_mode" value="preset" ${!isCustomMottoActive ? 'checked' : ''}>
+              <span class="motRadioMeta">
+                <strong>使用精选预设宣言</strong>
+                <small>从 10 条精选自习语录中挑选</small>
+              </span>
+            </label>
+            <label class="motRadioCard">
+              <input type="radio" name="motto_mode" value="custom" ${isCustomMottoActive ? 'checked' : ''} ${
+                prof.nicknameBanned ? 'disabled' : ''
+              }>
+              <span class="motRadioMeta">
+                <strong>展示自定义灯塔宣言</strong>
+                <small>今日剩余可修改 ${prof.remainingMottoChanges ?? 3} 次</small>
+              </span>
+            </label>
+          </div>
+
+          <div class="motFormStack">
             <label class="motField">
               <span class="motFieldHead">
-                <span class="motFieldLabel">灯塔宣言</span>
-                <span class="motFieldMeta">登上榜首时展示的精选语录</span>
+                <span class="motFieldLabel">精选预设宣言</span>
+                <span class="motFieldMeta">预设模式下在榜首与战报卡展示</span>
               </span>
               <select name="motto_id" id="motMottoSelect">
                 ${PRESET_MOTTOS.map(
                   (m) => `<option value="${esc(m.id)}" ${prof.mottoId === m.id ? 'selected' : ''}>${esc(m.text)}</option>`
                 ).join('')}
               </select>
+            </label>
+
+            <label class="motField">
+              <span class="motFieldHead">
+                <span class="motFieldLabel">自定义灯塔宣言</span>
+                <span class="motFieldMeta">2–24 字，支持中英文、数字与常用标点</span>
+              </span>
+              <input type="text" name="custom_motto" id="motCustomMottoInput" maxlength="24" value="${esc(
+                prof.customMotto || ''
+              )}" placeholder="例如：稳住节奏，期末高分上岸！" ${prof.nicknameBanned ? 'disabled' : ''}>
+              <span id="motMottoHint" class="motFieldHint">自动校验合规性并拦截联系方式与违规词</span>
             </label>
           </div>
 
@@ -515,7 +553,7 @@ export function openMotivationModal({
       <div class="motNavRow">
         <div class="motSegTrack" role="tablist" aria-label="自习灯塔导航">
           <button type="button" role="tab" aria-selected="${activeTab === 'board'}" class="motSegBtn ${activeTab === 'board' ? 'isActive' : ''}" data-mot-tab="board">${svgIcon('trophy', false, 'ic-xs')}<span>今日灯塔榜</span></button>
-          <button type="button" role="tab" aria-selected="${activeTab === 'profile'}" class="motSegBtn ${activeTab === 'profile' ? 'isActive' : ''}" data-mot-tab="profile">${svgIcon('badge', false, 'ic-xs')}<span>匿名与昵称</span></button>
+          <button type="button" role="tab" aria-selected="${activeTab === 'profile'}" class="motSegBtn ${activeTab === 'profile' ? 'isActive' : ''}" data-mot-tab="profile">${svgIcon('badge', false, 'ic-xs')}<span>昵称与宣言</span></button>
           <button type="button" role="tab" aria-selected="${activeTab === 'cheer'}" class="motSegBtn ${activeTab === 'cheer' ? 'isActive' : ''}" data-mot-tab="cheer">${svgIcon('sparkles', false, 'ic-xs')}<span>同频送微光</span></button>
         </div>
         <button type="button" class="miniBtn motWardrobeLink" id="motHeaderWardrobeBtn">${svgIcon('palette', false, 'ic-xs')}<span>皮肤与称号衣柜</span>${svgIcon('next', false, 'ic-xs')}</button>
@@ -560,6 +598,26 @@ export function openMotivationModal({
       }
     });
 
+    // Live custom motto compliance feedback
+    const mottoInp = dlg.querySelector('#motCustomMottoInput');
+    const mottoHint = dlg.querySelector('#motMottoHint');
+    mottoInp?.addEventListener('input', () => {
+      const val = mottoInp.value.trim();
+      mottoHint.classList.remove('isOk', 'isErr');
+      if (!val) {
+        mottoHint.textContent = '自动校验合规性并拦截联系方式与违规词';
+        return;
+      }
+      const chk = validateMottoLocal(val);
+      if (chk.ok) {
+        mottoHint.textContent = `宣言合规：${chk.motto}`;
+        mottoHint.classList.add('isOk');
+      } else {
+        mottoHint.textContent = chk.error;
+        mottoHint.classList.add('isErr');
+      }
+    });
+
     dlg.querySelector('#motProfileForm')?.addEventListener('submit', async (e) => {
       e.preventDefault();
       if (busy) return;
@@ -567,18 +625,32 @@ export function openMotivationModal({
       const displayMode = String(fd.get('display_mode') || 'anon');
       const anonAlias = String(fd.get('anon_alias') || '');
       const nickname = String(fd.get('nickname') || '').trim();
+      const mottoMode = String(fd.get('motto_mode') || 'preset');
       const mottoId = String(fd.get('motto_id') || 'steady');
+      const customMotto = String(fd.get('custom_motto') || '').trim();
 
-      if (displayMode === 'nickname') {
+      if (displayMode === 'nickname' || nickname) {
         const chk = validateNicknameLocal(nickname);
         if (!chk.ok) {
+          if (nickHint) {
+            nickHint.textContent = chk.error;
+            nickHint.classList.remove('isOk');
+            nickHint.classList.add('isErr');
+          }
           onNotify?.(chk.error);
           return;
         }
-      } else if (nickname) {
-        const chk = validateNicknameLocal(nickname);
-        if (!chk.ok) {
-          onNotify?.(chk.error);
+      }
+
+      if (mottoMode === 'custom' || customMotto) {
+        const mChk = validateMottoLocal(customMotto);
+        if (!mChk.ok) {
+          if (mottoHint) {
+            mottoHint.textContent = mChk.error;
+            mottoHint.classList.remove('isOk');
+            mottoHint.classList.add('isErr');
+          }
+          onNotify?.(mChk.error);
           return;
         }
       }
@@ -593,7 +665,9 @@ export function openMotivationModal({
         display_mode: displayMode,
         anon_alias: anonAlias,
         nickname,
-        motto_id: mottoId
+        motto_mode: mottoMode,
+        motto_id: mottoId,
+        custom_motto: customMotto
       });
       busy = false;
       if (!res.ok) {
@@ -601,20 +675,27 @@ export function openMotivationModal({
           saveBtn.disabled = false;
           saveBtn.textContent = '保存展示设置';
         }
-        const hintEl = dlg.querySelector('#motNickHint');
-        if (hintEl) {
-          hintEl.textContent = res.error || '保存失败';
-          hintEl.classList.remove('isOk');
-          hintEl.classList.add('isErr');
+        const errMsg = res.error || '保存失败';
+        const targetHint = errMsg.includes('宣言') ? dlg.querySelector('#motMottoHint') : dlg.querySelector('#motNickHint');
+        if (targetHint) {
+          targetHint.textContent = errMsg;
+          targetHint.classList.remove('isOk');
+          targetHint.classList.add('isErr');
         }
-        onNotify?.(res.error || '保存失败');
+        onNotify?.(errMsg);
         return;
       }
       if (res.data) {
         currentSnap = res.data;
         onSnapshotUpdated?.(res.data);
       }
-      onNotify?.(displayMode === 'nickname' ? '已保存并启用自定义昵称' : '已保存匿名展示设置');
+      onNotify?.(
+        mottoMode === 'custom'
+          ? '已保存展示设置与自定义灯塔宣言'
+          : displayMode === 'nickname'
+            ? '已保存并启用自定义昵称'
+            : '已保存展示设置'
+      );
       activeTab = 'board';
       draw();
     });
@@ -644,9 +725,11 @@ export function openMotivationModal({
       btn.addEventListener('click', async () => {
         const ref = btn.dataset.reportRef;
         const name = btn.dataset.reportName || '';
+        const motto = btn.dataset.reportMotto || '';
+        const targetDesc = motto ? `昵称「${name}」/ 宣言「${motto}」` : `榜单昵称「${name}」`;
         const res = await reportLeaderboardNickname({
           publicRef: ref,
-          reason: `用户举报榜单昵称「${name}」疑似违规`
+          reason: `用户举报${targetDesc}疑似违规`
         });
         onNotify?.(res.ok ? '已提交管理员核查，感谢维护自习室环境' : res.error || '举报失败');
         if (res.ok) btn.disabled = true;

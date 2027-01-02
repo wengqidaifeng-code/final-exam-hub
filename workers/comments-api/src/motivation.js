@@ -11,6 +11,9 @@
  */
 
 import { broadcastToChannel } from './realtimeHub.js';
+import { CUSTOM_MOTTO_PREFIX, validateNickname, validateMotto, parseStoredMotto } from './contentFilter.js';
+
+export { validateNickname, validateMotto };
 
 const CLIENT_ID_RE = /^[a-zA-Z0-9_-]{8,64}$/;
 const SUBJECT_ID_RE = /^[a-z0-9-]{1,48}$/;
@@ -20,6 +23,7 @@ const MIN_HEARTBEAT_GAP_SEC = 5; // Prevent sub-5s spam loops
 const FIRST_HEARTBEAT_CAP_SEC = 65;
 const NO_ANSWER_CHECKIN_THRESHOLD_SEC = 90 * 60; // 90 min pure timer without answer requires quick verify
 const MAX_NICKNAME_CHANGES_PER_DAY = 2;
+const MAX_MOTTO_CHANGES_PER_DAY = 3;
 const CHEER_COOLDOWN_MS = 3 * 60 * 1000; // 3 min between cheers per client
 const CAMPUS_NAT_IP_RATE_MAX = 1200; // High IP ceiling for shared university dorm / campus Wi-Fi NAT
 
@@ -94,91 +98,6 @@ export const ALLOWED_TITLE_IDS = new Set([
 
 export const ALLOWED_CHEER_KINDS = new Set(['spark', 'clap', 'pomodoro', 'exam_pass']);
 
-const NICKNAME_ALLOWED_RE = /^[\p{Script=Han}a-zA-Z0-9·_\- ]+$/u;
-
-// Unambiguous profanity, abuse, hate, exam-cheating, spam & sensitive terms (CN Simplified + Traditional + EN)
-const BANNED_SUBSTRINGS = [
-  // Profanity / abuse (CN Simplified & Traditional)
-  '傻逼', '傻屄', '傻比', '沙比', '煞笔', '煞筆', '傻b', '操你', '草你', '草泥马', '草泥馬', '肏你',
-  '妈的', '媽的', '尼玛', '尼瑪', '你妈', '你媽', '狗日', '去死', '弱智', '脑残', '腦殘', '智障',
-  '死妈', '死媽', '司马', '贱人', '賤人', '婊子', '畜生', '杂种', '雜種', '滚蛋', '滾蛋', '傻叉',
-  '母狗', '公狗', '臭逼', '装逼', '裝逼', '牛逼', '鸡巴', '雞巴', '逼崽', '龟儿子', '龜兒子',
-  'nmsl', 'cnm', 'tmd', 'rnm', 'wdnmd', 'mlgb', 'nmb', 'ctmd', 'sabi', 'shabi',
-  // Profanity / hate (EN)
-  'fuck', 'shit', 'bitch', 'cunt', 'dick', 'cock', 'pussy', 'porn', 'nude', 'whore', 'slut',
-  'asshole', 'bastard', 'faggot', 'nigger', 'nigga', 'nazi', 'hitler', 'rape', 'killself', 'suicide',
-  // Exam cheating / spam / ads / contacts
-  '代考', '替考', '枪手', '槍手', '包过', '包過', '买答案', '買答案', '卖答案', '賣答案', '保分',
-  '改成绩', '改成績', '刷单', '刷單', '兼职', '兼職', '加微', '加v', 'v信', '微信', '扣扣', '加q',
-  '电报', '電報', '赌博', '賭博', '博彩', '色情', '约炮', '約炮', '裸聊', '招代理', '推广', '推廣',
-  '广告', '廣告', '引流', '外挂', '外掛', '脚本代刷', '代刷',
-  // Impersonation (Chinese)
-  '管理员', '管理員', '官方', '站长', '站長', '系统通知', '系統通知', '系统公告', '系統公告', '客服',
-  // Political / illegal sensitive (Simplified & Traditional)
-  '法轮', '法輪', '藏独', '藏獨', '台独', '台獨', '港独', '港獨', '疆独', '疆獨', '六四', '天安门',
-  '天安門', '反共', '共产党', '共產黨', '习近平', '習近平', '毛泽东', '毛澤東', '毒品', '冰毒', '大麻',
-  '海洛因', '枪支', '槍支', '炸药', '炸藥', '自杀', '自殺', '暴恐', '邪教'
-];
-
-// Short / ambiguous ASCII tokens checked only on exact name or isolated word tokens (avoids false positives like SignalSystem / squareRoot / AVX)
-const EXACT_OR_TOKEN_BANNED = new Set([
-  'sb', '2b', 'nb', 'ml', 'qq', 'wx', 'vx', 'tg', 'av', 'sm', 'jb', 'jj',
-  'admin', 'administrator', 'moderator', 'system', 'official', 'root'
-]);
-
-const CONTACT_OR_URL_RE =
-  /(https?:|www\.|\.(com|cn|net|org|xyz|top|cc|me|gg|io|tv|vip|app)\b|\d{7,}|(?:^|[^a-z])(?:v|vx|wx|qq|微|扣)\s*[:：_-]?\s*[a-z0-9_-]{4,})/i;
-
-export function validateNickname(raw) {
-  if (typeof raw !== 'string') {
-    return { ok: false, error: '请输入有效昵称' };
-  }
-  const cleaned = raw
-    .normalize('NFKC')
-    .replace(/[\u0000-\u001F\u007F-\u009F\u200B-\u200F\u202A-\u202E\u2060-\u206F\uFEFF]/g, '')
-    .replace(/\s+/g, ' ')
-    .trim();
-
-  const chars = [...cleaned];
-  if (chars.length < 2 || chars.length > 12) {
-    return { ok: false, error: '昵称长度需为 2–12 个字符' };
-  }
-  if (!NICKNAME_ALLOWED_RE.test(cleaned)) {
-    return { ok: false, error: '昵称仅支持中文、英文字母、数字及 · _ - 符号' };
-  }
-  const compact = cleaned.replace(/\s+/g, '');
-  if (/^\d+$/.test(compact)) {
-    return { ok: false, error: '昵称不能为纯数字，请加上文字或字母' };
-  }
-
-  // Block spaced/hyphenated phone or QQ numbers (>= 7 digits total)
-  const digitCount = (cleaned.match(/\d/g) || []).length;
-  const folded = cleaned.toLowerCase().replace(/[\s·_\-]+/g, '');
-  if (digitCount >= 7 || CONTACT_OR_URL_RE.test(cleaned) || CONTACT_OR_URL_RE.test(folded)) {
-    return { ok: false, error: '昵称禁止包含网址、联系方式或连续长数字' };
-  }
-
-  // Check exact name and separator-split word tokens for short/impersonation ASCII terms
-  const tokens = cleaned.toLowerCase().split(/[\s·_\-]+/).filter(Boolean);
-  if (EXACT_OR_TOKEN_BANNED.has(folded) || tokens.some((t) => EXACT_OR_TOKEN_BANNED.has(t))) {
-    return { ok: false, error: '该昵称包含不合规或冒充官方词汇，请换一个积极阳光的称呼' };
-  }
-
-  // Also check digit-stripped folded text so "傻1逼" / "f1u2c3k" cannot evade filters
-  const digitStripped = folded.replace(/\d+/g, '');
-  for (const term of BANNED_SUBSTRINGS) {
-    if (folded.includes(term) || (digitStripped.length >= 2 && digitStripped.includes(term))) {
-      return { ok: false, error: '该昵称包含违规、敏感、广告或冒充官方词汇，请修改后再试' };
-    }
-  }
-
-  if (/^(.)\1{4,}$/u.test(folded)) {
-    return { ok: false, error: '昵称重复字符过多，请换一个更有辨识度的名称' };
-  }
-
-  return { ok: true, nickname: cleaned };
-}
-
 export function getDeterministicAnonAlias(clientId) {
   let hash = 2166136261;
   const s = String(clientId || 'guest');
@@ -199,8 +118,12 @@ function getChinaDayKey(ms = Date.now()) {
   return `${y}-${m}-${day}`;
 }
 
-function getMottoText(mottoId) {
-  return PRESET_MOTTOS.find((m) => m.id === mottoId)?.text || '';
+function resolvePublicMotto(profile) {
+  const raw = String(profile?.motto_id || '');
+  if (Number(profile?.nickname_banned || 0) && raw.startsWith(CUSTOM_MOTTO_PREFIX)) {
+    return parseStoredMotto('steady', PRESET_MOTTOS, 'steady');
+  }
+  return parseStoredMotto(raw, PRESET_MOTTOS, 'steady');
 }
 
 function resolvePublicDisplay(profile, clientId) {
@@ -251,11 +174,31 @@ function getMotivationState(env) {
   let st = motivationIsoState.get(key);
   if (!st) {
     st = {
-      cheerCooldowns: new Map()
+      cheerCooldowns: new Map(),
+      mottoChanges: new Map()
     };
     motivationIsoState.set(key, st);
   }
   return st;
+}
+
+function getMottoChangesToday(env, dayKey, clientId) {
+  const st = getMotivationState(env);
+  const rec = st.mottoChanges.get(clientId);
+  if (!rec || rec.dayKey !== dayKey) return 0;
+  return Number(rec.count || 0);
+}
+
+function incrementMottoChangesToday(env, dayKey, clientId) {
+  const st = getMotivationState(env);
+  if (st.mottoChanges.size > 4000) {
+    for (const [k, v] of st.mottoChanges.entries()) {
+      if (v.dayKey !== dayKey) st.mottoChanges.delete(k);
+    }
+  }
+  const cur = getMottoChangesToday(env, dayKey, clientId);
+  st.mottoChanges.set(clientId, { dayKey, count: cur + 1 });
+  return cur + 1;
 }
 
 function checkCampusSafeRateLimit(helpers, env, request, scope, clientId, maxPerClient, now = Date.now()) {
@@ -411,6 +354,7 @@ async function computeMotivationSnapshot(env, { clientId = '', subjectId = '', s
 
   const formatEntry = async (r, rank) => {
     const disp = resolvePublicDisplay(r, r.client_id);
+    const motto = resolvePublicMotto(r);
     return {
       rank,
       publicRef: await buildPublicRef(sha256Hex, env, dayKey, r.client_id),
@@ -420,8 +364,10 @@ async function computeMotivationSnapshot(env, { clientId = '', subjectId = '', s
       answeredCount: Number(r.answered_count || 0),
       conqueredCount: Number(r.conquered_count || 0),
       subjectId: String(r.active_subject_id || ''),
-      mottoId: String(r.motto_id || ''),
-      mottoText: getMottoText(r.motto_id),
+      mottoMode: motto.mottoMode,
+      mottoId: motto.mottoId,
+      mottoText: motto.mottoText,
+      isCustomMotto: motto.isCustomMotto,
       titleId: String(r.equipped_title || (rank === 1 ? 'beacon_crown' : '')),
       skinId: String(r.equipped_skin || ''),
       crownCount: Number(r.crown_count || 0),
@@ -465,6 +411,7 @@ async function computeMotivationSnapshot(env, { clientId = '', subjectId = '', s
       }
       if (bestRow && bestSec >= 60) {
         const disp = resolvePublicDisplay(bestRow, bestRow.client_id);
+        const motto = resolvePublicMotto(bestRow);
         subjectLeader = {
           subjectId,
           publicRef: await buildPublicRef(sha256Hex, env, dayKey, bestRow.client_id),
@@ -472,7 +419,9 @@ async function computeMotivationSnapshot(env, { clientId = '', subjectId = '', s
           isAnon: disp.isAnon,
           subjectEffectiveSec: bestSec,
           titleId: String(bestRow.equipped_title || 'subject_pilot'),
-          mottoText: getMottoText(bestRow.motto_id),
+          mottoMode: motto.mottoMode,
+          mottoText: motto.mottoText,
+          isCustomMotto: motto.isCustomMotto,
           isSelf: Boolean(clientId && bestRow.client_id === clientId)
         };
       }
@@ -539,6 +488,8 @@ async function computeMotivationSnapshot(env, { clientId = '', subjectId = '', s
     const cheerRef = await buildCheerRef(sha256Hex, env, dayKey, clientId);
 
     const changesToday = profile.nickname_changed_day === dayKey ? Number(profile.nickname_changes_today || 0) : 0;
+    const mottoChangesToday = getMottoChangesToday(env, dayKey, clientId);
+    const resolvedMotto = resolvePublicMotto(profile);
     me = {
       rank: myRank,
       totalRanked,
@@ -558,11 +509,16 @@ async function computeMotivationSnapshot(env, { clientId = '', subjectId = '', s
         nickname: profile.nickname || '',
         displayName: disp.displayName,
         isAnon: disp.isAnon,
-        mottoId: profile.motto_id || 'steady',
+        mottoMode: resolvedMotto.mottoMode,
+        mottoId: resolvedMotto.mottoId,
+        customMotto: resolvedMotto.customMotto,
+        mottoText: resolvedMotto.mottoText,
+        isCustomMotto: resolvedMotto.isCustomMotto,
         equippedTitle: profile.equipped_title || '',
         equippedSkin: profile.equipped_skin || 'default',
         nicknameBanned: Boolean(Number(profile.nickname_banned || 0)),
         remainingNicknameChanges: Math.max(0, MAX_NICKNAME_CHANGES_PER_DAY - changesToday),
+        remainingMottoChanges: Math.max(0, MAX_MOTTO_CHANGES_PER_DAY - mottoChangesToday),
         crownCount: Number(profile.crown_count || 0),
         crownTotalSec: Number(profile.crown_total_sec || 0),
         cheersSent: Number(profile.cheers_sent || 0)
@@ -871,10 +827,47 @@ export async function handleMotivationRoutes(request, env, url, path, helpers) {
       }
 
       let nextMotto = cur.motto_id || 'steady';
-      if (body.motto_id !== undefined) {
-        const mid = String(body.motto_id || '').trim();
+      const curParsedMotto = resolvePublicMotto(cur);
+      const reqMottoMode =
+        body.motto_mode !== undefined ? String(body.motto_mode).trim() : null;
+
+      if (reqMottoMode !== null && !['preset', 'custom'].includes(reqMottoMode)) {
+        return jsonResponse(request, { error: 'motto_mode 仅支持 preset 或 custom' }, 400);
+      }
+
+      if (reqMottoMode === 'custom') {
+        if (Number(cur.nickname_banned || 0)) {
+          return jsonResponse(
+            request,
+            { error: '当前设备因违规记录已被限制自定义昵称与宣言，请使用精选预设宣言' },
+            403
+          );
+        }
+        const rawCustomMotto =
+          body.custom_motto !== undefined ? String(body.custom_motto || '').trim() : curParsedMotto.customMotto;
+        const mChk = validateMotto(rawCustomMotto);
+        if (!mChk.ok) {
+          return jsonResponse(request, { error: mChk.error }, 400);
+        }
+        const encoded = `${CUSTOM_MOTTO_PREFIX}${mChk.motto}`;
+        if (encoded !== nextMotto) {
+          const usedToday = getMottoChangesToday(env, dayKey, clientId);
+          if (usedToday >= MAX_MOTTO_CHANGES_PER_DAY) {
+            return jsonResponse(
+              request,
+              { error: `每天最多修改 ${MAX_MOTTO_CHANGES_PER_DAY} 次自定义灯塔宣言，请明天再试` },
+              429
+            );
+          }
+          incrementMottoChangesToday(env, dayKey, clientId);
+          nextMotto = encoded;
+        }
+      } else if (reqMottoMode === 'preset' || body.motto_id !== undefined) {
+        const mid = String(body.motto_id ?? curParsedMotto.mottoId ?? 'steady').trim();
         if (mid === '' || PRESET_MOTTOS.some((m) => m.id === mid)) {
           nextMotto = mid;
+        } else if (reqMottoMode === 'preset') {
+          nextMotto = 'steady';
         }
       }
 
@@ -1014,10 +1007,11 @@ export async function handleMotivationRoutes(request, env, url, path, helpers) {
     const dayKey = getChinaDayKey(now);
     try {
       const { results } = await env.DB.prepare(
-        `SELECT l.client_id, p.nickname
+        `SELECT l.client_id, p.display_mode, p.nickname, p.motto_id
          FROM daily_study_leaderboard l
          JOIN study_profiles p ON p.client_id = l.client_id
-         WHERE l.day_key = ? AND p.display_mode = 'nickname' AND p.nickname != ''
+         WHERE l.day_key = ?
+           AND ((p.display_mode = 'nickname' AND p.nickname != '') OR p.motto_id LIKE 'custom:%')
          ORDER BY l.effective_sec DESC
          LIMIT 500`
       )
@@ -1032,9 +1026,19 @@ export async function handleMotivationRoutes(request, env, url, path, helpers) {
           break;
         }
       }
-      if (!matched || !matched.nickname) {
-        return jsonResponse(request, { error: '未找到对应的自定义昵称记录（可能已恢复匿名）' }, 404);
+      const matchedMotto = matched ? resolvePublicMotto(matched) : null;
+      const hasCustomNick = Boolean(matched && matched.display_mode === 'nickname' && matched.nickname);
+      const hasCustomMotto = Boolean(matchedMotto?.isCustomMotto);
+      if (!matched || (!hasCustomNick && !hasCustomMotto)) {
+        return jsonResponse(request, { error: '未找到对应的自定义昵称或宣言记录（可能已恢复预设）' }, 404);
       }
+
+      const reportedLabel =
+        hasCustomNick && hasCustomMotto
+          ? `${matched.nickname}｜宣言：${matchedMotto.customMotto}`
+          : hasCustomNick
+            ? matched.nickname
+            : `宣言：${matchedMotto.customMotto}`;
 
       const id = crypto.randomUUID();
       const createdAt = new Date(now).toISOString();
@@ -1043,7 +1047,7 @@ export async function handleMotivationRoutes(request, env, url, path, helpers) {
           (id, target_client_id, reported_nickname, reason, reporter_client_id, status, created_at, reviewed_at)
          VALUES (?, ?, ?, ?, ?, 'open', ?, '')`
       )
-        .bind(id, matched.client_id, matched.nickname, reason, CLIENT_ID_RE.test(reporterId) ? reporterId : '', createdAt)
+        .bind(id, matched.client_id, reportedLabel, reason, CLIENT_ID_RE.test(reporterId) ? reporterId : '', createdAt)
         .run();
 
       return jsonResponse(request, { ok: true, id, message: '已提交给管理员核查，感谢共同维护自习室氛围' }, 201);
@@ -1066,7 +1070,7 @@ export async function handleMotivationRoutes(request, env, url, path, helpers) {
         env.DB.prepare(
           `SELECT l.client_id, l.effective_sec, l.answered_count, l.conquered_count,
                   l.active_subject_id, l.suspicious_flags, l.hidden_from_board, l.updated_at,
-                  p.display_mode, p.anon_alias, p.nickname, p.nickname_banned, p.crown_count
+                  p.display_mode, p.anon_alias, p.nickname, p.motto_id, p.nickname_banned, p.crown_count
            FROM daily_study_leaderboard l
            LEFT JOIN study_profiles p ON p.client_id = l.client_id
            WHERE l.day_key = ?
@@ -1082,7 +1086,15 @@ export async function handleMotivationRoutes(request, env, url, path, helpers) {
            LIMIT 100`
         ).all()
       ]);
-      board = bRes.results || [];
+      board = (bRes.results || []).map((row) => {
+        const parsedMotto = resolvePublicMotto(row);
+        return {
+          ...row,
+          motto_mode: parsedMotto.mottoMode,
+          motto_text: parsedMotto.mottoText,
+          is_custom_motto: parsedMotto.isCustomMotto
+        };
+      });
       reports = rRes.results || [];
     } catch {
       // Schema not migrated yet
@@ -1118,9 +1130,15 @@ export async function handleMotivationRoutes(request, env, url, path, helpers) {
         )
           .bind(now, targetClientId)
           .run();
+      } else if (action === 'reset_motto' && CLIENT_ID_RE.test(targetClientId)) {
+        await env.DB.prepare(
+          `UPDATE study_profiles SET motto_id = 'steady', updated_at = ? WHERE client_id = ?`
+        )
+          .bind(now, targetClientId)
+          .run();
       } else if (action === 'ban_nickname' && CLIENT_ID_RE.test(targetClientId)) {
         await env.DB.prepare(
-          `UPDATE study_profiles SET display_mode = 'anon', nickname = '', nickname_banned = 1, updated_at = ? WHERE client_id = ?`
+          `UPDATE study_profiles SET display_mode = 'anon', nickname = '', nickname_banned = 1, motto_id = CASE WHEN motto_id LIKE 'custom:%' THEN 'steady' ELSE motto_id END, updated_at = ? WHERE client_id = ?`
         )
           .bind(now, targetClientId)
           .run();

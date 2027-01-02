@@ -172,3 +172,79 @@ test('v4 UI: Maogai structured explanations segment textbook citations, distract
   const codeHtml = formatStructuredExplanation(longCode, renderRich, []);
   assert.equal(codeHtml.includes('expMoreDetails'), false, 'must not split inside unclosed code fence');
 });
+
+test('v4 UI: structured explanation fold summary matches actual folded blocks and renders point-by-point paragraphs', () => {
+  // 1. Subjective question with separated 【参考答案】 + 【教材依据】 + 【顺口溜】 (> 420 chars)
+  const subjectiveAns =
+    '【参考答案】\n' +
+    '(1) 第一小问要点：' + '详细分析内容'.repeat(30) + '\n' +
+    '(2) 第二小问要点：\n' +
+    '① 分点一：' + '深入阐释'.repeat(25) + '\n' +
+    '② 分点二：' + '总结提升'.repeat(25) + '\n' +
+    '【教材依据】\n' +
+    '出处：2023版教材第35–37页 · 第一章 第三节 毛泽东思想的历史地位\n' +
+    '教材原文：\n' +
+    '· 毛泽东是伟大的马克思主义者，伟大的无产阶级革命家、战略家和理论家。（第36页）\n' +
+    '【顺口溜】一错凡是搞教条，功一过二坚持好。';
+
+  const collapsedHtml = formatStructuredExplanation(subjectiveAns, renderRich, [], { expandDetails: false });
+  assert.ok(collapsedHtml.includes('expSegment isAnswer'), 'reference answer should use .isAnswer segment');
+  assert.ok(collapsedHtml.includes('expSegBody isParagraphs'), 'multi-point answer must render as paragraph list');
+  assert.ok(collapsedHtml.includes('class="expPara isPoint"'), 'major points should render with .isPoint paragraph');
+  assert.ok(collapsedHtml.includes('class="expPara isSubPoint"'), 'nested sub-points and textbook quotes should render with .isSubPoint');
+  assert.ok(
+    collapsedHtml.includes('expSegment isTextbook') && collapsedHtml.includes('教材原文：'),
+    'textbook basis segment must render original textbook excerpt quotes'
+  );
+  assert.ok(
+    collapsedHtml.includes('<summary>展开教材依据与顺口溜（共 2 项）</summary>'),
+    'fold summary must list only the actual folded sections'
+  );
+  assert.equal(
+    collapsedHtml.includes('逐项错因'),
+    false,
+    'fold summary must never mention 逐项错因 when no distractor section is folded'
+  );
+
+  // 2. Long explanation whose only trailing block is a short 顺口溜 must not create a misleading fold
+  const onlyTipTail =
+    '【教材原文解析】（2023版教材第1页）' +
+    '长段核心内容说明。'.repeat(55) +
+    '\n【顺口溜】简短顺口溜一句记牢。';
+  const onlyTipHtml = formatStructuredExplanation(onlyTipTail, renderRich, [], { expandDetails: false });
+  assert.equal(onlyTipHtml.includes('expMoreDetails'), false, 'single short mnemonic tail should render directly');
+  assert.equal(onlyTipHtml.includes('逐项错因'), false, 'must never show false 逐项错因 summary');
+
+  // 3. Long MCQ with 【错项排雷】 + 【顺口溜】 folds truthfully without falsely claiming 教材原文 inside fold
+  const longMcq =
+    '【教材原文解析】（2023版教材第2页）' +
+    '核心原文解析。'.repeat(60) +
+    '\n【错项排雷】B项时间有误；C项主体混淆；D项表述绝对化。\n' +
+    '【顺口溜】抓住关键词不踩坑。';
+  const mcqHtml = formatStructuredExplanation(longMcq, renderRich, [], { expandDetails: false });
+  assert.ok(
+    mcqHtml.includes('<summary>展开错项排雷与顺口溜（共 2 项）</summary>'),
+    'long MCQ fold summary must reflect actual folded blocks'
+  );
+  assert.equal(mcqHtml.includes('教材原文与记忆提示'), false, 'must not claim 教材原文 is inside fold when it is above fold');
+
+  // 4. CSS regression guard: .expSegBody must preserve newlines with white-space: pre-wrap
+  const practiceCss = fs.readFileSync(path.resolve('src/styles/redesign/03-practice-workarea.css'), 'utf8');
+  assert.match(practiceCss, /\.expSegBody\s*\{[^}]*white-space:\s*pre-wrap;/, '.expSegBody must preserve newlines');
+
+  // 5. Data regression guard: all 78 Maogai subjective questions separate 【参考答案】 and 【教材依据】 with textbook excerpts & multi-line paragraphs
+  const maogai = JSON.parse(fs.readFileSync(path.resolve('public/data/subjects/maogai.json'), 'utf8'));
+  const subTypes = new Set(['简答题', '材料分析题', '论述题']);
+  const maogaiSubs = maogai.questions.filter((q) => subTypes.has(q.t));
+  assert.equal(maogaiSubs.length, 78);
+  for (const q of maogaiSubs) {
+    assert.ok(q.ans.startsWith('【参考答案】\n'), `${q.id} must start with 【参考答案】`);
+    assert.ok(q.ans.includes('\n【教材依据】\n出处：'), `${q.id} must separate 【教材依据】 with page citation`);
+    assert.ok(q.ans.includes('\n教材原文：\n· '), `${q.id} must include verbatim 2023 textbook excerpts inside 【教材依据】`);
+    const basisBlock = (q.ans.split('\n【教材依据】\n')[1] || '').split('\n【顺口溜】')[0];
+    const quoteLines = basisBlock.split('\n').filter((l) => l.startsWith('· '));
+    assert.ok(quoteLines.length >= 2, `${q.id} must have at least 2 textbook excerpt items`);
+    const ansBody = q.ans.split('\n【教材依据】')[0].replace(/^【参考答案】\n/, '');
+    assert.ok(ansBody.split('\n').filter(Boolean).length >= 2, `${q.id} reference answer must be split into multiple paragraphs`);
+  }
+});

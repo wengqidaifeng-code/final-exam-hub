@@ -362,6 +362,19 @@ export const TITLE_CATALOG = [
   }
 ];
 
+import {
+  validateNicknameLocal,
+  validateMottoLocal,
+  parseStoredMotto
+} from './contentFilter.js';
+
+export { validateNicknameLocal, validateMottoLocal };
+
+export function resolveCosmeticsMotto(state = {}) {
+  const rawId = state?.mottoMode === 'custom' && state?.customMotto ? `custom:${state.customMotto}` : state?.mottoId;
+  return parseStoredMotto(rawId, PRESET_MOTTOS, 'steady');
+}
+
 export function defaultCosmeticsState() {
   return {
     version: 1,
@@ -372,7 +385,9 @@ export function defaultCosmeticsState() {
     displayMode: 'anon', // 'anon' | 'nickname'
     anonAlias: '',
     nickname: '',
+    mottoMode: 'preset', // 'preset' | 'custom'
     mottoId: 'steady',
+    customMotto: '',
     localCheersSent: 0,
     weeklyContracts: {}, // { [weekKey]: { signedAt, targetDays, minDailyMin, completedAt } }
     updatedAt: 0
@@ -394,6 +409,9 @@ export function normalizeCosmeticsState(raw) {
   }
   const equippedSkin = skinIds.has(raw.equippedSkin) ? raw.equippedSkin : 'default';
   const equippedTitle = titleIds.has(raw.equippedTitle) ? raw.equippedTitle : '';
+  const rawCustomMotto = typeof raw.customMotto === 'string' ? raw.customMotto.trim().slice(0, 24) : '';
+  const customMottoOk = rawCustomMotto ? validateMottoLocal(rawCustomMotto).ok : false;
+  const mottoMode = raw.mottoMode === 'custom' && customMottoOk ? 'custom' : 'preset';
   return {
     version: 1,
     equippedSkin,
@@ -403,7 +421,9 @@ export function normalizeCosmeticsState(raw) {
     displayMode: raw.displayMode === 'nickname' ? 'nickname' : 'anon',
     anonAlias: PRESET_ANON_ALIASES.includes(raw.anonAlias) ? raw.anonAlias : '',
     nickname: typeof raw.nickname === 'string' ? raw.nickname.trim().slice(0, 12) : '',
+    mottoMode,
     mottoId: PRESET_MOTTOS.some((m) => m.id === raw.mottoId) ? raw.mottoId : 'steady',
+    customMotto: customMottoOk ? rawCustomMotto : '',
     localCheersSent: Math.max(0, Number(raw.localCheersSent) || 0),
     weeklyContracts:
       raw.weeklyContracts && typeof raw.weeklyContracts === 'object' && !Array.isArray(raw.weeklyContracts)
@@ -453,74 +473,13 @@ export function mergeCosmeticsState(localRaw, remoteRaw) {
     displayMode: pick.displayMode,
     anonAlias: pick.anonAlias || local.anonAlias || remote.anonAlias,
     nickname: pick.nickname,
+    mottoMode: pick.mottoMode,
     mottoId: pick.mottoId,
+    customMotto: pick.customMotto,
     localCheersSent: Math.max(local.localCheersSent, remote.localCheersSent),
     weeklyContracts,
     updatedAt: Math.max(local.updatedAt, remote.updatedAt)
   };
-}
-
-/**
- * Local mirror of server nickname validation for instant UI feedback before submitting.
- */
-const LOCAL_NICK_ALLOWED_RE = /^[\p{Script=Han}a-zA-Z0-9·_\- ]+$/u;
-const LOCAL_CONTACT_RE =
-  /(https?:|www\.|\.(com|cn|net|org|xyz|top|cc|me|gg|io|tv|vip|app)\b|\d{7,}|(?:^|[^a-z])(?:v|vx|wx|qq|微|扣)\s*[:：_-]?\s*[a-z0-9_-]{4,})/i;
-const LOCAL_BANNED = [
-  '傻逼', '傻屄', '傻比', '沙比', '煞笔', '煞筆', '傻b', '操你', '草你', '草泥马', '草泥馬', '肏你',
-  '妈的', '媽的', '尼玛', '尼瑪', '你妈', '你媽', '狗日', '去死', '弱智', '脑残', '腦殘', '智障',
-  '死妈', '死媽', '司马', '贱人', '賤人', '婊子', '畜生', '杂种', '雜種', '滚蛋', '滾蛋', '傻叉',
-  '母狗', '公狗', '臭逼', '装逼', '裝逼', '牛逼', '鸡巴', '雞巴', '逼崽', '龟儿子', '龜兒子',
-  'nmsl', 'cnm', 'tmd', 'rnm', 'wdnmd', 'mlgb', 'nmb', 'ctmd', 'sabi', 'shabi',
-  'fuck', 'shit', 'bitch', 'cunt', 'dick', 'cock', 'pussy', 'porn', 'nude', 'whore', 'slut',
-  'asshole', 'bastard', 'faggot', 'nigger', 'nigga', 'nazi', 'hitler', 'rape', 'killself', 'suicide',
-  '代考', '替考', '枪手', '槍手', '包过', '包過', '买答案', '買答案', '卖答案', '賣答案', '保分',
-  '改成绩', '改成績', '刷单', '刷單', '兼职', '兼職', '加微', '加v', 'v信', '微信', '扣扣', '加q',
-  '电报', '電報', '赌博', '賭博', '博彩', '色情', '约炮', '約炮', '裸聊', '招代理', '推广', '推廣',
-  '广告', '廣告', '引流', '外挂', '外掛', '脚本代刷', '代刷',
-  '管理员', '管理員', '官方', '站长', '站長', '系统通知', '系統通知', '系统公告', '系統公告', '客服',
-  '法轮', '法輪', '藏独', '藏獨', '台独', '台獨', '港独', '港獨', '疆独', '疆獨', '六四', '天安门',
-  '天安門', '反共', '共产党', '共產黨', '习近平', '習近平', '毛泽东', '毛澤東', '毒品', '冰毒', '大麻',
-  '海洛因', '枪支', '槍支', '炸药', '炸藥', '自杀', '自殺', '暴恐', '邪教'
-];
-const LOCAL_EXACT_OR_TOKEN_BANNED = new Set([
-  'sb', '2b', 'nb', 'ml', 'qq', 'wx', 'vx', 'tg', 'av', 'sm', 'jb', 'jj',
-  'admin', 'administrator', 'moderator', 'system', 'official', 'root'
-]);
-
-export function validateNicknameLocal(raw) {
-  const cleaned = String(raw || '')
-    .normalize('NFKC')
-    .replace(/[\u0000-\u001F\u007F-\u009F\u200B-\u200F\u202A-\u202E\u2060-\u206F\uFEFF]/g, '')
-    .replace(/\s+/g, ' ')
-    .trim();
-  const chars = [...cleaned];
-  if (chars.length < 2 || chars.length > 12) {
-    return { ok: false, error: '昵称需为 2–12 个字符' };
-  }
-  if (!LOCAL_NICK_ALLOWED_RE.test(cleaned)) {
-    return { ok: false, error: '仅支持中文、英文字母、数字及 · _ -' };
-  }
-  if (/^\d+$/.test(cleaned.replace(/\s+/g, ''))) {
-    return { ok: false, error: '昵称不能是纯数字' };
-  }
-  const digitCount = (cleaned.match(/\d/g) || []).length;
-  const folded = cleaned.toLowerCase().replace(/[\s·_\-]+/g, '');
-  if (digitCount >= 7 || LOCAL_CONTACT_RE.test(cleaned) || LOCAL_CONTACT_RE.test(folded)) {
-    return { ok: false, error: '禁止包含网址、联系方式或长数字' };
-  }
-  const tokens = cleaned.toLowerCase().split(/[\s·_\-]+/).filter(Boolean);
-  if (LOCAL_EXACT_OR_TOKEN_BANNED.has(folded) || tokens.some((t) => LOCAL_EXACT_OR_TOKEN_BANNED.has(t))) {
-    return { ok: false, error: '包含不合规或冒充官方词汇，请换一个阳光称呼' };
-  }
-  const digitStripped = folded.replace(/\d+/g, '');
-  if (LOCAL_BANNED.some((w) => folded.includes(w) || (digitStripped.length >= 2 && digitStripped.includes(w)))) {
-    return { ok: false, error: '包含不合规或敏感词汇，请换一个阳光称呼' };
-  }
-  if (/^(.)\1{4,}$/u.test(folded)) {
-    return { ok: false, error: '重复字符过多，请更换昵称' };
-  }
-  return { ok: true, nickname: cleaned };
 }
 
 export function getSkinMeta(skinId) {

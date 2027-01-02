@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { validateCommentAuthorLocal, validateCommentBodyLocal } from '../src/core/contentFilter.js';
 
 function createCommentMockEnv(extraEnv = {}) {
   const comments = [];
@@ -203,4 +204,60 @@ test('Worker CORS allows custom ALLOWED_ORIGINS and LAN dev origins while reject
     env
   );
   assert.equal(badRes.headers.get('Access-Control-Allow-Origin'), 'https://wengqidaifeng-code.github.io');
+});
+
+test('Comment Content Moderation: blocks profanity/ads/impersonation while allowing Maogai & CS academic terms', async () => {
+  const worker = (await import('../workers/comments-api/src/index.js')).default;
+  const env = createCommentMockEnv();
+
+  const post = (author, body, ip = '2.2.2.2') =>
+    worker.fetch(
+      new Request('https://api.example/comments', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': ip },
+        body: JSON.stringify({ subject_id: 'maogai', author, tag: '巧记口诀', body })
+      }),
+      env
+    );
+
+  // Legitimate academic discussions MUST pass (zero false positives on Maogai / Linux / CS / admin bug reports)
+  const validCases = [
+    ['学长A', '口诀：毛泽东思想活的灵魂是实事求是、群众路线、独立自主，中国共产党领导新民主主义革命。'],
+    ['24级小陈', 'Linux 用 root 权限配置 system 服务，本地回环地址 127.0.0.1 和 192.168.1.100 注意区分。'],
+    ['', '请问管理员，毛概第21题的解析里有个标点是不是多打了一个？'],
+    ['SignalSystem', 'AVX 指令集和方根计算 squareRoot 在这里可以类比记忆。']
+  ];
+  for (let i = 0; i < validCases.length; i++) {
+    const [author, body] = validCases[i];
+    assert.equal(validateCommentAuthorLocal(author).ok, true, `Local author should pass: ${author}`);
+    assert.equal(validateCommentBodyLocal(body).ok, true, `Local body should pass: ${body}`);
+    const res = await post(author, body, `2.2.2.${i + 1}`);
+    assert.equal(res.status, 201, `Server comment should pass: ${body}`);
+  }
+
+  // Offending comment bodies MUST be blocked both locally and on Worker
+  const badBodies = [
+    '这道题出得像个傻逼一样 nmsl',
+    'f1u2c3k this exam',
+    '期末代考包过，保分稳过',
+    '有答案加微:abc123456',
+    '色情裸聊约炮',
+    '法轮功宣传',
+    '啊'.repeat(16)
+  ];
+  for (let i = 0; i < badBodies.length; i++) {
+    const body = badBodies[i];
+    assert.equal(validateCommentBodyLocal(body).ok, false, `Local body should block: ${body}`);
+    const res = await post('同学A', body, `3.3.3.${i + 1}`);
+    assert.equal(res.status, 400, `Server body should block: ${body}`);
+  }
+
+  // Offending or impersonating comment authors MUST be blocked both locally and on Worker
+  const badAuthors = ['官方管理员', '大傻逼', 'admin', '加微13800138000', 'test.com'];
+  for (let i = 0; i < badAuthors.length; i++) {
+    const author = badAuthors[i];
+    assert.equal(validateCommentAuthorLocal(author).ok, false, `Local author should block: ${author}`);
+    const res = await post(author, '正常学习经验分享', `4.4.4.${i + 1}`);
+    assert.equal(res.status, 400, `Server author should block: ${author}`);
+  }
 });

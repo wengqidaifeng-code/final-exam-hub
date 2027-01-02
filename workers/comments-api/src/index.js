@@ -13,6 +13,7 @@ import { handleGroupRoutes } from './groups.js';
 import { handleMotivationRoutes } from './motivation.js';
 import { handleDownloadRoutes } from './downloads.js';
 import { RealtimeHub, broadcastToChannel } from './realtimeHub.js';
+import { validateCommentAuthor, validateCommentBody } from './contentFilter.js';
 
 export { RealtimeHub };
 
@@ -1187,12 +1188,17 @@ export default {
         }
         let questionLabel = String(payload.question_label || '').trim().slice(0, 80);
 
-        const body = String(payload.body || '').trim();
-        if (!body || body.length > 1500) {
-          return jsonResponse(request, { error: '评论内容需为 1–1500 字' }, 400);
+        const bodyChk = validateCommentBody(String(payload.body || ''));
+        if (!bodyChk.ok) {
+          return jsonResponse(request, { error: bodyChk.error }, 400);
         }
+        const body = bodyChk.body;
 
-        const author = String(payload.author || '').trim().slice(0, 24) || '匿名同学';
+        const authorChk = validateCommentAuthor(String(payload.author || ''));
+        if (!authorChk.ok) {
+          return jsonResponse(request, { error: authorChk.error }, 400);
+        }
+        const author = authorChk.author;
         const rawTag = String(payload.tag || (questionId ? '巧记口诀' : '经验分享')).trim();
         const tag = ALLOWED_TAGS.has(rawTag) ? rawTag : questionId ? '巧记口诀' : '经验分享';
         const parentId = payload.parent_id ? String(payload.parent_id).trim().slice(0, 64) : null;

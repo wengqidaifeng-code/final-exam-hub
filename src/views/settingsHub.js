@@ -84,7 +84,7 @@ export function renderSettingsHubView(
           </div>
           <div class="row">
             <button type="button" class="miniBtn primary" id="btnSettingsOpenWardrobe">🎨 打开 6 套馆藏皮肤与称号衣柜 →</button>
-            <button type="button" class="miniBtn" id="btnSettingsOpenBeacon">🪪 设置灯塔榜匿名 / 合规昵称</button>
+            <button type="button" class="miniBtn" id="btnSettingsOpenBeacon">🪪 设置灯塔榜昵称与宣言</button>
           </div>
         </section>
 

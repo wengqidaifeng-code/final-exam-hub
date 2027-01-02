@@ -316,22 +316,74 @@ export function formatMonthDayZh(date = new Date()) {
   return `${date.getMonth() + 1} 月 ${date.getDate()} 日`;
 }
 
+const STRUCTURED_SECTION_RE = /【(?:参考答案|教材原文解析|教材依据|教材原文|错项排雷|顺口溜|易错提示|考点速记)】/;
+const STRUCTURED_SPLIT_RE = /(?=【(?:参考答案|教材原文解析|教材依据|教材原文|错项排雷|顺口溜|易错提示|考点速记)】)/g;
+const MAJOR_POINT_RE = /^(?:[（(]\d+[)）]|[一二三四五六七八九十]+[、.．]|第[一二三四五六七八九十]+[，,、：:]|【[^】]+】|(?:出处|对应章节|教材原文)[：:])/;
+const SUB_POINT_RE = /^(?:[①②③④⑤⑥⑦⑧⑨⑩]|\d+[.．、]\s*|[•·]\s*)/;
+
+function renderStructuredBody(body, renderRichFn, images) {
+  const clean = String(body || '').trim();
+  if (!clean) return '<div class="expSegBody"></div>';
+
+  // Preserve multi-line fenced code blocks or display math untouched inside a single container
+  if (clean.includes('```') || clean.includes('$$')) {
+    return `<div class="expSegBody">${renderRichFn(clean, images)}</div>`;
+  }
+
+  const paras = clean
+    .split(/\n+/)
+    .map((line) => line.trim())
+    .filter(Boolean);
+
+  if (paras.length <= 1) {
+    return `<div class="expSegBody">${renderRichFn(clean, images)}</div>`;
+  }
+
+  const hasMajorPoints = paras.some((p) => MAJOR_POINT_RE.test(p));
+  const itemsHtml = paras
+    .map((para) => {
+      let cls = 'expPara';
+      if (MAJOR_POINT_RE.test(para)) {
+        cls += ' isPoint';
+      } else if (SUB_POINT_RE.test(para)) {
+        cls += hasMajorPoints ? ' isSubPoint' : ' isPoint';
+      }
+      return `<p class="${cls}">${renderRichFn(para, images)}</p>`;
+    })
+    .join('');
+
+  return `<div class="expSegBody isParagraphs">${itemsHtml}</div>`;
+}
+
+function buildFoldSummary(foldedBlocks) {
+  const labels = foldedBlocks.map((b) => b.label || '补充解析');
+  if (labels.length === 1) return `展开${labels[0]}`;
+  if (labels.length === 2) return `展开${labels[0]}与${labels[1]}（共 2 项）`;
+  return `展开${labels.slice(0, -1).join('、')}与${labels[labels.length - 1]}（共 ${labels.length} 项）`;
+}
+
 export function formatStructuredExplanation(text, renderRichFn, images = [], opts = {}) {
   const raw = String(text || '').trim();
   if (!raw) return '';
   const expandDetails = Boolean(opts?.expandDetails);
 
-  // Detect Maogai-style structured sections: 【教材原文解析】【错项排雷】【顺口溜】
-  const hasMaogaiMarkers = /【(?:教材原文解析|错项排雷|顺口溜|教材依据|易错提示|考点速记)】/.test(raw);
+  // Detect structured sections: 【参考答案】【教材原文解析】【教材依据】【错项排雷】【顺口溜】等
+  const hasMaogaiMarkers = STRUCTURED_SECTION_RE.test(raw);
   if (hasMaogaiMarkers) {
     const blocks = raw
-      .split(/(?=【(?:教材原文解析|错项排雷|顺口溜|教材依据|易错提示|考点速记)】)/g)
+      .split(STRUCTURED_SPLIT_RE)
       .map((s) => s.trim())
       .filter(Boolean);
 
-    const renderedBlocks = blocks.map((blk) => {
+    const parsedBlocks = blocks.map((blk) => {
       const m = blk.match(/^【([^】]+)】\s*([\s\S]*)$/);
-      if (!m) return `<div class="expSegment">${renderRichFn(blk, images)}</div>`;
+      if (!m) {
+        return {
+          label: '解析',
+          body: blk,
+          html: `<div class="expSegment">${renderStructuredBody(blk, renderRichFn, images)}</div>`
+        };
+      }
       const label = m[1];
       const body = m[2].trim();
 
@@ -341,33 +393,57 @@ export function formatStructuredExplanation(text, renderRichFn, images = [], opt
           .split(/(?:；\s*|;\s*|\n+)(?=[A-H]项|[A-H]\s*[：:.、])/)
           .map((s) => s.trim())
           .filter(Boolean);
-        return `<div class="expSegment isDistractor">
+        return {
+          label,
+          body,
+          html: `<div class="expSegment isDistractor">
           <div class="expSegTitle">${esc(label)}</div>
           ${
             items.length > 1
               ? `<ul class="expDistractorList">${items.map((it) => `<li>${renderRichFn(it, images)}</li>`).join('')}</ul>`
-              : `<div class="expSegBody">${renderRichFn(body, images)}</div>`
+              : renderStructuredBody(body, renderRichFn, images)
           }
-        </div>`;
+        </div>`
+        };
       }
-      const cls = label === '顺口溜' || label === '考点速记' ? ' isTip' : label.includes('教材') ? ' isTextbook' : '';
-      return `<div class="expSegment${cls}">
+      const cls =
+        label === '参考答案'
+          ? ' isAnswer'
+          : label === '顺口溜' || label === '考点速记' || label === '易错提示'
+            ? ' isTip'
+            : label.includes('教材')
+              ? ' isTextbook'
+              : '';
+      return {
+        label,
+        body,
+        html: `<div class="expSegment${cls}">
         <div class="expSegTitle">${esc(label)}</div>
-        <div class="expSegBody">${renderRichFn(body, images)}</div>
-      </div>`;
+        ${renderStructuredBody(body, renderRichFn, images)}
+      </div>`
+      };
     });
 
     // If very long (> 420 chars) and not explicitly flattened, fold remaining segments
-    if (!expandDetails && raw.length > 420 && renderedBlocks.length > 1) {
-      return `<div class="expStructured">
-        ${renderedBlocks[0]}
+    // with an accurate summary built strictly from the actual folded section labels.
+    if (!expandDetails && raw.length > 420 && parsedBlocks.length > 1) {
+      const folded = parsedBlocks.slice(1);
+      const isSingleShortTip =
+        folded.length === 1 &&
+        (folded[0].label === '顺口溜' || folded[0].label === '考点速记') &&
+        folded[0].body.length <= 120;
+
+      if (!isSingleShortTip) {
+        return `<div class="expStructured">
+        ${parsedBlocks[0].html}
         <details class="expMoreDetails">
-          <summary>展开逐项错因、教材原文与记忆提示（共 ${renderedBlocks.length - 1} 段）</summary>
-          <div class="expMoreBody">${renderedBlocks.slice(1).join('')}</div>
+          <summary>${esc(buildFoldSummary(folded))}</summary>
+          <div class="expMoreBody">${folded.map((b) => b.html).join('')}</div>
         </details>
       </div>`;
+      }
     }
-    return `<div class="expStructured">${renderedBlocks.join('')}</div>`;
+    return `<div class="expStructured">${parsedBlocks.map((b) => b.html).join('')}</div>`;
   }
 
   // Long general explanation: lead summary sentence + expandable full explanation (preserving 100% original text)

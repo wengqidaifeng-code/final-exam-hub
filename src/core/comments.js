@@ -3,6 +3,7 @@ import { esc } from './escape.js';
 import { safeSetItem } from './dataMigration.js';
 import { connectRealtimeSocket } from './realtimeClient.js';
 import { getPresenceClientId } from './cloudApi.js';
+import { validateCommentAuthorLocal, validateCommentBodyLocal } from './contentFilter.js';
 
 let activeQuestionWs = null;
 
@@ -773,14 +774,28 @@ export function mountQuestionDiscussion(container, { subjectId, questionId, ques
       if (submitting) return;
       const ta = container.querySelector('#qDiscussInput');
       const nickInput = container.querySelector('#qDiscussNick');
-      const body = (ta?.value || '').trim();
-      if (!body) {
+      const rawBody = (ta?.value || '').trim();
+      if (!rawBody) {
         onNotify?.('请先输入口诀或思路内容');
         ta?.focus();
         return;
       }
-      const author = (nickInput?.value || '').trim() || '匿名同学';
-      if (nickInput?.value?.trim()) safeSetItem(NICK_KEY, author);
+      const bodyChk = validateCommentBodyLocal(rawBody);
+      if (!bodyChk.ok) {
+        onNotify?.(bodyChk.error);
+        ta?.focus();
+        return;
+      }
+      const rawAuthor = (nickInput?.value || '').trim();
+      const authorChk = validateCommentAuthorLocal(rawAuthor);
+      if (!authorChk.ok) {
+        onNotify?.(authorChk.error);
+        nickInput?.focus();
+        return;
+      }
+      const body = bodyChk.body;
+      const author = authorChk.author;
+      if (rawAuthor) safeSetItem(NICK_KEY, author);
 
       const draft = {
         id: `loc-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
@@ -895,13 +910,26 @@ export function mountQuestionDiscussion(container, { subjectId, questionId, ques
     const handleReplySubmit = async (rootId) => {
       if (submitting) return;
       const ta = container.querySelector(`#qReplyInput-${CSS.escape(rootId)}`);
-      const body = (ta?.value || '').trim();
-      if (!body) {
+      const rawBody = (ta?.value || '').trim();
+      if (!rawBody) {
         onNotify?.('请输入回复内容');
         ta?.focus();
         return;
       }
-      const author = (localStorage.getItem(NICK_KEY) || '').trim() || '匿名同学';
+      const bodyChk = validateCommentBodyLocal(rawBody);
+      if (!bodyChk.ok) {
+        onNotify?.(bodyChk.error);
+        ta?.focus();
+        return;
+      }
+      const rawAuthor = (localStorage.getItem(NICK_KEY) || '').trim();
+      const authorChk = validateCommentAuthorLocal(rawAuthor);
+      if (!authorChk.ok) {
+        onNotify?.(authorChk.error);
+        return;
+      }
+      const body = bodyChk.body;
+      const author = authorChk.author;
       const draftReply = {
         id: `loc-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
         questionId,
@@ -1382,14 +1410,28 @@ export function mountCourseComments(container, { meta, onNotify, onJumpQuestion 
       if (submitting) return;
       const ta = container.querySelector('#cmtBodyInput');
       const nickInput = container.querySelector('#cmtNickInput');
-      const body = (ta?.value || '').trim();
-      if (!body) {
+      const rawBody = (ta?.value || '').trim();
+      if (!rawBody) {
         onNotify?.('请先输入讨论内容');
         ta?.focus();
         return;
       }
-      const author = (nickInput?.value || '').trim() || '匿名同学';
-      if (nickInput?.value?.trim()) safeSetItem(NICK_KEY, author);
+      const bodyChk = validateCommentBodyLocal(rawBody);
+      if (!bodyChk.ok) {
+        onNotify?.(bodyChk.error);
+        ta?.focus();
+        return;
+      }
+      const rawAuthor = (nickInput?.value || '').trim();
+      const authorChk = validateCommentAuthorLocal(rawAuthor);
+      if (!authorChk.ok) {
+        onNotify?.(authorChk.error);
+        nickInput?.focus();
+        return;
+      }
+      const body = bodyChk.body;
+      const author = authorChk.author;
+      if (rawAuthor) safeSetItem(NICK_KEY, author);
 
       const draftPost = {
         id: `loc-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
@@ -1520,15 +1562,26 @@ export function mountCourseComments(container, { meta, onNotify, onJumpQuestion 
     const handleReplySubmit = async (rootId) => {
       if (submitting) return;
       const ta = container.querySelector(`#replyInput-${CSS.escape(rootId)}`);
-      const body = (ta?.value || '').trim();
-      if (!body) {
+      const rawBody = (ta?.value || '').trim();
+      if (!rawBody) {
         onNotify?.('请输入回复内容');
         ta?.focus();
         return;
       }
-      const author =
-        (container.querySelector('#cmtNickInput')?.value || localStorage.getItem(NICK_KEY) || '').trim() ||
-        '匿名同学';
+      const bodyChk = validateCommentBodyLocal(rawBody);
+      if (!bodyChk.ok) {
+        onNotify?.(bodyChk.error);
+        ta?.focus();
+        return;
+      }
+      const rawAuthor = (container.querySelector('#cmtNickInput')?.value || localStorage.getItem(NICK_KEY) || '').trim();
+      const authorChk = validateCommentAuthorLocal(rawAuthor);
+      if (!authorChk.ok) {
+        onNotify?.(authorChk.error);
+        return;
+      }
+      const body = bodyChk.body;
+      const author = authorChk.author;
       const parentObj = cloudItems.find((x) => x.id === rootId);
       const draftReply = {
         id: `loc-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,

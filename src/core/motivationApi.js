@@ -130,7 +130,9 @@ export async function updateMotivationProfile(patch = {}) {
     displayMode: patch.display_mode ?? local.displayMode,
     anonAlias: patch.anon_alias ?? local.anonAlias,
     nickname: patch.nickname !== undefined ? patch.nickname : local.nickname,
+    mottoMode: patch.motto_mode ?? local.mottoMode,
     mottoId: patch.motto_id ?? local.mottoId,
+    customMotto: patch.custom_motto !== undefined ? patch.custom_motto : local.customMotto,
     equippedTitle: patch.equipped_title ?? local.equippedTitle,
     equippedSkin: patch.equipped_skin ?? local.equippedSkin
   };
@@ -158,7 +160,9 @@ export async function updateMotivationProfile(patch = {}) {
             displayMode: srvProf.displayMode,
             anonAlias: srvProf.anonAlias,
             nickname: srvProf.nickname,
+            mottoMode: srvProf.mottoMode ?? nextLocal.mottoMode,
             mottoId: srvProf.mottoId,
+            customMotto: srvProf.customMotto !== undefined ? srvProf.customMotto : nextLocal.customMotto,
             equippedTitle: srvProf.equippedTitle,
             equippedSkin: srvProf.equippedSkin
           }

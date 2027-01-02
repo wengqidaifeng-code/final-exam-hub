@@ -4,7 +4,7 @@
  * Renders a crisp 2x Retina PNG shareable card styled dynamically after the student's
  * equipped skin palette, title badge, verified study duration, conquered wrongs & streak.
  */
-import { getSkinMeta, getTitleMeta, PRESET_MOTTOS } from './skinsAndTitles.js';
+import { getSkinMeta, getTitleMeta, resolveCosmeticsMotto } from './skinsAndTitles.js';
 import { formatDurationCompact, getLocalDateKey } from './dateUtils.js';
 
 function drawRoundedRect(ctx, x, y, w, h, r) {
@@ -40,7 +40,10 @@ export async function generateStudyReportCardDataUrl({
   displayName = '自习室同学',
   skinId = 'default',
   titleId = '',
+  mottoMode = 'preset',
   mottoId = 'steady',
+  customMotto = '',
+  mottoText = '',
   todayEffectiveSec = 0,
   todayAnswered = 0,
   conqueredWrongs = 0,
@@ -58,7 +61,8 @@ export async function generateStudyReportCardDataUrl({
 
   const skin = getSkinMeta(skinId);
   const title = getTitleMeta(titleId);
-  const motto = PRESET_MOTTOS.find((m) => m.id === mottoId)?.text || '稳扎稳打，今天多攻克一章';
+  const resolvedMotto = resolveCosmeticsMotto({ mottoMode, mottoId, customMotto });
+  const motto = String(mottoText || '').trim() || resolvedMotto.mottoText || '稳扎稳打，今天多攻克一章';
   const isDark = skin.tone === 'dark';
 
   const bgMain = skin.swatches[0] || '#f7f8fc';
