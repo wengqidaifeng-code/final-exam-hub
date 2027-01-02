@@ -47,6 +47,7 @@ import {
   isScratchpadRecommended,
   isPrimaryBigQuestion,
   loadScratchpadPrefs,
+  isAnalogSubject,
   saveScratchpadPrefs,
   shouldAutoOpenScratchpad,
   hasSavedScratchpadSync,
@@ -356,7 +357,13 @@ export function createPracticeHandlers(ctx) {
     }
     ctx.syncSlotState?.();
     renderPracticeView(false);
-    root.querySelector('#answerBox')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    scrollToSolution();
+  }
+
+  function scrollToSolution() {
+    const pair = root.querySelector('.qaCompare');
+    const target = pair && getComputedStyle(pair).display === 'grid' ? pair : root.querySelector('#answerBox');
+    target?.scrollIntoView({ block: 'start', behavior: 'smooth' });
   }
 
   function selfMark(ok) {
@@ -1357,6 +1364,8 @@ export function createPracticeHandlers(ctx) {
     }
 
     // Verdict & Structured Explanation panel
+    const canCompare = !isReciteAll && !pState.cardMode;
+    const preferSplit = canCompare && spPrefs.answerSplit && !splitActive;
     let explainHtml = '';
     if (!isReciteAll && singleShowAnswer && !pState.cardMode) {
       const mode = getMode(x);
@@ -1434,8 +1443,10 @@ export function createPracticeHandlers(ctx) {
         <div class="answerBox ${isRecite ? 'isReciteBox' : ''}" id="answerBox">
           <div class="spread" style="margin-bottom:12px;flex-wrap:wrap;gap:8px">
             <h3 class="${verdictTone}" style="margin:0">${esc(verdictTitle)}</h3>
-            <div class="row" style="gap:6px">
+            <div class="row" style="gap:6px;flex-wrap:wrap">
               <span class="subtle">${esc(level(x))}${!isRecite && pState.cooledDownHint ? ' · 冷却内未延后复测' : ''}</span>
+              ${canCompare ? `<button type="button" class="miniBtn" id="btnAnswerLayout" aria-pressed="${preferSplit}"
+                title="${splitActive ? '保存并收起答题纸，左右对照原题与解析' : '切换原题与解析的排版'}">${preferSplit ? '上下排版' : '左右对照'}</button>` : ''}
               ${canMarkGuessed ? '<button type="button" class="miniBtn" id="btnMarkGuessed">其实是蒙对了</button>' : ''}
               ${!isRecite && pState.result !== null && (pState.cardMode || isSubjective(x)) ? '<button type="button" class="miniBtn" id="btnFlipMark">更正自评</button>' : ''}
               ${canCloze ? `<button type="button" class="miniBtn ${pState.clozeMode ? 'on' : ''}" id="btnPracticeCloze">关键词挖空</button>` : ''}
@@ -1557,6 +1568,10 @@ export function createPracticeHandlers(ctx) {
       pState.session &&
       (pState.session.ledger.answered > 0 || pState.session.ledger.revealed > 0 || (isRecite && recitedCount > 0));
 
+    const comparing = preferSplit && Boolean(explainHtml);
+    const questionAndAnswer = comparing
+      ? `<div class="qaCompare"><div class="qaStem" tabindex="0" role="region" aria-label="原题">${body}</div>${explainHtml}</div>`
+      : body + explainHtml;
     view(
       `
       ${focusSnap.active ? renderFocusBarHtml(focusSnap, pState.session?.taskTitle || '') : ''}
@@ -1575,7 +1590,7 @@ export function createPracticeHandlers(ctx) {
           ${modeSwitchHtml}
           ${
             !isReciteAll
-              ? `<button type="button" class="miniBtn mobileSheetTrigger" id="btnOpenMobileSheet">${svgIcon('grid')}${
+              ? `<button type="button" class="miniBtn ${comparing ? '' : 'mobileSheetTrigger'}" id="btnOpenMobileSheet">${svgIcon('grid')}${
                   isRecite ? `导航 ${recitedCount}/${pState.queue.length}` : `答题卡 ${answeredCount}/${pState.queue.length}`
                 }</button>`
               : ''
@@ -1589,6 +1604,11 @@ export function createPracticeHandlers(ctx) {
                 )}<span>${splitActive ? '收起答题纸' : '答题纸'}</span></button>`
               : ''
           }
+          ${isAnalogSubject(meta.id) && !pState.cardMode && !isRecite && !splitActive
+            ? `<select id="analogPaperMode" class="miniBtn" aria-label="模电答题纸默认设置" title="切换题目时生效">
+                <option value="closed">默认不打开</option>
+                <option value="open" ${spPrefs.analogMode === 'open' ? 'selected' : ''}>默认打开</option>
+              </select>` : ''}
           ${!focusSnap.active ? `<button type="button" class="miniBtn" id="btnStartFocusPractice" title="开启专注计时与番茄钟">${svgIcon('clock')}专注计时</button>` : ''}
           ${!pState.cardMode && !isReciteAll && hasVariantGenerator(meta.id, x.id) ? `<button type="button" class="miniBtn" id="btnPracticeVariant">改数重算</button>` : ''}
           ${!pState.cardMode && !isReciteAll ? '<button type="button" class="miniBtn" id="btnShareQToGroup" title="将这道题作为错题卡片分享到私密学习群">分享到群</button>' : ''}
@@ -1603,7 +1623,7 @@ export function createPracticeHandlers(ctx) {
         </div>
       </div>
 
-      <div class="practiceWorkarea ${isReciteAll ? 'isReciteAll' : ''} ${splitActive ? `hasScratchpad ${spPrefs.side === 'left' ? 'isLeftSide' : ''}` : ''}" id="practiceWorkarea" ${
+      <div class="practiceWorkarea ${comparing ? 'hasAnswerSplit' : ''} ${isReciteAll ? 'isReciteAll' : ''} ${splitActive ? `hasScratchpad ${spPrefs.side === 'left' ? 'isLeftSide' : ''}` : ''}" id="practiceWorkarea" ${
         splitActive ? `style="--sp-split:${Math.round((spPrefs.splitRatio || 0.5) * 100)}%"` : ''
       }>
         <section class="sheet mainpaper ${isRecite ? 'isRecitePaper' : ''}">
@@ -1619,7 +1639,7 @@ export function createPracticeHandlers(ctx) {
             }%"></div>
           </div>
           ${reciteBarHtml}
-          ${isReciteAll ? reciteAllHtml : `${body}${explainHtml}${mistakeHtml}${footerBarHtml}${notePanelHtml}${discussHtml}`}
+          ${isReciteAll ? reciteAllHtml : `${questionAndAnswer}${mistakeHtml}${footerBarHtml}${notePanelHtml}${discussHtml}`}
         </section>
 
         ${
@@ -1985,6 +2005,15 @@ export function createPracticeHandlers(ctx) {
     root.querySelector('#btnSideSummary')?.addEventListener('click', () => ctx.showSessionSummary());
     root.querySelector('#btnOpenMobileSheet')?.addEventListener('click', openMobileAnswerSheetModal);
     root.querySelector('#btnToggleScratchpad')?.addEventListener('click', toggleScratchpad);
+    root.querySelector('#analogPaperMode')?.addEventListener('change', (event) => {
+      saveScratchpadPrefs({ analogMode: event.target.value });
+    });
+    root.querySelector('#btnAnswerLayout')?.addEventListener('click', () => {
+      saveScratchpadPrefs({ answerSplit: !comparing });
+      if (splitActive) setScratchpadOpen(false);
+      else renderPracticeView(false);
+      scrollToSolution();
+    });
     root.querySelector('#btnOpenScratchpadInline')?.addEventListener('click', () =>
       setScratchpadOpen(true)
     );
