@@ -214,7 +214,7 @@ export function showAmbientCheerToast(evt, { onCheerBack } = {}) {
  * Peer Study Namecard Modal ("同窗自习名片") — rendered in the peer's equipped skin & title
  * with 3D holographic tilt, resonance badge, live study metrics, and 1-click ambient cheer.
  */
-export function openStudyCardModal(peer, { subjectId = '', onNotify } = {}) {
+export function openStudyCardModal(peer, { subjectId = '', onOpenWardrobe, onNotify } = {}) {
   if (!peer || typeof document === 'undefined') return;
   document.getElementById('fehPeerStudyCardDialog')?.remove();
   const skinMeta = getSkinMeta(peer.skinId || 'default');
@@ -271,13 +271,21 @@ export function openStudyCardModal(peer, { subjectId = '', onNotify } = {}) {
 
         <div class="studyCardFoot">
           <span class="studyCardSubMeta">${peer.subjectId ? `主攻 ${esc(subjectShort(peer.subjectId))}` : '全科复习中'}</span>
-          <button type="button" class="miniBtn primary" id="scCheerBtn">${svgIcon('sparkles', false, 'ic-xs')}<span>送一束微光</span></button>
+          ${
+            peer.isSelf
+              ? `<button type="button" class="miniBtn primary" id="scOpenWardrobeBtn">${svgIcon('palette', false, 'ic-xs')}<span>前往衣柜装扮</span></button>`
+              : `<button type="button" class="miniBtn primary" id="scCheerBtn">${svgIcon('sparkles', false, 'ic-xs')}<span>送一束微光</span></button>`
+          }
         </div>
       </div>
     </div>
   `;
 
   dlg.querySelector('#scCloseBtn')?.addEventListener('click', () => dlg.close());
+  dlg.querySelector('#scOpenWardrobeBtn')?.addEventListener('click', () => {
+    dlg.close();
+    onOpenWardrobe?.();
+  });
   dlg.querySelector('#scCheerBtn')?.addEventListener('click', async (ev) => {
     const btn = ev.currentTarget;
     btn.disabled = true;
@@ -354,7 +362,7 @@ export function openMotivationModal({
     let tabHtml = '';
     if (activeTab === 'board') {
       tabHtml = `
-        <div class="crownSpotlightCard">
+        <div class="crownSpotlightCard ${beacon ? 'isClickablePeer' : ''}" ${beacon ? 'data-peer-crown="1" title="点击查看今日灯塔自习名片"' : ''}>
           <div class="crownSpotlightTop">
             <span class="beaconCrownBadge">${svgIcon('crown', false, 'ic-xs')}<span>今日有效专注榜首 · 防挂机认证</span></span>
             ${
@@ -826,12 +834,26 @@ export function openMotivationModal({
       });
     });
 
+    dlg.querySelector('[data-peer-crown]')?.addEventListener('click', (e) => {
+      if (e.target.closest('button')) return;
+      if (currentSnap?.beacon) openStudyCardModal(currentSnap.beacon, { subjectId, onNotify });
+    });
+
     dlg.querySelectorAll('[data-peer-idx]').forEach((rowEl) => {
       rowEl.addEventListener('click', (e) => {
         if (e.target.closest('button')) return;
         const idx = Number(rowEl.dataset.peerIdx);
         const peer = (currentSnap?.topList || [])[idx];
-        if (peer) openStudyCardModal(peer, { subjectId, onNotify });
+        if (peer) {
+          openStudyCardModal(peer, {
+            subjectId,
+            onOpenWardrobe: () => {
+              dlg.close();
+              onOpenWardrobe?.();
+            },
+            onNotify
+          });
+        }
       });
     });
 

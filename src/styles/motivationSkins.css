@@ -2667,10 +2667,10 @@
 }
 
 :root[data-skin="oscilloscope"] .paperProgressFill {
-  box-shadow: 0 0 10px rgba(50, 201, 141, 0.55);
+  box-shadow: 0 0 calc(8px + var(--skin-scope-lock, 0) * 10px) rgba(50, 201, 141, calc(0.45 + var(--skin-scope-lock, 0) * 0.4));
 }
 :root[data-skin="oscilloscope"] .mainpaper .pick.pass {
-  box-shadow: inset 2px 0 0 #3ad196, 0 0 12px rgba(50, 201, 141, 0.12);
+  box-shadow: inset 2px 0 0 #3ad196, 0 0 calc(10px + var(--skin-scope-lock, 0) * 10px) rgba(50, 201, 141, calc(0.12 + var(--skin-scope-lock, 0) * 0.14));
 }
 
 :root[data-skin="gauss-blueprint"] .katex-display {
@@ -2980,6 +2980,8 @@
 
 .holoInteractive {
   position: relative;
+  overflow: hidden;
+  isolation: isolate;
   transform: perspective(900px) rotateX(var(--holo-rx, 0deg)) rotateY(var(--holo-ry, 0deg));
   transition: transform 0.16s ease-out, border-color 0.18s ease, box-shadow 0.2s ease;
   will-change: transform;
