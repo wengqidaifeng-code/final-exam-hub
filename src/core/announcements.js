@@ -25,6 +25,19 @@ export const VALID_ACTION_TYPES = [
  */
 export const RELEASE_ANNOUNCEMENTS = [
   {
+    id: '2027-01-02-v4.7.0-answer-layout',
+    version: 'v4.7.0',
+    date: '2027-01-02',
+    tag: '刷题体验',
+    title: '原题与解析可左右对照，模电答题纸默认收起',
+    summary: '单题练习揭晓答案后，宽屏可切换左右对照。模电答题纸可自行设置是否默认打开。',
+    highlights: [
+      { title: '边看图边读解析', desc: '左侧原题和右侧解析可分别滚动，窄屏自动上下排列。' },
+      { title: '记住答题纸偏好', desc: '在模电答题纸旁选择默认打开或默认不打开，切换到新题时生效。手动打开仍可查看已有草稿。' }
+    ],
+    actions: [{ type: 'navigate', target: '#/subject/analog-electronics/special', label: '去练模电', primary: true }]
+  },
+  {
     id: '2027-01-01-v4.6.0-native-clients-direct-download',
     version: 'v4.6.0',
     date: '2027-01-01',

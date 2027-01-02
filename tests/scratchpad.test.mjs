@@ -157,15 +157,20 @@ test('Scratchpad auto-open policy: opens automatically on iPad/tablet for big ca
 
     // Real Analog Electronics chapter 1 circuit problems (ae-hb-1 T1.5, ae-hb-3 习题 1.10)
     const aeHb1 = { id: 'ae-hb-1', t: '电路分析题', a: [], q: '（第1章自测题五 T1.5）电路如【图1】所示' };
-    assert.equal(
-      shouldAutoOpenScratchpad({ subjectId: 'analog-electronics', question: aeHb1, env: androidTabletShortLandscapeEnv }),
-      true
-    );
+    for (const subjectId of ['analog-electronics', 'analog-electronics-opto']) {
+      const args = { subjectId, question: aeHb1, env: androidTabletShortLandscapeEnv };
+      saveScratchpadPrefs({ mode: 'open' });
+      assert.equal(shouldAutoOpenScratchpad(args), false);
+      assert.equal(shouldAutoOpenScratchpad({ ...args, hasExistingNote: true }), false);
+      saveScratchpadPrefs({ analogMode: 'open', mode: 'closed' });
+      assert.equal(shouldAutoOpenScratchpad({ ...args, env: desktopEnv }), true);
+      saveScratchpadPrefs({ analogMode: 'closed', mode: 'auto' });
+    }
 
     const probBig = { id: 'p-10', t: '计算与解答题', q: '求联合分布' };
     const probSingle = { id: 'p-11', t: '单选题', o: ['A', 'B'], a: ['A'], q: '选' };
 
-    // Tablet auto-opens for Probability / Analog big subjective questions
+    // Tablet auto-opens for Probability big subjective questions
     assert.equal(
       shouldAutoOpenScratchpad({ subjectId: 'probability', question: probBig, env: ipadEnv }),
       true

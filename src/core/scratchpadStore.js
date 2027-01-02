@@ -75,6 +75,8 @@ export const PEN_WIDTHS = [
 
 export const DEFAULT_PREFS = Object.freeze({
   mode: 'auto', // 'auto' | 'open' | 'closed'
+  analogMode: 'closed',
+  answerSplit: false,
   paper: 'auto', // 'auto' | 'dot' | 'grid' | 'lined' | 'blank'
   tool: 'pen', // 'pen' | 'highlighter' | 'line' | 'eraser'
   colorId: 'ink',
@@ -215,6 +217,7 @@ export function detectTabletEnvironment(env = null) {
 export function shouldAutoOpenScratchpad({ subjectId, question, prefs = null, hasExistingNote = false, env = null }) {
   if (!question) return false;
   const p = prefs || loadScratchpadPrefs();
+  if (isAnalogSubject(subjectId)) return p.analogMode === 'open';
   if (p.mode === 'open') return true;
   if (p.mode === 'closed') return false;
 
@@ -228,6 +231,10 @@ export function shouldAutoOpenScratchpad({ subjectId, question, prefs = null, ha
   return false;
 }
 
+export function isAnalogSubject(subjectId) {
+  return subjectId === 'analog-electronics' || subjectId === 'analog-electronics-opto';
+}
+
 export function loadScratchpadPrefs() {
   try {
     const raw = safeGetItem(SCRATCHPAD_PREFS_KEY);
@@ -235,6 +242,8 @@ export function loadScratchpadPrefs() {
     const parsed = JSON.parse(raw);
     return {
       mode: ['auto', 'open', 'closed'].includes(parsed?.mode) ? parsed.mode : DEFAULT_PREFS.mode,
+      analogMode: parsed?.analogMode === 'open' ? 'open' : 'closed',
+      answerSplit: parsed?.answerSplit === true,
       paper: parsed?.paper === 'auto' || PAPER_STYLES.some((p) => p.id === parsed?.paper) ? parsed.paper : DEFAULT_PREFS.paper,
       tool: ['pen', 'highlighter', 'line', 'eraser'].includes(parsed?.tool) ? parsed.tool : DEFAULT_PREFS.tool,
       colorId: INK_COLORS.some((c) => c.id === parsed?.colorId) ? parsed.colorId : DEFAULT_PREFS.colorId,

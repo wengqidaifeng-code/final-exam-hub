@@ -31,6 +31,7 @@ import {
   resolveInkColor,
   resolveStrokeWidth,
   loadScratchpadPrefs,
+  isAnalogSubject,
   saveScratchpadPrefs,
   loadScratchpadNote,
   saveScratchpadNote,
@@ -568,10 +569,10 @@ export function createScratchpadPanel({
         <select class="spPaperSelect" data-sp-paper aria-label="切换纸张底纹" title="切换纸张底纹">
           ${PAPER_STYLES.map((p) => `<option value="${p.id}">${p.label}</option>`).join('')}
         </select>
-        <select class="spPaperSelect" data-sp-mode aria-label="答题纸默认展开方式" title="答题纸默认展开策略（可随时切回大题自动展开）">
-          <option value="auto">大题自动</option>
-          <option value="open">常驻展开</option>
-          <option value="closed">仅手动开</option>
+        <select class="spPaperSelect" data-sp-mode aria-label="答题纸默认展开方式" title="答题纸默认展开方式">
+          ${isAnalogSubject(curSubjectId) ? '' : '<option value="auto">大题自动</option>'}
+          <option value="open">默认打开</option>
+          <option value="closed">默认不打开</option>
         </select>
         <button type="button" class="spMiniChip" data-sp-overlay hidden title="将本题电路图/题图铺在纸面顶部，直接描图与标注">
           ${svgIcon('image', false, 'ic-xs')}
@@ -683,7 +684,7 @@ export function createScratchpadPanel({
 
     const effPaper = resolvePaperStyle(prefs.paper, curSubjectId);
     paperSelect.value = effPaper;
-    if (modeSelect) modeSelect.value = prefs.mode || 'auto';
+    if (modeSelect) modeSelect.value = isAnalogSubject(curSubjectId) ? prefs.analogMode : prefs.mode;
 
     palmBtn.classList.toggle('isActive', prefs.palmRejection);
     palmBtn.setAttribute('aria-pressed', String(prefs.palmRejection));
@@ -1188,7 +1189,7 @@ export function createScratchpadPanel({
 
   modeSelect?.addEventListener('change', () => {
     const nextMode = modeSelect.value;
-    prefs = saveScratchpadPrefs({ mode: nextMode });
+    prefs = saveScratchpadPrefs(isAnalogSubject(curSubjectId) ? { analogMode: nextMode } : { mode: nextMode });
     updateToolbarState();
     const labelMap = {
       auto: '已设为「大题自动展开」（平板或已有草稿自动弹出，单选/判断不打扰）',
