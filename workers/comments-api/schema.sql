@@ -131,7 +131,10 @@ CREATE TABLE IF NOT EXISTS sync_vaults (
   revision INTEGER NOT NULL DEFAULT 1,
   byte_size INTEGER NOT NULL DEFAULT 0,
   updated_at INTEGER NOT NULL,
-  created_at INTEGER NOT NULL
+  created_at INTEGER NOT NULL,
+  owner_user_id TEXT NOT NULL DEFAULT '',
+  migrated_to_user_id TEXT NOT NULL DEFAULT '',
+  migrated_to_nickname TEXT NOT NULL DEFAULT ''
 );
 
 CREATE INDEX IF NOT EXISTS idx_sync_vaults_updated
@@ -275,6 +278,7 @@ CREATE INDEX IF NOT EXISTS idx_room_images_room
 
 CREATE TABLE IF NOT EXISTS study_profiles (
   client_id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL DEFAULT '',
   display_mode TEXT NOT NULL DEFAULT 'anon',
   anon_alias TEXT NOT NULL DEFAULT '',
   nickname TEXT NOT NULL DEFAULT '',
@@ -292,6 +296,9 @@ CREATE TABLE IF NOT EXISTS study_profiles (
   updated_at INTEGER NOT NULL DEFAULT 0
 );
 
+CREATE INDEX IF NOT EXISTS idx_study_profiles_user
+  ON study_profiles(user_id);
+
 CREATE TABLE IF NOT EXISTS daily_study_leaderboard (
   day_key TEXT NOT NULL,
   client_id TEXT NOT NULL,
@@ -300,6 +307,7 @@ CREATE TABLE IF NOT EXISTS daily_study_leaderboard (
   conquered_count INTEGER NOT NULL DEFAULT 0,
   active_subject_id TEXT NOT NULL DEFAULT '',
   subject_sec_json TEXT NOT NULL DEFAULT '{}',
+  intervals_json TEXT NOT NULL DEFAULT '[]',
   last_study_at INTEGER NOT NULL DEFAULT 0,
   continuous_no_answer_sec INTEGER NOT NULL DEFAULT 0,
   suspicious_flags INTEGER NOT NULL DEFAULT 0,
@@ -327,3 +335,104 @@ CREATE INDEX IF NOT EXISTS idx_nick_reports_status
 
 CREATE INDEX IF NOT EXISTS idx_comments_client_id
   ON course_comments(client_id);
+
+CREATE TABLE IF NOT EXISTS presence_daily_users (
+  day_key TEXT NOT NULL,
+  client_id TEXT NOT NULL,
+  first_seen_at INTEGER NOT NULL,
+  last_seen_at INTEGER NOT NULL,
+  active_ms INTEGER NOT NULL DEFAULT 0,
+  sessions INTEGER NOT NULL DEFAULT 1,
+  is_new_user INTEGER NOT NULL DEFAULT 0,
+  last_subject_id TEXT NOT NULL DEFAULT '',
+  last_page TEXT NOT NULL DEFAULT '',
+  updated_at INTEGER NOT NULL,
+  PRIMARY KEY (day_key, client_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_pdu_day_updated
+  ON presence_daily_users(day_key, updated_at DESC);
+
+CREATE TABLE IF NOT EXISTS presence_daily_subjects (
+  day_key TEXT NOT NULL,
+  subject_id TEXT NOT NULL DEFAULT '',
+  page TEXT NOT NULL DEFAULT '',
+  client_id TEXT NOT NULL,
+  active_ms INTEGER NOT NULL DEFAULT 0,
+  visit_count INTEGER NOT NULL DEFAULT 1,
+  last_seen_at INTEGER NOT NULL,
+  PRIMARY KEY (day_key, subject_id, page, client_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_pds_day_subject
+  ON presence_daily_subjects(day_key, subject_id);
+
+CREATE INDEX IF NOT EXISTS idx_pds_day_page
+  ON presence_daily_subjects(day_key, page);
+
+CREATE TABLE IF NOT EXISTS admin_sessions (
+  token_hash TEXT PRIMARY KEY,
+  created_at INTEGER NOT NULL,
+  last_seen_at INTEGER NOT NULL,
+  expires_at INTEGER NOT NULL,
+  ip_hint TEXT NOT NULL DEFAULT ''
+);
+
+CREATE INDEX IF NOT EXISTS idx_admin_sessions_expires
+  ON admin_sessions(expires_at);
+
+CREATE TABLE IF NOT EXISTS user_accounts (
+  id TEXT PRIMARY KEY,
+  nickname TEXT NOT NULL,
+  nickname_norm TEXT NOT NULL UNIQUE,
+  pwd_salt TEXT NOT NULL,
+  pwd_hash TEXT NOT NULL,
+  vault_hash TEXT NOT NULL UNIQUE,
+  pwd_wrapped_key TEXT NOT NULL,
+  recovery_wrapped_key TEXT NOT NULL,
+  recovery_hash TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'active',
+  fail_count INTEGER NOT NULL DEFAULT 0,
+  locked_until INTEGER NOT NULL DEFAULT 0,
+  migrated_from_vault TEXT NOT NULL DEFAULT '',
+  last_login_at INTEGER NOT NULL DEFAULT 0,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_user_accounts_vault
+  ON user_accounts(vault_hash);
+
+CREATE INDEX IF NOT EXISTS idx_user_accounts_created
+  ON user_accounts(created_at DESC);
+
+CREATE TABLE IF NOT EXISTS user_sessions (
+  id TEXT PRIMARY KEY,
+  token_hash TEXT NOT NULL UNIQUE,
+  user_id TEXT NOT NULL,
+  client_id TEXT NOT NULL DEFAULT '',
+  device_label TEXT NOT NULL DEFAULT '',
+  auto_login INTEGER NOT NULL DEFAULT 1,
+  csrf_token TEXT NOT NULL DEFAULT '',
+  created_at INTEGER NOT NULL,
+  last_seen_at INTEGER NOT NULL,
+  expires_at INTEGER NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_user_sessions_user
+  ON user_sessions(user_id, last_seen_at DESC);
+
+CREATE INDEX IF NOT EXISTS idx_user_sessions_expires
+  ON user_sessions(expires_at);
+
+CREATE TABLE IF NOT EXISTS user_device_reset_codes (
+  code TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL,
+  wrapped_key_for_code TEXT NOT NULL,
+  created_by_session_id TEXT NOT NULL,
+  created_at INTEGER NOT NULL,
+  expires_at INTEGER NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_device_reset_expires
+  ON user_device_reset_codes(expires_at);

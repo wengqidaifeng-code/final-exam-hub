@@ -6,7 +6,7 @@
  * commercial segmented controls, crafted empty states, and clean vertical forms.
  */
 import { esc } from '../core/escape.js';
-import { getSubjectMeta } from '../subjects/registry.js';
+import { SUBJECTS, getSubjectMeta } from '../subjects/registry.js';
 import { formatDurationCompact } from '../core/dateUtils.js';
 import {
   PRESET_ANON_ALIASES,
@@ -21,7 +21,10 @@ import {
   updateMotivationProfile,
   sendStudyCheer,
   reportLeaderboardNickname,
-  fetchMotivationSnapshot
+  fetchMotivationSnapshot,
+  fetchMotivationHistory,
+  syncVerifiedStudyDelta,
+  getCheerCooldownRemainingSec
 } from '../core/motivationApi.js';
 import { svgIcon, titleIconSvg, cheerIconSvg } from '../core/uiAssets.js';
 
@@ -170,7 +173,7 @@ export function renderSubjectBeaconBar(
     </div>
   `;
   containerEl.querySelector('[data-sub-cheer]')?.addEventListener('click', () => onSendCheer?.('spark'));
-  containerEl.querySelector('[data-sub-board]')?.addEventListener('click', () => onOpenModal?.('board'));
+  containerEl.querySelector('[data-sub-board]')?.addEventListener('click', () => onOpenModal?.('subject_board'));
 }
 
 /**
@@ -219,9 +222,110 @@ export function openMotivationModal({
   dlg.id = 'motivationModalDialog';
   dlg.className = 'motivationDialog';
 
-  let activeTab = initialTab;
+  let activeTab = initialTab === 'subject_board' ? 'board' : initialTab;
+  let boardScope = initialTab === 'subject_board' ? 'subject' : 'global'; // 'global' | 'subject' | 'yesterday' | '7d'
+  let selectedSubjectId = subjectId || SUBJECTS[0]?.id || '';
   let currentSnap = snapshot;
+  const historyCache = { yesterday: null, '7d': null };
   let busy = false;
+  let refreshingBoard = false;
+  let cheerTimer = null;
+
+  async function loadHistoryBoard(range, { silent = false } = {}) {
+    if (refreshingBoard) return;
+    refreshingBoard = true;
+    if (!silent) draw();
+    try {
+      const res = await fetchMotivationHistory({ range });
+      if (res.ok && res.data?.ok) {
+        historyCache[range] = res.data;
+      }
+    } finally {
+      refreshingBoard = false;
+      if (dlg.open) draw();
+    }
+  }
+
+  async function syncAndRefreshBoard({ targetSubjectId = selectedSubjectId, silent = true } = {}) {
+    if (refreshingBoard) return;
+    refreshingBoard = true;
+    if (!silent) draw();
+    try {
+      const flushRes = await syncVerifiedStudyDelta({ subjectId: targetSubjectId || subjectId || '' });
+      if (flushRes?.ok && !flushRes.skipped && flushRes.data?.ok) {
+        if (targetSubjectId && flushRes.data.subjectLeader?.subjectId !== targetSubjectId) {
+          const snapRes = await fetchMotivationSnapshot({ subjectId: targetSubjectId });
+          if (snapRes.ok && snapRes.data) currentSnap = snapRes.data;
+          else currentSnap = flushRes.data;
+        } else {
+          currentSnap = flushRes.data;
+        }
+      } else {
+        const snapRes = await fetchMotivationSnapshot({ subjectId: targetSubjectId || subjectId || '' });
+        if (snapRes.ok && snapRes.data) {
+          currentSnap = snapRes.data;
+        }
+      }
+      if (currentSnap && dlg.open) {
+        onSnapshotUpdated?.(currentSnap);
+      }
+    } finally {
+      refreshingBoard = false;
+      if (dlg.open) draw();
+    }
+  }
+
+  function renderLeaderboardRowHtml(row, { isSubjectTrack = false, isWeeklyTrack = false } = {}) {
+    const rowTitle = getTitleMeta(row.titleId);
+    const secVal = isSubjectTrack ? row.subjectEffectiveSec : row.effectiveSec;
+    const rankCls =
+      row.rank === 1 ? 'isTop1' : row.rank === 2 ? 'isTop2' : row.rank === 3 ? 'isTop3' : '';
+    const subLineParts = [];
+    if (isWeeklyTrack) {
+      subLineParts.push(`近 7 日出勤 ${row.activeDays || 1}/7 天`);
+    } else if (!isSubjectTrack) {
+      subLineParts.push(row.subjectId ? `主攻 ${subjectShort(row.subjectId)}` : '综合复习');
+    } else if (Number(row.effectiveSec || 0) > Number(secVal || 0)) {
+      subLineParts.push(`全科累计 ${fmtHoursMin(row.effectiveSec)}`);
+    }
+    if (row.mottoText) subLineParts.push(`“${row.mottoText}”`);
+
+    return `
+      <div class="lbRow ${rankCls} ${row.isSelf ? 'isSelf' : ''}">
+        <div class="lbRowLeft">
+          <span class="lbRankNum">${row.rank === 1 ? svgIcon('crown', false, 'ic-xs') : row.rank}</span>
+          <div class="lbRowInfo">
+            <div class="lbRowNameLine">
+              <b>${esc(row.displayName)}</b>
+              ${row.isSelf ? '<span class="pill ok">我</span>' : ''}
+              ${
+                rowTitle
+                  ? `<span class="pill ${row.rank === 1 ? 'gold' : 'blue'} lbTitleChip">${titleIconSvg(rowTitle.id, 'ic-xs')}<span>${esc(
+                      rowTitle.name
+                    )}</span></span>`
+                  : ''
+              }
+              ${row.isActiveNow ? '<span class="liveDot ready" title="近 5 分钟正在自习中"></span>' : ''}
+            </div>
+            <div class="lbRowSub">${subLineParts.map((p) => esc(p)).join(' · ') || '沉心专注中'}</div>
+          </div>
+        </div>
+        <div class="lbRowRight">
+          <div class="lbTimeCol">
+            <div class="lbTimeVal">${esc(fmtHoursMin(secVal))}</div>
+            <small class="muted">${row.answeredCount} 题${row.conqueredCount ? ` · 攻克 ${row.conqueredCount}` : ''}</small>
+          </div>
+          ${
+            (!row.isAnon || row.isCustomMotto) && !row.isSelf && row.publicRef
+              ? `<button type="button" class="miniBtn lbReportBtn" data-report-ref="${esc(row.publicRef)}" data-report-name="${esc(
+                  row.displayName
+                )}" data-report-motto="${esc(row.isCustomMotto ? row.mottoText || '' : '')}" title="举报违规昵称或宣言">${svgIcon('flag', false, 'ic-xs')}</button>`
+              : ''
+          }
+        </div>
+      </div>
+    `;
+  }
 
   function draw() {
     const cos = loadCosmeticsState();
@@ -242,6 +346,11 @@ export function openMotivationModal({
     };
     const beacon = currentSnap?.beacon || null;
     const topList = currentSnap?.topList || [];
+    const subjectTopList =
+      currentSnap?.subjectTopList &&
+      (!currentSnap.subjectTopList.length || currentSnap.subjectTopList[0]?.subjectId === selectedSubjectId)
+        ? currentSnap.subjectTopList
+        : [];
     const pool = {
       totalEffectiveSec: Math.max(0, Number(currentSnap?.pool?.totalEffectiveSec) || 0),
       targetEffectiveSec: Math.max(3600, Number(currentSnap?.pool?.targetEffectiveSec) || 360000),
@@ -250,10 +359,103 @@ export function openMotivationModal({
       pct: Math.max(0, Math.min(100, Number(currentSnap?.pool?.pct) || 0)),
       milestoneReached: Boolean(currentSnap?.pool?.milestoneReached)
     };
-    const subLeader = currentSnap?.subjectLeader || null;
+    const subLeader =
+      currentSnap?.subjectLeader?.subjectId === selectedSubjectId ? currentSnap.subjectLeader : subjectTopList[0] || null;
+    const isSubjectView = boardScope === 'subject';
+    const isYesterdayView = boardScope === 'yesterday';
+    const isWeeklyView = boardScope === '7d';
+    const histData = isYesterdayView ? historyCache.yesterday : isWeeklyView ? historyCache['7d'] : null;
+    const activeRows = isSubjectView
+      ? subjectTopList
+      : isYesterdayView || isWeeklyView
+        ? histData?.list || []
+        : topList;
+    const curSubShort = subjectShort(selectedSubjectId) || '单科';
 
     let tabHtml = '';
     if (activeTab === 'board') {
+      const mySelfCardHtml = isWeeklyView
+        ? histData?.me
+          ? `<div class="lbRow isSelf isSpaced">
+               <div class="lbRowInfo">
+                 <b>我的近 7 日稳态进度：${esc(prof.displayName)}</b>
+                 <div class="lbRowSub">${
+                   histData.me.rank
+                     ? histData.me.rank === 1
+                       ? `近 7 日稳居第 1 名 · 出勤 ${histData.me.activeDays}/7 天`
+                       : `近 7 日第 ${histData.me.rank} / ${histData.me.totalRanked} 名 · 出勤 ${histData.me.activeDays}/7 天 · 距上一名还差 ${esc(
+                           formatDurationCompact(Math.max(1, Number(histData.me.gapToPrevSec || 1)))
+                         )}`
+                     : histData.me.effectiveSec > 0
+                       ? `近 7 日已出勤 ${histData.me.activeDays}/7 天 · 稳扎稳打，保持每日节奏`
+                       : '近 7 日暂无云端专注记录，开启今日学习即可计入稳态榜'
+                 }</div>
+               </div>
+               <div class="lbTimeCol">
+                 <div class="lbTimeVal">${esc(fmtHoursMin(histData.me.effectiveSec))}</div>
+                 <small class="muted">${histData.me.answeredCount} 题 · ${histData.me.activeDays || 0} 天</small>
+               </div>
+             </div>`
+          : ''
+        : isYesterdayView
+          ? histData?.me
+            ? `<div class="lbRow isSelf isSpaced">
+                 <div class="lbRowInfo">
+                   <b>我昨日（${esc(histData.dayKey || '昨日')}）的成绩：${esc(prof.displayName)}</b>
+                   <div class="lbRowSub">${
+                     histData.me.rank
+                       ? `昨日全站第 ${histData.me.rank} / ${Math.max(histData.me.rank, Number(histData.me.totalRanked || 0))} 名`
+                       : '昨日未上榜，今天稳住节奏继续冲刺！'
+                   }</div>
+                 </div>
+                 <div class="lbTimeCol">
+                   <div class="lbTimeVal">${esc(fmtHoursMin(histData.me.effectiveSec))}</div>
+                   <small class="muted">${histData.me.answeredCount} 题</small>
+                 </div>
+               </div>`
+            : ''
+          : me
+            ? isSubjectView
+              ? `<div class="lbRow isSelf isSpaced">
+                   <div class="lbRowInfo">
+                     <b>我在「${esc(curSubShort)}」的今日进度：${esc(prof.displayName)}</b>
+                     <div class="lbRowSub">${
+                       me.subjectRank
+                         ? me.subjectRank === 1
+                           ? me.isSubjectLeader
+                             ? `当前领跑本科目第 1 名，已点亮「单科领航员」称号与「示波器绿磷」皮肤解锁资格`
+                             : `当前暂居本科目第 1 名（再专注满 1 分钟即可正式点亮单科领航荣誉）`
+                           : `当前本科第 ${me.subjectRank} / ${Math.max(me.subjectRank, Number(me.subjectTotalRanked || subjectTopList.length))} 名 · 距上一名还差 ${esc(
+                               formatDurationCompact(Math.max(1, Number(me.subjectGapToPrevSec || 1)))
+                             )}`
+                         : `在「${esc(curSubShort)}」完成刷题或开启番茄钟即可登上本科领航榜`
+                     }</div>
+                   </div>
+                   <div class="lbTimeCol">
+                     <div class="lbTimeVal">${esc(fmtHoursMin(me.subjectEffectiveSec || 0))}</div>
+                     <small class="muted">全科 ${esc(fmtHoursMin(me.effectiveSec || 0))}</small>
+                   </div>
+                 </div>`
+              : `<div class="lbRow isSelf isSpaced">
+                   <div class="lbRowInfo">
+                     <b>我的今日进度：${esc(prof.displayName)}</b>
+                     <div class="lbRowSub">${
+                       me.rank
+                         ? me.isCrown
+                           ? '你正是当前全站第 1 名，已解锁「鎏金书斋」限定皮肤与灯塔称号'
+                           : `当前全站第 ${me.rank} / ${Math.max(me.rank, Number(me.totalRanked || topList.length))} 名 · 距上一名仅差 ${esc(
+                               formatDurationCompact(Math.max(1, Number(me.gapToPrevSec || 1)))
+                             )}`
+                         : '完成任意有效作答或开启番茄专注即可实时登上今日灯塔榜'
+                     }</div>
+                   </div>
+                   <div class="lbTimeCol">
+                     <div class="lbTimeVal">${esc(fmtHoursMin(me.effectiveSec))}</div>
+                     <small class="muted">${me.answeredCount} 题${me.conqueredCount ? ` · 攻克 ${me.conqueredCount}` : ''}</small>
+                   </div>
+                 </div>`
+            : '';
+
       tabHtml = `
         <div class="crownSpotlightCard">
           <div class="crownSpotlightTop">
@@ -311,95 +513,99 @@ export function openMotivationModal({
           </div>
         </div>
 
-        ${
-          me
-            ? `<div class="lbRow isSelf isSpaced">
-                 <div class="lbRowInfo">
-                   <b>我的今日进度：${esc(prof.displayName)}</b>
-                   <div class="lbRowSub">${
-                     me.rank
-                       ? me.isCrown
-                         ? '你正是当前全站第 1 名，已解锁「鎏金书斋」限定皮肤与灯塔称号'
-                         : `当前全站第 ${me.rank} / ${me.totalRanked} 名 · 距上一名仅差 ${esc(
-                             formatDurationCompact(me.gapToPrevSec)
-                           )}`
-                       : '今日有效专注满 1 分钟即可登上榜单'
-                   }</div>
-                 </div>
-                 <div class="lbTimeCol">
-                   <div class="lbTimeVal">${esc(fmtHoursMin(me.effectiveSec))}</div>
-                   <small class="muted">${me.answeredCount} 题</small>
-                 </div>
-               </div>`
-            : ''
-        }
+        <div class="lbTrackBar">
+          <div class="lbTrackTabs" role="tablist" aria-label="排行榜赛道切换">
+            <button type="button" class="miniBtn ${boardScope === 'global' ? 'on' : ''}" data-lb-scope="global">🏆 今日总榜</button>
+            <button type="button" class="miniBtn ${boardScope === 'subject' ? 'on' : ''}" data-lb-scope="subject">🧭 单科领航</button>
+            <button type="button" class="miniBtn ${boardScope === 'yesterday' ? 'on' : ''}" data-lb-scope="yesterday">📅 昨日回顾</button>
+            <button type="button" class="miniBtn ${boardScope === '7d' ? 'on' : ''}" data-lb-scope="7d">🗓️ 7日稳态榜</button>
+          </div>
+          <div class="lbTrackControls">
+            ${
+              isSubjectView
+                ? `<select id="lbSubjectSelect" class="lbSubSelect" aria-label="选择单科榜单课程">
+                    ${SUBJECTS.map(
+                      (s) =>
+                        `<option value="${esc(s.id)}" ${s.id === selectedSubjectId ? 'selected' : ''}>${esc(
+                          s.shortName || s.name
+                        )}</option>`
+                    ).join('')}
+                  </select>`
+                : ''
+            }
+            <button type="button" class="miniBtn" id="lbRefreshNowBtn" ${refreshingBoard ? 'disabled' : ''}>${
+              refreshingBoard ? '同步中…' : '↻ 刷新'
+            }</button>
+          </div>
+        </div>
+
+        ${mySelfCardHtml}
 
         ${
-          subLeader
+          boardScope === 'global' && subLeader && subjectId
             ? `<div class="lbRow isSpaced">
                  <div class="lbRowLeft">
-                   <span class="pill blue">${svgIcon('compass', false, 'ic-xs')}<span>本科领航 · ${esc(subjectShort(subLeader.subjectId))}</span></span>
+                   <span class="pill blue">${svgIcon('compass', false, 'ic-xs')}<span>当前科领航 · ${esc(subjectShort(subLeader.subjectId))}</span></span>
                    <b>${esc(subLeader.displayName)}</b>
                  </div>
                  <div class="lbRowRight">
                    <b class="lbTimeVal">${esc(fmtHoursMin(subLeader.subjectEffectiveSec))}</b>
-                   ${
-                     (!subLeader.isAnon || subLeader.isCustomMotto) && !subLeader.isSelf && subLeader.publicRef
-                       ? `<button type="button" class="miniBtn lbReportBtn" data-report-ref="${esc(subLeader.publicRef)}" data-report-name="${esc(
-                           subLeader.displayName
-                         )}" data-report-motto="${esc(subLeader.isCustomMotto ? subLeader.mottoText || '' : '')}" title="举报违规昵称或宣言">${svgIcon('flag', false, 'ic-xs')}</button>`
-                       : ''
-                   }
+                   <button type="button" class="miniBtn" data-lb-scope="subject">查看本科榜</button>
                  </div>
                </div>`
             : ''
         }
 
         <div class="lbSectionHead">
-          <h3>今日有效专注 Top 5</h3>
-          <small class="muted">仅计真实专注与有效作答，切后台与挂机不计分，单日上限 14h</small>
+          <h3>${
+            isSubjectView
+              ? `${esc(curSubShort)} · 今日单科领航 Top 10`
+              : isYesterdayView
+                ? `昨日灯塔回顾（${esc(histData?.dayKey || '昨日')}）`
+                : isWeeklyView
+                  ? `近 7 日稳态专注榜 Top 15${histData?.startKey ? `（${esc(histData.startKey.slice(5))}~${esc(histData.endKey.slice(5))}）` : ''}`
+                  : '今日有效专注 Top 15（全站总榜）'
+          }</h3>
+          <small class="muted">${
+            isWeeklyView
+              ? `近 7 日全站共学 ${((Number(histData?.pool?.totalEffectiveSec || 0)) / 3600).toFixed(1)}h · ${Number(histData?.pool?.participantsCount || 0)} 人参与，细水长流胜过突击熬夜`
+              : isYesterdayView
+                ? `昨日全站共学 ${((Number(histData?.pool?.totalEffectiveSec || 0)) / 3600).toFixed(1)}h · ${Number(histData?.pool?.participantsCount || 0)} 人参与`
+                : '仅计真实专注与有效作答，切后台与挂机不计分，单日上限 14h'
+          }</small>
         </div>
         ${
-          topList.length
-            ? `<div class="lbList">${topList
-                .map(
-                  (row) => `
-                <div class="lbRow ${row.rank === 1 ? 'isTop1' : ''} ${row.isSelf ? 'isSelf' : ''}">
-                  <div class="lbRowLeft">
-                    <span class="lbRankNum">${row.rank === 1 ? svgIcon('crown', false, 'ic-xs') : row.rank}</span>
-                    <div class="lbRowInfo">
-                      <div class="lbRowNameLine">
-                        <b>${esc(row.displayName)}</b>
-                        ${row.isSelf ? '<span class="pill ok">我</span>' : ''}
-                        ${row.isActiveNow ? '<span class="liveDot ready" title="正在自习中"></span>' : ''}
-                      </div>
-                      <div class="lbRowSub">${row.subjectId ? esc(subjectShort(row.subjectId)) : '综合复习'}${
-                        row.mottoText ? ` · ${esc(row.mottoText)}` : ''
-                      }</div>
-                    </div>
-                  </div>
-                  <div class="lbRowRight">
-                    <div class="lbTimeCol">
-                      <div class="lbTimeVal">${esc(fmtHoursMin(row.effectiveSec))}</div>
-                      <small class="muted">${row.answeredCount} 题</small>
-                    </div>
-                    ${
-                      (!row.isAnon || row.isCustomMotto) && !row.isSelf
-                        ? `<button type="button" class="miniBtn lbReportBtn" data-report-ref="${esc(row.publicRef)}" data-report-name="${esc(
-                            row.displayName
-                          )}" data-report-motto="${esc(row.isCustomMotto ? row.mottoText || '' : '')}" title="举报违规昵称或宣言">${svgIcon('flag', false, 'ic-xs')}</button>`
-                        : ''
-                    }
-                  </div>
-                </div>`
+          activeRows.length
+            ? `<div class="lbList lbScrollBox">${activeRows
+                .map((row) =>
+                  renderLeaderboardRowHtml(row, {
+                    isSubjectTrack: isSubjectView,
+                    isWeeklyTrack: isWeeklyView
+                  })
                 )
                 .join('')}</div>`
-            : `<div class="motEmptyState">
-                 <div class="motEmptyIcon">${svgIcon('lamp', false, 'ic-lg')}</div>
-                 <p class="motEmptyTitle">自习室灯塔虚位以待</p>
-                 <p class="motEmptyDesc">开始一轮番茄专注或完成今日题库任务，成为今日第一位点亮全站灯塔的同学。</p>
-                 <button type="button" class="primary" id="motEmptyStartBtn">${svgIcon('play', false, 'ic-sm')}<span>立即回到自习室开始专注</span></button>
-               </div>`
+            : refreshingBoard && (isYesterdayView || isWeeklyView)
+              ? `<div class="motEmptyState"><p class="motEmptyTitle">正在加载历史榜单数据…</p></div>`
+              : `<div class="motEmptyState">
+                   <div class="motEmptyIcon">${svgIcon('lamp', false, 'ic-lg')}</div>
+                   <p class="motEmptyTitle">${
+                     isSubjectView
+                       ? `「${esc(curSubShort)}」领航席位虚位以待`
+                       : isYesterdayView
+                         ? '昨日暂无公开上榜记录'
+                         : isWeeklyView
+                           ? '近 7 日暂无上榜记录'
+                           : '自习室灯塔虚位以待'
+                   }</p>
+                   <p class="motEmptyDesc">${
+                     isSubjectView
+                       ? `今天还没有同学在「${esc(curSubShort)}」留下专注记录。完成刷题或番茄专注满 1 分钟即可率先成为本科领航员，解锁「示波器绿磷」皮肤。`
+                       : isYesterdayView || isWeeklyView
+                         ? '新周期刚刚开启，保持每天稳健复习，就能在 7 日稳态榜留下自己的足迹。'
+                         : '开始一轮番茄专注或完成今日题库任务，成为今日第一位点亮全站灯塔的同学。'
+                   }</p>
+                   <button type="button" class="primary" id="motEmptyStartBtn">${svgIcon('play', false, 'ic-sm')}<span>立即回到自习室开始专注</span></button>
+                 </div>`
         }
       `;
     } else if (activeTab === 'profile') {
@@ -518,23 +724,30 @@ export function openMotivationModal({
         </form>
       `;
     } else {
+      const cooldownRem = getCheerCooldownRemainingSec();
+      const totalCheersSent = Math.max(Number(prof.cheersSent || 0), Number(cos.localCheersSent || 0));
       tabHtml = `
         <div class="motPanel">
           <h3 class="motPanelTitle">同频自习微光 · 无声击掌鼓励</h3>
           <p class="motPanelDesc">
             纯预设鼓励、零自由文本干扰，向正在复习的同科或全站伙伴送出一束安静的加油微光（每 3 分钟可送一次）。累计送出 3 次即可解锁「自习室暖灯」称号。
           </p>
+          ${
+            cooldownRem > 0
+              ? `<div class="cheerCooldownBanner" id="motCheerCooldownBanner">${svgIcon('sparkles', false, 'ic-xs')}<span id="motCheerCooldownText">微光正在传递中 · 还有 ${cooldownRem} 秒可再次送出鼓励</span></div>`
+              : ''
+          }
           <div class="cheerKindGrid">
             ${CHEER_KINDS.map(
               (ck) => `
-              <button type="button" class="cheerKindBtn" data-send-cheer-kind="${esc(ck.id)}">
+              <button type="button" class="cheerKindBtn" data-send-cheer-kind="${esc(ck.id)}" ${cooldownRem > 0 ? 'disabled' : ''}>
                 <span class="cheerKindHead">${cheerIconSvg(ck.id, 'ic-sm')}<span>${esc(ck.label)}</span></span>
                 <span class="cheerKindDesc">${esc(ck.toast)}</span>
               </button>`
             ).join('')}
           </div>
           <div class="cheerStatsFoot">
-            <span>累计送出微光：<b>${prof.cheersSent || 0}</b> 次</span>
+            <span>累计送出微光：<b>${totalCheersSent}</b> 次</span>
             <span>当前范围：${subjectId ? esc(subjectShort(subjectId)) : '全站自习室'}</span>
           </div>
         </div>
@@ -569,6 +782,44 @@ export function openMotivationModal({
         activeTab = b.dataset.motTab;
         draw();
       });
+    });
+
+    dlg.querySelectorAll('[data-lb-scope]').forEach((b) => {
+      b.addEventListener('click', () => {
+        const nextScope = ['global', 'subject', 'yesterday', '7d'].includes(b.dataset.lbScope)
+          ? b.dataset.lbScope
+          : 'global';
+        boardScope = nextScope;
+        if (nextScope === 'subject' && selectedSubjectId) {
+          const alreadyLoaded =
+            currentSnap?.subjectTopList?.[0]?.subjectId === selectedSubjectId ||
+            currentSnap?.subjectLeader?.subjectId === selectedSubjectId;
+          draw();
+          if (!alreadyLoaded) {
+            syncAndRefreshBoard({ targetSubjectId: selectedSubjectId, silent: false });
+          }
+        } else if (nextScope === 'yesterday' || nextScope === '7d') {
+          draw();
+          if (!historyCache[nextScope]) {
+            loadHistoryBoard(nextScope, { silent: false });
+          }
+        } else {
+          draw();
+        }
+      });
+    });
+
+    dlg.querySelector('#lbSubjectSelect')?.addEventListener('change', (e) => {
+      selectedSubjectId = e.target.value;
+      syncAndRefreshBoard({ targetSubjectId: selectedSubjectId, silent: false });
+    });
+
+    dlg.querySelector('#lbRefreshNowBtn')?.addEventListener('click', () => {
+      if (boardScope === 'yesterday' || boardScope === '7d') {
+        loadHistoryBoard(boardScope, { silent: false });
+      } else {
+        syncAndRefreshBoard({ targetSubjectId: boardScope === 'subject' ? selectedSubjectId : subjectId, silent: false });
+      }
     });
 
     const goWardrobe = () => {
@@ -661,14 +912,17 @@ export function openMotivationModal({
         saveBtn.disabled = true;
         saveBtn.textContent = '校验保存中…';
       }
-      const res = await updateMotivationProfile({
-        display_mode: displayMode,
-        anon_alias: anonAlias,
-        nickname,
-        motto_mode: mottoMode,
-        motto_id: mottoId,
-        custom_motto: customMotto
-      });
+      const res = await updateMotivationProfile(
+        {
+          display_mode: displayMode,
+          anon_alias: anonAlias,
+          nickname,
+          motto_mode: mottoMode,
+          motto_id: mottoId,
+          custom_motto: customMotto
+        },
+        { subjectId: boardScope === 'subject' ? selectedSubjectId : subjectId }
+      );
       busy = false;
       if (!res.ok) {
         if (saveBtn) {
@@ -705,14 +959,16 @@ export function openMotivationModal({
         const kind = btn.dataset.sendCheerKind || 'spark';
         btn.disabled = true;
         const res = await sendStudyCheer({ subjectId, kind });
-        btn.disabled = false;
         if (!res.ok) {
+          draw();
           onNotify?.(res.error || '发送失败');
           return;
         }
         onNotify?.('已向正在自习的伙伴送出一束加油微光');
-        fetchMotivationSnapshot({ subjectId }).then((r) => {
-          if (r.ok && r.data) {
+        draw();
+        startCheerCountdownTicker();
+        fetchMotivationSnapshot({ subjectId: boardScope === 'subject' ? selectedSubjectId : subjectId }).then((r) => {
+          if (r.ok && r.data && dlg.open) {
             currentSnap = r.data;
             onSnapshotUpdated?.(r.data);
             draw();
@@ -737,21 +993,48 @@ export function openMotivationModal({
     });
   }
 
+  function startCheerCountdownTicker() {
+    if (cheerTimer) clearInterval(cheerTimer);
+    if (getCheerCooldownRemainingSec() <= 0) return;
+    cheerTimer = setInterval(() => {
+      if (!dlg.open) {
+        clearInterval(cheerTimer);
+        cheerTimer = null;
+        return;
+      }
+      const rem = getCheerCooldownRemainingSec();
+      if (rem <= 0) {
+        clearInterval(cheerTimer);
+        cheerTimer = null;
+        if (activeTab === 'cheer') draw();
+        return;
+      }
+      const txtEl = dlg.querySelector('#motCheerCooldownText');
+      if (txtEl) {
+        txtEl.textContent = `微光正在传递中 · 还有 ${rem} 秒可再次送出鼓励`;
+      }
+    }, 1000);
+  }
+
   dlg.addEventListener('click', (e) => {
     if (e.target === dlg) dlg.close();
   });
-  dlg.addEventListener('close', () => dlg.remove());
+  dlg.addEventListener('close', () => {
+    if (cheerTimer) {
+      clearInterval(cheerTimer);
+      cheerTimer = null;
+    }
+    dlg.remove();
+  });
 
   draw();
+  startCheerCountdownTicker();
   document.body.append(dlg);
   dlg.showModal();
 
-  // Refresh live snapshot in background when opening modal
-  fetchMotivationSnapshot({ subjectId }).then((r) => {
-    if (r.ok && r.data && dlg.open) {
-      currentSnap = r.data;
-      onSnapshotUpdated?.(r.data);
-      draw();
-    }
+  // Flush any pending local study deltas & refresh live snapshot immediately on modal open
+  syncAndRefreshBoard({
+    targetSubjectId: boardScope === 'subject' ? selectedSubjectId : subjectId,
+    silent: true
   });
 }

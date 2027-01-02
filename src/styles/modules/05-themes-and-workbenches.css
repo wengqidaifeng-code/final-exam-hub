@@ -489,7 +489,7 @@
 }
 
 :root[data-color-mode="dark"] section,
-:root[data-color-mode="dark"] nav,
+:root[data-color-mode="dark"] nav:not(.globalNav),
 :root[data-color-mode="dark"] .courseCard,
 :root[data-color-mode="dark"] .qCard,
 :root[data-color-mode="dark"] .statCard,

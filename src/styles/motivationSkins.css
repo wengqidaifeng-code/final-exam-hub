@@ -47,7 +47,7 @@
 }
 
 :root[data-skin-tone="dark"] :is(
-  section, nav, .courseCard, .qCard, .statCard, .flashCard,
+  section, nav:not(.globalNav), .courseCard, .qCard, .statCard, .flashCard,
   .lobbyMasthead, .lobbyFooter, .transferDialog, .cheatsheetDialog,
   .lightboxDialog, .bookTools, aside, .cleanDialog, .sheet, .studyPanel,
   .summaryKpi, .dayDetailPanel, .achCard, .discDayCard, .adminItemCard,
@@ -1053,11 +1053,17 @@
   background: var(--gold-soft);
   color: var(--gold);
   border: 1px solid color-mix(in srgb, var(--gold) 32%, transparent);
-  margin-right: 2px;
+  margin-right: 1px;
+  max-width: 8.5em;
   flex: none;
 }
+.headerTitleText {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 
-@media (max-width: 1380px) {
+@media (max-width: 1280px) {
   .headerTitleText {
     display: none;
   }
@@ -1325,7 +1331,62 @@
   color: var(--muted);
 }
 
-/* Leaderboard List & Rows */
+/* Leaderboard Track Switcher & List Rows */
+.lbTrackBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.lbTrackTabs {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px;
+  border-radius: calc(var(--radius-control) + 2px);
+  background: color-mix(in srgb, var(--ink) 5%, var(--bg));
+  border: 1px solid var(--border-subtle);
+}
+.lbTrackTabs .miniBtn {
+  min-height: 30px;
+  padding: 0 11px;
+  font-size: 12.5px;
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+}
+.lbTrackTabs .miniBtn.on {
+  background: var(--btn);
+  border-color: var(--btn);
+  color: var(--btn-ink, #fff);
+}
+.lbTrackControls {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.lbSubSelect {
+  width: auto;
+  min-height: 32px;
+  padding: 4px 10px;
+  font-size: 12.5px;
+  border-radius: var(--radius-control);
+  border: 1px solid var(--border-strong);
+  background: var(--paper);
+  color: var(--ink);
+}
+.lbScrollBox {
+  max-height: 380px;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+.lbTitleChip {
+  font-size: 11px;
+  padding: 1px 7px;
+  gap: 3px;
+}
 .lbSectionHead {
   display: flex;
   align-items: baseline;
@@ -1363,6 +1424,16 @@
 }
 .lbRow.isTop1 {
   border-color: color-mix(in srgb, var(--gold) 52%, var(--border-subtle));
+}
+.lbRow.isTop2 .lbRankNum {
+  background: var(--blue-soft);
+  color: var(--blue);
+  border-color: color-mix(in srgb, var(--blue) 38%, transparent);
+}
+.lbRow.isTop3 .lbRankNum {
+  background: var(--warn-soft);
+  color: var(--warn);
+  border-color: color-mix(in srgb, var(--warn) 38%, transparent);
 }
 .lbRowLeft {
   display: flex;
@@ -1595,6 +1666,19 @@
 }
 
 /* Cheer Picker Grid inside Modal */
+.cheerCooldownBanner {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 12px;
+  margin-bottom: 12px;
+  border-radius: 10px;
+  background: var(--brand-soft);
+  border: 1px solid var(--brand-border);
+  color: var(--brand);
+  font-size: 12.5px;
+  font-weight: 600;
+}
 .cheerKindGrid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

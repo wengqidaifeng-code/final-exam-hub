@@ -26,11 +26,12 @@ export function connectRealtimeSocket(
     maxBackoffMs = 20_000
   } = {}
 ) {
+  const proto = String(typeof window !== 'undefined' ? window.location?.protocol || '' : '');
   const isBrowserHttp =
     typeof window !== 'undefined' &&
     typeof document !== 'undefined' &&
     typeof WebSocket !== 'undefined' &&
-    /^https?:$/i.test(String(window.location?.protocol || ''));
+    /^(https?|tauri|capacitor):$/i.test(proto);
 
   if (!isBrowserHttp) {
     onStatusChange('unsupported');

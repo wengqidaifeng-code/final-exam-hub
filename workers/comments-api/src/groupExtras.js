@@ -22,7 +22,7 @@ function decodeBase64ToBytes(b64) {
   return bytes;
 }
 
-function buildPkReport(pkRow, subRows, now = Date.now()) {
+function buildPkReport(pkRow, subRows, now = Date.now(), viewerMemberId = '') {
   let questionIds = [];
   try {
     questionIds = JSON.parse(pkRow.question_ids_json || '[]');
@@ -35,6 +35,7 @@ function buildPkReport(pkRow, subRows, now = Date.now()) {
     perQuestion[qid] = { question_id: qid, attempts: 0, wrong: 0, wrong_rate: 0 };
   }
 
+  let mySubmission = null;
   const leaderboard = (subRows || []).map((s, idx) => {
     let results = {};
     try {
@@ -48,7 +49,7 @@ function buildPkReport(pkRow, subRows, now = Date.now()) {
         if (!results[qid]) perQuestion[qid].wrong += 1;
       }
     }
-    return {
+    const entry = {
       rank: idx + 1,
       member_id: s.member_id,
       nickname: s.nickname,
@@ -58,6 +59,13 @@ function buildPkReport(pkRow, subRows, now = Date.now()) {
       elapsed_sec: Number(s.elapsed_sec || 0),
       submitted_at: Number(s.submitted_at || 0)
     };
+    if (viewerMemberId && s.member_id === viewerMemberId) {
+      mySubmission = {
+        ...entry,
+        results
+      };
+    }
+    return entry;
   });
 
   const questionStats = questionIds.map((qid) => {
@@ -86,6 +94,7 @@ function buildPkReport(pkRow, subRows, now = Date.now()) {
     remaining_sec: Math.max(0, Math.ceil((Number(pkRow.ends_at) - now) / 1000)),
     participant_count: leaderboard.length,
     leaderboard,
+    my_submission: mySubmission,
     question_stats: questionStats,
     hardest_question: hardest[0] || null
   };
@@ -304,8 +313,11 @@ export async function handleGroupExtraRoutes(request, env, room, member, subPath
     const durationMin = Math.min(90, Math.max(5, Math.round(Number(data.duration_min) || 25)));
     const now = Date.now();
     const endsAt = now + durationMin * 60 * 1000;
+    const FOCUS_SETTLE_GRACE_MS = 30 * 60 * 1000;
 
-    await env.DB.prepare('DELETE FROM room_focus_sessions WHERE room_id = ? AND ends_at <= ?').bind(roomId, now).run();
+    await env.DB.prepare('DELETE FROM room_focus_sessions WHERE room_id = ? AND ends_at <= ?')
+      .bind(roomId, now - FOCUS_SETTLE_GRACE_MS)
+      .run();
     await env.DB.prepare(
       `INSERT INTO room_focus_sessions
         (room_id, member_id, nickname, subject_id, subject_name, duration_min, started_at, ends_at)
@@ -542,7 +554,7 @@ export async function handleGroupExtraRoutes(request, env, room, member, subPath
 
     return jsonResponse(request, {
       ok: true,
-      pk: buildPkReport(pkRow, subRows || [])
+      pk: buildPkReport(pkRow, subRows || [], Date.now(), member.id)
     });
   }
 
@@ -566,7 +578,7 @@ export async function handleGroupExtraRoutes(request, env, room, member, subPath
         request,
         {
           error: '本场 PK 已结束，无法继续交卷',
-          pk: buildPkReport({ ...pkRow, status: 'ended' }, existingRows || [], now)
+          pk: buildPkReport({ ...pkRow, status: 'ended' }, existingRows || [], now, member.id)
         },
         409
       );
@@ -577,7 +589,7 @@ export async function handleGroupExtraRoutes(request, env, room, member, subPath
         request,
         {
           error: '你已完成本场 PK 交卷，不能重复刷榜',
-          pk: buildPkReport(pkRow, existingRows || [], now)
+          pk: buildPkReport(pkRow, existingRows || [], now, member.id)
         },
         409
       );
@@ -639,16 +651,16 @@ export async function handleGroupExtraRoutes(request, env, room, member, subPath
       .bind(pkId)
       .all();
 
-    const updatedPk = buildPkReport(pkRow, subRows || [], now);
+    const broadcastPk = buildPkReport(pkRow, subRows || [], now);
     await broadcastToChannel(env, `group:${roomId}`, {
       type: 'group:pk_updated',
       room_id: roomId,
-      pk: updatedPk
+      pk: broadcastPk
     });
 
     return jsonResponse(request, {
       ok: true,
-      pk: updatedPk
+      pk: buildPkReport(pkRow, subRows || [], now, member.id)
     });
   }
 
@@ -674,20 +686,16 @@ export async function handleGroupExtraRoutes(request, env, room, member, subPath
       .bind(pkId)
       .all();
 
-    const updatedPk = buildPkReport(
-      { ...pkRow, status: 'ended', ends_at: Math.min(Number(pkRow.ends_at), now) },
-      subRows || [],
-      now
-    );
+    const endedRow = { ...pkRow, status: 'ended', ends_at: Math.min(Number(pkRow.ends_at), now) };
     await broadcastToChannel(env, `group:${roomId}`, {
       type: 'group:pk_updated',
       room_id: roomId,
-      pk: updatedPk
+      pk: buildPkReport(endedRow, subRows || [], now)
     });
 
     return jsonResponse(request, {
       ok: true,
-      pk: updatedPk
+      pk: buildPkReport(endedRow, subRows || [], now, member.id)
     });
   }
 

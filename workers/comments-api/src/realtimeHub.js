@@ -20,10 +20,14 @@ export class RealtimeHub {
     this.env = env;
   }
 
-  getPresenceSnapshot() {
+  getPresenceSnapshot({ excludeWs = null } = {}) {
     const sockets = this.ctx.getWebSockets();
     const memberMap = new Map();
+    let liveConnections = 0;
     for (const ws of sockets) {
+      if (excludeWs && ws === excludeWs) continue;
+      if (typeof ws.readyState === 'number' && (ws.readyState === 2 || ws.readyState === 3)) continue;
+      liveConnections += 1;
       let att = null;
       try {
         att = ws.deserializeAttachment();
@@ -38,7 +42,7 @@ export class RealtimeHub {
       }
     }
     return {
-      connections: sockets.length,
+      connections: liveConnections,
       online_member_ids: [...memberMap.keys()],
       online_members: [...memberMap.values()]
     };
@@ -189,6 +193,25 @@ export class RealtimeHub {
         },
         { excludeWs: ws }
       );
+      return;
+    }
+
+    if (data.type === 'update_profile' && att?.channelType === 'group' && att.memberId) {
+      const nextNick = String(data.nickname || '').trim().replace(/\s+/g, ' ').slice(0, 20);
+      if (nextNick && nextNick !== att.nickname) {
+        const nextAtt = { ...att, nickname: nextNick };
+        try {
+          ws.serializeAttachment(nextAtt);
+        } catch {
+          // ignore
+        }
+        const presence = this.getPresenceSnapshot();
+        this.broadcastJson({
+          type: 'group:presence',
+          presence,
+          server_time: Date.now()
+        });
+      }
     }
   }
 
@@ -205,7 +228,7 @@ export class RealtimeHub {
       // ignore
     }
     if (att?.channelType === 'group' && att.memberId) {
-      const presence = this.getPresenceSnapshot();
+      const presence = this.getPresenceSnapshot({ excludeWs: ws });
       this.broadcastJson({
         type: 'group:presence',
         presence,

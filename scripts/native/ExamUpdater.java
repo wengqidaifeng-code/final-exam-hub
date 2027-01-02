@@ -21,6 +21,8 @@ import org.json.JSONObject;
 
 @CapacitorPlugin(name = "ExamUpdater")
 public class ExamUpdater extends Plugin {
+    private static final String PROXY_MANIFEST = "https://api.20268686.xyz/downloads/manifest/android.json";
+    private static final String PROXY_RELEASE = "https://api.20268686.xyz/downloads/release/";
     private static final String RELEASES = "https://github.com/wengqidaifeng-code/final-exam-hub/releases/";
 
     private void fetch(String url, OutputStream out, int limit) throws Exception {
@@ -46,7 +48,12 @@ public class ExamUpdater extends Plugin {
 
     private JSONObject latest() throws Exception {
         ByteArrayOutputStream data = new ByteArrayOutputStream();
-        fetch(RELEASES + "latest/download/android.json", data, 8192);
+        try {
+            fetch(PROXY_MANIFEST, data, 8192);
+        } catch (Exception primaryErr) {
+            data.reset();
+            fetch(RELEASES + "latest/download/android.json", data, 8192);
+        }
         JSONObject info = new JSONObject(data.toString("UTF-8"));
         if (!info.getString("version").matches("[0-9]+\\.[0-9]+\\.[0-9]+")) throw new IOException("Version");
         return info;
@@ -95,8 +102,14 @@ public class ExamUpdater extends Plugin {
 
                 MessageDigest digest = MessageDigest.getInstance("SHA-256");
                 String tag = "v" + version;
+                String apkName = "Final-Exam-Hub_" + tag + "_android.apk";
                 try (OutputStream out = new java.security.DigestOutputStream(new FileOutputStream(file), digest)) {
-                    fetch(RELEASES + "download/" + tag + "/Final-Exam-Hub_" + tag + "_android.apk", out, 256 * 1024 * 1024);
+                    fetch(PROXY_RELEASE + tag + "/" + apkName, out, 256 * 1024 * 1024);
+                } catch (Exception primaryErr) {
+                    digest.reset();
+                    try (OutputStream out = new java.security.DigestOutputStream(new FileOutputStream(file), digest)) {
+                        fetch(RELEASES + "download/" + tag + "/" + apkName, out, 256 * 1024 * 1024);
+                    }
                 }
                 StringBuilder hash = new StringBuilder();
                 for (byte b : digest.digest()) hash.append(String.format("%02x", b & 255));

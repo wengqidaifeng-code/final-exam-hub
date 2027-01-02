@@ -71,6 +71,8 @@ import {
 import {
   applySkinToDocument,
   loadCosmeticsState,
+  getActiveRenderedSkin,
+  getSkinMeta,
   getTitleMeta,
   onSkinChange,
   equipSkin,
@@ -105,6 +107,11 @@ import {
   shouldAutoOpenAnnouncementModal
 } from './core/announcements.js';
 import { openAnnouncementsModal } from './views/announcementsUI.js';
+import {
+  getTotalUnreadGroupMessages,
+  fetchJoinedGroupsSummaries,
+  loadJoinedGroups
+} from './core/studyGroups.js';
 
 // Clean one-time cache-bust query param after chunk recovery reload & guard Vite preload errors
 window.dispatchEvent(new Event('feh:boot'));
@@ -147,7 +154,6 @@ const syncStatusBtn = document.getElementById('syncStatusBtn');
 const installAppBtn = document.getElementById('installAppBtn');
 const groupsNavBtn = document.getElementById('groupsNavBtn');
 const announcementsBtn = document.getElementById('announcementsBtn');
-const themeToggleBtn = document.getElementById('themeToggleBtn');
 const identityBtn = document.getElementById('identityBtn');
 const onlineBadge = document.getElementById('onlineBadge');
 const netStatus = document.getElementById('netStatus');
@@ -174,6 +180,22 @@ const COLLEGE_TABS = [
   { id: 'settings', label: '设置与同步', icon: 'settings' }
 ];
 
+function syncAppearanceBtnUi() {
+  if (!readSettingsBtn) return;
+  const activeSkinId = getActiveRenderedSkin();
+  const isCustomSkin = Boolean(activeSkinId && activeSkinId !== 'default');
+  const isDark = document.documentElement.dataset.colorMode === 'dark';
+  const curMode = getColorMode();
+  const modeInfo = COLOR_MODES.find((m) => m.id === curMode) || COLOR_MODES[0];
+  const tip = isCustomSkin
+    ? `外观主题与字号（当前皮肤：${getSkinMeta(activeSkinId).name}）`
+    : `外观主题与字号（当前：${modeInfo.label}）`;
+  readSettingsBtn.innerHTML = svgIcon('type');
+  readSettingsBtn.setAttribute('title', tip);
+  readSettingsBtn.setAttribute('aria-label', tip);
+  readSettingsBtn.classList.toggle('isActive', isDark || isCustomSkin);
+}
+
 function applyColorMode(mode) {
   const safe = COLOR_MODES.some((m) => m.id === mode) ? mode : 'light';
   document.documentElement.dataset.colorMode = safe;
@@ -181,13 +203,7 @@ function applyColorMode(mode) {
   const themeColor = safe === 'dark' ? '#151829' : safe === 'warm' ? '#f7f4ec' : '#f7f8fc';
   const meta = document.getElementById('themeColorMeta');
   if (meta) meta.setAttribute('content', themeColor);
-  if (themeToggleBtn) {
-    const isDark = safe === 'dark';
-    themeToggleBtn.innerHTML = svgIcon(isDark ? 'sun' : 'moon');
-    themeToggleBtn.setAttribute('aria-label', isDark ? '切换为明亮主题' : '切换为夜间主题');
-    themeToggleBtn.setAttribute('title', isDark ? '切换为明亮主题' : '切换为夜间主题');
-    themeToggleBtn.classList.toggle('isActive', isDark);
-  }
+  syncAppearanceBtnUi();
 }
 
 // Initialize brand logo, reading typography size, and theme mode
@@ -196,10 +212,47 @@ if (calcToggleBtn) calcToggleBtn.innerHTML = svgIcon('calculator');
 if (calcEdgeTab) {
   calcEdgeTab.innerHTML = `${svgIcon('calculator', false, 'ic-sm')}<span class="scEdgeLabel">计算器</span>`;
 }
-if (readSettingsBtn) readSettingsBtn.innerHTML = svgIcon('type');
+function refreshGroupsNavBtn() {
+  if (!groupsNavBtn) return;
+  const unread = getTotalUnreadGroupMessages();
+  groupsNavBtn.innerHTML = `${svgIcon('users', false, 'ic-sm')}<span class="headerPillLabel">学习群</span>${
+    unread > 0 ? `<span class="sgUnreadDot" aria-label="${unread} 条未读消息">${unread > 99 ? '99+' : unread}</span>` : ''
+  }`;
+}
+refreshGroupsNavBtn();
+window.addEventListener('feh:groups-unread-updated', refreshGroupsNavBtn);
+setTimeout(() => {
+  if (loadJoinedGroups().length > 0 && parseRoute().view !== 'groups') {
+    fetchJoinedGroupsSummaries().then(refreshGroupsNavBtn).catch(() => {});
+  }
+}, 3500);
 applyReadFontSize(getReadFontSize());
 applyColorMode(getColorMode());
 applySkinToDocument();
+syncAppearanceBtnUi();
+
+function syncGlobalNavOverflowCue() {
+  if (!globalNavEl || globalNavEl.hidden) return;
+  const maxScroll = Math.max(0, globalNavEl.scrollWidth - globalNavEl.clientWidth);
+  globalNavEl.classList.toggle('hasOverflowLeft', globalNavEl.scrollLeft > 4);
+  globalNavEl.classList.toggle('hasOverflowRight', maxScroll - globalNavEl.scrollLeft > 4);
+}
+
+if (globalNavEl) {
+  globalNavEl.addEventListener(
+    'wheel',
+    (e) => {
+      if (globalNavEl.scrollWidth <= globalNavEl.clientWidth) return;
+      if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
+        e.preventDefault();
+        globalNavEl.scrollLeft += e.deltaY;
+      }
+    },
+    { passive: false }
+  );
+  globalNavEl.addEventListener('scroll', syncGlobalNavOverflowCue, { passive: true });
+  window.addEventListener('resize', syncGlobalNavOverflowCue, { passive: true });
+}
 
 let sciCalcBusy = false;
 function syncSciCalcLauncherState(open) {
@@ -263,11 +316,11 @@ function refreshInstallAppBtn() {
     return;
   }
   installAppBtn.hidden = false;
-  const label = '下载客户端';
+  const label = '客户端';
   installAppBtn.innerHTML = `${svgIcon('download', false, 'ic-sm')}<span class="installAppLabel">${esc(label)}</span>`;
   installAppBtn.setAttribute(
     'title',
-    '从本站直接下载 Windows / macOS / Android 独立客户端，告别浏览器快捷方式'
+    '下载 Windows / macOS / Android 独立客户端，或安装到主屏幕'
   );
 }
 
@@ -283,17 +336,20 @@ onPwaInstallStateChange(() => refreshInstallAppBtn());
 refreshInstallAppBtn();
 
 function refreshAnnouncementsBtn() {
-  if (!announcementsBtn) return;
   const unread = hasUnreadAnnouncement() || hasPendingSwUpdate;
   const latest = getLatestAnnouncement();
-  announcementsBtn.innerHTML = `${svgIcon('bell')}${unread ? '<span class="annUnreadDot" aria-hidden="true"></span>' : ''}`;
-  announcementsBtn.setAttribute(
-    'title',
-    unread && latest
-      ? `有新更新公告（${latest.version}）：${latest.title}`
-      : '查看版本更新公告与快捷操作'
-  );
-  announcementsBtn.classList.toggle('isActive', unread);
+  if (announcementsBtn) {
+    announcementsBtn.innerHTML = `${svgIcon('bell')}${unread ? '<span class="annUnreadDot" aria-hidden="true"></span>' : ''}`;
+    announcementsBtn.setAttribute(
+      'title',
+      unread && latest
+        ? `有新更新公告（${latest.version}）：${latest.title}`
+        : '查看版本更新公告与快捷操作'
+    );
+    announcementsBtn.classList.toggle('isActive', unread);
+  }
+  const mobMoreDot = mobileBottomNavEl?.querySelector('#mobMoreUnreadDot');
+  if (mobMoreDot) mobMoreDot.hidden = !unread;
 }
 
 async function executeAnnouncementAction(action) {
@@ -349,7 +405,8 @@ refreshAnnouncementsBtn();
 function refreshSyncStatusBtn() {
   if (!syncStatusBtn) return;
   const st = getSyncStatusSnapshot();
-  if (!st.hasCloudApi) {
+  const route = parseRoute();
+  if (!st.hasCloudApi || route.view === 'admin') {
     syncStatusBtn.hidden = true;
     return;
   }
@@ -385,7 +442,11 @@ function refreshSyncStatusBtn() {
   syncStatusBtn.classList.add(cls);
   syncStatusBtn.setAttribute('title', title);
   syncStatusBtn.setAttribute('aria-label', `云同步状态：${label}`);
-  syncStatusBtn.innerHTML = `<span class="syncStatusDot" aria-hidden="true"></span><span class="syncStatusLabel">${esc(label)}</span>`;
+  if (cls === 'isSynced') {
+    syncStatusBtn.innerHTML = `${svgIcon('cloud', false, 'ic-sm')}<span class="syncStatusDot" aria-hidden="true"></span><span class="syncStatusLabel srOnly">${esc(label)}</span>`;
+  } else {
+    syncStatusBtn.innerHTML = `<span class="syncStatusDot" aria-hidden="true"></span><span class="syncStatusLabel">${esc(label)}</span>`;
+  }
 }
 
 syncStatusBtn?.addEventListener('click', () => {
@@ -501,37 +562,42 @@ window.addEventListener('feh-storage-mutated', () => {
 });
 
 function resetSkinToBaseColorMode(nextMode) {
-  const curSkin = loadCosmeticsState().equippedSkin;
+  const curSkin = getActiveRenderedSkin();
+  const prevSkinName = curSkin && curSkin !== 'default' ? getSkinMeta(curSkin).name : '';
   cancelSkinPreview({ restore: false });
-  if (curSkin && curSkin !== 'default') {
+  if (loadCosmeticsState().equippedSkin && loadCosmeticsState().equippedSkin !== 'default') {
     equipSkin('default');
     updateMotivationProfile({ equipped_skin: 'default' }).catch(() => {});
   }
   const safe = setColorMode(nextMode);
   applyColorMode(safe);
-  return safe;
+  return { mode: safe, exitedSkinName: prevSkinName };
 }
 
-readSettingsBtn?.addEventListener('click', () => {
+function openAppearanceCenter() {
+  const activeSkinId = getActiveRenderedSkin();
+  const activeSkin = activeSkinId && activeSkinId !== 'default' ? getSkinMeta(activeSkinId) : null;
   openReadingSettingsModal({
+    activeSkin,
     onColorModeChange: (next) => {
-      resetSkinToBaseColorMode(next);
-      const info = COLOR_MODES.find((m) => m.id === next);
-      notify(`已切换至${info?.label || next}`);
+      const { mode, exitedSkinName } = resetSkinToBaseColorMode(next);
+      const info = COLOR_MODES.find((m) => m.id === mode);
+      notify(
+        exitedSkinName
+          ? `已退回默认外观并切换至${info?.label || mode}`
+          : `已切换至${info?.label || mode}`
+      );
     },
     onFontSizeChange: (px) => {
       const sel = document.getElementById('selSgReadSize');
       if (sel) sel.value = String(px);
       notify(`题目与精读字号已调整为 ${px} px`);
-    }
+    },
+    onOpenWardrobe: openWardrobeView
   });
-});
+}
 
-themeToggleBtn?.addEventListener('click', () => {
-  const cur = getColorMode();
-  const next = resetSkinToBaseColorMode(cur === 'dark' ? 'light' : 'dark');
-  notify(next === 'dark' ? '已切换至夜间星空主题' : '已切换至明亮纸面主题');
-});
+readSettingsBtn?.addEventListener('click', openAppearanceCenter);
 
 function openWardrobeView() {
   const profile = loadUserProfile();
@@ -588,6 +654,7 @@ function refreshIdentityBtn() {
 }
 
 onSkinChange(() => {
+  syncAppearanceBtnUi();
   refreshIdentityBtn();
   refreshBeaconBar();
 });
@@ -673,16 +740,38 @@ function openWorkspaceMenuModal() {
     </div>
 
     <div class="wmSection">
-      <div class="wmSectionLabel">同步与工具</div>
+      <div class="wmSectionLabel">同步与快捷工具</div>
       <div class="wmList">
         <button type="button" class="wmRowBtn" id="wmGroupsBtn">
-          <span class="row" style="gap:10px">${svgIcon('mark')}<span><strong>私密学习群</strong><small class="muted">邀请码建群 · 互甩错题卡片与错题单</small></span></span>
+          <span class="row" style="gap:10px">${svgIcon('users')}<span><strong>私密学习群</strong><small class="muted">邀请码建群 · 互甩错题卡片与错题单</small></span></span>
           ${svgIcon('next')}
         </button>
         <button type="button" class="wmRowBtn" id="wmSyncBtn">
           <span class="row" style="gap:10px">${svgIcon('sync')}<span><strong>跨设备进度同步</strong><small class="muted">云端自动同步 · 6 位短码 · 离线备份</small></span></span>
           ${svgIcon('next')}
         </button>
+        <button type="button" class="wmRowBtn" id="wmAppearanceBtn">
+          <span class="row" style="gap:10px">${svgIcon('palette')}<span><strong>外观主题与阅读字号</strong><small class="muted">明亮 / 暖纸 / 夜间 · 专属皮肤与字号</small></span></span>
+          ${svgIcon('next')}
+        </button>
+        <button type="button" class="wmRowBtn" id="wmCalcBtn">
+          <span class="row" style="gap:10px">${svgIcon('calculator')}<span><strong>科学计算器</strong><small class="muted">卡西欧 fx-991CN X 侧边抽屉 (Shift+K)</small></span></span>
+          ${svgIcon('next')}
+        </button>
+        <button type="button" class="wmRowBtn" id="wmAnnouncementsBtn">
+          <span class="row" style="gap:10px">${svgIcon('bell')}<span><strong>版本更新公告</strong><small class="muted">${
+            hasUnreadAnnouncement() || hasPendingSwUpdate ? '有新版本公告与快捷操作待查看' : '查看近期功能更新与快捷操作'
+          }</small></span></span>
+          ${hasUnreadAnnouncement() || hasPendingSwUpdate ? '<span class="tag">新</span>' : svgIcon('next')}
+        </button>
+        ${
+          !(getPwaInstallState().standalone || isNativeClient())
+            ? `<button type="button" class="wmRowBtn" id="wmInstallAppBtn">
+                <span class="row" style="gap:10px">${svgIcon('download')}<span><strong>下载独立客户端</strong><small class="muted">Windows / macOS / Android 客户端直连下载</small></span></span>
+                ${svgIcon('next')}
+              </button>`
+            : ''
+        }
         <button type="button" class="wmRowBtn" id="wmDomainNoticeBtn">
           <span class="row" style="gap:10px">${svgIcon('flag')}<span><strong>域名升级公告与记录迁移</strong><small class="muted">查看 20268686.xyz 新域名说明、复制群通知或迁回旧站记录</small></span></span>
           ${svgIcon('next')}
@@ -723,6 +812,22 @@ function openWorkspaceMenuModal() {
     dlg.close();
     openSync(activeSubjectId);
   });
+  dlg.querySelector('#wmAppearanceBtn')?.addEventListener('click', () => {
+    dlg.close();
+    openAppearanceCenter();
+  });
+  dlg.querySelector('#wmCalcBtn')?.addEventListener('click', () => {
+    dlg.close();
+    toggleSciCalc();
+  });
+  dlg.querySelector('#wmAnnouncementsBtn')?.addEventListener('click', () => {
+    dlg.close();
+    openAnnouncementsCenter();
+  });
+  dlg.querySelector('#wmInstallAppBtn')?.addEventListener('click', () => {
+    dlg.close();
+    openPwaInstallCenter();
+  });
   dlg.querySelector('#wmDomainNoticeBtn')?.addEventListener('click', () => {
     dlg.close();
     openDomainNoticeCenter();
@@ -754,6 +859,9 @@ function openMobileMoreSheet(collegeId, activeTabId) {
     { id: 'settings', label: '设置与同步', desc: '考试日期、外观、跨设备同步与离线包', icon: 'settings' }
   ];
 
+  const unreadAnn = hasUnreadAnnouncement() || hasPendingSwUpdate;
+  const showInstallItem = !(getPwaInstallState().standalone || isNativeClient());
+
   dlg.innerHTML = `
     <div class="between" style="margin-bottom:12px">
       <h2 style="margin:0;font-size:19px">更多学习模块</h2>
@@ -768,6 +876,24 @@ function openMobileMoreSheet(collegeId, activeTabId) {
           </button>`
         )
         .join('')}
+      <button type="button" class="wmRowBtn" id="mmCalcBtn">
+        <span class="row" style="gap:10px">${svgIcon('calculator')}<span><strong>科学计算器</strong><small class="muted">卡西欧 fx-991CN X 科学计算器抽屉</small></span></span>
+        ${svgIcon('next')}
+      </button>
+      <button type="button" class="wmRowBtn" id="mmAnnouncementsBtn">
+        <span class="row" style="gap:10px">${svgIcon('bell')}<span><strong>版本更新公告</strong><small class="muted">${
+          unreadAnn ? '有新版本公告与快捷操作待查看' : '查看近期版本功能与更新说明'
+        }</small></span></span>
+        ${unreadAnn ? '<span class="tag">新</span>' : svgIcon('next')}
+      </button>
+      ${
+        showInstallItem
+          ? `<button type="button" class="wmRowBtn" id="mmInstallAppBtn">
+              <span class="row" style="gap:10px">${svgIcon('download')}<span><strong>下载独立客户端</strong><small class="muted">Android / Windows / macOS 客户端与主屏幕安装</small></span></span>
+              ${svgIcon('next')}
+            </button>`
+          : ''
+      }
       <button type="button" class="wmRowBtn" id="mmSyncBtn">
         <span class="row" style="gap:10px">${svgIcon('sync')}<span><strong>跨设备进度同步</strong><small class="muted">云端自动同步 · 6 位短码 · 离线备份</small></span></span>
         ${svgIcon('next')}
@@ -790,6 +916,18 @@ function openMobileMoreSheet(collegeId, activeTabId) {
       dlg.close();
       openCollege(collegeId, targetTab);
     });
+  });
+  dlg.querySelector('#mmCalcBtn')?.addEventListener('click', () => {
+    dlg.close();
+    toggleSciCalc();
+  });
+  dlg.querySelector('#mmAnnouncementsBtn')?.addEventListener('click', () => {
+    dlg.close();
+    openAnnouncementsCenter();
+  });
+  dlg.querySelector('#mmInstallAppBtn')?.addEventListener('click', () => {
+    dlg.close();
+    openPwaInstallCenter();
   });
   dlg.querySelector('#mmSyncBtn')?.addEventListener('click', () => {
     dlg.close();
@@ -977,17 +1115,25 @@ function renderCollegeNav(collegeId, activeTabId) {
         location.hash = b.dataset.hubHash;
       });
     });
+    requestAnimationFrame(() => {
+      const activeBtn = globalNavEl.querySelector('button.on');
+      if (activeBtn && globalNavEl.scrollWidth > globalNavEl.clientWidth) {
+        activeBtn.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      }
+      syncGlobalNavOverflowCue();
+    });
   }
 
   if (mobileBottomNavEl) {
     const moreActive = ['stats', 'achievements', 'settings'].includes(activeTabId);
+    const unreadAnn = hasUnreadAnnouncement() || hasPendingSwUpdate;
     mobileBottomNavEl.hidden = false;
     document.body.classList.add('hasBottomNav');
     mobileBottomNavEl.innerHTML = `
       <button type="button" class="${activeTabId === 'today' ? 'on' : ''}" ${activeTabId === 'today' ? 'aria-current="page"' : ''} data-mob-tab="today">${svgIcon('home')}<span>今日学习</span></button>
       <button type="button" class="${activeTabId === 'courses' ? 'on' : ''}" ${activeTabId === 'courses' ? 'aria-current="page"' : ''} data-mob-tab="courses">${svgIcon('book')}<span>本院课程</span></button>
       <button type="button" class="${activeTabId === 'review' ? 'on' : ''}" ${activeTabId === 'review' ? 'aria-current="page"' : ''} data-mob-tab="review">${svgIcon('mark')}<span>复习中心</span></button>
-      <button type="button" class="${moreActive ? 'on' : ''}" id="mobMoreTabBtn" aria-haspopup="dialog">${svgIcon('more')}<span>更多</span></button>
+      <button type="button" class="${moreActive ? 'on' : ''} mobMoreBtn" id="mobMoreTabBtn" aria-haspopup="dialog"><span class="mobMoreIconWrap">${svgIcon('more')}<span class="annUnreadDot" id="mobMoreUnreadDot" aria-hidden="true" ${unreadAnn ? '' : 'hidden'}></span></span><span>更多</span></button>
     `;
     mobileBottomNavEl.querySelectorAll('[data-mob-tab]').forEach((b) => {
       b.addEventListener('click', () => openCollege(collegeId, b.dataset.mobTab));
@@ -1193,6 +1339,7 @@ async function renderRoute() {
   const route = parseRoute();
   document.body.classList.toggle('isGroupsView', route.view === 'groups');
   if (groupsNavBtn) groupsNavBtn.hidden = route.view === 'groups';
+  refreshSyncStatusBtn();
   refreshDomainNoticeBanner(route.view);
   refreshBackupNudgeBanner();
 
@@ -1634,6 +1781,7 @@ async function openSync(subjectId = activeSubjectId, extraOptions = {}) {
           saveLastCollegeId(syncedProfile.collegeId);
         }
         applySkinToDocument();
+        syncAppearanceBtnUi();
         refreshIdentityBtn();
         refreshSyncStatusBtn();
         refreshBeaconBar();
@@ -1682,9 +1830,19 @@ const presenceHandle = startPresenceHeartbeat({
     const r = parseRoute();
     return {
       subjectId: r.view === 'subject' ? r.subjectId : '',
-      page: r.view === 'subject' ? r.tab : r.view
+      page:
+        r.view === 'subject'
+          ? r.tab
+          : r.view === 'college'
+            ? `college:${r.tab || 'today'}`
+            : r.view
     };
   },
+  isStudyTimerActive: () =>
+    Boolean(
+      getFocusManager(notify)?.getSnapshot()?.active ||
+        document.body?.classList?.contains?.('audio-recite-playing')
+    ),
   onUpdate: updateOnlineBadge
 });
 
@@ -1701,6 +1859,7 @@ const motivationHandle = startMotivationEngine({
 onMotivationSnapshot((snap, evalRes) => {
   refreshBeaconBar(snap);
   refreshIdentityBtn();
+  syncAppearanceBtnUi();
   if (evalRes?.newlyUnlockedSkins?.length) {
     notify(`🎨 新皮肤解锁：「${evalRes.newlyUnlockedSkins[0].name}」，可前往自律与成就衣柜穿戴！`);
   } else if (evalRes?.newlyUnlockedTitles?.length) {
@@ -1751,6 +1910,7 @@ startAutoCloudSync({
       saveLastCollegeId(syncedProfile.collegeId);
     }
     applySkinToDocument();
+    syncAppearanceBtnUi();
     refreshIdentityBtn();
     refreshSyncStatusBtn();
     refreshBeaconBar();
@@ -1921,6 +2081,7 @@ startAutoIdbMirror({
     migrateAllStorageIfNeeded();
     reconcileReportedLedgerAfterSync();
     applySkinToDocument();
+    syncAppearanceBtnUi();
     refreshIdentityBtn();
     refreshSyncStatusBtn();
     refreshBeaconBar();

@@ -26,6 +26,8 @@ const MAX_NICKNAME_CHANGES_PER_DAY = 2;
 const MAX_MOTTO_CHANGES_PER_DAY = 3;
 const CHEER_COOLDOWN_MS = 3 * 60 * 1000; // 3 min between cheers per client
 const CAMPUS_NAT_IP_RATE_MAX = 1200; // High IP ceiling for shared university dorm / campus Wi-Fi NAT
+const TOP_BOARD_LIMIT = 15;
+const SUBJECT_BOARD_LIMIT = 10;
 
 export const PRESET_ANON_ALIASES = [
   '拉普拉斯小猫',
@@ -98,6 +100,16 @@ export const ALLOWED_TITLE_IDS = new Set([
 
 export const ALLOWED_CHEER_KINDS = new Set(['spark', 'clap', 'pomodoro', 'exam_pass']);
 
+export function getDeterministicAnonTag(clientId) {
+  let hash = 2166136261;
+  const s = String(clientId || 'guest');
+  for (let i = 0; i < s.length; i++) {
+    hash ^= s.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+  return String((Math.abs(hash >>> 8) % 89) + 10);
+}
+
 export function getDeterministicAnonAlias(clientId) {
   let hash = 2166136261;
   const s = String(clientId || 'guest');
@@ -110,12 +122,35 @@ export function getDeterministicAnonAlias(clientId) {
   return `${PRESET_ANON_ALIASES[idx]}#${tag}`;
 }
 
+function parseAnonAliasBase(raw) {
+  const s = String(raw || '').trim();
+  if (!s) return '';
+  const base = s.replace(/#\d{2,4}$/, '');
+  return PRESET_ANON_ALIASES.includes(base) ? base : '';
+}
+
+function formatScopedAnonAlias(rawAlias, clientId) {
+  const base = parseAnonAliasBase(rawAlias);
+  if (!base) return getDeterministicAnonAlias(clientId);
+  const m = String(rawAlias || '').trim().match(/#(\d{2,4})$/);
+  const tag = m ? m[1] : getDeterministicAnonTag(clientId);
+  return `${base}#${tag}`;
+}
+
 function getChinaDayKey(ms = Date.now()) {
   const d = new Date(ms + 8 * 3600 * 1000);
   const y = d.getUTCFullYear();
   const m = String(d.getUTCMonth() + 1).padStart(2, '0');
   const day = String(d.getUTCDate()).padStart(2, '0');
   return `${y}-${m}-${day}`;
+}
+
+function getChinaShiftedDayKeys(days = 7, now = Date.now()) {
+  const keys = [];
+  for (let i = days - 1; i >= 0; i--) {
+    keys.push(getChinaDayKey(now - i * 86400 * 1000));
+  }
+  return keys;
 }
 
 function resolvePublicMotto(profile) {
@@ -127,10 +162,9 @@ function resolvePublicMotto(profile) {
 }
 
 function resolvePublicDisplay(profile, clientId) {
-  const anon =
-    profile?.anon_alias && PRESET_ANON_ALIASES.includes(profile.anon_alias)
-      ? profile.anon_alias
-      : getDeterministicAnonAlias(clientId);
+  const anon = profile?.anon_alias
+    ? formatScopedAnonAlias(profile.anon_alias, clientId)
+    : getDeterministicAnonAlias(clientId);
   const canShowNick =
     profile &&
     profile.display_mode === 'nickname' &&
@@ -312,7 +346,7 @@ async function computeMotivationSnapshot(env, { clientId = '', subjectId = '', s
          LEFT JOIN study_profiles p ON p.client_id = l.client_id
          WHERE l.day_key = ? AND l.hidden_from_board = 0 AND l.effective_sec > 0
          ORDER BY l.effective_sec DESC, l.updated_at ASC
-         LIMIT 5`
+         LIMIT ${TOP_BOARD_LIMIT}`
       )
         .bind(dayKey)
         .all(),
@@ -320,7 +354,7 @@ async function computeMotivationSnapshot(env, { clientId = '', subjectId = '', s
         `SELECT
            COALESCE(SUM(effective_sec), 0) AS total_sec,
            COALESCE(SUM(conquered_count), 0) AS total_conq,
-           SUM(CASE WHEN effective_sec >= 60 THEN 1 ELSE 0 END) AS participants,
+           SUM(CASE WHEN effective_sec > 0 THEN 1 ELSE 0 END) AS participants,
            SUM(CASE WHEN effective_sec >= 900 OR conquered_count >= 5 THEN 1 ELSE 0 END) AS qualified,
            COUNT(*) AS total_ranked
          FROM daily_study_leaderboard
@@ -334,7 +368,7 @@ async function computeMotivationSnapshot(env, { clientId = '', subjectId = '', s
     if (aggRow && aggRow.total_ranked != null) {
       totalEffectiveSec = Math.max(0, Number(aggRow.total_sec || 0));
       totalConquered = Math.max(0, Number(aggRow.total_conq || 0));
-      participantsCount = Math.max(0, Number(aggRow.participants || 0));
+      participantsCount = Math.max(0, Number(aggRow.participants || aggRow.total_ranked || 0));
       qualifiedParticipants = Math.max(0, Number(aggRow.qualified || 0));
       totalRanked = Math.max(0, Number(aggRow.total_ranked || 0));
     } else {
@@ -344,7 +378,7 @@ async function computeMotivationSnapshot(env, { clientId = '', subjectId = '', s
         const sec = Math.max(0, Number(r.effective_sec || 0));
         totalEffectiveSec += sec;
         totalConquered += Math.max(0, Number(r.conquered_count || 0));
-        if (sec >= 60) participantsCount += 1;
+        if (sec > 0) participantsCount += 1;
         if (sec >= 900 || Number(r.conquered_count || 0) >= 5) qualifiedParticipants += 1;
       }
     }
@@ -382,14 +416,20 @@ async function computeMotivationSnapshot(env, { clientId = '', subjectId = '', s
   }
   const beacon = topList[0] || null;
 
-  // Per-Subject Leader (Mechanism 2) — filter by JSON key match so niche subjects scale beyond Top 300
+  // Per-Subject Leader & Top 10 (Mechanism 2) — filter by JSON key match so niche subjects scale beyond Top 300
   let subjectLeader = null;
+  const subjectTopList = [];
+  let mySubjectSec = 0;
+  let mySubjectRank = null;
+  let subjectTotalRanked = 0;
+  let mySubjectGapToPrevSec = 0;
   if (schemaReady && subjectId && SUBJECT_ID_RE.test(subjectId)) {
     try {
       const subPattern = `%"${subjectId}"%`;
       const subRes = await env.DB.prepare(
-        `SELECT l.client_id, l.subject_sec_json,
-                p.display_mode, p.anon_alias, p.nickname, p.motto_id, p.equipped_title, p.nickname_banned
+        `SELECT l.client_id, l.effective_sec, l.answered_count, l.conquered_count,
+                l.subject_sec_json, l.last_study_at, l.updated_at,
+                p.display_mode, p.anon_alias, p.nickname, p.motto_id, p.equipped_title, p.equipped_skin, p.nickname_banned, p.crown_count
          FROM daily_study_leaderboard l
          LEFT JOIN study_profiles p ON p.client_id = l.client_id
          WHERE l.day_key = ? AND l.hidden_from_board = 0 AND l.subject_sec_json LIKE ?
@@ -399,32 +439,60 @@ async function computeMotivationSnapshot(env, { clientId = '', subjectId = '', s
         .bind(dayKey, subPattern)
         .all();
       const candidates = (subRes.results && subRes.results.length > 0) ? subRes.results : topRows;
-      let bestRow = null;
-      let bestSec = 0;
+      const scored = [];
       for (const r of candidates) {
         const subMap = parseSubjectSecJson(r.subject_sec_json);
         const sSec = Math.max(0, Number(subMap[subjectId] || 0));
-        if (sSec > bestSec) {
-          bestSec = sSec;
-          bestRow = r;
+        if (clientId && r.client_id === clientId) {
+          mySubjectSec = sSec;
+        }
+        if (sSec > 0) {
+          scored.push({ row: r, sSec });
         }
       }
-      if (bestRow && bestSec >= 60) {
-        const disp = resolvePublicDisplay(bestRow, bestRow.client_id);
-        const motto = resolvePublicMotto(bestRow);
-        subjectLeader = {
+      scored.sort((a, b) => b.sSec - a.sSec || Number(a.row.updated_at || 0) - Number(b.row.updated_at || 0));
+      subjectTotalRanked = scored.length;
+
+      if (clientId) {
+        const myIdx = scored.findIndex((x) => x.row.client_id === clientId);
+        if (myIdx >= 0) {
+          mySubjectRank = myIdx + 1;
+          if (myIdx > 0) {
+            const rawSubGap = Math.max(0, scored[myIdx - 1].sSec - mySubjectSec);
+            mySubjectGapToPrevSec = rawSubGap === 0 ? 1 : rawSubGap;
+          }
+        } else if (scored.length > 0) {
+          mySubjectGapToPrevSec = Math.max(1, scored[0].sSec - mySubjectSec);
+        }
+      }
+
+      const topSubSlice = scored.slice(0, SUBJECT_BOARD_LIMIT);
+      for (let i = 0; i < topSubSlice.length; i++) {
+        const { row: r, sSec } = topSubSlice[i];
+        const disp = resolvePublicDisplay(r, r.client_id);
+        const motto = resolvePublicMotto(r);
+        subjectTopList.push({
+          rank: i + 1,
           subjectId,
-          publicRef: await buildPublicRef(sha256Hex, env, dayKey, bestRow.client_id),
+          publicRef: await buildPublicRef(sha256Hex, env, dayKey, r.client_id),
           displayName: disp.displayName,
           isAnon: disp.isAnon,
-          subjectEffectiveSec: bestSec,
-          titleId: String(bestRow.equipped_title || 'subject_pilot'),
+          subjectEffectiveSec: sSec,
+          effectiveSec: Number(r.effective_sec || sSec),
+          answeredCount: Number(r.answered_count || 0),
+          conqueredCount: Number(r.conquered_count || 0),
+          titleId: String(r.equipped_title || (i === 0 ? 'subject_pilot' : '')),
+          skinId: String(r.equipped_skin || ''),
+          crownCount: Number(r.crown_count || 0),
           mottoMode: motto.mottoMode,
+          mottoId: motto.mottoId,
           mottoText: motto.mottoText,
           isCustomMotto: motto.isCustomMotto,
-          isSelf: Boolean(clientId && bestRow.client_id === clientId)
-        };
+          isSelf: Boolean(clientId && r.client_id === clientId),
+          isActiveNow: now - Number(r.last_study_at || 0) < 5 * 60 * 1000
+        });
       }
+      subjectLeader = subjectTopList[0] || null;
     } catch {
       // ignore on partial mock
     }
@@ -448,12 +516,16 @@ async function computeMotivationSnapshot(env, { clientId = '', subjectId = '', s
 
     if (!myRow) {
       myRow = await env.DB.prepare(
-        `SELECT effective_sec, answered_count, conquered_count, updated_at, hidden_from_board
+        `SELECT effective_sec, answered_count, conquered_count, subject_sec_json, updated_at, hidden_from_board
          FROM daily_study_leaderboard
          WHERE day_key = ? AND client_id = ?`
       )
         .bind(dayKey, clientId)
         .first();
+      if (myRow && subjectId && mySubjectSec === 0) {
+        const subMap = parseSubjectSecJson(myRow.subject_sec_json);
+        mySubjectSec = Math.max(0, Number(subMap[subjectId] || 0));
+      }
       if (myRow && !Number(myRow.hidden_from_board || 0) && Number(myRow.effective_sec || 0) > 0) {
         const higher = await env.DB.prepare(
           `SELECT COUNT(*) AS cnt FROM daily_study_leaderboard
@@ -466,15 +538,20 @@ async function computeMotivationSnapshot(env, { clientId = '', subjectId = '', s
 
         const prevAhead = await env.DB.prepare(
           `SELECT effective_sec FROM daily_study_leaderboard
-           WHERE day_key = ? AND hidden_from_board = 0 AND effective_sec > ?
-           ORDER BY effective_sec ASC LIMIT 1`
+           WHERE day_key = ? AND hidden_from_board = 0 AND effective_sec > 0
+             AND (effective_sec > ? OR (effective_sec = ? AND updated_at < ?))
+           ORDER BY effective_sec ASC, updated_at DESC LIMIT 1`
         )
-          .bind(dayKey, Number(myRow.effective_sec))
+          .bind(dayKey, Number(myRow.effective_sec), Number(myRow.effective_sec), Number(myRow.updated_at || 0))
           .first();
-        gapToPrevSec = prevAhead ? Math.max(0, Number(prevAhead.effective_sec) - Number(myRow.effective_sec)) : 0;
+        if (prevAhead && myRank > 1) {
+          const rawGap = Math.max(0, Number(prevAhead.effective_sec) - Number(myRow.effective_sec));
+          gapToPrevSec = rawGap === 0 ? 1 : rawGap;
+        }
       }
     } else if (inTopIdx > 0) {
-      gapToPrevSec = Math.max(0, Number(topRows[inTopIdx - 1].effective_sec || 0) - Number(myRow.effective_sec || 0));
+      const rawGap = Math.max(0, Number(topRows[inTopIdx - 1].effective_sec || 0) - Number(myRow.effective_sec || 0));
+      gapToPrevSec = rawGap === 0 ? 1 : rawGap;
     }
 
     const mySec = myRow && !Number(myRow.hidden_from_board || 0) ? Number(myRow.effective_sec || 0) : 0;
@@ -497,10 +574,14 @@ async function computeMotivationSnapshot(env, { clientId = '', subjectId = '', s
       answeredCount: myRow ? Number(myRow.answered_count || 0) : 0,
       conqueredCount: myRow ? Number(myRow.conquered_count || 0) : 0,
       gapToPrevSec,
-      gapToCrownSec: myRank !== 1 && topSec > mySec ? Math.max(0, topSec - mySec) : 0,
+      gapToCrownSec: myRank !== 1 && topSec >= mySec && myRank !== null ? Math.max(1, topSec - mySec) : topSec > mySec ? Math.max(0, topSec - mySec) : 0,
       isCrown: myRank === 1 && mySec > 0,
       isTop3: myRank !== null && myRank <= 3 && mySec > 0,
-      isSubjectLeader: Boolean(subjectLeader?.isSelf),
+      isSubjectLeader: Boolean(subjectLeader?.isSelf && Number(subjectLeader.subjectEffectiveSec || 0) >= 60),
+      subjectEffectiveSec: mySubjectSec,
+      subjectRank: mySubjectRank,
+      subjectTotalRanked,
+      subjectGapToPrevSec: mySubjectGapToPrevSec,
       qualifiedForPool: mySec >= 900 || (myRow ? Number(myRow.conquered_count || 0) >= 5 : false),
       cheerRef,
       profile: {
@@ -536,6 +617,7 @@ async function computeMotivationSnapshot(env, { clientId = '', subjectId = '', s
     beacon,
     topList,
     subjectLeader,
+    subjectTopList,
     pool: {
       totalEffectiveSec,
       targetEffectiveSec: targetSec,
@@ -570,6 +652,167 @@ export async function handleMotivationRoutes(request, env, url, path, helpers) {
       ? { 'Cache-Control': 'no-store' }
       : { 'Cache-Control': 'public, max-age=10, stale-while-revalidate=30' };
     return jsonResponse(request, snap, 200, cacheHdr);
+  }
+
+  // ==================== Historical / 7-Day Steady Leaderboard ====================
+  if (request.method === 'GET' && path === '/motivation/history') {
+    const rawCid = String(request.headers.get('X-Client-Id') || url.searchParams.get('client_id') || '').trim();
+    const validCid = CLIENT_ID_RE.test(rawCid) ? rawCid : '';
+    const range = String(url.searchParams.get('range') || '7d').trim() === 'yesterday' ? 'yesterday' : '7d';
+    const now = Date.now();
+    const dayKeyToday = getChinaDayKey(now);
+
+    if (range === 'yesterday') {
+      const yesterdayKey = getChinaDayKey(now - 86400 * 1000);
+      const settings = await getSiteSettings(env);
+      const snap = await computeMotivationSnapshot(env, {
+        clientId: validCid,
+        subjectId: '',
+        settings,
+        sha256Hex,
+        now: now - 86400 * 1000
+      });
+      const cacheHdr = validCid
+        ? { 'Cache-Control': 'no-store' }
+        : { 'Cache-Control': 'public, max-age=60, stale-while-revalidate=180' };
+      return jsonResponse(
+        request,
+        {
+          ok: true,
+          range: 'yesterday',
+          dayKey: yesterdayKey,
+          beacon: snap.beacon,
+          list: snap.topList || [],
+          pool: snap.pool,
+          me: snap.me
+        },
+        200,
+        cacheHdr
+      );
+    }
+
+    // 7-day rolling steady leaderboard (encourages consistent daily study over single-day sprints)
+    const windowKeys = getChinaShiftedDayKeys(7, now);
+    const startKey = windowKeys[0];
+    const endKey = windowKeys[windowKeys.length - 1];
+    try {
+      const [aggRes, poolRes] = await Promise.all([
+        env.DB.prepare(
+          `SELECT l.client_id,
+                  SUM(l.effective_sec) AS total_sec,
+                  SUM(l.answered_count) AS total_ans,
+                  SUM(l.conquered_count) AS total_conq,
+                  COUNT(DISTINCT l.day_key) AS active_days,
+                  MAX(l.updated_at) AS last_updated_at,
+                  p.display_mode, p.anon_alias, p.nickname, p.motto_id,
+                  p.equipped_title, p.equipped_skin, p.nickname_banned, p.crown_count
+           FROM daily_study_leaderboard l
+           LEFT JOIN study_profiles p ON p.client_id = l.client_id
+           WHERE l.day_key >= ? AND l.day_key <= ? AND l.hidden_from_board = 0 AND l.effective_sec > 0
+           GROUP BY l.client_id
+           ORDER BY total_sec DESC, active_days DESC, last_updated_at ASC
+           LIMIT ${TOP_BOARD_LIMIT}`
+        )
+          .bind(startKey, endKey)
+          .all(),
+        env.DB.prepare(
+          `SELECT
+             COALESCE(SUM(effective_sec), 0) AS total_sec,
+             COALESCE(SUM(conquered_count), 0) AS total_conq,
+             COUNT(DISTINCT client_id) AS participants
+           FROM daily_study_leaderboard
+           WHERE day_key >= ? AND day_key <= ? AND hidden_from_board = 0 AND effective_sec > 0`
+        )
+          .bind(startKey, endKey)
+          .first()
+      ]);
+
+      const rows = aggRes?.results || [];
+      const list = [];
+      for (let i = 0; i < rows.length; i++) {
+        const r = rows[i];
+        const disp = resolvePublicDisplay(r, r.client_id);
+        const motto = resolvePublicMotto(r);
+        list.push({
+          rank: i + 1,
+          publicRef: await buildPublicRef(sha256Hex, env, dayKeyToday, r.client_id),
+          displayName: disp.displayName,
+          isAnon: disp.isAnon,
+          effectiveSec: Math.max(0, Number(r.total_sec || 0)),
+          answeredCount: Math.max(0, Number(r.total_ans || 0)),
+          conqueredCount: Math.max(0, Number(r.total_conq || 0)),
+          activeDays: Math.max(1, Number(r.active_days || 1)),
+          mottoText: motto.mottoText,
+          isCustomMotto: motto.isCustomMotto,
+          titleId: String(r.equipped_title || ''),
+          crownCount: Number(r.crown_count || 0),
+          isSelf: Boolean(validCid && r.client_id === validCid)
+        });
+      }
+
+      let me = null;
+      if (validCid) {
+        const inIdx = list.findIndex((x) => x.isSelf);
+        if (inIdx >= 0) {
+          const item = list[inIdx];
+          const prevSec = inIdx > 0 ? list[inIdx - 1].effectiveSec : item.effectiveSec;
+          me = {
+            rank: item.rank,
+            totalRanked: Math.max(list.length, Number(poolRes?.participants || list.length)),
+            effectiveSec: item.effectiveSec,
+            answeredCount: item.answeredCount,
+            conqueredCount: item.conqueredCount,
+            activeDays: item.activeDays,
+            gapToPrevSec: inIdx > 0 ? Math.max(1, prevSec - item.effectiveSec) : 0
+          };
+        } else {
+          const myAgg = await env.DB.prepare(
+            `SELECT SUM(effective_sec) AS total_sec,
+                    SUM(answered_count) AS total_ans,
+                    SUM(conquered_count) AS total_conq,
+                    COUNT(DISTINCT day_key) AS active_days
+             FROM daily_study_leaderboard
+             WHERE day_key >= ? AND day_key <= ? AND client_id = ? AND hidden_from_board = 0 AND effective_sec > 0`
+          )
+            .bind(startKey, endKey, validCid)
+            .first();
+          const mySec = Math.max(0, Number(myAgg?.total_sec || 0));
+          me = {
+            rank: null,
+            totalRanked: Math.max(list.length, Number(poolRes?.participants || list.length)),
+            effectiveSec: mySec,
+            answeredCount: Math.max(0, Number(myAgg?.total_ans || 0)),
+            conqueredCount: Math.max(0, Number(myAgg?.total_conq || 0)),
+            activeDays: Math.max(0, Number(myAgg?.active_days || 0)),
+            gapToPrevSec: list.length ? Math.max(1, list[list.length - 1].effectiveSec - mySec) : 0
+          };
+        }
+      }
+
+      const cacheHdr = validCid
+        ? { 'Cache-Control': 'no-store' }
+        : { 'Cache-Control': 'public, max-age=30, stale-while-revalidate=120' };
+      return jsonResponse(
+        request,
+        {
+          ok: true,
+          range: '7d',
+          startKey,
+          endKey,
+          list,
+          pool: {
+            totalEffectiveSec: Math.max(0, Number(poolRes?.total_sec || 0)),
+            totalConquered: Math.max(0, Number(poolRes?.total_conq || 0)),
+            participantsCount: Math.max(list.length, Number(poolRes?.participants || 0))
+          },
+          me
+        },
+        200,
+        cacheHdr
+      );
+    } catch {
+      return jsonResponse(request, { ok: true, range: '7d', startKey, endKey, list: [], pool: { totalEffectiveSec: 0, totalConquered: 0, participantsCount: 0 }, me: null });
+    }
   }
 
   // ==================== Verified Study Heartbeat (Anti-Cheat + Campus NAT Safe) ====================
@@ -623,7 +866,8 @@ export async function handleMotivationRoutes(request, env, url, path, helpers) {
 
       let creditedSec = Math.min(claimedSec, maxAllowedSec);
       let suspiciousDelta = 0;
-      if (claimedSec > maxAllowedSec + 25) {
+      // Only flag genuinely forged out-of-bounds claims (>120s), never normal client timer jitter or 85s backlog flushes
+      if (claimedSec > Math.max(MAX_DELTA_PER_HEARTBEAT_SEC + 30, maxAllowedSec + 90)) {
         suspiciousDelta = 1;
       }
 
@@ -643,8 +887,57 @@ export async function handleMotivationRoutes(request, env, url, path, helpers) {
       const nextAns = Number(prev?.answered_count || 0) + deltaAnswered;
       const nextConq = Number(prev?.conquered_count || 0) + deltaConquered;
       const subMap = parseSubjectSecJson(prev?.subject_sec_json);
-      if (subjectId && creditedSec > 0) {
-        subMap[subjectId] = Math.min(MAX_DAILY_LEADERBOARD_SEC, Number(subMap[subjectId] || 0) + creditedSec);
+
+      // Attribute creditedSec across per-subject deltas when supplied (prevents losing subject time when flushing on Hub)
+      let effectiveSubjectId = subjectId;
+      const rawSubDeltas = body.subject_deltas && typeof body.subject_deltas === 'object' && !Array.isArray(body.subject_deltas)
+        ? body.subject_deltas
+        : null;
+      const validSubEntries = [];
+      let totalSubClaimed = 0;
+      if (rawSubDeltas) {
+        for (const [sid, rawVal] of Object.entries(rawSubDeltas)) {
+          if (!SUBJECT_ID_RE.test(sid) || sid === 'hub' || sid === 'unknown') continue;
+          const v = Math.max(0, Math.min(300, Math.round(Number(rawVal) || 0)));
+          if (v > 0) {
+            validSubEntries.push([sid, v]);
+            totalSubClaimed += v;
+          }
+        }
+      }
+      if (!effectiveSubjectId && validSubEntries.length > 0) {
+        validSubEntries.sort((a, b) => b[1] - a[1]);
+        effectiveSubjectId = validSubEntries[0][0];
+      }
+
+      if (creditedSec > 0) {
+        if (validSubEntries.length > 0 && totalSubClaimed > 0) {
+          let remainingToAllocate = creditedSec;
+          validSubEntries.sort((a, b) => b[1] - a[1]);
+          for (let i = 0; i < validSubEntries.length; i++) {
+            const [sid, v] = validSubEntries[i];
+            const share =
+              i === validSubEntries.length - 1
+                ? Math.min(remainingToAllocate, v)
+                : Math.min(remainingToAllocate, Math.max(1, Math.round((creditedSec * v) / totalSubClaimed)));
+            if (share > 0) {
+              subMap[sid] = Math.min(MAX_DAILY_LEADERBOARD_SEC, Number(subMap[sid] || 0) + share);
+              remainingToAllocate -= share;
+            }
+            if (remainingToAllocate <= 0) break;
+          }
+          if (remainingToAllocate > 0 && effectiveSubjectId) {
+            subMap[effectiveSubjectId] = Math.min(
+              MAX_DAILY_LEADERBOARD_SEC,
+              Number(subMap[effectiveSubjectId] || 0) + remainingToAllocate
+            );
+          }
+        } else if (effectiveSubjectId) {
+          subMap[effectiveSubjectId] = Math.min(
+            MAX_DAILY_LEADERBOARD_SEC,
+            Number(subMap[effectiveSubjectId] || 0) + creditedSec
+          );
+        }
       }
 
       // Query authoritative D1 #1 leader before writing (no cross-isolate stale cache!)
@@ -671,7 +964,7 @@ export async function handleMotivationRoutes(request, env, url, path, helpers) {
             nextSec,
             nextAns,
             nextConq,
-            subjectId,
+            effectiveSubjectId,
             JSON.stringify(subMap),
             now,
             nextNoAns,
@@ -698,8 +991,8 @@ export async function handleMotivationRoutes(request, env, url, path, helpers) {
             nextSec,
             nextAns,
             nextConq,
-            subjectId,
-            subjectId,
+            effectiveSubjectId,
+            effectiveSubjectId,
             JSON.stringify(subMap),
             now,
             nextNoAns,
@@ -741,14 +1034,17 @@ export async function handleMotivationRoutes(request, env, url, path, helpers) {
 
       const snap = await computeMotivationSnapshot(env, {
         clientId,
-        subjectId,
+        subjectId: subjectId || effectiveSubjectId,
         settings,
         sha256Hex,
         now
       });
       return jsonResponse(request, {
         ...snap,
+        writeApplied,
         creditedSec,
+        creditedAnswered: writeApplied ? deltaAnswered : 0,
+        creditedConquered: writeApplied ? deltaConquered : 0,
         needsCheckin
       });
     } catch {
@@ -784,11 +1080,11 @@ export async function handleMotivationRoutes(request, env, url, path, helpers) {
         nextDisplayMode = dm;
       }
 
-      let nextAnon = cur.anon_alias || getDeterministicAnonAlias(clientId);
+      let nextAnon = formatScopedAnonAlias(cur.anon_alias, clientId);
       if (body.anon_alias !== undefined) {
-        const cand = String(body.anon_alias || '').trim();
-        if (PRESET_ANON_ALIASES.includes(cand)) {
-          nextAnon = cand;
+        const base = parseAnonAliasBase(body.anon_alias);
+        if (base) {
+          nextAnon = formatScopedAnonAlias(base, clientId);
         }
       }
 
@@ -904,8 +1200,16 @@ export async function handleMotivationRoutes(request, env, url, path, helpers) {
         )
         .run();
 
+      const rawSub = String(body.subject_id || url.searchParams.get('subject_id') || '').trim();
+      const validSubId = SUBJECT_ID_RE.test(rawSub) ? rawSub : '';
       const settings = await getSiteSettings(env);
-      const snap = await computeMotivationSnapshot(env, { clientId, settings, sha256Hex, now });
+      const snap = await computeMotivationSnapshot(env, {
+        clientId,
+        subjectId: validSubId,
+        settings,
+        sha256Hex,
+        now
+      });
       return jsonResponse(request, { ok: true, ...snap });
     } catch {
       return jsonResponse(request, { error: '激励服务正在初始化，请稍后再试' }, 503);
@@ -1058,15 +1362,27 @@ export async function handleMotivationRoutes(request, env, url, path, helpers) {
 
   // ==================== Admin Motivation & Nickname Moderation ====================
   if (path === '/admin/motivation' && request.method === 'GET') {
-    const auth = requireAdmin(request, env);
+    const auth = helpers.adminAuthed ? { ok: true } : requireAdmin(request, env);
     if (!auth.ok) return jsonResponse(request, { error: auth.error }, auth.status);
 
     const dayKey = getChinaDayKey();
     const settings = await getSiteSettings(env, { bypassCache: true });
+    const rStatus = (url.searchParams.get('r_status') || 'all').trim();
+    const rLimit = Math.max(1, Math.min(100, Math.round(Number(url.searchParams.get('r_limit')) || 30)));
+    const rOffset = Math.max(0, Math.round(Number(url.searchParams.get('r_offset')) || 0));
+    const bLimit = Math.max(1, Math.min(100, Math.round(Number(url.searchParams.get('b_limit')) || 30)));
+    const bOffset = Math.max(0, Math.round(Number(url.searchParams.get('b_offset')) || 0));
+
     let board = [];
     let reports = [];
+    let boardTotal = 0;
+    let reportsTotal = 0;
+    let reportsOpenCount = 0;
     try {
-      const [bRes, rRes] = await Promise.all([
+      const hasRFilter = rStatus !== 'all' && ['open', 'resolved', 'ignored'].includes(rStatus);
+      const rWhere = hasRFilter ? 'WHERE status = ?' : '';
+      const rBinds = hasRFilter ? [rStatus] : [];
+      const [bRes, rRes, bCnt, rCnt, rOpen] = await Promise.all([
         env.DB.prepare(
           `SELECT l.client_id, l.effective_sec, l.answered_count, l.conquered_count,
                   l.active_subject_id, l.suspicious_flags, l.hidden_from_board, l.updated_at,
@@ -1075,27 +1391,47 @@ export async function handleMotivationRoutes(request, env, url, path, helpers) {
            LEFT JOIN study_profiles p ON p.client_id = l.client_id
            WHERE l.day_key = ?
            ORDER BY l.effective_sec DESC
-           LIMIT 30`
+           LIMIT ? OFFSET ?`
         )
-          .bind(dayKey)
+          .bind(dayKey, bLimit, bOffset)
           .all(),
         env.DB.prepare(
           `SELECT id, target_client_id, reported_nickname, reason, status, created_at, reviewed_at
            FROM nickname_reports
+           ${rWhere}
            ORDER BY CASE WHEN status = 'open' THEN 0 ELSE 1 END, created_at DESC
-           LIMIT 100`
-        ).all()
+           LIMIT ? OFFSET ?`
+        )
+          .bind(...rBinds, rLimit, rOffset)
+          .all(),
+        env.DB.prepare('SELECT COUNT(*) AS cnt FROM daily_study_leaderboard WHERE day_key = ?')
+          .bind(dayKey)
+          .first()
+          .catch(() => null),
+        env.DB.prepare(`SELECT COUNT(*) AS cnt FROM nickname_reports ${rWhere}`)
+          .bind(...rBinds)
+          .first()
+          .catch(() => null),
+        env.DB.prepare("SELECT COUNT(*) AS cnt FROM nickname_reports WHERE status = 'open'")
+          .first()
+          .catch(() => null)
       ]);
       board = (bRes.results || []).map((row) => {
         const parsedMotto = resolvePublicMotto(row);
+        const disp = resolvePublicDisplay(row, row.client_id);
         return {
           ...row,
+          public_display_name: disp.displayName,
+          anon_alias: disp.anonAlias,
           motto_mode: parsedMotto.mottoMode,
           motto_text: parsedMotto.mottoText,
           is_custom_motto: parsedMotto.isCustomMotto
         };
       });
       reports = rRes.results || [];
+      boardTotal = Math.max(bOffset + board.length, Number(bCnt?.cnt || 0));
+      reportsTotal = Math.max(rOffset + reports.length, Number(rCnt?.cnt || 0));
+      reportsOpenCount = Number(rOpen?.cnt ?? reports.filter((x) => x.status === 'open').length);
     } catch {
       // Schema not migrated yet
     }
@@ -1105,12 +1441,21 @@ export async function handleMotivationRoutes(request, env, url, path, helpers) {
       dayKey,
       settings,
       board,
-      reports
+      boardTotal,
+      boardLimit: bLimit,
+      boardOffset: bOffset,
+      boardHasMore: bOffset + board.length < boardTotal,
+      reports,
+      reportsTotal,
+      reportsOpenCount,
+      reportsLimit: rLimit,
+      reportsOffset: rOffset,
+      reportsHasMore: rOffset + reports.length < reportsTotal
     });
   }
 
   if (path === '/admin/motivation/moderate' && request.method === 'POST') {
-    const auth = requireAdmin(request, env);
+    const auth = helpers.adminAuthed ? { ok: true } : requireAdmin(request, env);
     if (!auth.ok) return jsonResponse(request, { error: auth.error }, auth.status);
 
     const parsed = await readJsonLimited(request, 8 * 1024);

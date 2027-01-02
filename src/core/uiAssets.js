@@ -254,50 +254,109 @@ export function applyReadFontSize(px = getReadFontSize()) {
   return safe;
 }
 
-export function openReadingSettingsModal({ onColorModeChange, onFontSizeChange } = {}) {
+export function openReadingSettingsModal({
+  activeSkin = null,
+  onColorModeChange,
+  onFontSizeChange,
+  onOpenWardrobe
+} = {}) {
   const existing = document.getElementById('readingSettingsDialog');
   if (existing) existing.remove();
 
   const dlg = document.createElement('dialog');
   dlg.id = 'readingSettingsDialog';
-  dlg.className = 'cleanDialog';
+  dlg.className = 'cleanDialog readingAppearanceDialog';
 
-  const curMode = getColorMode();
-  const curSize = getReadFontSize();
+  let curMode = getColorMode();
+  let curSize = getReadFontSize();
+  let wearingSkin = activeSkin && activeSkin.id && activeSkin.id !== 'default' ? activeSkin : null;
 
-  dlg.innerHTML = `
-    <div class="between" style="margin-bottom:14px">
-      <h2 style="margin:0;font-size:20px">阅读与外观设置</h2>
-      <button type="button" class="iconBtn" id="rsCloseBtn" aria-label="关闭">${svgIcon('close')}</button>
-    </div>
-    <p class="muted" style="margin:0 0 14px;font-size:14.5px">字号同时作用于刷题题干、解析与章节精读正文，自动保存在本地。</p>
-    <div class="dialogField">
-      <label for="rsColorMode">配色方案</label>
-      <select id="rsColorMode">
-        <option value="light" ${curMode === 'light' ? 'selected' : ''}>明亮纸面</option>
-        <option value="warm" ${curMode === 'warm' ? 'selected' : ''}>暖纸护眼</option>
-        <option value="dark" ${curMode === 'dark' ? 'selected' : ''}>夜间星空</option>
-      </select>
-    </div>
-    <div class="dialogField">
-      <label for="rsFontSize">题目与精读字号</label>
-      <select id="rsFontSize">
-        ${READ_FONT_SIZES.map((n) => `<option value="${n}" ${curSize === n ? 'selected' : ''}>${n} px${n === 18 ? '（默认）' : ''}</option>`).join('')}
-      </select>
-    </div>
-    <button type="button" class="primary" id="rsDoneBtn" style="width:100%;margin-top:20px">完成</button>
-  `;
+  const modeChoices = [
+    { id: 'light', label: '明亮纸面', icon: 'sun', desc: '清爽白底' },
+    { id: 'warm', label: '暖纸护眼', icon: 'lamp', desc: '柔和微黄' },
+    { id: 'dark', label: '夜间星空', icon: 'moon', desc: '暗色低眩光' }
+  ];
 
-  dlg.querySelector('#rsCloseBtn')?.addEventListener('click', () => dlg.close());
-  dlg.querySelector('#rsDoneBtn')?.addEventListener('click', () => dlg.close());
-  dlg.querySelector('#rsColorMode')?.addEventListener('change', (e) => {
-    const next = setColorMode(e.target.value);
-    onColorModeChange?.(next);
-  });
-  dlg.querySelector('#rsFontSize')?.addEventListener('change', (e) => {
-    const next = setReadFontSize(Number(e.target.value));
-    onFontSizeChange?.(next);
-  });
+  const renderBody = () => {
+    dlg.innerHTML = `
+      <div class="between" style="margin-bottom:12px">
+        <h2 style="margin:0;font-size:19.5px">外观主题与阅读字号</h2>
+        <button type="button" class="iconBtn" id="rsCloseBtn" aria-label="关闭">${svgIcon('close')}</button>
+      </div>
+      ${
+        wearingSkin
+          ? `<div class="rsActiveSkinBar">
+              <span class="rsActiveSkinInfo">
+                ${svgIcon('palette', false, 'ic-sm')}
+                <span>当前穿戴专属皮肤：<b>${esc(wearingSkin.name)}</b><small class="muted">（点选下方任意基础配色即可一键退回）</small></span>
+              </span>
+            </div>`
+          : ''
+      }
+      <div class="rsBlock">
+        <div class="rsBlockLabel">基础配色方案</div>
+        <div class="rsModeGrid" role="radiogroup" aria-label="配色方案">
+          ${modeChoices
+            .map((m) => {
+              const isSelected = !wearingSkin && curMode === m.id;
+              return `<button type="button" class="rsChoiceCard ${isSelected ? 'isSelected' : ''}" data-rs-mode="${esc(m.id)}" role="radio" aria-checked="${isSelected}">
+                <span class="rsChoiceIcon">${svgIcon(m.icon)}</span>
+                <strong>${esc(m.label)}</strong>
+                <small>${esc(m.desc)}</small>
+              </button>`;
+            })
+            .join('')}
+        </div>
+      </div>
+      <div class="rsBlock">
+        <div class="rsBlockLabel">题目与精读正文字号</div>
+        <div class="rsSizeGrid" role="radiogroup" aria-label="题目与精读字号">
+          ${READ_FONT_SIZES.map((n) => {
+            const isSelected = curSize === n;
+            return `<button type="button" class="rsSizeBtn ${isSelected ? 'isSelected' : ''}" data-rs-size="${n}" role="radio" aria-checked="${isSelected}">
+              <strong>${n}px</strong>
+              <small>${n === 16 ? '紧凑' : n === 18 ? '标准' : n === 20 ? '舒展' : '大字'}</small>
+            </button>`;
+          }).join('')}
+        </div>
+      </div>
+      <div class="rsFooterRow">
+        ${
+          typeof onOpenWardrobe === 'function'
+            ? `<button type="button" class="secondaryBtn rsWardrobeBtn" id="rsWardrobeBtn">${svgIcon('palette', false, 'ic-sm')}<span>专属材质皮肤与称号馆</span></button>`
+            : '<span></span>'
+        }
+        <button type="button" class="primary" id="rsDoneBtn">完成</button>
+      </div>
+    `;
+
+    dlg.querySelector('#rsCloseBtn')?.addEventListener('click', () => dlg.close());
+    dlg.querySelector('#rsDoneBtn')?.addEventListener('click', () => dlg.close());
+    dlg.querySelector('#rsWardrobeBtn')?.addEventListener('click', () => {
+      dlg.close();
+      onOpenWardrobe?.();
+    });
+    dlg.querySelectorAll('[data-rs-mode]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const targetMode = btn.dataset.rsMode;
+        const next = setColorMode(targetMode);
+        curMode = next;
+        wearingSkin = null;
+        onColorModeChange?.(next);
+        renderBody();
+      });
+    });
+    dlg.querySelectorAll('[data-rs-size]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const next = setReadFontSize(Number(btn.dataset.rsSize));
+        curSize = next;
+        onFontSizeChange?.(next);
+        renderBody();
+      });
+    });
+  };
+
+  renderBody();
   dlg.addEventListener('click', (e) => {
     if (e.target === dlg) dlg.close();
   });

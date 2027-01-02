@@ -11,6 +11,7 @@
  * - Full room management: edit room/announcement/passcode, rotate invite code, kick, leave, dissolve
  */
 import { esc } from '../core/escape.js';
+import { renderRich, truncateRichText } from '../core/render.js';
 import { SUBJECTS, getSubjectMeta } from '../subjects/registry.js';
 import { renderQrSvg } from '../core/qrSvg.js';
 import { loadSubjectDB } from '../core/storage.js';
@@ -26,6 +27,10 @@ import {
   markGroupRead,
   loadGroupRoomCache,
   saveGroupRoomCache,
+  loadLocalGroupFocus,
+  saveLocalGroupFocus,
+  clearLocalGroupFocus,
+  fetchJoinedGroupsSummaries,
   normalizeInviteCodeInput,
   getPreferredGroupNickname,
   buildGroupInviteUrl,
@@ -33,6 +38,7 @@ import {
   createStudyGroup,
   joinStudyGroup,
   syncStudyGroup,
+  fetchOlderGroupMessages,
   sendGroupMessage,
   toggleGroupReaction,
   pinGroupMessage,
@@ -56,6 +62,20 @@ import { connectRealtimeSocket } from '../core/realtimeClient.js';
 
 const POLL_INTERVAL_MS = 3500;
 const WS_FALLBACK_POLL_MS = 45_000;
+const SUMMARIES_POLL_MS = 30_000;
+
+const FORMULA_SNIPPETS = [
+  { label: '分数', code: '$\\frac{a}{b}$' },
+  { label: '积分', code: '$\\int_{a}^{b} f(x)\\,dx$' },
+  { label: '求和', code: '$\\sum_{i=1}^{n} x_i$' },
+  { label: '极限', code: '$\\lim_{x \\to 0} $' },
+  { label: '条件概率', code: '$P(A|B)=\\frac{P(AB)}{P(B)}$' },
+  { label: '正态分布', code: '$X \\sim N(\\mu, \\sigma^2)$' },
+  { label: '根号', code: '$\\sqrt{x}$' },
+  { label: '推出 ⇒', code: '$\\Rightarrow$' },
+  { label: 'α / β / ω', code: '$\\alpha, \\beta, \\omega$' },
+  { label: 'Ω / μ / σ', code: '$\\Omega, \\mu, \\sigma$' }
+];
 
 function formatMsgTime(ts) {
   if (!ts) return '';
@@ -110,11 +130,13 @@ export function renderStudyGroupsView(
 ) {
   let destroyed = false;
   let pollTimer = null;
+  let summariesTimer = null;
   let syncInFlight = false;
   let wsHandle = null;
   let wsStatus = 'connecting';
   let lastTypingSentAt = 0;
   let typingClearTimer = null;
+  let mountedRoomId = null;
 
   const state = {
     groups: loadJoinedGroups(),
@@ -124,13 +146,21 @@ export function renderStudyGroupsView(
     members: [],
     onlineCount: 0,
     wsOnlineCount: 0,
+    wsOnlineIds: new Set(),
+    wsDisconnectedIds: new Set(),
     typingUsers: [],
     messages: [],
     pinnedMessages: [],
     activeFocus: [],
     activePks: [],
-    focusBaseline: null,
+    localFocus: null,
     latestId: 0,
+    hasMoreHistory: false,
+    loadingOlder: false,
+    pendingNewCount: 0,
+    formulaBarOpen: false,
+    mentionQuery: null, // null when closed, string when active
+    mentionStartIdx: -1,
     loading: false,
     error: '',
     filter: 'all', // all | cards | pinned
@@ -154,13 +184,32 @@ export function renderStudyGroupsView(
     }
   }
 
+  function computeEffectiveOnlineCount() {
+    if (state.members.length) {
+      let cnt = 0;
+      for (const m of state.members) {
+        const isOn = state.wsOnlineIds.has(m.id) || (Boolean(m.online) && !state.wsDisconnectedIds.has(m.id));
+        if (isOn) cnt += 1;
+      }
+      return Math.max(cnt, state.wsOnlineIds.size);
+    }
+    return Math.max(state.wsOnlineIds.size, state.onlineCount);
+  }
+
+  function updateOnlineHeaderText() {
+    const onlineEl = root.querySelector('#sgOnlineText');
+    if (onlineEl) {
+      onlineEl.textContent = `${computeEffectiveOnlineCount()} 人在线 · 共 ${state.members.length} 人`;
+    }
+  }
+
   function persistActiveRoomCache() {
     if (!state.activeRoomId || !state.room) return;
     saveGroupRoomCache(state.activeRoomId, {
       room: state.room,
       me: state.me,
       members: state.members,
-      onlineCount: Math.max(state.onlineCount, state.wsOnlineCount),
+      onlineCount: computeEffectiveOnlineCount(),
       messages: state.messages,
       pinnedMessages: state.pinnedMessages,
       activeFocus: state.activeFocus,
@@ -171,6 +220,7 @@ export function renderStudyGroupsView(
 
   function hydrateRoomFromCache(roomId) {
     const cached = loadGroupRoomCache(roomId);
+    state.localFocus = loadLocalGroupFocus(roomId);
     if (!cached || !cached.room) return false;
     state.room = cached.room;
     state.me = cached.me || null;
@@ -188,17 +238,27 @@ export function renderStudyGroupsView(
 
   function resetActiveRoomData() {
     closeRoomWs();
+    mountedRoomId = null;
     state.room = null;
     state.me = null;
     state.members = [];
     state.onlineCount = 0;
     state.wsOnlineCount = 0;
+    state.wsOnlineIds = new Set();
+    state.wsDisconnectedIds = new Set();
     state.typingUsers = [];
     state.messages = [];
     state.pinnedMessages = [];
     state.activeFocus = [];
     state.activePks = [];
+    state.localFocus = state.activeRoomId ? loadLocalGroupFocus(state.activeRoomId) : null;
     state.latestId = 0;
+    state.hasMoreHistory = false;
+    state.loadingOlder = false;
+    state.pendingNewCount = 0;
+    state.formulaBarOpen = false;
+    state.mentionQuery = null;
+    state.mentionStartIdx = -1;
     state.error = '';
     state.replyTo = null;
   }
@@ -236,15 +296,24 @@ export function renderStudyGroupsView(
           if (destroyed || state.activeRoomId !== roomId || !evt?.type) return;
 
           if (evt.type === 'connected' || evt.type === 'group:presence') {
-            const cnt = Number(evt.presence?.online_member_ids?.length || 0);
-            if (cnt > 0) {
-              state.wsOnlineCount = cnt;
-              state.onlineCount = Math.max(state.onlineCount, cnt);
-              const onlineEl = root.querySelector('#sgOnlineText');
-              if (onlineEl) {
-                onlineEl.textContent = `${Math.max(state.onlineCount, state.wsOnlineCount)} 人在线 · 共 ${state.members.length} 人`;
-              }
+            const nextIds = new Set(
+              Array.isArray(evt.presence?.online_member_ids)
+                ? evt.presence.online_member_ids.map((id) => String(id)).filter(Boolean)
+                : []
+            );
+            for (const prevId of state.wsOnlineIds) {
+              if (!nextIds.has(prevId)) state.wsDisconnectedIds.add(prevId);
             }
+            for (const id of nextIds) {
+              state.wsDisconnectedIds.delete(id);
+            }
+            state.wsOnlineIds = nextIds;
+            state.wsOnlineCount = nextIds.size;
+            for (const m of state.members) {
+              if (nextIds.has(m.id)) m.online = true;
+              else if (state.wsDisconnectedIds.has(m.id)) m.online = false;
+            }
+            updateOnlineHeaderText();
             return;
           }
 
@@ -267,18 +336,16 @@ export function renderStudyGroupsView(
           if (evt.type === 'group:message' && evt.message) {
             const listEl = root.querySelector('#sgMsgList');
             const wasNearBottom = !listEl || listEl.scrollHeight - listEl.scrollTop - listEl.clientHeight < 140;
+            const prevLen = state.messages.length;
             const changed = mergeMessages([evt.message]);
             if (changed) {
               state.latestId = Math.max(state.latestId, Number(evt.message.id || 0));
               markGroupRead(roomId, state.latestId);
               persistActiveRoomCache();
-              render();
-              if (wasNearBottom) {
-                requestAnimationFrame(() => {
-                  const nextList = root.querySelector('#sgMsgList');
-                  if (nextList) nextList.scrollTop = nextList.scrollHeight;
-                });
+              if (!wasNearBottom && state.messages.length > prevLen && evt.message.member_id !== state.me?.id) {
+                state.pendingNewCount += 1;
               }
+              updateRoomDynamicRegions({ scrollToBottom: wasNearBottom });
             }
             return;
           }
@@ -291,7 +358,7 @@ export function renderStudyGroupsView(
             mergeMessages([merged]);
             state.pinnedMessages = state.messages.filter((m) => m.pinned && !m.deleted);
             persistActiveRoomCache();
-            render();
+            updateRoomDynamicRegions({ scrollToBottom: false });
             return;
           }
 
@@ -306,22 +373,27 @@ export function renderStudyGroupsView(
             }
             state.pinnedMessages = state.pinnedMessages.filter((m) => m.id !== Number(evt.id));
             persistActiveRoomCache();
-            render();
+            updateRoomDynamicRegions({ scrollToBottom: false });
             return;
           }
 
           if (evt.type === 'group:focus_updated') {
+            const listEl = root.querySelector('#sgMsgList');
+            const wasNearBottom = !listEl || listEl.scrollHeight - listEl.scrollTop - listEl.clientHeight < 140;
             if (Array.isArray(evt.active_focus)) state.activeFocus = evt.active_focus;
             if (evt.message) {
               mergeMessages([evt.message]);
               state.latestId = Math.max(state.latestId, Number(evt.message.id || 0));
               markGroupRead(roomId, state.latestId);
             }
-            render();
+            persistActiveRoomCache();
+            updateRoomDynamicRegions({ scrollToBottom: Boolean(evt.message && wasNearBottom) });
             return;
           }
 
           if (evt.type === 'group:pk_updated') {
+            const listEl = root.querySelector('#sgMsgList');
+            const wasNearBottom = !listEl || listEl.scrollHeight - listEl.scrollTop - listEl.clientHeight < 140;
             if (evt.pk && evt.pk.id) {
               const p = evt.pk;
               const summaryEntry = {
@@ -359,7 +431,7 @@ export function renderStudyGroupsView(
               markGroupRead(roomId, state.latestId);
             }
             persistActiveRoomCache();
-            render();
+            updateRoomDynamicRegions({ scrollToBottom: Boolean(evt.message && wasNearBottom) });
             return;
           }
 
@@ -422,17 +494,28 @@ export function renderStudyGroupsView(
       const d = res.data;
       state.room = d.room;
       state.me = d.me;
-      state.members = d.members || [];
+      state.wsDisconnectedIds.clear();
+      state.members = (d.members || []).map((m) => ({
+        ...m,
+        online: Boolean(m.online) || state.wsOnlineIds.has(m.id)
+      }));
       state.onlineCount = Number(d.online_count || 0);
       state.pinnedMessages = d.pinned_messages || [];
       state.activeFocus = d.active_focus || [];
       state.activePks = d.active_pks || [];
+      state.localFocus = loadLocalGroupFocus(targetRoomId);
       state.error = '';
       state.loading = false;
+
+      const listEl = root.querySelector('#sgMsgList');
+      const wasNearBottom =
+        !listEl || listEl.scrollHeight - listEl.scrollTop - listEl.clientHeight < 120;
+      const prevLen = state.messages.length;
 
       let hadNew = false;
       if (full) {
         state.messages = d.messages || [];
+        state.hasMoreHistory = Boolean(d.has_more);
         hadNew = true;
       } else {
         hadNew = mergeMessages(d.messages || []);
@@ -446,11 +529,13 @@ export function renderStudyGroupsView(
       state.groups = loadJoinedGroups();
       persistActiveRoomCache();
 
-      const listEl = root.querySelector('#sgMsgList');
-      const wasNearBottom =
-        !listEl || listEl.scrollHeight - listEl.scrollTop - listEl.clientHeight < 120;
+      if (!full && hadNew && !wasNearBottom && state.messages.length > prevLen) {
+        state.pendingNewCount += state.messages.length - prevLen;
+      }
 
-      if (full || hadNew) {
+      if (mountedRoomId === targetRoomId && root.querySelector('#sgMsgList')) {
+        updateRoomDynamicRegions({ scrollToBottom: scrollToBottom || (hadNew && wasNearBottom) });
+      } else {
         render();
         if (scrollToBottom || wasNearBottom) {
           requestAnimationFrame(() => {
@@ -458,15 +543,36 @@ export function renderStudyGroupsView(
             if (nextList) nextList.scrollTop = nextList.scrollHeight;
           });
         }
-      } else {
-        // Update lightweight header counters without disturbing input focus
-        const onlineEl = root.querySelector('#sgOnlineText');
-        if (onlineEl) {
-          onlineEl.textContent = `${state.onlineCount} 人在线 · 共 ${state.members.length} 人`;
-        }
       }
     } finally {
       syncInFlight = false;
+    }
+  }
+
+  async function refreshAllGroupSummaries() {
+    if (destroyed || !isGroupCloudReady()) return;
+    const res = await fetchJoinedGroupsSummaries({ activeRoomId: state.activeRoomId });
+    if (destroyed || !res.ok) return;
+    state.groups = res.groups;
+    updateSidebarListOnly();
+  }
+
+  function startSummariesPolling() {
+    if (summariesTimer) clearInterval(summariesTimer);
+    summariesTimer = setInterval(() => {
+      if (destroyed) return;
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+      if (state.groups.length > 1) {
+        refreshAllGroupSummaries();
+      }
+    }, SUMMARIES_POLL_MS);
+  }
+
+  function stopSummariesPolling() {
+    if (summariesTimer) {
+      clearInterval(summariesTimer);
+      summariesTimer = null;
     }
   }
 
@@ -490,8 +596,9 @@ export function renderStudyGroupsView(
   }
 
   function onVisibilityChange() {
-    if (!destroyed && document.visibilityState === 'visible' && state.activeRoomId) {
-      syncActiveRoom({ full: false, scrollToBottom: false });
+    if (!destroyed && document.visibilityState === 'visible') {
+      if (state.activeRoomId) syncActiveRoom({ full: false, scrollToBottom: false });
+      if (state.groups.length > 1) refreshAllGroupSummaries();
     }
   }
 
@@ -556,8 +663,8 @@ export function renderStudyGroupsView(
               <small class="muted">${esc(p.questionLabel || p.questionId)}</small>
             </div>
           </div>
-          ${p.questionPreview ? `<div class="sgMistakePreview">${esc(p.questionPreview)}</div>` : ''}
-          ${p.note ? `<div class="sgMistakeNote"><strong>分享者笔记：</strong>${esc(p.note)}</div>` : ''}
+          ${p.questionPreview ? `<div class="sgMistakePreview">${renderRich(p.questionPreview)}</div>` : ''}
+          ${p.note ? `<div class="sgMistakeNote"><strong>分享者笔记：</strong>${renderRich(p.note)}</div>` : ''}
           <div class="sgCardActions">
             <button type="button" class="primary miniBtn" data-card-practice="${msg.id}">立即做这题</button>
             <button type="button" class="secondaryBtn miniBtn" data-card-save="${msg.id}">收藏到错题本</button>
@@ -580,7 +687,7 @@ export function renderStudyGroupsView(
           <strong style="font-size:15px">${esc(p.title || '共享错题单')}</strong>
           ${
             previews.length
-              ? `<ul class="sgPackPreviewList">${previews.map((line) => `<li>${esc(line)}</li>`).join('')}</ul>`
+              ? `<ul class="sgPackPreviewList">${previews.map((line) => `<li>${renderRich(line)}</li>`).join('')}</ul>`
               : ''
           }
           <div class="sgCardActions">
@@ -626,7 +733,7 @@ export function renderStudyGroupsView(
       const fullUrl = resolveGroupImageUrl(p.url);
       return `
         <div class="sgImgCard">
-          <img src="${esc(fullUrl)}" alt="${esc(p.caption || '群聊图片')}" loading="lazy" class="sgChatImg" data-lightbox-src="${esc(fullUrl)}">
+          <img src="${esc(fullUrl)}" alt="${esc(p.caption || '群聊图片（点击放大 / 画笔标注）')}" loading="lazy" class="sgChatImg" data-zoom="1">
           ${p.caption ? `<small class="muted">${esc(p.caption)}</small>` : ''}
         </div>
       `;
@@ -643,6 +750,12 @@ export function renderStudyGroupsView(
     const isOwner = state.me?.role === 'owner';
     const canDelete = !msg.deleted && (isMine || isOwner);
     const myReacts = new Set(msg.my_reactions || []);
+    const myNick = state.me?.nickname || '';
+    const isMentionedMe =
+      !msg.deleted &&
+      !isMine &&
+      Boolean(msg.body) &&
+      (msg.body.includes('@全体成员') || (myNick && msg.body.includes(`@${myNick}`)));
 
     const activeReacts = msg.deleted
       ? ''
@@ -663,11 +776,12 @@ export function renderStudyGroupsView(
         }).join('');
 
     return `
-      <div class="sgMsgWrap ${isMine ? 'isMine' : ''}" data-msg-id="${msg.id}">
+      <div class="sgMsgWrap ${isMine ? 'isMine' : ''} ${isMentionedMe ? 'isMentioned' : ''}" data-msg-id="${msg.id}">
         <div class="sgMsgMeta">
           <strong>${esc(msg.author_name)}</strong>
           ${msg.author_role === 'owner' ? '<span class="sgRoleBadge">群主</span>' : ''}
           ${msg.pinned ? '<span class="sgRoleBadge">置顶</span>' : ''}
+          ${isMentionedMe ? '<span class="sgMentionBadge">@提到你</span>' : ''}
           <span>${esc(formatMsgTime(msg.created_at))}</span>
         </div>
         <div class="sgBubble ${msg.deleted ? 'isDeleted' : ''}">
@@ -676,7 +790,7 @@ export function renderStudyGroupsView(
               ? `<div class="sgReplyQuote" data-jump-msg="${msg.reply_to_id || ''}">回复 ${esc(msg.reply_preview)}</div>`
               : ''
           }
-          ${msg.body ? `<div style="white-space:pre-wrap">${esc(msg.body)}</div>` : ''}
+          ${msg.body ? `<div class="sgMsgText">${msg.deleted ? esc(msg.body) : renderRich(msg.body)}</div>` : ''}
           ${!msg.deleted ? renderMistakeCardHtml(msg) : ''}
         </div>
         ${
@@ -704,15 +818,524 @@ export function renderStudyGroupsView(
     `;
   }
 
+  function renderSidebarRoomsHtml() {
+    if (!state.groups.length) {
+      return `<p class="muted" style="margin:4px 0;font-size:13px">暂无已加入的学习群。群聊完全私密，仅凭邀请码加入。</p>`;
+    }
+    return `<div class="sgRoomList">
+      ${state.groups
+        .map((g) => {
+          const subMeta = g.subjectId ? getSubjectMeta(g.subjectId) : null;
+          const isActive = g.roomId === state.activeRoomId;
+          const unread = isActive ? 0 : Math.max(0, Number(g.unreadCount || 0));
+          return `<button type="button" class="sgRoomItem ${isActive ? 'isActive' : ''}" data-select-room="${esc(g.roomId)}">
+            <div class="sgRoomItemTop">
+              <span class="sgRoomName">${g.hasPasscode ? '🔒 ' : ''}${esc(g.name)}</span>
+              ${unread > 0 ? `<span class="sgUnreadDot">${unread > 99 ? '99+' : unread}</span>` : ''}
+            </div>
+            ${
+              g.lastMessagePreview
+                ? `<div class="sgRoomPreview">${esc(g.lastMessagePreview)}</div>`
+                : ''
+            }
+            <div class="sgRoomMeta">
+              ${g.role === 'owner' ? '<span class="sgRoleBadge">群主</span>' : ''}
+              ${subMeta ? `<span>${esc(subMeta.shortName)}</span>` : '<span>全科互助</span>'}
+              ${g.activePkCount ? `<span class="sgRoomLivePill">⚔️ PK中</span>` : ''}
+              ${g.activeFocusCount ? `<span class="sgRoomLivePill">🍅 ${g.activeFocusCount}人</span>` : ''}
+              <span>码 ${esc(g.inviteCode)}</span>
+            </div>
+          </button>`;
+        })
+        .join('')}
+    </div>`;
+  }
+
+  function renderFocusBarHtml() {
+    const myActive = state.activeFocus.find((f) => f.member_id === state.me?.id) || null;
+    const hasPendingLocalFinish = Boolean(!myActive && state.localFocus && state.localFocus.endsAt <= Date.now());
+    if (!state.activeFocus.length && !hasPendingLocalFinish) return '';
+
+    if (hasPendingLocalFinish && !state.activeFocus.length) {
+      return `<div class="sgFocusBar isReadySettle">
+        <span>🍅 <strong>本轮「${esc(state.localFocus.subjectName || '自主复习')}」云端自习已满时</strong>，点击结算并发送战报给群友！</span>
+        <button type="button" class="primary miniBtn" id="btnFocusBarAction">结算战报</button>
+      </div>`;
+    }
+    return `<div class="sgFocusBar">
+      <span>🍅 <strong>云端自习桌</strong>（${state.activeFocus.length} 人正在专注）：${state.activeFocus
+        .slice(0, 4)
+        .map((f) => `${esc(f.nickname)}·${esc(f.subject_name)}`)
+        .join(' / ')}${state.activeFocus.length > 4 ? ' …' : ''}</span>
+      <button type="button" class="miniBtn" id="btnFocusBarAction">${
+        myActive || hasPendingLocalFinish ? '结算战报' : '一起上桌'
+      }</button>
+    </div>`;
+  }
+
+  function renderPinnedStripHtml() {
+    if (!state.pinnedMessages.length) return '';
+    return `<div class="sgPinnedStrip">
+      <strong>📌 置顶：</strong>
+      ${state.pinnedMessages
+        .map((pm) => {
+          const label =
+            pm.msg_type === 'question'
+              ? `[错题] ${pm.payload?.questionLabel || pm.payload?.subjectName || ''}`
+              : pm.msg_type === 'mistake_pack'
+                ? `[错题单] ${pm.payload?.title || ''}`
+                : pm.body;
+          return `<button type="button" class="sgPinnedBtn" data-jump-msg="${pm.id}">${esc(pm.author_name)}：${esc(label)}</button>`;
+        })
+        .join('')}
+    </div>`;
+  }
+
+  function renderMessagesInnerHtml() {
+    const filteredMsgs = getFilteredMessages();
+    if (state.loading && !state.messages.length) {
+      return `<div class="sgSysMsg">正在同步群聊记录…</div>`;
+    }
+    if (state.error) {
+      return `<div class="sgEmptyHero">
+        <h2>无法加载群聊</h2>
+        <p>${esc(state.error)}</p>
+        <div class="row" style="gap:8px">
+          <button type="button" class="primary miniBtn" id="btnRetrySync">重试</button>
+          <button type="button" class="secondaryBtn miniBtn" id="btnRemoveBrokenRoom">从我的列表移除</button>
+        </div>
+      </div>`;
+    }
+    if (!filteredMsgs.length) {
+      return `<div class="sgSysMsg">${state.filter === 'all' && !state.search ? '还没有消息，发一句招呼或甩一道错题给群友吧！' : '当前筛选条件下没有匹配的消息'}</div>`;
+    }
+    const loadOlderHtml =
+      state.hasMoreHistory && state.filter === 'all' && !state.search
+        ? `<div class="sgLoadOlderWrap"><button type="button" class="miniBtn" id="btnLoadOlderMsgs" ${state.loadingOlder ? 'disabled' : ''}>${
+            state.loadingOlder ? '正在加载更早记录…' : '↑ 加载更早的历史消息'
+          }</button></div>`
+        : '';
+    return loadOlderHtml + filteredMsgs.map(renderMessageItemHtml).join('');
+  }
+
+  async function handleLoadOlderMessages() {
+    if (state.loadingOlder || !state.hasMoreHistory || !state.activeRoomId || !state.messages.length) return;
+    const oldestId = state.messages[0]?.id;
+    if (!oldestId) return;
+    const targetRoomId = state.activeRoomId;
+    const listEl = root.querySelector('#sgMsgList');
+    const prevScrollHeight = listEl ? listEl.scrollHeight : 0;
+    const prevScrollTop = listEl ? listEl.scrollTop : 0;
+
+    state.loadingOlder = true;
+    const btn = root.querySelector('#btnLoadOlderMsgs');
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = '正在加载更早记录…';
+    }
+    try {
+      const res = await fetchOlderGroupMessages(targetRoomId, { beforeId: oldestId, limit: 50 });
+      if (destroyed || state.activeRoomId !== targetRoomId) return;
+      if (!res.ok) {
+        onNotify(res.error || '加载历史消息失败');
+        return;
+      }
+      const older = Array.isArray(res.data?.messages) ? res.data.messages : [];
+      state.hasMoreHistory = Boolean(res.data?.has_more);
+      if (older.length) {
+        mergeMessages(older);
+      } else {
+        state.hasMoreHistory = false;
+      }
+      state.loadingOlder = false;
+      updateRoomDynamicRegions({ scrollToBottom: false });
+      const nextList = root.querySelector('#sgMsgList');
+      if (nextList && prevScrollHeight > 0) {
+        nextList.scrollTop = Math.max(0, nextList.scrollHeight - prevScrollHeight + prevScrollTop);
+      }
+    } finally {
+      state.loadingOlder = false;
+      const nextBtn = root.querySelector('#btnLoadOlderMsgs');
+      if (nextBtn) {
+        nextBtn.disabled = false;
+        nextBtn.textContent = '↑ 加载更早的历史消息';
+      }
+    }
+  }
+
+  function getMentionCandidates(query = '') {
+    const q = String(query || '').trim().toLowerCase();
+    const list = [];
+    if (state.me?.role === 'owner' || state.members.length >= 2) {
+      list.push({ id: '__all__', nickname: '全体成员', tag: '提醒群内所有同学' });
+    }
+    for (const m of state.members) {
+      if (m.id === state.me?.id) continue;
+      list.push({
+        id: m.id,
+        nickname: m.nickname,
+        tag: m.role === 'owner' ? '群主' : m.profile_tag || (m.online ? '在线' : '')
+      });
+    }
+    return q ? list.filter((x) => x.nickname.toLowerCase().includes(q)).slice(0, 6) : list.slice(0, 6);
+  }
+
+  function updateMentionPopover() {
+    const pop = root.querySelector('#sgMentionPop');
+    if (!pop) return;
+    if (state.mentionQuery === null) {
+      pop.hidden = true;
+      pop.innerHTML = '';
+      return;
+    }
+    const candidates = getMentionCandidates(state.mentionQuery);
+    if (!candidates.length) {
+      pop.hidden = true;
+      pop.innerHTML = '';
+      return;
+    }
+    pop.hidden = false;
+    pop.innerHTML = candidates
+      .map(
+        (c) => `<button type="button" class="sgMentionOpt" data-mention-nick="${esc(c.nickname)}">
+          <strong>@${esc(c.nickname)}</strong>
+          ${c.tag ? `<small class="muted">${esc(c.tag)}</small>` : ''}
+        </button>`
+      )
+      .join('');
+    pop.querySelectorAll('[data-mention-nick]').forEach((b) => {
+      b.addEventListener('mousedown', (e) => {
+        e.preventDefault();
+        insertMentionNickname(b.dataset.mentionNick);
+      });
+    });
+  }
+
+  function insertMentionNickname(nick) {
+    const input = root.querySelector('#sgComposerInput');
+    if (!input || !nick) return;
+    const val = input.value;
+    const caret = input.selectionStart ?? val.length;
+    const start = state.mentionStartIdx >= 0 ? state.mentionStartIdx : val.lastIndexOf('@', caret - 1);
+    if (start >= 0 && start <= caret) {
+      const before = val.slice(0, start);
+      const after = val.slice(caret);
+      const inserted = `@${nick} `;
+      input.value = before + inserted + after;
+      const nextPos = before.length + inserted.length;
+      input.focus();
+      input.setSelectionRange(nextPos, nextPos);
+    }
+    state.mentionQuery = null;
+    state.mentionStartIdx = -1;
+    updateMentionPopover();
+  }
+
+  function insertFormulaSnippet(snippet) {
+    const input = root.querySelector('#sgComposerInput');
+    if (!input || !snippet) return;
+    const val = input.value;
+    const start = input.selectionStart ?? val.length;
+    const end = input.selectionEnd ?? val.length;
+    input.value = val.slice(0, start) + snippet + val.slice(end);
+    const nextPos = start + snippet.length;
+    input.focus();
+    input.setSelectionRange(nextPos, nextPos);
+    input.dispatchEvent(new Event('input'));
+  }
+
+  function renderReplyBarHtml() {
+    if (!state.replyTo) return '';
+    return `<div class="sgReplyBar">
+      <span>回复 <strong>${esc(state.replyTo.author_name)}</strong>：${esc(state.replyTo.preview)}</span>
+      <button type="button" class="miniBtn" id="btnCancelReply">取消</button>
+    </div>`;
+  }
+
+  function updateSidebarListOnly() {
+    const host = root.querySelector('#sgSidebarListHost');
+    const cntTag = root.querySelector('#sgSidebarCountTag');
+    if (cntTag) cntTag.textContent = `${state.groups.length} 个群`;
+    if (!host) return;
+    host.innerHTML = renderSidebarRoomsHtml();
+    host.querySelectorAll('[data-select-room]').forEach((b) => {
+      b.addEventListener('click', () => {
+        state.mobileDrawerOpen = false;
+        selectRoom(b.dataset.selectRoom);
+      });
+    });
+  }
+
+  function updateReplyBarOnly() {
+    const host = root.querySelector('#sgReplyBarHost');
+    if (!host) return;
+    host.innerHTML = renderReplyBarHtml();
+    host.querySelector('#btnCancelReply')?.addEventListener('click', () => {
+      state.replyTo = null;
+      updateReplyBarOnly();
+    });
+  }
+
+  function updateNewMsgFloatingPill() {
+    const pill = root.querySelector('#sgNewMsgPill');
+    if (!pill) return;
+    if (state.pendingNewCount > 0) {
+      pill.hidden = false;
+      pill.textContent = `↓ ${state.pendingNewCount > 99 ? '99+' : state.pendingNewCount} 条新消息`;
+    } else {
+      pill.hidden = true;
+    }
+  }
+
+  function bindMessageListEvents(listEl) {
+    if (!listEl) return;
+
+    listEl.querySelector('#btnLoadOlderMsgs')?.addEventListener('click', handleLoadOlderMessages);
+
+    listEl.querySelector('#btnRetrySync')?.addEventListener('click', () => {
+      syncActiveRoom({ full: true, scrollToBottom: true });
+    });
+    listEl.querySelector('#btnRemoveBrokenRoom')?.addEventListener('click', () => {
+      if (!state.activeRoomId) return;
+      removeJoinedGroup(state.activeRoomId);
+      refreshLocalGroups();
+      render();
+      if (state.activeRoomId) syncActiveRoom({ full: true, scrollToBottom: true });
+    });
+
+    listEl.querySelectorAll('[data-open-pk]').forEach((b) => {
+      b.addEventListener('click', () => {
+        const pkId = b.dataset.openPk;
+        if (!pkId) return;
+        openPkArenaModal({
+          roomId: state.activeRoomId,
+          pkId,
+          me: state.me,
+          fetchSubjectData,
+          onLaunchPractice,
+          onPostedMessage: (msg) => {
+            if (msg) mergeMessages([msg]);
+            syncActiveRoom({ full: true, scrollToBottom: true });
+          },
+          onNotify
+        });
+      });
+    });
+
+    listEl.querySelectorAll('[data-jump-msg]').forEach((el) => {
+      el.addEventListener('click', () => jumpToMessage(el.dataset.jumpMsg));
+    });
+
+    listEl.querySelectorAll('[data-msg-react]').forEach((b) => {
+      b.addEventListener('click', async () => {
+        const msgId = Number(b.dataset.msgReact);
+        const emoji = b.dataset.emoji;
+        const res = await toggleGroupReaction(state.activeRoomId, msgId, emoji);
+        if (!res.ok) {
+          onNotify(res.error || '表态失败');
+          return;
+        }
+        if (res.data?.message) {
+          mergeMessages([res.data.message]);
+          persistActiveRoomCache();
+          updateRoomDynamicRegions({ scrollToBottom: false });
+        }
+      });
+    });
+
+    listEl.querySelectorAll('[data-msg-reply]').forEach((b) => {
+      b.addEventListener('click', () => {
+        const msgId = Number(b.dataset.msgReply);
+        const msg = state.messages.find((m) => m.id === msgId);
+        if (!msg) return;
+        const preview =
+          msg.msg_type === 'question'
+            ? `[错题] ${msg.payload?.questionLabel || msg.payload?.subjectName || ''}`
+            : msg.msg_type === 'mistake_pack'
+              ? `[错题单] ${msg.payload?.title || ''}`
+              : msg.msg_type === 'image'
+                ? `[图片] ${msg.body || '群聊图片'}`
+                : msg.msg_type === 'pk'
+                  ? `[限时PK] ${msg.payload?.title || ''}`
+                  : msg.body.slice(0, 48);
+        state.replyTo = { id: msg.id, author_name: msg.author_name, preview };
+        updateReplyBarOnly();
+        root.querySelector('#sgComposerInput')?.focus();
+      });
+    });
+
+    listEl.querySelectorAll('[data-msg-pin]').forEach((b) => {
+      b.addEventListener('click', async () => {
+        const msgId = Number(b.dataset.msgPin);
+        const nextPin = b.dataset.nextPin === '1';
+        const res = await pinGroupMessage(state.activeRoomId, msgId, nextPin);
+        if (!res.ok) {
+          onNotify(res.error || '置顶操作失败');
+          return;
+        }
+        onNotify(nextPin ? '已置顶该消息' : '已取消置顶');
+        syncActiveRoom({ full: true, scrollToBottom: false });
+      });
+    });
+
+    listEl.querySelectorAll('[data-msg-del]').forEach((b) => {
+      b.addEventListener('click', async () => {
+        const msgId = Number(b.dataset.msgDel);
+        if (!confirm('确定撤回 / 删除这条消息吗？')) return;
+        const res = await deleteGroupMessage(state.activeRoomId, msgId);
+        if (!res.ok) {
+          onNotify(res.error || '删除失败');
+          return;
+        }
+        const target = state.messages.find((m) => m.id === msgId);
+        if (target) {
+          target.deleted = true;
+          target.pinned = false;
+          target.body = '该消息已撤回';
+          target.payload = null;
+          target.reactions = {};
+        }
+        state.pinnedMessages = state.pinnedMessages.filter((m) => m.id !== msgId);
+        persistActiveRoomCache();
+        onNotify('消息已撤回');
+        updateRoomDynamicRegions({ scrollToBottom: false });
+      });
+    });
+
+    listEl.querySelectorAll('[data-card-practice]').forEach((b) => {
+      b.addEventListener('click', () => {
+        const msg = state.messages.find((m) => m.id === Number(b.dataset.cardPractice));
+        const p = msg?.payload;
+        if (!p?.subjectId) return;
+        if (msg.msg_type === 'question' && p.questionId) {
+          onLaunchPractice(p.subjectId, [p.questionId], `${p.subjectName || p.subjectId} · 群友分享错题`);
+        } else if (msg.msg_type === 'mistake_pack' && Array.isArray(p.questionIds) && p.questionIds.length) {
+          onLaunchPractice(p.subjectId, p.questionIds, p.title || `${p.subjectName || p.subjectId} · 群友错题单`);
+        }
+      });
+    });
+
+    listEl.querySelectorAll('[data-card-save]').forEach((b) => {
+      b.addEventListener('click', () => {
+        const msg = state.messages.find((m) => m.id === Number(b.dataset.cardSave));
+        const p = msg?.payload;
+        if (!p?.subjectId) return;
+        let qIds = [];
+        let notesMap = {};
+        if (msg.msg_type === 'question' && p.questionId) {
+          qIds = [p.questionId];
+          if (p.note) notesMap[p.questionId] = p.note;
+        } else if (msg.msg_type === 'mistake_pack' && Array.isArray(p.questionIds)) {
+          qIds = p.questionIds;
+          notesMap = p.notesMap || {};
+        }
+        const res = importSharedQuestionsToLocal(p.subjectId, qIds, notesMap, msg.author_name);
+        if (res.addedStars === 0 && res.addedNotes === 0) {
+          onNotify('这些题目已在你的收藏中');
+        } else {
+          onNotify(`已收藏 ${res.addedStars} 题${res.addedNotes ? `，并同步 ${res.addedNotes} 条群友笔记` : ''}`);
+        }
+      });
+    });
+  }
+
+  function updateRoomDynamicRegions({ scrollToBottom = false } = {}) {
+    const listEl = root.querySelector('#sgMsgList');
+    if (!listEl || mountedRoomId !== state.activeRoomId) {
+      render();
+      if (scrollToBottom) {
+        requestAnimationFrame(() => {
+          const nextList = root.querySelector('#sgMsgList');
+          if (nextList) nextList.scrollTop = nextList.scrollHeight;
+        });
+      }
+      return;
+    }
+
+    const prevScrollTop = listEl.scrollTop;
+    listEl.innerHTML = renderMessagesInnerHtml();
+    bindMessageListEvents(listEl);
+
+    if (scrollToBottom) {
+      state.pendingNewCount = 0;
+      requestAnimationFrame(() => {
+        listEl.scrollTop = listEl.scrollHeight;
+      });
+    } else {
+      listEl.scrollTop = prevScrollTop;
+    }
+    updateNewMsgFloatingPill();
+
+    // Update header title, announcement, online pill, focus bar, pinned strip, filter badges & sidebar without touching composer/search
+    const room = state.room;
+    const activeLocal = state.activeRoomId ? getJoinedGroup(state.activeRoomId) : null;
+    const titleH1 = root.querySelector('#sgRoomTitleH1');
+    if (titleH1 && (room || activeLocal)) {
+      titleH1.textContent = `${room?.has_passcode || activeLocal?.hasPasscode ? '🔒 ' : ''}${room?.name || activeLocal?.name || ''}`;
+    }
+    updateOnlineHeaderText();
+
+    const focusDeskBtn = root.querySelector('#btnFocusDesk');
+    if (focusDeskBtn) {
+      const hasPending = Boolean(
+        !state.activeFocus.some((f) => f.member_id === state.me?.id) &&
+          state.localFocus &&
+          state.localFocus.endsAt <= Date.now()
+      );
+      focusDeskBtn.innerHTML = `🍅 <span>自习桌${state.activeFocus.length ? ` (${state.activeFocus.length})` : hasPending ? ' (待结算)' : ''}</span>`;
+    }
+
+    const focusBarHost = root.querySelector('#sgFocusBarHost');
+    if (focusBarHost) {
+      focusBarHost.innerHTML = renderFocusBarHtml();
+      focusBarHost.querySelector('#btnFocusBarAction')?.addEventListener('click', openFocusModalNow);
+    }
+
+    const annHost = root.querySelector('#sgAnnouncementHost');
+    if (annHost) {
+      const wasExpanded = Boolean(annHost.querySelector('.sgAnnouncement.isExpanded'));
+      annHost.innerHTML = room?.description
+        ? `<div class="sgAnnouncement ${wasExpanded ? 'isExpanded' : ''}" title="${esc(room.description)}"><strong>公告：</strong>${esc(room.description)}</div>`
+        : '';
+      annHost.querySelector('.sgAnnouncement')?.addEventListener('click', (e) => {
+        e.currentTarget.classList.toggle('isExpanded');
+      });
+    }
+
+    const pinnedTabBtn = root.querySelector('[data-sg-filter="pinned"]');
+    if (pinnedTabBtn) {
+      pinnedTabBtn.textContent = `置顶 (${state.pinnedMessages.length})`;
+    }
+    root.querySelectorAll('[data-sg-filter]').forEach((b) => {
+      b.classList.toggle('on', b.dataset.sgFilter === state.filter);
+    });
+
+    const pinnedHost = root.querySelector('#sgPinnedHost');
+    if (pinnedHost) {
+      pinnedHost.innerHTML = renderPinnedStripHtml();
+      pinnedHost.querySelectorAll('[data-jump-msg]').forEach((el) => {
+        el.addEventListener('click', () => jumpToMessage(el.dataset.jumpMsg));
+      });
+    }
+
+    updateSidebarListOnly();
+  }
+
   function render() {
     const cloudReady = isGroupCloudReady();
     const activeLocal = state.activeRoomId ? getJoinedGroup(state.activeRoomId) : null;
     const room = state.room;
-    const filteredMsgs = getFilteredMessages();
     const activeInputVal = root.querySelector('#sgComposerInput')?.value || '';
+    const hasPendingLocalFinish = Boolean(
+      !state.activeFocus.some((f) => f.member_id === state.me?.id) &&
+        state.localFocus &&
+        state.localFocus.endsAt <= Date.now()
+    );
 
     const showFilterBarOnMobile =
       state.mobileSearchOpen || state.filter !== 'all' || Boolean(state.search.trim());
+
+    mountedRoomId = cloudReady && activeLocal ? state.activeRoomId : null;
 
     root.innerHTML = `
       <div class="sgShell ${activeLocal ? 'hasActiveRoom' : ''} ${state.mobileDrawerOpen ? 'isDrawerOpen' : ''}">
@@ -721,7 +1344,7 @@ export function renderStudyGroupsView(
           <div class="sgSidebarHead">
             <h2>私密学习群</h2>
             <div class="row" style="gap:6px">
-              <span class="tag">${state.groups.length} 个群</span>
+              <span class="tag" id="sgSidebarCountTag">${state.groups.length} 个群</span>
               <button type="button" class="miniBtn sgDrawerCloseBtn" id="btnCloseDrawer" aria-label="关闭群列表">✕</button>
             </div>
           </div>
@@ -729,30 +1352,9 @@ export function renderStudyGroupsView(
             <button type="button" class="primary miniBtn" id="btnCreateGroup" ${!cloudReady ? 'disabled' : ''}>+ 创建群聊</button>
             <button type="button" class="secondaryBtn miniBtn" id="btnJoinGroup" ${!cloudReady ? 'disabled' : ''}>邀请码进群</button>
           </div>
-          ${
-            state.groups.length
-              ? `<div class="sgRoomList">
-                  ${state.groups
-                    .map((g) => {
-                      const subMeta = g.subjectId ? getSubjectMeta(g.subjectId) : null;
-                      const isActive = g.roomId === state.activeRoomId;
-                      const unread = Math.max(0, (g.lastKnownMsgId || 0) - (g.lastReadMsgId || 0));
-                      return `<button type="button" class="sgRoomItem ${isActive ? 'isActive' : ''}" data-select-room="${esc(g.roomId)}">
-                        <div class="sgRoomItemTop">
-                          <span class="sgRoomName">${g.hasPasscode ? '🔒 ' : ''}${esc(g.name)}</span>
-                          ${unread > 0 && !isActive ? `<span class="sgUnreadDot">${unread > 99 ? '99+' : unread}</span>` : ''}
-                        </div>
-                        <div class="sgRoomMeta">
-                          ${g.role === 'owner' ? '<span class="sgRoleBadge">群主</span>' : ''}
-                          ${subMeta ? `<span>${esc(subMeta.shortName)}</span>` : '<span>全科互助</span>'}
-                          <span>码 ${esc(g.inviteCode)}</span>
-                        </div>
-                      </button>`;
-                    })
-                    .join('')}
-                </div>`
-              : `<p class="muted" style="margin:4px 0;font-size:13px">暂无已加入的学习群。群聊完全私密，仅凭邀请码加入。</p>`
-          }
+          <div id="sgSidebarListHost">
+            ${renderSidebarRoomsHtml()}
+          </div>
         </aside>
 
         <section class="sgMain">
@@ -777,13 +1379,9 @@ export function renderStudyGroupsView(
                       <div class="sgChatTitleWrap">
                         <button type="button" class="miniBtn sgMobileMenuBtn" id="btnOpenDrawer" aria-label="切换群聊" title="切换群聊">☰</button>
                         <div class="sgChatTitleRow">
-                          <h1>${room?.has_passcode || activeLocal.hasPasscode ? '🔒 ' : ''}${esc(room?.name || activeLocal.name)}</h1>
-                          ${
-                            room
-                              ? `<span class="sgOnlinePill"><span class="sgOnlineDot"></span><span id="sgOnlineText">${Math.max(state.onlineCount, state.wsOnlineCount)} 人在线 · 共 ${state.members.length} 人</span></span>
-                                 <span class="sgRtBadge ${wsStatus === 'connected' ? 'isLive' : ''}" id="sgRealtimeBadge" title="${wsStatus === 'connected' ? 'Cloudflare Durable Objects WebSocket 毫秒级实时推送已连接' : '正在尝试重连 WebSocket，当前自动保底轮询'}">${wsStatus === 'connected' ? '⚡ 实时' : '轮询中'}</span>`
-                              : ''
-                          }
+                          <h1 id="sgRoomTitleH1">${room?.has_passcode || activeLocal.hasPasscode ? '🔒 ' : ''}${esc(room?.name || activeLocal.name)}</h1>
+                          <span class="sgOnlinePill"><span class="sgOnlineDot"></span><span id="sgOnlineText">${computeEffectiveOnlineCount()} 人在线 · 共 ${state.members.length} 人</span></span>
+                          <span class="sgRtBadge ${wsStatus === 'connected' ? 'isLive' : ''}" id="sgRealtimeBadge" title="${wsStatus === 'connected' ? 'Cloudflare Durable Objects WebSocket 毫秒级实时推送已连接' : '正在尝试重连 WebSocket，当前自动保底轮询'}">${wsStatus === 'connected' ? '⚡ 实时' : '轮询中'}</span>
                           ${
                             (room?.subject_id || activeLocal.subjectId)
                               ? `<span class="tag sgSubBadge">${esc(getSubjectMeta(room?.subject_id || activeLocal.subjectId)?.shortName || '')}</span>`
@@ -794,7 +1392,7 @@ export function renderStudyGroupsView(
                       <div class="sgHeaderActions">
                         <button type="button" class="primary miniBtn sgActBtn" id="btnStartPk">⚔️ <span>发起 PK</span></button>
                         <button type="button" class="secondaryBtn miniBtn sgActBtn" id="btnSecretPaper">📑 <span>绝密卷</span></button>
-                        <button type="button" class="secondaryBtn miniBtn sgActBtn" id="btnFocusDesk">🍅 <span>自习桌${state.activeFocus.length ? ` (${state.activeFocus.length})` : ''}</span></button>
+                        <button type="button" class="secondaryBtn miniBtn sgActBtn" id="btnFocusDesk">🍅 <span>自习桌${state.activeFocus.length ? ` (${state.activeFocus.length})` : hasPendingLocalFinish ? ' (待结算)' : ''}</span></button>
                         <span class="sgActDivider" aria-hidden="true"></span>
                         <button type="button" class="miniBtn sgActBtn sgMobileFilterToggle ${showFilterBarOnMobile ? 'on' : ''}" id="btnToggleMobileFilter" title="筛选与搜索">🔍</button>
                         <button type="button" class="miniBtn sgActBtn" id="btnRefreshRoom" title="立即刷新">刷新</button>
@@ -803,25 +1401,14 @@ export function renderStudyGroupsView(
                       </div>
                     </div>
 
-                    ${
-                      state.activeFocus.length
-                        ? `<div class="sgFocusBar">
-                            <span>🍅 <strong>云端自习桌</strong>（${state.activeFocus.length} 人正在专注）：${state.activeFocus
-                              .slice(0, 4)
-                              .map((f) => `${esc(f.nickname)}·${esc(f.subject_name)}`)
-                              .join(' / ')}${state.activeFocus.length > 4 ? ' …' : ''}</span>
-                            <button type="button" class="miniBtn" id="btnFocusBarAction">${
-                              state.activeFocus.some((f) => f.member_id === state.me?.id) ? '结算战报' : '一起上桌'
-                            }</button>
-                          </div>`
-                        : ''
-                    }
-
-                    ${
-                      room?.description
-                        ? `<div class="sgAnnouncement" title="${esc(room.description)}"><strong>公告：</strong>${esc(room.description)}</div>`
-                        : ''
-                    }
+                    <div id="sgFocusBarHost">${renderFocusBarHtml()}</div>
+                    <div id="sgAnnouncementHost">
+                      ${
+                        room?.description
+                          ? `<div class="sgAnnouncement" title="${esc(room.description)}"><strong>公告：</strong>${esc(room.description)}</div>`
+                          : ''
+                      }
+                    </div>
 
                     <div class="sgFilterBar ${showFilterBarOnMobile ? 'isMobileOpen' : ''}">
                       <div class="sgFilterTabs">
@@ -833,64 +1420,35 @@ export function renderStudyGroupsView(
                     </div>
                   </div>
 
-                  ${
-                    state.pinnedMessages.length
-                      ? `<div class="sgPinnedStrip">
-                          <strong>📌 置顶：</strong>
-                          ${state.pinnedMessages
-                            .map((pm) => {
-                              const label =
-                                pm.msg_type === 'question'
-                                  ? `[错题] ${pm.payload?.questionLabel || pm.payload?.subjectName || ''}`
-                                  : pm.msg_type === 'mistake_pack'
-                                    ? `[错题单] ${pm.payload?.title || ''}`
-                                    : pm.body;
-                              return `<button type="button" class="sgPinnedBtn" data-jump-msg="${pm.id}">${esc(pm.author_name)}：${esc(label)}</button>`;
-                            })
-                            .join('')}
-                        </div>`
-                      : ''
-                  }
+                  <div id="sgPinnedHost">${renderPinnedStripHtml()}</div>
 
-                  <div class="sgMessageList" id="sgMsgList">
-                    ${
-                      state.loading && !state.messages.length
-                        ? `<div class="sgSysMsg">正在同步群聊记录…</div>`
-                        : state.error
-                          ? `<div class="sgEmptyHero">
-                              <h2>无法加载群聊</h2>
-                              <p>${esc(state.error)}</p>
-                              <div class="row" style="gap:8px">
-                                <button type="button" class="primary miniBtn" id="btnRetrySync">重试</button>
-                                <button type="button" class="secondaryBtn miniBtn" id="btnRemoveBrokenRoom">从我的列表移除</button>
-                              </div>
-                            </div>`
-                          : filteredMsgs.length
-                            ? filteredMsgs.map(renderMessageItemHtml).join('')
-                            : `<div class="sgSysMsg">${state.filter === 'all' && !state.search ? '还没有消息，发一句招呼或甩一道错题给群友吧！' : '当前筛选条件下没有匹配的消息'}</div>`
-                    }
+                  <div class="sgMsgStage">
+                    <div class="sgMessageList" id="sgMsgList">
+                      ${renderMessagesInnerHtml()}
+                    </div>
+                    <button type="button" class="sgNewMsgPill" id="sgNewMsgPill" ${state.pendingNewCount > 0 ? '' : 'hidden'}>↓ ${state.pendingNewCount} 条新消息</button>
                   </div>
 
                   <div class="sgComposerWrap">
-                    ${
-                      state.replyTo
-                        ? `<div class="sgReplyBar">
-                            <span>回复 <strong>${esc(state.replyTo.author_name)}</strong>：${esc(state.replyTo.preview)}</span>
-                            <button type="button" class="miniBtn" id="btnCancelReply">取消</button>
-                          </div>`
-                        : ''
-                    }
+                    <div id="sgReplyBarHost">${renderReplyBarHtml()}</div>
+                    <div class="sgMentionPop" id="sgMentionPop" hidden></div>
+                    <div class="sgFormulaBar" id="sgFormulaBar" ${state.formulaBarOpen ? '' : 'hidden'}>
+                      ${FORMULA_SNIPPETS.map(
+                        (f) => `<button type="button" class="miniBtn sgFormulaChip" data-formula-code="${esc(f.code)}" title="${esc(f.code)}">${esc(f.label)}</button>`
+                      ).join('')}
+                    </div>
                     <div class="sgComposerToolbar">
                       <div class="sgComposerToolsLeft">
                         <button type="button" class="secondaryBtn miniBtn" id="btnPickMistake">📌 发错题 / 错题单</button>
                         <button type="button" class="secondaryBtn miniBtn" id="btnUploadImg">📷 拍题 / 发图</button>
+                        <button type="button" class="miniBtn ${state.formulaBarOpen ? 'on' : ''}" id="btnToggleFormula" title="插入 LaTeX 数学公式（群聊支持直接渲染 $...$）">∑ 公式</button>
                         <input type="file" id="sgImageFileInput" accept="image/*" hidden>
                         <small id="sgTypingHint" class="sgTypingHint">${state.typingUsers.length ? esc(`${state.typingUsers.join('、')} 正在输入…`) : ''}</small>
                       </div>
-                      <small class="muted sgComposerHint">Enter 发送 · Shift+Enter 换行 · 支持粘贴图片</small>
+                      <small class="muted sgComposerHint">Enter 发送 · @ 提及同学 · 支持 $公式$ 与粘贴图片</small>
                     </div>
                     <div class="sgComposerRow">
-                      <textarea id="sgComposerInput" class="sgComposerInput" rows="1" maxlength="1200" placeholder="输入讨论内容…">${esc(activeInputVal)}</textarea>
+                      <textarea id="sgComposerInput" class="sgComposerInput" rows="1" maxlength="1200" placeholder="输入讨论内容…（支持 @同学 与 $LaTeX$ 公式）">${esc(activeInputVal)}</textarea>
                       <button type="button" class="primary sgSendBtn" id="btnSendMsg">发送</button>
                     </div>
                   </div>
@@ -909,7 +1467,9 @@ export function renderStudyGroupsView(
     if (state.filter !== 'all' || state.search) {
       state.filter = 'all';
       state.search = '';
-      render();
+      const searchInp = root.querySelector('#sgSearchInput');
+      if (searchInp) searchInp.value = '';
+      updateRoomDynamicRegions({ scrollToBottom: false });
     }
     requestAnimationFrame(() => {
       const el = root.querySelector(`[data-msg-id="${id}"]`);
@@ -919,6 +1479,37 @@ export function renderStudyGroupsView(
         void el.offsetWidth;
         el.classList.add('isHighlight');
       }
+    });
+  }
+
+  function openFocusModalNow() {
+    const myFocus = state.activeFocus.find((f) => f.member_id === state.me?.id) || null;
+    const localFocus = loadLocalGroupFocus(state.activeRoomId);
+    state.localFocus = localFocus;
+    openFocusDeskModal({
+      roomId: state.activeRoomId,
+      defaultSubjectId: state.room?.subject_id || '',
+      activeFocus: state.activeFocus,
+      myFocus,
+      localFocus,
+      onUpdated: ({ activeFocus, message, startedSession, clearedLocalFocus }) => {
+        if (Array.isArray(activeFocus)) state.activeFocus = activeFocus;
+        if (startedSession) {
+          state.localFocus = saveLocalGroupFocus(state.activeRoomId, startedSession);
+        }
+        if (clearedLocalFocus) {
+          clearLocalGroupFocus(state.activeRoomId);
+          state.localFocus = null;
+        }
+        if (message) {
+          mergeMessages([message]);
+          state.latestId = Math.max(state.latestId, message.id);
+          markGroupRead(state.activeRoomId, state.latestId);
+        }
+        persistActiveRoomCache();
+        updateRoomDynamicRegions({ scrollToBottom: Boolean(message) });
+      },
+      onNotify
     });
   }
 
@@ -938,19 +1529,20 @@ export function renderStudyGroupsView(
       onNotify(res.error || '发送失败');
       return;
     }
-    if (input) input.value = '';
+    if (input) {
+      input.value = '';
+      input.style.height = 'auto';
+    }
     state.replyTo = null;
+    updateReplyBarOnly();
     if (res.data?.message) {
       mergeMessages([res.data.message]);
       state.latestId = Math.max(state.latestId, res.data.message.id);
       markGroupRead(state.activeRoomId, state.latestId);
+      persistActiveRoomCache();
     }
-    render();
-    requestAnimationFrame(() => {
-      const list = root.querySelector('#sgMsgList');
-      if (list) list.scrollTop = list.scrollHeight;
-      root.querySelector('#sgComposerInput')?.focus();
-    });
+    updateRoomDynamicRegions({ scrollToBottom: true });
+    input?.focus();
   }
 
   function bindEvents() {
@@ -993,43 +1585,10 @@ export function renderStudyGroupsView(
       syncActiveRoom({ full: true, scrollToBottom: false });
       onNotify('已刷新群消息');
     });
-    root.querySelector('#btnRetrySync')?.addEventListener('click', () => {
-      syncActiveRoom({ full: true, scrollToBottom: true });
-    });
-    root.querySelector('#btnRemoveBrokenRoom')?.addEventListener('click', () => {
-      if (!state.activeRoomId) return;
-      removeJoinedGroup(state.activeRoomId);
-      refreshLocalGroups();
-      render();
-      if (state.activeRoomId) syncActiveRoom({ full: true, scrollToBottom: true });
-    });
 
     root.querySelector('#btnInviteModal')?.addEventListener('click', openInviteModal);
     root.querySelector('#btnRoomSettings')?.addEventListener('click', openRoomSettingsModal);
     root.querySelector('#btnPickMistake')?.addEventListener('click', openInChatMistakePicker);
-
-    const openFocusModalNow = () => {
-      const myFocus = state.activeFocus.find((f) => f.member_id === state.me?.id) || null;
-      openFocusDeskModal({
-        roomId: state.activeRoomId,
-        defaultSubjectId: state.room?.subject_id || '',
-        activeFocus: state.activeFocus,
-        myFocus,
-        focusBaseline: state.focusBaseline,
-        onUpdated: ({ activeFocus, message, baseline, clearedBaseline }) => {
-          if (Array.isArray(activeFocus)) state.activeFocus = activeFocus;
-          if (baseline) state.focusBaseline = baseline;
-          if (clearedBaseline) state.focusBaseline = null;
-          if (message) {
-            mergeMessages([message]);
-            state.latestId = Math.max(state.latestId, message.id);
-            markGroupRead(state.activeRoomId, state.latestId);
-          }
-          render();
-        },
-        onNotify
-      });
-    };
 
     root.querySelector('#btnFocusDesk')?.addEventListener('click', openFocusModalNow);
     root.querySelector('#btnFocusBarAction')?.addEventListener('click', openFocusModalNow);
@@ -1045,14 +1604,16 @@ export function renderStudyGroupsView(
             mergeMessages([message]);
             state.latestId = Math.max(state.latestId, message.id);
             markGroupRead(state.activeRoomId, state.latestId);
+            persistActiveRoomCache();
           }
-          render();
+          updateRoomDynamicRegions({ scrollToBottom: true });
           if (pk?.id) {
             openPkArenaModal({
               roomId: state.activeRoomId,
               pkId: pk.id,
               me: state.me,
               fetchSubjectData,
+              onLaunchPractice,
               onPostedMessage: (msg) => {
                 if (msg) mergeMessages([msg]);
                 syncActiveRoom({ full: true, scrollToBottom: true });
@@ -1072,24 +1633,6 @@ export function renderStudyGroupsView(
         fetchSubjectData,
         onLaunchPractice,
         onNotify
-      });
-    });
-
-    root.querySelectorAll('[data-open-pk]').forEach((b) => {
-      b.addEventListener('click', () => {
-        const pkId = b.dataset.openPk;
-        if (!pkId) return;
-        openPkArenaModal({
-          roomId: state.activeRoomId,
-          pkId,
-          me: state.me,
-          fetchSubjectData,
-          onPostedMessage: (msg) => {
-            if (msg) mergeMessages([msg]);
-            syncActiveRoom({ full: true, scrollToBottom: true });
-          },
-          onNotify
-        });
       });
     });
 
@@ -1125,25 +1668,26 @@ export function renderStudyGroupsView(
           return;
         }
         const input = root.querySelector('#sgComposerInput');
-        if (input) input.value = '';
+        if (input) {
+          input.value = '';
+          input.style.height = 'auto';
+        }
         state.replyTo = null;
+        updateReplyBarOnly();
         if (res.data?.message) {
           mergeMessages([res.data.message]);
           state.latestId = Math.max(state.latestId, res.data.message.id);
           markGroupRead(state.activeRoomId, state.latestId);
+          persistActiveRoomCache();
         }
-        render();
-        requestAnimationFrame(() => {
-          const list = root.querySelector('#sgMsgList');
-          if (list) list.scrollTop = list.scrollHeight;
-        });
+        updateRoomDynamicRegions({ scrollToBottom: true });
         onNotify('图片已发送到群聊');
       } catch (err) {
         onNotify(err?.message || '处理图片失败');
       } finally {
         if (btn) {
           btn.disabled = false;
-          btn.textContent = '📷 拍题 / 发手写图';
+          btn.textContent = '📷 拍题 / 发图';
         }
       }
     };
@@ -1170,36 +1714,58 @@ export function renderStudyGroupsView(
       }
     });
 
-    root.querySelectorAll('[data-lightbox-src]').forEach((img) => {
-      img.addEventListener('click', () => {
-        window.open(img.dataset.lightboxSrc, '_blank', 'noopener');
-      });
-    });
-
     root.querySelectorAll('[data-sg-filter]').forEach((b) => {
       b.addEventListener('click', () => {
         state.filter = b.dataset.sgFilter;
-        render();
+        updateRoomDynamicRegions({ scrollToBottom: false });
       });
     });
 
     root.querySelector('#sgSearchInput')?.addEventListener('input', (e) => {
       state.search = e.target.value;
-      render();
-      const input = root.querySelector('#sgSearchInput');
-      if (input) {
-        input.focus();
-        input.setSelectionRange(input.value.length, input.value.length);
-      }
+      updateRoomDynamicRegions({ scrollToBottom: false });
     });
 
-    root.querySelectorAll('[data-jump-msg]').forEach((el) => {
+    root.querySelectorAll('#sgPinnedHost [data-jump-msg]').forEach((el) => {
       el.addEventListener('click', () => jumpToMessage(el.dataset.jumpMsg));
     });
 
     root.querySelector('#btnCancelReply')?.addEventListener('click', () => {
       state.replyTo = null;
-      render();
+      updateReplyBarOnly();
+    });
+
+    const msgListEl = root.querySelector('#sgMsgList');
+    if (msgListEl) {
+      bindMessageListEvents(msgListEl);
+      msgListEl.addEventListener('scroll', () => {
+        if (
+          state.pendingNewCount > 0 &&
+          msgListEl.scrollHeight - msgListEl.scrollTop - msgListEl.clientHeight < 100
+        ) {
+          state.pendingNewCount = 0;
+          updateNewMsgFloatingPill();
+        }
+      });
+    }
+
+    root.querySelector('#sgNewMsgPill')?.addEventListener('click', () => {
+      state.pendingNewCount = 0;
+      updateNewMsgFloatingPill();
+      const listEl = root.querySelector('#sgMsgList');
+      if (listEl) listEl.scrollTo({ top: listEl.scrollHeight, behavior: 'smooth' });
+    });
+
+    root.querySelector('#btnToggleFormula')?.addEventListener('click', () => {
+      state.formulaBarOpen = !state.formulaBarOpen;
+      const bar = root.querySelector('#sgFormulaBar');
+      const btn = root.querySelector('#btnToggleFormula');
+      if (bar) bar.hidden = !state.formulaBarOpen;
+      if (btn) btn.classList.toggle('on', state.formulaBarOpen);
+    });
+
+    root.querySelectorAll('[data-formula-code]').forEach((b) => {
+      b.addEventListener('click', () => insertFormulaSnippet(b.dataset.formulaCode));
     });
 
     root.querySelector('#btnSendMsg')?.addEventListener('click', handleSendText);
@@ -1212,129 +1778,54 @@ export function renderStudyGroupsView(
     autoResizeComposer();
     composerInput?.addEventListener('input', () => {
       autoResizeComposer();
+      const val = composerInput.value;
+      const caret = composerInput.selectionStart ?? val.length;
+      const beforeCaret = val.slice(0, caret);
+      const m = beforeCaret.match(/(?:^|\s)@([^\s@]{0,16})$/);
+      if (m) {
+        state.mentionQuery = m[1];
+        state.mentionStartIdx = caret - m[1].length - 1;
+      } else {
+        state.mentionQuery = null;
+        state.mentionStartIdx = -1;
+      }
+      updateMentionPopover();
+
       const now = Date.now();
       if (wsHandle && wsStatus === 'connected' && now - lastTypingSentAt >= 2500) {
         lastTypingSentAt = now;
         wsHandle.send({ type: 'typing' });
       }
     });
+    composerInput?.addEventListener('blur', () => {
+      setTimeout(() => {
+        state.mentionQuery = null;
+        state.mentionStartIdx = -1;
+        updateMentionPopover();
+      }, 140);
+    });
     composerInput?.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter' && !e.shiftKey) {
+      if (state.mentionQuery !== null) {
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          state.mentionQuery = null;
+          state.mentionStartIdx = -1;
+          updateMentionPopover();
+          return;
+        }
+        if ((e.key === 'Tab' || e.key === 'Enter') && !e.isComposing && e.keyCode !== 229) {
+          const firstCandidate = getMentionCandidates(state.mentionQuery)[0];
+          if (firstCandidate) {
+            e.preventDefault();
+            insertMentionNickname(firstCandidate.nickname);
+            return;
+          }
+        }
+      }
+      if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.keyCode !== 229) {
         e.preventDefault();
         handleSendText();
       }
-    });
-
-    // Message reactions
-    root.querySelectorAll('[data-msg-react]').forEach((b) => {
-      b.addEventListener('click', async () => {
-        const msgId = Number(b.dataset.msgReact);
-        const emoji = b.dataset.emoji;
-        const res = await toggleGroupReaction(state.activeRoomId, msgId, emoji);
-        if (!res.ok) {
-          onNotify(res.error || '表态失败');
-          return;
-        }
-        if (res.data?.message) {
-          mergeMessages([res.data.message]);
-          render();
-        }
-      });
-    });
-
-    // Reply
-    root.querySelectorAll('[data-msg-reply]').forEach((b) => {
-      b.addEventListener('click', () => {
-        const msgId = Number(b.dataset.msgReply);
-        const msg = state.messages.find((m) => m.id === msgId);
-        if (!msg) return;
-        const preview =
-          msg.msg_type === 'question'
-            ? `[错题] ${msg.payload?.questionLabel || msg.payload?.subjectName || ''}`
-            : msg.msg_type === 'mistake_pack'
-              ? `[错题单] ${msg.payload?.title || ''}`
-              : msg.body.slice(0, 48);
-        state.replyTo = { id: msg.id, author_name: msg.author_name, preview };
-        render();
-        root.querySelector('#sgComposerInput')?.focus();
-      });
-    });
-
-    // Pin / Unpin (owner)
-    root.querySelectorAll('[data-msg-pin]').forEach((b) => {
-      b.addEventListener('click', async () => {
-        const msgId = Number(b.dataset.msgPin);
-        const nextPin = b.dataset.nextPin === '1';
-        const res = await pinGroupMessage(state.activeRoomId, msgId, nextPin);
-        if (!res.ok) {
-          onNotify(res.error || '置顶操作失败');
-          return;
-        }
-        onNotify(nextPin ? '已置顶该消息' : '已取消置顶');
-        syncActiveRoom({ full: true, scrollToBottom: false });
-      });
-    });
-
-    // Recall / Delete
-    root.querySelectorAll('[data-msg-del]').forEach((b) => {
-      b.addEventListener('click', async () => {
-        const msgId = Number(b.dataset.msgDel);
-        if (!confirm('确定撤回 / 删除这条消息吗？')) return;
-        const res = await deleteGroupMessage(state.activeRoomId, msgId);
-        if (!res.ok) {
-          onNotify(res.error || '删除失败');
-          return;
-        }
-        const target = state.messages.find((m) => m.id === msgId);
-        if (target) {
-          target.deleted = true;
-          target.pinned = false;
-          target.body = '该消息已撤回';
-          target.payload = null;
-          target.reactions = {};
-        }
-        state.pinnedMessages = state.pinnedMessages.filter((m) => m.id !== msgId);
-        onNotify('消息已撤回');
-        render();
-      });
-    });
-
-    // Card: Practice Now
-    root.querySelectorAll('[data-card-practice]').forEach((b) => {
-      b.addEventListener('click', () => {
-        const msg = state.messages.find((m) => m.id === Number(b.dataset.cardPractice));
-        const p = msg?.payload;
-        if (!p?.subjectId) return;
-        if (msg.msg_type === 'question' && p.questionId) {
-          onLaunchPractice(p.subjectId, [p.questionId], `${p.subjectName || p.subjectId} · 群友分享错题`);
-        } else if (msg.msg_type === 'mistake_pack' && Array.isArray(p.questionIds) && p.questionIds.length) {
-          onLaunchPractice(p.subjectId, p.questionIds, p.title || `${p.subjectName || p.subjectId} · 群友错题单`);
-        }
-      });
-    });
-
-    // Card: Save to local mistake book
-    root.querySelectorAll('[data-card-save]').forEach((b) => {
-      b.addEventListener('click', () => {
-        const msg = state.messages.find((m) => m.id === Number(b.dataset.cardSave));
-        const p = msg?.payload;
-        if (!p?.subjectId) return;
-        let qIds = [];
-        let notesMap = {};
-        if (msg.msg_type === 'question' && p.questionId) {
-          qIds = [p.questionId];
-          if (p.note) notesMap[p.questionId] = p.note;
-        } else if (msg.msg_type === 'mistake_pack' && Array.isArray(p.questionIds)) {
-          qIds = p.questionIds;
-          notesMap = p.notesMap || {};
-        }
-        const res = importSharedQuestionsToLocal(p.subjectId, qIds, notesMap, msg.author_name);
-        if (res.addedStars === 0 && res.addedNotes === 0) {
-          onNotify('这些题目已在你的收藏中');
-        } else {
-          onNotify(`已收藏 ${res.addedStars} 题${res.addedNotes ? `，并同步 ${res.addedNotes} 条群友笔记` : ''}`);
-        }
-      });
     });
   }
 
@@ -1665,6 +2156,9 @@ export function renderStudyGroupsView(
       const nick = dlg.querySelector('#sgMyNick')?.value?.trim() || '';
       const res = await updateMyGroupProfile(room.id, { nickname: nick });
       if (!res.ok) return onNotify(res.error || '修改昵称失败');
+      if (wsHandle && wsStatus === 'connected' && res.data?.member?.nickname) {
+        wsHandle.send({ type: 'update_profile', nickname: res.data.member.nickname });
+      }
       onNotify('群昵称已更新');
       await syncActiveRoom({ full: true, scrollToBottom: false });
       dlg.close();
@@ -1775,7 +2269,7 @@ export function renderStudyGroupsView(
             id: q.id,
             type: q.t || '',
             label: q.n ? `第 ${q.n} 题` : q.id,
-            preview: String(q.q || '').replace(/\s+/g, ' ').trim().slice(0, 180),
+            preview: truncateRichText(q.q || '', 180),
             note: note.trim(),
             reason: mistake?.reasonLabel || '',
             isWrong,
@@ -1863,7 +2357,7 @@ export function renderStudyGroupsView(
                             ${it.type ? `<span class="sgPickType">${esc(it.type)}</span>` : ''}
                             ${it.reason ? `<span class="sgMistakeReason">${esc(it.reason)}</span>` : ''}
                           </div>
-                          <div class="sgPickPreview">${esc(it.preview.slice(0, 96))}</div>
+                          <div class="sgPickPreview">${renderRich(truncateRichText(it.preview, 96))}</div>
                           ${it.note ? `<div class="sgPickNote">📝 ${esc(it.note.slice(0, 64))}</div>` : ''}
                         </div>
                       </label>`;
@@ -1989,12 +2483,10 @@ export function renderStudyGroupsView(
           mergeMessages([res.data.message]);
           state.latestId = Math.max(state.latestId, res.data.message.id);
           markGroupRead(state.activeRoomId, state.latestId);
+          persistActiveRoomCache();
         }
-        render();
-        requestAnimationFrame(() => {
-          const list = root.querySelector('#sgMsgList');
-          if (list) list.scrollTop = list.scrollHeight;
-        });
+        updateReplyBarOnly();
+        updateRoomDynamicRegions({ scrollToBottom: true });
         onNotify(picked.length === 1 ? '已发送错题卡片' : `已发送 ${picked.length} 题错题单`);
       });
     }
@@ -2018,9 +2510,13 @@ export function renderStudyGroupsView(
     });
   }
   startPolling();
+  startSummariesPolling();
   if (state.activeRoomId) {
     connectRoomWs(state.activeRoomId);
     syncActiveRoom({ full: !initiallyHydrated, scrollToBottom: true });
+  }
+  if (state.groups.length > 1) {
+    refreshAllGroupSummaries();
   }
   if (initialJoinCode) {
     openJoinGroupModal(initialJoinCode);
@@ -2030,6 +2526,7 @@ export function renderStudyGroupsView(
     destroy() {
       destroyed = true;
       stopPolling();
+      stopSummariesPolling();
       closeRoomWs();
       document.removeEventListener('visibilitychange', onVisibilityChange);
     }

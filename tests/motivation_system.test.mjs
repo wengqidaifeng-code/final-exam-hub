@@ -73,6 +73,34 @@ function createInMemoryMotivationDB() {
           if (sql.includes('FROM study_profiles WHERE client_id = ?')) {
             return profiles.get(args[0]) || null;
           }
+          if (sql.includes('COUNT(DISTINCT client_id) AS participants') && sql.includes('day_key >= ? AND day_key <= ?')) {
+            const [startKey, endKey] = args;
+            const rows = [...board.values()].filter(
+              (r) => r.day_key >= startKey && r.day_key <= endKey && r.hidden_from_board === 0 && r.effective_sec > 0
+            );
+            return {
+              total_sec: rows.reduce((s, r) => s + r.effective_sec, 0),
+              total_conq: rows.reduce((s, r) => s + r.conquered_count, 0),
+              participants: new Set(rows.map((r) => r.client_id)).size
+            };
+          }
+          if (sql.includes('COUNT(DISTINCT day_key) AS active_days') && sql.includes('client_id = ?')) {
+            const [startKey, endKey, cid] = args;
+            const rows = [...board.values()].filter(
+              (r) =>
+                r.day_key >= startKey &&
+                r.day_key <= endKey &&
+                r.client_id === cid &&
+                r.hidden_from_board === 0 &&
+                r.effective_sec > 0
+            );
+            return {
+              total_sec: rows.reduce((s, r) => s + r.effective_sec, 0),
+              total_ans: rows.reduce((s, r) => s + r.answered_count, 0),
+              total_conq: rows.reduce((s, r) => s + r.conquered_count, 0),
+              active_days: new Set(rows.map((r) => r.day_key)).size
+            };
+          }
           if (sql.includes('COALESCE(SUM(effective_sec), 0) AS total_sec')) {
             const dayKey = args[0];
             const list = [...board.values()].filter(
@@ -113,6 +141,44 @@ function createInMemoryMotivationDB() {
         async all() {
           if (sql.includes('FROM site_settings')) {
             return { results: [...settings.entries()].map(([key, value]) => ({ key, value })) };
+          }
+          if (sql.includes('GROUP BY l.client_id') && sql.includes('l.day_key >= ? AND l.day_key <= ?')) {
+            const [startKey, endKey] = args;
+            const grouped = new Map();
+            for (const r of board.values()) {
+              if (r.day_key < startKey || r.day_key > endKey || r.hidden_from_board !== 0 || r.effective_sec <= 0) {
+                continue;
+              }
+              const cur = grouped.get(r.client_id) || {
+                client_id: r.client_id,
+                total_sec: 0,
+                total_ans: 0,
+                total_conq: 0,
+                days: new Set(),
+                last_updated_at: 0
+              };
+              cur.total_sec += r.effective_sec;
+              cur.total_ans += r.answered_count;
+              cur.total_conq += r.conquered_count;
+              cur.days.add(r.day_key);
+              cur.last_updated_at = Math.max(cur.last_updated_at, r.updated_at || 0);
+              grouped.set(r.client_id, cur);
+            }
+            const results = [...grouped.values()]
+              .map((g) => {
+                const p = profiles.get(g.client_id) || {};
+                return {
+                  ...p,
+                  client_id: g.client_id,
+                  total_sec: g.total_sec,
+                  total_ans: g.total_ans,
+                  total_conq: g.total_conq,
+                  active_days: g.days.size,
+                  last_updated_at: g.last_updated_at
+                };
+              })
+              .sort((a, b) => b.total_sec - a.total_sec || b.active_days - a.active_days || a.last_updated_at - b.last_updated_at);
+            return { results };
           }
           if (sql.includes('FROM daily_study_leaderboard l') && sql.includes('JOIN study_profiles p')) {
             const dayKey = args[0];
@@ -795,4 +861,124 @@ test('Custom Lighthouse Motto: compliance validation, Worker E2E persistence, da
   assert.equal(merged.mottoMode, 'custom');
   assert.equal(merged.customMotto, '期末全科冲满绩！');
   assert.equal(resolveCosmeticsMotto(merged).mottoText, '期末全科冲满绩！');
+});
+
+test('Leaderboard Audit Fixes: tie gap>=1s, sub-60s participant & subject board consistency, profile preserves subject snapshot, and cross-timezone ledger', async () => {
+  const worker = (await import('../workers/comments-api/src/index.js')).default;
+  const db = createInMemoryMotivationDB();
+  const env = { ADMIN_TOKEN: 'admin-secret-audit', DB: db };
+  const req = (method, p, body = null, extraHeaders = {}) =>
+    worker.fetch(
+      new Request(`https://api.example${p}`, {
+        method,
+        headers: {
+          'Content-Type': 'application/json',
+          'CF-Connecting-IP': '10.0.2.9',
+          ...extraHeaders
+        },
+        body: body != null ? JSON.stringify(body) : undefined
+      }),
+      env
+    );
+
+  // Two learners both log 45s in probability (tie on effective_sec, < 60s)
+  const a1 = await (
+    await req('POST', '/motivation/heartbeat', {
+      client_id: 'tie_learner_alpha',
+      subject_id: 'probability',
+      delta_effective_sec: 45,
+      delta_answered: 2
+    })
+  ).json();
+  assert.equal(a1.pool.participantsCount, 1);
+  assert.equal(a1.subjectTopList.length, 1);
+  assert.equal(a1.me.subjectRank, 1);
+  assert.equal(a1.me.isSubjectLeader, false); // <60s should not unlock subject_pilot crown yet
+
+  const b1 = await (
+    await req('POST', '/motivation/heartbeat', {
+      client_id: 'tie_learner_beta',
+      subject_id: 'probability',
+      delta_effective_sec: 45,
+      delta_answered: 2
+    })
+  ).json();
+  assert.equal(b1.me.rank, 2);
+  assert.ok(b1.me.gapToPrevSec >= 1, 'Tied #2 learner must never see "距上一名仅差 0 秒"');
+  assert.equal(b1.me.subjectRank, 2);
+  assert.ok(b1.me.subjectGapToPrevSec >= 1, 'Tied #2 in subject track must have gap >= 1s');
+
+  // Updating profile with subject_id preserves subjectTopList in returned snapshot
+  const profRes = await (
+    await req('POST', '/motivation/profile', {
+      client_id: 'tie_learner_beta',
+      subject_id: 'probability',
+      display_mode: 'nickname',
+      nickname: '概率冲刺生'
+    })
+  ).json();
+  assert.equal(profRes.ok, true);
+  assert.equal(profRes.subjectTopList.length, 2);
+  assert.equal(profRes.subjectTopList[1].displayName, '概率冲刺生');
+
+  // Seed yesterday record for alpha so 7d steady board aggregates 2 active days and yesterday review finds alpha
+  const yDate = new Date(Date.now() + 8 * 3600 * 1000 - 86400 * 1000);
+  const yKey = `${yDate.getUTCFullYear()}-${String(yDate.getUTCMonth() + 1).padStart(2, '0')}-${String(yDate.getUTCDate()).padStart(2, '0')}`;
+  db.board.set(`${yKey}::tie_learner_alpha`, {
+    day_key: yKey,
+    client_id: 'tie_learner_alpha',
+    effective_sec: 600,
+    answered_count: 12,
+    conquered_count: 3,
+    active_subject_id: 'probability',
+    subject_sec_json: JSON.stringify({ probability: 600 }),
+    last_study_at: Date.now() - 86400 * 1000,
+    continuous_no_answer_sec: 0,
+    suspicious_flags: 0,
+    hidden_from_board: 0,
+    updated_at: Date.now() - 86400 * 1000
+  });
+
+  const yestRes = await (
+    await req('GET', '/motivation/history?range=yesterday', null, { 'X-Client-Id': 'tie_learner_alpha' })
+  ).json();
+  assert.equal(yestRes.ok, true);
+  assert.equal(yestRes.range, 'yesterday');
+  assert.equal(yestRes.list.length, 1);
+  assert.equal(yestRes.list[0].effectiveSec, 600);
+
+  const weekRes = await (
+    await req('GET', '/motivation/history?range=7d', null, { 'X-Client-Id': 'tie_learner_alpha' })
+  ).json();
+  assert.equal(weekRes.ok, true);
+  assert.equal(weekRes.range, '7d');
+  assert.equal(weekRes.list[0].effectiveSec, 645);
+  assert.equal(weekRes.list[0].activeDays, 2);
+  assert.equal(weekRes.me.rank, 1);
+  assert.equal(weekRes.me.activeDays, 2);
+
+  // Cross-timezone reported ledger keeps baseline across China midnight while local date is unchanged,
+  // and resets cleanly when local date rolls over.
+  const prevLS = globalThis.localStorage;
+  globalThis.localStorage = createMemoryLocalStorage();
+  try {
+    globalThis.localStorage.setItem(
+      'feh-motivation-reported-v1',
+      JSON.stringify({
+        dayKey: '2027-01-01',
+        localDateKey: '2027-01-01',
+        effectiveSec: 300,
+        answered: 10,
+        conquered: 2,
+        subjectSec: { probability: 300 }
+      })
+    );
+    const sameLocalNextChina = loadReportedLedger('2027-01-02', { localDateKey: '2027-01-01' });
+    assert.equal(sameLocalNextChina.effectiveSec, 300);
+
+    const nextLocalSameChina = loadReportedLedger('2027-01-01', { localDateKey: '2027-01-02' });
+    assert.equal(nextLocalSameChina.effectiveSec, 0);
+  } finally {
+    globalThis.localStorage = prevLS;
+  }
 });

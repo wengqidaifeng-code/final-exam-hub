@@ -742,7 +742,7 @@
 }
 .adminBarRow {
   display: grid;
-  grid-template-columns: minmax(78px, 112px) 1fr auto;
+  grid-template-columns: minmax(108px, 152px) 1fr auto;
   align-items: center;
   gap: 10px;
   font-size: 12.5px;
@@ -776,37 +776,89 @@
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
+.adminAnalyticsBox.isWideTrend {
+  grid-column: 1 / -1;
+}
 .adminTrendTable {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 7px;
   font-size: 12.5px;
   font-variant-numeric: tabular-nums;
+  overflow-x: auto;
 }
 .adminTrendHead,
 .adminTrendRow {
   display: grid;
-  grid-template-columns: 52px minmax(72px, 1fr) 56px 74px 66px;
+  grid-template-columns: 56px minmax(128px, 1.5fr) 74px 86px 84px;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
+  min-width: 460px;
 }
 .adminTrendHead {
   color: var(--muted);
   font-weight: 600;
-  padding-bottom: 4px;
+  padding-bottom: 5px;
   border-bottom: 1px dashed var(--line);
 }
 .adminTrendDau {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
+  min-width: 0;
 }
-.adminTrendDau i {
-  display: inline-block;
+.adminTrendTrack {
+  flex: 1;
+  min-width: 36px;
+  max-width: 140px;
   height: 7px;
   border-radius: 999px;
+  background: var(--line);
+  overflow: hidden;
+}
+.adminTrendTrack i {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
   background: var(--brand);
-  max-width: 72px;
+}
+.adminTrendNum {
+  white-space: nowrap;
+  flex-shrink: 0;
+  min-width: 24px;
+}
+.adminPagerBar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 14px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  font-size: 13px;
+}
+.adminReviewNoteInput {
+  flex: 1;
+  min-width: 200px;
+  min-height: 34px;
+  padding: 5px 10px;
+  font-size: 13px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  color: var(--ink);
+}
+.adminReviewNoteBanner {
+  margin-top: 8px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: var(--bg);
+  border-left: 3px solid var(--brand);
+  font-size: 12.5px;
+  color: var(--muted);
 }
 .adminKpiCard {
   padding: 14px 16px;

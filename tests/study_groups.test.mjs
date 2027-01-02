@@ -86,6 +86,19 @@ function createGroupsD1Mock() {
             }
             return null;
           }
+          if (s.startsWith('SELECT COUNT(*) AS cnt FROM room_messages WHERE room_id = ? AND id > ? AND deleted = 0 AND member_id != ?')) {
+            const [roomId, afterId, selfMemberId] = params;
+            const cnt = messages.filter(
+              (m) => m.room_id === roomId && m.id > Number(afterId) && !m.deleted && m.member_id !== selfMemberId
+            ).length;
+            return { cnt };
+          }
+          if (s.startsWith('SELECT id, nickname, role FROM room_members WHERE room_id = ? AND member_token_hash = ?')) {
+            for (const m of members.values()) {
+              if (m.room_id === params[0] && m.member_token_hash === params[1]) return { ...m };
+            }
+            return null;
+          }
           if (s.startsWith('SELECT COUNT(*) AS cnt FROM room_members WHERE room_id = ?')) {
             let cnt = 0;
             for (const m of members.values()) {
@@ -172,6 +185,16 @@ function createGroupsD1Mock() {
               .filter((m) => m.room_id === roomId && m.id > Number(afterId))
               .sort((a, b) => a.id - b.id)
               .slice(0, Number(limit))
+              .map((m) => ({ ...m }));
+            return { results: rows };
+          }
+          if (s.startsWith('SELECT * FROM ( SELECT * FROM room_messages WHERE room_id = ? AND id < ? ORDER BY id DESC LIMIT ? )')) {
+            const [roomId, beforeId, limit] = params;
+            const rows = messages
+              .filter((m) => m.room_id === roomId && m.id < Number(beforeId))
+              .sort((a, b) => b.id - a.id)
+              .slice(0, Number(limit))
+              .reverse()
               .map((m) => ({ ...m }));
             return { results: rows };
           }
@@ -1130,5 +1153,142 @@ test('Phase 1 Sync & Speed: group mutations fire sync events, leave tombstones p
     globalThis.localStorage = prevLS;
     globalThis.window = prevWindow;
     globalThis.CustomEvent = prevCustomEvent;
+  }
+});
+
+test('Study Groups Audit Fixes: /groups/summaries unread counts, WS disconnect presence drop, PK my_submission, persistent local focus & safe LaTeX truncation', async () => {
+  const prevLS = globalThis.localStorage;
+  globalThis.localStorage = createLocalStorageMock();
+  try {
+    const { default: worker } = await import('../workers/comments-api/src/index.js');
+    const { RealtimeHub } = await import('../workers/comments-api/src/realtimeHub.js');
+    const { saveLocalGroupFocus, loadLocalGroupFocus, clearLocalGroupFocus } = await import('../src/core/studyGroups.js');
+    const { truncateRichText } = await import('../src/core/render.js');
+
+    const db = createGroupsD1Mock();
+    const env = { DB: db };
+    const api = async (method, p, { body = null, token = '', ip = '10.2.0.1' } = {}) => {
+      const headers = { Origin: 'https://20268686.xyz', 'CF-Connecting-IP': ip, 'Content-Type': 'application/json' };
+      if (token) headers['X-Group-Token'] = token;
+      const res = await worker.fetch(
+        new Request(`https://api.20268686.xyz${p}`, {
+          method,
+          headers,
+          body: body != null ? JSON.stringify(body) : undefined
+        }),
+        env
+      );
+      return { status: res.status, data: await res.json() };
+    };
+
+    // 1. Create room & join second member, send messages, check /groups/summaries unread counts
+    const cRes = await api('POST', '/groups', { body: { name: '概统互助群', nickname: '小张' } });
+    const roomId = cRes.data.room.id;
+    const ownerTok = cRes.data.member_token;
+    const jRes = await api('POST', '/groups/join', {
+      body: { invite_code: cRes.data.room.invite_code, nickname: '小李' },
+      ip: '10.2.0.2'
+    });
+    const memTok = jRes.data.member_token;
+
+    const m1 = await api('POST', `/groups/${roomId}/messages`, { token: ownerTok, body: { body: '第一条消息' } });
+    const m2 = await api('POST', `/groups/${roomId}/messages`, { token: ownerTok, body: { body: '第二条消息' } });
+    assert.equal(m1.status, 201);
+    assert.equal(m2.status, 201);
+
+    // 1b. Paginate older messages with before_id
+    const olderRes = await api('GET', `/groups/${roomId}/messages?before_id=${m2.data.message.id}&limit=10`, {
+      token: memTok
+    });
+    assert.equal(olderRes.status, 200);
+    assert.equal(olderRes.data.ok, true);
+    assert.ok(olderRes.data.messages.some((m) => m.id === m1.data.message.id));
+    assert.ok(olderRes.data.messages.every((m) => m.id < m2.data.message.id));
+    assert.equal(olderRes.data.has_more, false);
+
+    const sumRes = await api('POST', '/groups/summaries', {
+      body: {
+        rooms: [
+          { room_id: roomId, member_token: memTok, after_id: m1.data.message.id },
+          { room_id: '11111111-1111-1111-1111-111111111111', member_token: 'invalid-token-1234567890', after_id: 0 }
+        ]
+      }
+    });
+    assert.equal(sumRes.status, 200);
+    assert.equal(sumRes.data.summaries.length, 2);
+    assert.equal(sumRes.data.summaries[0].valid, true);
+    assert.equal(sumRes.data.summaries[0].unread_count, 1);
+    assert.ok(sumRes.data.summaries[0].last_message_preview.includes('第二条消息'));
+    assert.equal(sumRes.data.summaries[1].valid, false);
+
+    // 2. PK GET returns viewer-scoped my_submission
+    const pkCreate = await api('POST', `/groups/${roomId}/pk`, {
+      token: ownerTok,
+      body: { title: '复盘测试PK', subject_id: 'probability', subject_name: '概率论', question_ids: ['q1', 'q2'], duration_sec: 300 }
+    });
+    const pkId = pkCreate.data.pk.id;
+    await api('POST', `/groups/${roomId}/pk/${pkId}/submit`, {
+      token: memTok,
+      body: { results: { q1: true, q2: false }, elapsed_sec: 30 }
+    });
+    const pkGetMem = await api('GET', `/groups/${roomId}/pk/${pkId}`, { token: memTok });
+    assert.equal(pkGetMem.data.pk.my_submission.correct_count, 1);
+    assert.equal(pkGetMem.data.pk.my_submission.results.q2, false);
+    const pkGetOwner = await api('GET', `/groups/${roomId}/pk/${pkId}`, { token: ownerTok });
+    assert.equal(pkGetOwner.data.pk.my_submission, null);
+
+    // 3. RealtimeHub webSocketClose immediately excludes closing socket from presence broadcast
+    const createMockWs = (att) => {
+      const sent = [];
+      let attachment = att;
+      return {
+        sent,
+        readyState: 1,
+        send(s) {
+          sent.push(JSON.parse(s));
+        },
+        close() {
+          this.readyState = 3;
+        },
+        serializeAttachment(v) {
+          attachment = v;
+        },
+        deserializeAttachment() {
+          return attachment;
+        }
+      };
+    };
+    const wsA = createMockWs({ channelType: 'group', memberId: 'mA', nickname: 'A' });
+    const wsB = createMockWs({ channelType: 'group', memberId: 'mB', nickname: 'B' });
+    const hub = new RealtimeHub({ getWebSockets: () => [wsA, wsB] }, {});
+    await hub.webSocketMessage(wsA, JSON.stringify({ type: 'update_profile', nickname: 'A改名' }));
+    assert.equal(wsA.deserializeAttachment().nickname, 'A改名');
+    await hub.webSocketClose(wsA);
+    const lastPresence = wsB.sent.filter((e) => e.type === 'group:presence').pop();
+    assert.ok(lastPresence);
+    assert.deepEqual(lastPresence.presence.online_member_ids, ['mB']);
+
+    // 4. Persistent local focus desk survives reload and supports post-timer settlement
+    saveLocalGroupFocus(roomId, {
+      subjectId: 'probability',
+      subjectName: '概率论',
+      durationMin: 25,
+      startedAt: Date.now() - 26 * 60 * 1000,
+      endsAt: Date.now() - 60 * 1000,
+      baseline: { done: 10, mastered: 2 }
+    });
+    const loadedFocus = loadLocalGroupFocus(roomId);
+    assert.ok(loadedFocus);
+    assert.equal(loadedFocus.baseline.done, 10);
+    clearLocalGroupFocus(roomId);
+    assert.equal(loadLocalGroupFocus(roomId), null);
+
+    // 5. truncateRichText avoids slicing inline LaTeX in half
+    const texSample = '已知随机变量服从正态分布，求概率 $P(X > \\mu + 2\\sigma)$ 的近似值并比较大小';
+    const cut = truncateRichText(texSample, 24);
+    const dollarCnt = (cut.match(/(?<!\\)\$/g) || []).length;
+    assert.equal(dollarCnt % 2, 0, `Truncated rich preview must keep balanced inline $: ${cut}`);
+  } finally {
+    globalThis.localStorage = prevLS;
   }
 });

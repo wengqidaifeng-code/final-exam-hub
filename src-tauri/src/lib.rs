@@ -18,8 +18,10 @@ async fn check_native_update(app: tauri::AppHandle) -> Result<serde_json::Value,
 async fn install_native_update(app: tauri::AppHandle, version: String) -> Result<(), String> {
     // Never accept a URL, executable path or signature from the webview.
     let update = latest(&app, 300).await?.ok_or("No update available")?;
-    let prefix = format!("https://github.com/wengqidaifeng-code/final-exam-hub/releases/download/v{version}/");
-    if update.version != version || !update.download_url.as_str().starts_with(&prefix) {
+    let proxy_prefix = format!("https://api.20268686.xyz/downloads/release/v{version}/");
+    let github_prefix = format!("https://github.com/wengqidaifeng-code/final-exam-hub/releases/download/v{version}/");
+    let url = update.download_url.as_str();
+    if update.version != version || (!url.starts_with(&proxy_prefix) && !url.starts_with(&github_prefix)) {
         return Err("Release changed, check again".into());
     }
     update.download_and_install(|_, _| {}, || {}).await.map_err(|e| e.to_string())?;
