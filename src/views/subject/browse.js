@@ -94,7 +94,9 @@ export function renderSummaryCard(ctx, x, seq) {
             ? `<div><b>参考答案：${renderRich(ansStr)}</b>${
                 x.jNote ? ` <span class="pill warn">${esc(x.jNote)}</span>` : ''
               }</div>`
-            : `<div><b>参考答案</b></div>`
+            : String(x.ans || '').includes('【参考答案】')
+              ? ''
+              : `<div><b>参考答案</b></div>`
         }
         ${x.ans ? formatStructuredExplanation(x.ans, renderRich, x.img) : ''}
         ${renderVideoBannerHtml(x.video)}
@@ -497,7 +499,7 @@ export function renderExamplesView(ctx) {
               ${renderImageGallery(exImgs, `${ex.title || ''} ${ex.material || ''} ${subQText}`)}
               ${fold(
                 '展开完整参考答案与解析',
-                `<div class="ansPanel"><div class="ansText">${renderRich(fullAnsText, exImgs)}</div></div>`,
+                `<div class="ansPanel">${formatStructuredExplanation(fullAnsText, renderRich, exImgs, { expandDetails: true })}</div>`,
                 true
               )}
               ${ex.tips ? `<div class="warn"><b>答题模板与技巧：</b>${renderRich(ex.tips, exImgs)}</div>` : ''}
@@ -603,8 +605,8 @@ export function renderSubjectiveView(ctx, top = true) {
               showBilingual
                 ? renderBilingualFlipHtml(x.mat, x.ans, x.id, x.pairs)
                 : `<div class="ansPanel">
-                    <b>完整参考答案</b>
-                    ${showCloze ? renderClozeAnswerHtml(x.ans, x.key, x.img) : `<div class="ansText">${renderRich(x.ans, x.img)}</div>`}
+                    ${String(x.ans || '').includes('【参考答案】') ? '' : '<b>完整参考答案</b>'}
+                    ${showCloze ? renderClozeAnswerHtml(x.ans, x.key, x.img) : formatStructuredExplanation(x.ans, renderRich, x.img, { expandDetails: true })}
                     ${renderWalkthrough(x.walk, fold)}
                   </div>
                   <button type="button" class="peekBtn noPrint" data-peek="1">展开参考答案</button>`
