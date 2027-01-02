@@ -25,6 +25,19 @@ export const VALID_ACTION_TYPES = [
  */
 export const RELEASE_ANNOUNCEMENTS = [
   {
+    id: '2027-01-02-v4.8.1-signed-release',
+    version: 'v4.8.1',
+    date: '2027-01-02',
+    tag: '安装提醒',
+    title: '首次换用长期签名版，请先备份学习记录',
+    summary: '旧版 Android v4.6.0 使用了临时签名。请先保存并核对备份，再卸载旧版安装新 APK。Windows 和 Mac 首次也需手动安装新版。',
+    highlights: [
+      { title: '旧版导出', desc: '在设置与同步导出全站完整 JSON，存到应用外。也可以复制进度码到其他设备，先验证能恢复。' },
+      { title: '新版恢复', desc: '打开跨设备同步的「进度码 / JSON」，选择备份文件或粘贴进度码。以后可在应用内检查更新。' }
+    ],
+    actions: [{ type: 'navigate', target: '#/settings', label: '打开设置与同步', primary: true }]
+  },
+  {
     id: '2027-01-02-v4.8.0-native-updates',
     version: 'v4.8.0',
     date: '2027-01-02',

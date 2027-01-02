@@ -191,7 +191,7 @@
 
 1. 在可信维护机上执行 `npx -y @tauri-apps/cli@2 signer generate -w ~/.tauri/feh.key`，已有密钥请复用。将公钥文件内容写入 GitHub Actions 变量 `TAURI_UPDATER_PUBLIC_KEY`，私钥内容和密码分别写入 Secrets `TAURI_SIGNING_PRIVATE_KEY`、`TAURI_SIGNING_PRIVATE_KEY_PASSWORD`。离线备份密钥，切勿提交。更新签名不等同于 Windows 代码签名或 Apple 公证。
 2. 复用上一版 APK 的 keystore，设置 Secrets `ANDROID_KEYSTORE_BASE64`、`ANDROID_KEYSTORE_PASS`、`ANDROID_KEY_ALIAS`、`ANDROID_KEY_PASS`。用 `apksigner verify --print-certs` 比较新旧证书。若旧临时密钥已丢失，先通知用户备份，新的固定签名无法覆盖旧包。
-3. 同步 package、Tauri、Cargo、公告版本，使用递增的稳定版 x.y.z（次版本、修订各不超过 999）。推送对应 vX.Y.Z 标签，或从 main 手动运行 release-apps。PR 仅编译，发布要求三端成功，不覆盖已有 Release。脚本生成 latest.json 和 android.json，缺少签名将阻止发版。
+3. 同步 package、Tauri、Cargo、公告版本，使用递增的稳定版 x.y.z（次版本、修订各不超过 999）。推送对应 vX.Y.Z 标签，或从 main 或 release/native-X.Y.Z 手动运行 release-apps 仅暂存 signed-candidate 验证包，手动运行不直接发布。PR 仅编译，发布要求三端成功，不覆盖已有 Release。脚本生成 latest.json 和 android.json，缺少签名将阻止发版。
 4. 首次手动安装签名版。下一版用测试设备检查稍后再说、设置手动检查、离线启动、升级后保留记录与异常签名拒绝。macOS 先将应用拖入 Applications，Android 按系统提示授权并再次检查更新。
   - `public/manifest.webmanifest` 必须保持 `icon-192.png`、`icon-512.png`、`icon-maskable-512.png` 与 `apple-touch-icon.png` 完整（修改 `public/icon.svg` 后请运行 `python scripts/generate_pwa_icons.py` 同步重新生成 PWA 与 Tauri 图标）。`public/sw.js` 当前使用 `CACHE_NAME = 'final-exam-hub-v8'`，若修改了核心入口资源或发生破坏性缓存结构变更，请同步递增版本号（如 `v9`）。
 
