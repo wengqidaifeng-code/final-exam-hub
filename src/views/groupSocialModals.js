@@ -6,7 +6,7 @@
  * 4. Client-Side Image Compression for Handwritten Solutions / Exam Photos
  */
 import { esc } from '../core/escape.js';
-import { renderRich, renderImageGallery } from '../core/render.js';
+import { renderRich, renderImageGallery, truncateRichText } from '../core/render.js';
 import { getMode, isSubjective, judgeObjective, formatCorrectAnswer, isAnswered } from '../core/judge.js';
 import { formatStructuredExplanation } from '../core/uiAssets.js';
 import { SUBJECTS, getSubjectMeta } from '../subjects/registry.js';
@@ -276,6 +276,7 @@ export async function openPkArenaModal({
   pkId,
   me,
   fetchSubjectData,
+  onLaunchPractice = null,
   onPostedMessage = () => {},
   onNotify = () => {}
 }) {
@@ -485,6 +486,12 @@ export async function openPkArenaModal({
     }
 
     const answeredCnt = pk.question_ids.filter(isPkQuestionAnswered).length;
+    const navDotsHtml = pk.question_ids
+      .map((id, idx) => {
+        const isAns = isPkQuestionAnswered(id);
+        return `<button type="button" class="sgPkNavDot ${idx === curIdx ? 'isCur' : ''} ${isAns ? 'isDone' : ''}" data-pk-jump="${idx}" title="第 ${idx + 1} 题${isAns ? '（已答）' : '（未答）'}">${idx + 1}</button>`;
+      })
+      .join('');
 
     dlg.innerHTML = `
       <div class="between">
@@ -499,7 +506,9 @@ export async function openPkArenaModal({
         </div>
       </div>
 
-      <div style="margin-top:12px">${bodyHtml}</div>
+      <div class="sgPkNavStrip" id="pkNavStrip">${navDotsHtml}</div>
+
+      <div style="margin-top:10px">${bodyHtml}</div>
 
       <div class="between" style="margin-top:14px">
         <div class="row" style="gap:8px">
@@ -514,6 +523,15 @@ export async function openPkArenaModal({
     dlg.querySelector('#pkSwitchBoard')?.addEventListener('click', () => {
       mode = 'board';
       render();
+    });
+    dlg.querySelectorAll('[data-pk-jump]').forEach((b) => {
+      b.addEventListener('click', () => {
+        const nextIdx = Number(b.dataset.pkJump);
+        if (Number.isFinite(nextIdx) && nextIdx >= 0 && nextIdx < total) {
+          curIdx = nextIdx;
+          render();
+        }
+      });
     });
     dlg.querySelector('#pkPrev')?.addEventListener('click', () => {
       curIdx = Math.max(0, curIdx - 1);
@@ -575,16 +593,22 @@ export async function openPkArenaModal({
     const canEnd = pk.status === 'active' && (me?.role === 'owner' || me?.id === pk.creator_member_id);
     const hardest = pk.hardest_question;
     const hardestQ = hardest ? qMap.get(hardest.question_id) : null;
+    const liveRem = Math.max(0, Math.ceil((pk.ends_at - Date.now()) / 1000));
+    const mySub = pk.my_submission || null;
+    const myWrongIds = mySub?.results
+      ? pk.question_ids.filter((qid) => mySub.results[qid] === false)
+      : [];
+    const qStats = Array.isArray(pk.question_stats) ? pk.question_stats : [];
 
     dlg.innerHTML = `
       <div class="between">
         <div>
           <h2 style="margin:0;font-size:18px">🏆 ${esc(pk.title)} · 战报榜单</h2>
-          <small class="muted">${esc(pk.subject_name)} · ${pk.question_ids.length} 题 · ${pk.status === 'ended' ? '已结束' : `剩余 ${formatSecClock(pk.remaining_sec)}`} · ${pk.participant_count} 人交卷</small>
+          <small class="muted">${esc(pk.subject_name)} · ${pk.question_ids.length} 题 · <span id="pkBoardStatusText">${pk.status === 'ended' || liveRem <= 0 ? '已结束' : `剩余 ${formatSecClock(liveRem)}`}</span> · ${pk.participant_count} 人交卷</small>
         </div>
         <div class="row" style="gap:6px">
-          ${pk.status === 'active' && !alreadySubmitted ? '<button type="button" class="primary miniBtn" id="pkPlayBtn">⚔️ 加入抢答</button>' : ''}
-          ${canEnd ? '<button type="button" class="secondaryBtn miniBtn" id="pkEndBtn">提前结束</button>' : ''}
+          ${pk.status === 'active' && liveRem > 0 && !alreadySubmitted ? '<button type="button" class="primary miniBtn" id="pkPlayBtn">⚔️ 加入抢答</button>' : ''}
+          ${canEnd && liveRem > 0 ? '<button type="button" class="secondaryBtn miniBtn" id="pkEndBtn">提前结束</button>' : ''}
           <button type="button" class="miniBtn" id="pkRefreshBtn">刷新</button>
           <button type="button" class="miniBtn" id="pkArenaClose">关闭</button>
         </div>
@@ -598,7 +622,7 @@ export async function openPkArenaModal({
                   <span class="sgMistakeReason">💀 全群阵亡率最高：${hardest.wrong_rate}%（${hardest.wrong}/${hardest.attempts} 人做错）</span>
                   <small class="muted">${esc(hardestQ?.n ? `第 ${hardestQ.n} 题` : hardest.question_id)}</small>
                 </div>
-                <div class="sgMistakePreview">${esc(String(hardestQ?.q || hardest.question_id).replace(/\s+/g, ' ').slice(0, 160))}</div>
+                <div class="sgMistakePreview">${renderRich(truncateRichText(hardestQ?.q || hardest.question_id, 160))}</div>
                 <div class="sgCardActions">
                   <button type="button" class="primary miniBtn" id="pkPinHardestBtn">📌 一键发进群${me?.role === 'owner' ? '并置顶' : ''}讨论</button>
                 </div>
@@ -629,6 +653,52 @@ export async function openPkArenaModal({
               : `<p class="muted" style="margin:0">还没有人交卷，快来抢第一名！</p>`
           }
         </div>
+
+        ${
+          (mySub || pk.status === 'ended') && qStats.length
+            ? `<div>
+                <div class="between" style="margin-bottom:8px;flex-wrap:wrap;gap:6px">
+                  <h3 style="margin:0;font-size:15px">📋 逐题复盘与全群阵亡率</h3>
+                  ${
+                    onLaunchPractice && myWrongIds.length
+                      ? `<button type="button" class="primary miniBtn" id="pkRetryWrongBtn">⚡ 重刷我做错的 ${myWrongIds.length} 题</button>`
+                      : ''
+                  }
+                </div>
+                <div class="sgPkReviewList">
+                  ${qStats
+                    .map((st, idx) => {
+                      const q = qMap.get(st.question_id);
+                      const myOk = mySub?.results && Object.prototype.hasOwnProperty.call(mySub.results, st.question_id)
+                        ? Boolean(mySub.results[st.question_id])
+                        : null;
+                      const badge =
+                        myOk === true
+                          ? '<span class="pill ok">✓ 答对</span>'
+                          : myOk === false
+                            ? '<span class="pill bad">✕ 做错</span>'
+                            : '';
+                      const ansText = q ? formatCorrectAnswer(q) : '';
+                      return `<details class="sgPkReviewItem ${myOk === false ? 'isWrong' : ''}">
+                        <summary class="sgPkReviewHead">
+                          <div class="row" style="gap:6px;min-width:0">
+                            <strong>#${idx + 1}</strong>
+                            ${badge}
+                            <span class="sgPkReviewStem">${renderRich(truncateRichText(q?.q || st.question_id, 72))}</span>
+                          </div>
+                          <span class="muted" style="font-size:12px;flex-shrink:0">阵亡率 ${st.wrong_rate}% (${st.wrong}/${st.attempts})</span>
+                        </summary>
+                        <div class="sgPkReviewBody">
+                          ${ansText ? `<div><strong>参考答案：</strong>${renderRich(ansText)}</div>` : ''}
+                          ${q?.ans ? `<div style="margin-top:4px;font-size:12.5px">${formatStructuredExplanation(q.ans, renderRich, Array.isArray(q.img) ? q.img : q.img ? [q.img] : [])}</div>` : ''}
+                        </div>
+                      </details>`;
+                    })
+                    .join('')}
+                </div>
+              </div>`
+            : ''
+        }
       </div>
     `;
 
@@ -636,6 +706,11 @@ export async function openPkArenaModal({
     dlg.querySelector('#pkRefreshBtn')?.addEventListener('click', async () => {
       await loadPk();
       render();
+    });
+    dlg.querySelector('#pkRetryWrongBtn')?.addEventListener('click', () => {
+      if (!myWrongIds.length || !onLaunchPractice) return;
+      dlg.close();
+      onLaunchPractice(pk.subject_id, myWrongIds, `${pk.title} · 我的错题复盘`);
     });
     dlg.querySelector('#pkPlayBtn')?.addEventListener('click', () => {
       markPlayStarted();
@@ -686,7 +761,11 @@ export async function openPkArenaModal({
     const nextPk = ev?.detail;
     if (!nextPk || nextPk.id !== pkId) return;
     const wasPlaying = mode === 'play';
-    pk = nextPk;
+    // Preserve personal submission breakdown if broadcast omitted viewer-scoped `my_submission`
+    pk = {
+      ...nextPk,
+      my_submission: nextPk.my_submission || pk?.my_submission || null
+    };
     if (nextPk.status === 'ended' && wasPlaying) {
       stopTimer();
       mode = 'board';
@@ -718,6 +797,10 @@ export async function openPkArenaModal({
       const rem = Math.max(0, Math.ceil((pk.ends_at - now) / 1000));
       const clock = dlg.querySelector('#pkClock');
       if (clock) clock.textContent = `⏱ ${formatSecClock(rem)}`;
+      const boardStatus = dlg.querySelector('#pkBoardStatusText');
+      if (boardStatus) {
+        boardStatus.textContent = pk.status === 'ended' || rem <= 0 ? '已结束' : `剩余 ${formatSecClock(rem)}`;
+      }
       // Auto-submit regardless of the currently displayed view (play or board)
       if (
         shouldAutoSubmitPk({ pk, memberId: me?.id, startedAtLocal, submitting, lastFailAt: lastSubmitFailAt, now })
@@ -959,7 +1042,7 @@ export function openFocusDeskModal({
   defaultSubjectId = '',
   activeFocus = [],
   myFocus = null,
-  focusBaseline = null,
+  localFocus = null,
   onUpdated = () => {},
   onNotify = () => {}
 }) {
@@ -968,11 +1051,36 @@ export function openFocusDeskModal({
   dlg.id = 'sgFocusDlg';
   dlg.className = 'sgDialog';
 
-  const isRunning = Boolean(myFocus && myFocus.ends_at > Date.now());
-  const curSnap = snapshotSubjectProgress(myFocus?.subject_id || '');
-  const autoDone = focusBaseline ? Math.max(0, curSnap.done - focusBaseline.done) : 0;
-  const autoMastered = focusBaseline ? Math.max(0, curSnap.mastered - focusBaseline.mastered) : 0;
-  const elapsedMin = myFocus ? Math.max(1, Math.round((Date.now() - myFocus.started_at) / 60000)) : 25;
+  const effectiveMyFocus = myFocus
+    ? {
+        subject_id: myFocus.subject_id || localFocus?.subjectId || '',
+        subject_name: myFocus.subject_name || localFocus?.subjectName || '自主复习',
+        duration_min: Number(myFocus.duration_min || localFocus?.durationMin || 25),
+        started_at: Number(myFocus.started_at || localFocus?.startedAt || Date.now()),
+        ends_at: Number(myFocus.ends_at || localFocus?.endsAt || Date.now())
+      }
+    : localFocus
+      ? {
+          subject_id: localFocus.subjectId || '',
+          subject_name: localFocus.subjectName || '自主复习',
+          duration_min: Number(localFocus.durationMin || 25),
+          started_at: Number(localFocus.startedAt || Date.now()),
+          ends_at: Number(localFocus.endsAt || Date.now())
+        }
+      : null;
+
+  const isRunning = Boolean(effectiveMyFocus);
+  const isFinishedWaitingSettle = Boolean(effectiveMyFocus && effectiveMyFocus.ends_at <= Date.now());
+  const baseline = localFocus?.baseline || null;
+  const curSnap = snapshotSubjectProgress(effectiveMyFocus?.subject_id || '');
+  const autoDone = baseline ? Math.max(0, curSnap.done - baseline.done) : 0;
+  const autoMastered = baseline ? Math.max(0, curSnap.mastered - baseline.mastered) : 0;
+  const elapsedMin = effectiveMyFocus
+    ? Math.min(
+        effectiveMyFocus.duration_min || 180,
+        Math.max(1, Math.round((Math.min(Date.now(), effectiveMyFocus.ends_at) - effectiveMyFocus.started_at) / 60000))
+      )
+    : 25;
 
   dlg.innerHTML = `
     <div class="between">
@@ -990,7 +1098,7 @@ export function openFocusDeskModal({
                   .map(
                     (f) => `<div class="sgMemberRow">
                       <span>🍅 <strong>${esc(f.nickname)}</strong> 正在刷 <strong>${esc(f.subject_name)}</strong></span>
-                      <span class="sgOnlinePill">剩 ${formatSecClock(Math.max(0, Math.ceil((f.ends_at - Date.now()) / 1000)))}</span>
+                      <span class="sgOnlinePill" data-fd-ends="${Number(f.ends_at || 0)}">剩 ${formatSecClock(Math.max(0, Math.ceil((f.ends_at - Date.now()) / 1000)))}</span>
                     </div>`
                   )
                   .join('')}
@@ -1004,7 +1112,11 @@ export function openFocusDeskModal({
       ${
         isRunning
           ? `
-            <h3 style="margin:0;font-size:15px">结算本轮自习并发送战报</h3>
+            <h3 style="margin:0;font-size:15px">${
+              isFinishedWaitingSettle
+                ? `🎉 本轮「${esc(effectiveMyFocus.subject_name)}」已满时 · 结算并发送战报`
+                : `结算本轮「${esc(effectiveMyFocus.subject_name)}」自习并发送战报`
+            }</h3>
             <div class="row" style="gap:10px">
               <div class="sgField" style="flex:1">
                 <label for="fdDoneInput">本轮刷题数</label>
@@ -1051,18 +1163,36 @@ export function openFocusDeskModal({
     </div>
   `;
 
+  const fdTimer = setInterval(() => {
+    const now = Date.now();
+    dlg.querySelectorAll('[data-fd-ends]').forEach((el) => {
+      const endsAt = Number(el.dataset.fdEnds || 0);
+      const rem = Math.max(0, Math.ceil((endsAt - now) / 1000));
+      el.textContent = rem > 0 ? `剩 ${formatSecClock(rem)}` : '已满时';
+    });
+  }, 1000);
+
   dlg.querySelector('#fdClose')?.addEventListener('click', () => dlg.close());
 
   dlg.querySelector('#fdStartBtn')?.addEventListener('click', async () => {
     const sid = dlg.querySelector('#fdSubSel').value;
     const subName = sid ? getSubjectMeta(sid)?.shortName || sid : '自主复习';
     const dur = Number(dlg.querySelector('#fdDurSel').value) || 25;
-    const baseline = snapshotSubjectProgress(sid);
+    const startBaseline = snapshotSubjectProgress(sid);
     const res = await startGroupFocus(roomId, { subjectId: sid, subjectName: subName, durationMin: dur });
     if (!res.ok) return onNotify(res.error || '开启专注失败');
     dlg.close();
     onNotify(`已开启 ${dur} 分钟「${subName}」云端共学！`);
-    onUpdated({ activeFocus: res.data.active_focus, baseline });
+    onUpdated({
+      activeFocus: res.data.active_focus,
+      startedSession: {
+        ...(res.data.session || {}),
+        subjectId: sid,
+        subjectName: subName,
+        durationMin: dur,
+        baseline: startBaseline
+      }
+    });
   });
 
   dlg.querySelector('#fdFinishBtn')?.addEventListener('click', async () => {
@@ -1071,8 +1201,8 @@ export function openFocusDeskModal({
     const note = dlg.querySelector('#fdNoteInput').value.trim();
     const res = await finishGroupFocus(roomId, {
       completed: true,
-      subjectId: myFocus?.subject_id || '',
-      subjectName: myFocus?.subject_name || '自主复习',
+      subjectId: effectiveMyFocus?.subject_id || '',
+      subjectName: effectiveMyFocus?.subject_name || '自主复习',
       actualMin: elapsedMin,
       doneDelta,
       masteredDelta,
@@ -1081,7 +1211,7 @@ export function openFocusDeskModal({
     if (!res.ok) return onNotify(res.error || '发送战报失败');
     dlg.close();
     onNotify('自习战报已发送到群聊！');
-    onUpdated({ activeFocus: res.data.active_focus, message: res.data.message, clearedBaseline: true });
+    onUpdated({ activeFocus: res.data.active_focus, message: res.data.message, clearedLocalFocus: true });
   });
 
   dlg.querySelector('#fdAbortBtn')?.addEventListener('click', async () => {
@@ -1089,13 +1219,16 @@ export function openFocusDeskModal({
     if (!res.ok) return onNotify(res.error || '取消失败');
     dlg.close();
     onNotify('已离开云端自习桌');
-    onUpdated({ activeFocus: res.data.active_focus, clearedBaseline: true });
+    onUpdated({ activeFocus: res.data.active_focus, clearedLocalFocus: true });
   });
 
   dlg.addEventListener('click', (e) => {
     if (e.target === dlg) dlg.close();
   });
-  dlg.addEventListener('close', () => dlg.remove());
+  dlg.addEventListener('close', () => {
+    clearInterval(fdTimer);
+    dlg.remove();
+  });
   document.body.append(dlg);
   dlg.showModal();
 }

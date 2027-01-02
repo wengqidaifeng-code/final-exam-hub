@@ -370,6 +370,21 @@ import {
 
 export { validateNicknameLocal, validateMottoLocal };
 
+export function parseAnonAliasBase(raw) {
+  const s = String(raw || '').trim();
+  if (!s) return '';
+  const base = s.replace(/#\d{2,4}$/, '');
+  return PRESET_ANON_ALIASES.includes(base) ? base : '';
+}
+
+export function isValidStoredAnonAlias(raw) {
+  const s = String(raw || '').trim();
+  if (!s) return false;
+  if (PRESET_ANON_ALIASES.includes(s)) return true;
+  const m = s.match(/^(.+)#(\d{2,4})$/);
+  return Boolean(m && PRESET_ANON_ALIASES.includes(m[1]));
+}
+
 export function resolveCosmeticsMotto(state = {}) {
   const rawId = state?.mottoMode === 'custom' && state?.customMotto ? `custom:${state.customMotto}` : state?.mottoId;
   return parseStoredMotto(rawId, PRESET_MOTTOS, 'steady');
@@ -419,7 +434,7 @@ export function normalizeCosmeticsState(raw) {
     unlockedSkins,
     unlockedTitles,
     displayMode: raw.displayMode === 'nickname' ? 'nickname' : 'anon',
-    anonAlias: PRESET_ANON_ALIASES.includes(raw.anonAlias) ? raw.anonAlias : '',
+    anonAlias: isValidStoredAnonAlias(raw.anonAlias) ? String(raw.anonAlias).trim() : '',
     nickname: typeof raw.nickname === 'string' ? raw.nickname.trim().slice(0, 12) : '',
     mottoMode,
     mottoId: PRESET_MOTTOS.some((m) => m.id === raw.mottoId) ? raw.mottoId : 'steady',

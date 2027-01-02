@@ -29,7 +29,10 @@
   "plugins": {
     "updater": {
       "pubkey": "",
-      "endpoints": ["https://github.com/wengqidaifeng-code/final-exam-hub/releases/latest/download/latest.json"],
+      "endpoints": [
+        "https://api.20268686.xyz/downloads/manifest/latest.json",
+        "https://github.com/wengqidaifeng-code/final-exam-hub/releases/latest/download/latest.json"
+      ],
       "windows": { "installMode": "passive" }
     }
   },

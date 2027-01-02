@@ -1,10 +1,14 @@
 /**
  * Release Announcements & Actionable Changelog Registry
  *
- * MANDATORY REPO RULE:
- * Every user-facing release (feature, fix, or major data update) MUST prepend a new
- * entry at index 0 of RELEASE_ANNOUNCEMENTS, match `package.json` version (`v<semver>`),
- * and include at least one executable `actions` item so users can directly act on the update.
+ * REPO RELEASE CADENCE RULE:
+ * - Do NOT bump `package.json` version or add an announcement for minor bug fixes,
+ *   UI/copy tweaks, worker/infra hotfixes, single-question errata, or docs edits.
+ * - Only cut a new release (`vX.Y.Z`) and prepend an entry at index 0 when accumulated
+ *   user-facing changes reach a meaningful milestone (major feature, new subject or >=20
+ *   questions/cards, >=3-5 notable fixes, or explicit maintainer request).
+ * - Whenever a release IS cut, match `package.json` version (`v<semver>`) and include
+ *   at least one executable `actions` item so users can directly act on the update.
  */
 import { safeGetItem, safeSetItem } from './dataMigration.js';
 
@@ -308,5 +312,7 @@ export function shouldAutoOpenAnnouncementModal({
 } = {}) {
   if (inExamView || hasOpenDialog || hasIncomingSyncParam) return false;
   if (routeView === 'sync' || routeView === 'admin') return false;
+  const latest = getLatestAnnouncement();
+  if (!latest || latest.silent === true) return false;
   return hasUnreadAnnouncement(storage);
 }

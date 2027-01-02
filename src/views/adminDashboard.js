@@ -10,28 +10,56 @@ import { adminMotivationApi } from '../core/motivationApi.js';
 
 function subjectName(sid) {
   if (!sid || sid === '_hub') return '学院大厅 / 总览';
-  return getSubjectMeta(sid)?.name || sid;
+  const meta = getSubjectMeta(sid);
+  if (!meta) return sid;
+  if (meta.majorId && meta.majorId !== 'general' && meta.majorLabel && !meta.name.includes('(') && !meta.name.includes('（')) {
+    return `${meta.name}（${meta.majorLabel}）`;
+  }
+  return meta.name;
 }
 
 const PAGE_LABELS = {
   hub: '全站大厅',
-  portal: '学院大厅',
+  portal: '学院入口大厅',
   college: '学院主页',
+  'college:today': '今日学习计划',
+  'college:courses': '本院课程目录',
+  'college:review': '复习中心',
+  'college:stats': '学习统计',
+  'college:achievements': '自律与成就',
+  'college:settings': '设置与同步',
   groups: '私密学习群',
-  home: '课程概览',
+  sync: '跨设备同步',
+  overview: '课程主页',
+  home: '刷题总览',
+  chapters: '章节精读',
+  sprint: '冲刺规划',
+  special: '专项母题 / 导师',
+  homework: '课后作业',
+  types: '题型汇总',
+  examples: '重点例题',
+  subjective: '大题默写',
+  cards: '速记闪卡',
+  errors: '错题收藏',
+  exams: '仿真模考',
+  backup: '数据同步',
   guide: '复习指南',
   practice: '在线刷题',
   wrong: '错题本',
   wiki: '课程百科',
   comments: '课程讨论',
-  sprint: '冲刺计划',
   notes: '笔记与资料',
   mock: '模拟考试'
 };
 
 function pageLabel(page) {
   if (!page) return '全站大厅';
-  return PAGE_LABELS[page] || page;
+  if (PAGE_LABELS[page]) return PAGE_LABELS[page];
+  if (page.startsWith('college:')) {
+    const sub = page.slice(8);
+    return PAGE_LABELS[`college:${sub}`] || `学院 · ${sub}`;
+  }
+  return page;
 }
 
 function fmtDuration(sec) {
@@ -68,6 +96,30 @@ function fmtDate(iso) {
   return `${d.getMonth() + 1}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
 }
 
+const ADMIN_PAGE_SIZE = 30;
+
+function renderPagerBar({ total = 0, limit = ADMIN_PAGE_SIZE, offset = 0, key }) {
+  const safeTotal = Math.max(0, Number(total) || 0);
+  if (safeTotal <= limit && offset === 0) return '';
+  const curPage = Math.floor(offset / limit) + 1;
+  const totalPages = Math.max(1, Math.ceil(safeTotal / limit));
+  const hasPrev = offset > 0;
+  const hasNext = offset + limit < safeTotal;
+  return `
+    <div class="adminPagerBar">
+      <span class="muted">共 <b>${safeTotal}</b> 条记录 · 第 <b>${curPage}</b> / ${totalPages} 页</span>
+      <div class="row" style="gap:8px">
+        <button type="button" class="miniBtn" data-pager-key="${esc(key)}" data-pager-dir="prev" ${
+          hasPrev ? '' : 'disabled'
+        }>← 上一页</button>
+        <button type="button" class="miniBtn" data-pager-key="${esc(key)}" data-pager-dir="next" ${
+          hasNext ? '' : 'disabled'
+        }>下一页 →</button>
+      </div>
+    </div>
+  `;
+}
+
 export function renderAdminDashboard(root, { onNotify, onPresenceSettingChanged }) {
   const state = {
     authed: Boolean(getStoredAdminToken()),
@@ -76,9 +128,18 @@ export function renderAdminDashboard(root, { onNotify, onPresenceSettingChanged 
     tab: 'comments', // 'comments' | 'wiki' | 'reports' | 'motivation'
     overview: null,
     comments: [],
+    cTotal: 0,
+    cOffset: 0,
     wikiSubs: [],
+    wTotal: 0,
+    wOffset: 0,
     reports: [],
+    rTotal: 0,
+    rOffset: 0,
     motivation: null,
+    mrStatus: 'all',
+    mrOffset: 0,
+    mbOffset: 0,
     cStatus: 'all',
     cSubject: '',
     cQuery: '',
@@ -116,17 +177,49 @@ export function renderAdminDashboard(root, { onNotify, onPresenceSettingChanged 
       const r = await adminApi.listComments({
         status: state.cStatus,
         subjectId: state.cSubject,
-        q: state.cQuery
+        q: state.cQuery,
+        paged: true,
+        limit: ADMIN_PAGE_SIZE,
+        offset: state.cOffset
       });
-      if (r.ok) state.comments = Array.isArray(r.data) ? r.data : [];
+      if (r.ok) {
+        const items = Array.isArray(r.data) ? r.data : Array.isArray(r.data?.items) ? r.data.items : [];
+        state.comments = items;
+        state.cTotal = Number(r.data?.total ?? items.length);
+      }
     } else if (state.tab === 'wiki') {
-      const r = await adminApi.listWikiSubmissions(state.wStatus);
-      if (r.ok) state.wikiSubs = Array.isArray(r.data) ? r.data : [];
+      const r = await adminApi.listWikiSubmissions({
+        status: state.wStatus,
+        paged: true,
+        limit: ADMIN_PAGE_SIZE,
+        offset: state.wOffset
+      });
+      if (r.ok) {
+        const items = Array.isArray(r.data) ? r.data : Array.isArray(r.data?.items) ? r.data.items : [];
+        state.wikiSubs = items;
+        state.wTotal = Number(r.data?.total ?? items.length);
+      }
     } else if (state.tab === 'reports') {
-      const r = await adminApi.listReports({ status: state.rStatus, subjectId: state.rSubject });
-      if (r.ok) state.reports = Array.isArray(r.data) ? r.data : [];
+      const r = await adminApi.listReports({
+        status: state.rStatus,
+        subjectId: state.rSubject,
+        paged: true,
+        limit: ADMIN_PAGE_SIZE,
+        offset: state.rOffset
+      });
+      if (r.ok) {
+        const items = Array.isArray(r.data) ? r.data : Array.isArray(r.data?.items) ? r.data.items : [];
+        state.reports = items;
+        state.rTotal = Number(r.data?.total ?? items.length);
+      }
     } else if (state.tab === 'motivation') {
-      const r = await adminMotivationApi.getBoardAndReports();
+      const r = await adminMotivationApi.getBoardAndReports({
+        rStatus: state.mrStatus,
+        rLimit: ADMIN_PAGE_SIZE,
+        rOffset: state.mrOffset,
+        bLimit: ADMIN_PAGE_SIZE,
+        bOffset: state.mbOffset
+      });
       if (r.ok) state.motivation = r.data;
     }
     if (redraw) draw();
@@ -137,7 +230,7 @@ export function renderAdminDashboard(root, { onNotify, onPresenceSettingChanged 
       <section class="adminLoginCard">
         <span class="pill blue">🛡️ 管理员审查中心</span>
         <h1 style="margin:10px 0 6px">期末自习室 · 管理员后台</h1>
-        <p class="muted" style="margin:0 0 16px">输入 Cloudflare Worker 中配置的 <code>ADMIN_TOKEN</code> 登录，查看实时在线人数、审核课程百科投稿、管理评论与处理刷题勘误。口令仅存于当前浏览器会话，不会明文保存在源码中。</p>
+        <p class="muted" style="margin:0 0 16px">输入 Cloudflare Worker 中配置的 <code>ADMIN_TOKEN</code> 登录。验证通过后将签发 12 小时独立管理员会话令牌（校园网共享 NAT 下安全防误锁），口令仅存于当前浏览器会话。</p>
         ${state.error ? `<div class="warn" style="margin:0 0 12px">${esc(state.error)}</div>` : ''}
         <form id="adminLoginForm" class="row" style="align-items:stretch">
           <input type="password" id="adminTokenInput" placeholder="输入管理员口令 (ADMIN_TOKEN)" autocomplete="current-password" style="flex:1;min-width:220px" required>
@@ -151,9 +244,19 @@ export function renderAdminDashboard(root, { onNotify, onPresenceSettingChanged 
       e.preventDefault();
       const val = root.querySelector('#adminTokenInput')?.value?.trim() || '';
       if (!val) return;
-      setStoredAdminToken(val);
+      state.loading = true;
+      state.error = '';
+      draw();
+      const sessRes = await adminApi.createSession(val);
+      if (!sessRes.ok) {
+        state.loading = false;
+        state.error = sessRes.error || '管理员口令验证失败';
+        draw();
+        return;
+      }
+      setStoredAdminToken(sessRes.data?.session_token || val);
       await refreshAll();
-      if (state.authed) onNotify?.('✓ 管理员验证通过');
+      if (state.authed) onNotify?.('✓ 管理员验证通过（已启用独立防误锁会话）');
     });
   }
 
@@ -229,7 +332,8 @@ export function renderAdminDashboard(root, { onNotify, onPresenceSettingChanged 
                     </div>
                   </article>`;
               })
-              .join('')}</div>`
+              .join('')}</div>
+              ${renderPagerBar({ total: state.cTotal, offset: state.cOffset, key: 'comments' })}`
       }
     `;
   }
@@ -308,10 +412,16 @@ export function renderAdminDashboard(root, { onNotify, onPresenceSettingChanged 
                           </div>`
                         : ''
                     }
-                    <div class="row" style="margin-top:10px">
+                    ${
+                      w.review_note
+                        ? `<div class="adminReviewNoteBanner">📝 审核备注：${esc(w.review_note)}</div>`
+                        : ''
+                    }
+                    <div class="row" style="margin-top:10px;flex-wrap:wrap">
                       ${
                         w.status === 'pending'
-                          ? `<button type="button" class="miniBtn primary" data-w-act="approve" data-id="${esc(w.id)}" data-sid="${esc(
+                          ? `<input type="text" class="adminReviewNoteInput" data-w-note="${esc(w.id)}" maxlength="300" placeholder="填写通过/驳回备注（选填）…">
+                             <button type="button" class="miniBtn primary" data-w-act="approve" data-id="${esc(w.id)}" data-sid="${esc(
                               w.subject_id
                             )}">✓ 通过并全站生效</button>
                              <button type="button" class="miniBtn bad" data-w-act="reject" data-id="${esc(w.id)}" data-sid="${esc(
@@ -323,7 +433,8 @@ export function renderAdminDashboard(root, { onNotify, onPresenceSettingChanged 
                     </div>
                   </article>`;
               })
-              .join('')}</div>`
+              .join('')}</div>
+              ${renderPagerBar({ total: state.wTotal, offset: state.wOffset, key: 'wiki' })}`
       }
     `;
   }
@@ -382,7 +493,19 @@ export function renderAdminDashboard(root, { onNotify, onPresenceSettingChanged 
                         : ''
                     }
                     <div class="adminItemBody">${esc(r.detail)}</div>
-                    <div class="row" style="margin-top:10px">
+                    ${
+                      r.review_note
+                        ? `<div class="adminReviewNoteBanner">📝 处理备注：${esc(r.review_note)}</div>`
+                        : ''
+                    }
+                    <div class="row" style="margin-top:10px;flex-wrap:wrap">
+                      ${
+                        r.status === 'open'
+                          ? `<input type="text" class="adminReviewNoteInput" data-r-note="${esc(r.id)}" value="${esc(
+                              r.review_note || ''
+                            )}" maxlength="300" placeholder="处理说明 / 修订记录（选填）…">`
+                          : ''
+                      }
                       ${
                         r.status !== 'resolved'
                           ? `<button type="button" class="miniBtn good" data-r-act="resolved" data-id="${esc(r.id)}">✓ 标为已解决</button>`
@@ -398,7 +521,8 @@ export function renderAdminDashboard(root, { onNotify, onPresenceSettingChanged 
                     </div>
                   </article>`;
               })
-              .join('')}</div>`
+              .join('')}</div>
+              ${renderPagerBar({ total: state.rTotal, offset: state.rOffset, key: 'reports' })}`
       }
     `;
   }
@@ -410,6 +534,9 @@ export function renderAdminDashboard(root, { onNotify, onPresenceSettingChanged 
     const targetHours = Math.round((Number(m.settings?.daily_pool_target_min) || 6000) / 60);
     const reports = m.reports || [];
     const board = m.board || [];
+    const reportsTotal = Number(m.reportsTotal ?? reports.length);
+    const boardTotal = Number(m.boardTotal ?? board.length);
+    const openReportsCnt = Number(m.reportsOpenCount ?? reports.filter((x) => x.status === 'open').length);
     return `
       <div class="adminToggleGrid" style="margin-bottom:14px">
         <div class="adminToggleItem">
@@ -434,10 +561,25 @@ export function renderAdminDashboard(root, { onNotify, onPresenceSettingChanged 
         </div>
       </div>
 
-      <h3 style="margin:12px 0 8px">🚩 违规昵称 / 宣言举报队列 (${reports.filter((x) => x.status === 'open').length} 待处理)</h3>
+      <div class="between" style="flex-wrap:wrap;gap:8px;margin:12px 0 8px">
+        <h3 style="margin:0">🚩 违规昵称 / 宣言举报队列 (${openReportsCnt} 待处理)</h3>
+        <div class="row">
+          ${[
+            ['all', '全部'],
+            ['open', '待处理'],
+            ['resolved', '已处理'],
+            ['ignored', '已忽略']
+          ]
+            .map(
+              ([id, label]) =>
+                `<button type="button" class="miniBtn ${state.mrStatus === id ? 'on' : ''}" data-mr-status="${id}">${label}</button>`
+            )
+            .join('')}
+        </div>
+      </div>
       ${
         reports.length
-          ? `<div class="adminList" style="margin-bottom:16px">${reports
+          ? `<div class="adminList" style="margin-bottom:10px">${reports
               .map(
                 (r) => `
               <article class="adminItemCard ${r.status === 'open' ? 'isPending' : ''}">
@@ -463,11 +605,12 @@ export function renderAdminDashboard(root, { onNotify, onPresenceSettingChanged 
                 </div>
               </article>`
               )
-              .join('')}</div>`
-          : '<p class="muted" style="margin:6px 0 16px">当前暂无违规昵称举报。</p>'
+              .join('')}</div>
+              ${renderPagerBar({ total: reportsTotal, offset: state.mrOffset, key: 'mot_reports' })}`
+          : '<p class="muted" style="margin:6px 0 16px">当前筛选下暂无违规昵称举报。</p>'
       }
 
-      <h3 style="margin:12px 0 8px">🏆 今日有效专注 Top ${board.length}（${esc(m.dayKey || '')}）</h3>
+      <h3 style="margin:18px 0 8px">🏆 今日有效专注排行（共 ${boardTotal} 人 · ${esc(m.dayKey || '')}）</h3>
       ${
         board.length
           ? `<div class="adminList">${board
@@ -476,9 +619,14 @@ export function renderAdminDashboard(root, { onNotify, onPresenceSettingChanged 
               <article class="adminItemCard ${b.hidden_from_board ? 'isHidden' : b.suspicious_flags > 0 ? 'isPending' : ''}">
                 <div class="between" style="flex-wrap:wrap;gap:6px">
                   <div class="row">
-                    <span class="pill ${idx === 0 ? 'gold' : 'blue'}">#${idx + 1}</span>
-                    <b>${esc(b.nickname || b.anon_alias || '匿名同学')}</b>
+                    <span class="pill ${state.mbOffset + idx === 0 ? 'gold' : 'blue'}">#${state.mbOffset + idx + 1}</span>
+                    <b>${esc(b.public_display_name || (b.display_mode === 'nickname' && b.nickname ? b.nickname : b.anon_alias) || '匿名同学')}</b>
                     <span class="pill">${b.display_mode === 'nickname' ? '自定义昵称' : '匿名'}</span>
+                    ${
+                      b.display_mode !== 'nickname' && b.nickname
+                        ? `<small class="muted">（曾存昵称：${esc(b.nickname)}）</small>`
+                        : ''
+                    }
                     ${b.is_custom_motto ? '<span class="pill blue">自定义宣言</span>' : ''}
                     ${b.nickname_banned ? '<span class="pill bad">已禁自定义</span>' : ''}
                     ${b.hidden_from_board ? '<span class="pill warn">已下榜</span>' : ''}
@@ -489,7 +637,7 @@ export function renderAdminDashboard(root, { onNotify, onPresenceSettingChanged 
                 ${b.motto_text ? `<div class="muted" style="font-size:13px;margin-top:6px">灯塔宣言：“${esc(b.motto_text)}”</div>` : ''}
                 <div class="row" style="margin-top:8px">
                   ${
-                    b.nickname
+                    b.display_mode === 'nickname' && b.nickname
                       ? `<button type="button" class="miniBtn" data-mot-act="reset_nickname" data-cid="${esc(b.client_id)}">强制匿名</button>`
                       : ''
                   }
@@ -511,7 +659,8 @@ export function renderAdminDashboard(root, { onNotify, onPresenceSettingChanged 
                 </div>
               </article>`
               )
-              .join('')}</div>`
+              .join('')}</div>
+              ${renderPagerBar({ total: boardTotal, offset: state.mbOffset, key: 'mot_board' })}`
           : '<p class="muted">今日暂无上榜记录。</p>'
       }
     `;
@@ -588,7 +737,7 @@ export function renderAdminDashboard(root, { onNotify, onPresenceSettingChanged 
           <div class="adminKpiCard live">
             <small>🟢 当前实时在线（近 ${windowMin} 分钟）</small>
             <strong>${ov.onlineTotal}</strong>
-            <span class="adminKpiSub">近 15 分钟活跃 ${ov.active15m ?? ov.onlineTotal} · 今日峰值 ${ov.peakOnlineToday ?? ov.onlineTotal}${esc(peakTimeText)}</span>
+            <span class="adminKpiSub" title="每 ${ov.peakSamplingSec || 30} 秒全天候自动采样峰值，不受前台展示开关影响">近 15 分钟活跃 ${ov.active15m ?? ov.onlineTotal} · 今日采样峰值 ${ov.peakOnlineToday ?? ov.onlineTotal}${esc(peakTimeText)}</span>
           </div>
           <div class="adminKpiCard">
             <small>👥 今日活跃人数（DAU）</small>
@@ -596,14 +745,18 @@ export function renderAdminDashboard(root, { onNotify, onPresenceSettingChanged 
             <span class="adminKpiSub">近 7 日活跃 ${ov.wau7d ?? ov.dauToday} · 新访客 ${ov.newUsersToday ?? 0} / 回访 ${ov.returningUsersToday ?? 0} (${returnRate}%)</span>
           </div>
           <div class="adminKpiCard">
-            <small>⏱️ 今日人均在线时长</small>
+            <small>⏱️ 今日人均活跃时长（3分钟无操作停表）</small>
             <strong>${esc(fmtDuration(ov.avgDurationSec))}</strong>
             <span class="adminKpiSub">中位 ${esc(fmtDuration(ov.medianDurationSec))} · 次均 ${esc(fmtDuration(ov.avgSessionDurationSec))} · 人均 ${ov.avgSessionsPerUser ?? 0} 次</span>
           </div>
           <div class="adminKpiCard">
-            <small>🔥 今日全站累计自习</small>
+            <small>🔥 今日全站累计活跃</small>
             <strong>${esc(fmtTotalMinutes(ov.totalStudyMinutesToday))}</strong>
-            <span class="adminKpiSub">当前在线平均已学 ${esc(fmtDuration(ov.currentOnlineAvgSec))}</span>
+            <span class="adminKpiSub">${
+              ov.effectiveStudyToday
+                ? `灯塔认证有效刷题 ${esc(fmtTotalMinutes(ov.effectiveStudyToday.totalMinutes))}（${ov.effectiveStudyToday.answeredCount} 题）`
+                : `当前在线本轮已学 ${esc(fmtDuration(ov.currentOnlineAvgSec))}`
+            }</span>
           </div>
         </div>
 
@@ -619,6 +772,10 @@ export function renderAdminDashboard(root, { onNotify, onPresenceSettingChanged 
           <div class="adminKpiCard ${ov.counts.reportsOpen ? 'alert' : ''}">
             <small>🚩 待处理题库勘误</small>
             <strong>${ov.counts.reportsOpen}</strong>
+          </div>
+          <div class="adminKpiCard ${ov.counts.nicknameReportsOpen ? 'alert' : ''}">
+            <small>🪪 待处理昵称/宣言举报</small>
+            <strong>${ov.counts.nicknameReportsOpen || 0}</strong>
           </div>
         </div>
 
@@ -694,13 +851,15 @@ export function renderAdminDashboard(root, { onNotify, onPresenceSettingChanged 
               ov.todayByPage?.length
                 ? `<div class="adminBarList">
                     ${ov.todayByPage
-                      .slice(0, 6)
+                      .slice(0, 8)
                       .map((p) => {
                         const width = Math.max(8, Math.round((p.count / maxPageCnt) * 100));
                         return `<div class="adminBarRow">
-                          <span class="adminBarLabel">${esc(pageLabel(p.page))}</span>
+                          <span class="adminBarLabel" title="${esc(pageLabel(p.page))}">${esc(pageLabel(p.page))}</span>
                           <div class="adminBarTrack"><div class="adminBarFill page" style="width:${width}%"></div></div>
-                          <span class="adminBarVal"><b>${p.count}</b> 人</span>
+                          <span class="adminBarVal"><b>${p.count}</b> 人${
+                            p.totalActiveSec ? ` · ${esc(fmtDuration(Math.round(p.totalActiveSec / Math.max(1, p.count))))}` : ''
+                          }</span>
                         </div>`;
                       })
                       .join('')}
@@ -709,24 +868,24 @@ export function renderAdminDashboard(root, { onNotify, onPresenceSettingChanged 
             }
           </div>
 
-          <div class="adminAnalyticsBox">
-            <h3>📈 近 7 日活跃与自习趋势</h3>
+          <div class="adminAnalyticsBox isWideTrend">
+            <h3>📈 近 7 日活跃与自习趋势（每日明细独立落盘 · 30s 采样峰值）</h3>
             ${
               ov.dailyTrend?.length
                 ? `<div class="adminTrendTable">
                     <div class="adminTrendHead">
                       <span>日期</span>
                       <span>DAU</span>
-                      <span>峰值在线</span>
+                      <span>采样峰值</span>
                       <span>人均时长</span>
-                      <span>总自习</span>
+                      <span>总活跃</span>
                     </div>
                     ${ov.dailyTrend
                       .map((d) => {
                         const barW = Math.max(d.dau > 0 ? 6 : 0, Math.round((d.dau / maxTrendDau) * 100));
                         return `<div class="adminTrendRow">
                           <span>${esc(d.day_key.slice(5))}</span>
-                          <span class="adminTrendDau"><i style="width:${barW}%"></i><b>${d.dau}</b></span>
+                          <span class="adminTrendDau"><span class="adminTrendTrack"><i style="width:${barW}%"></i></span><b class="adminTrendNum">${d.dau}</b></span>
                           <span>${d.peak_online}</span>
                           <span>${esc(fmtDuration(d.avgDurationSec))}</span>
                           <span>${esc(fmtTotalMinutes(d.totalStudyMinutes))}</span>
@@ -787,7 +946,7 @@ export function renderAdminDashboard(root, { onNotify, onPresenceSettingChanged 
             🚩 刷题勘误队列 (${ov.counts.reportsOpen})
           </button>
           <button type="button" class="${state.tab === 'motivation' ? 'on' : ''}" data-admin-tab="motivation">
-            🏆 灯塔榜与昵称治理
+            🏆 灯塔榜与昵称治理${ov.counts.nicknameReportsOpen ? ` (${ov.counts.nicknameReportsOpen} 待审)` : ''}
           </button>
         </div>
 
@@ -805,12 +964,13 @@ export function renderAdminDashboard(root, { onNotify, onPresenceSettingChanged 
 
     // Bind top & settings controls
     root.querySelector('#btnAdminRefresh')?.addEventListener('click', refreshAll);
-    root.querySelector('#btnAdminLogout')?.addEventListener('click', () => {
+    root.querySelector('#btnAdminLogout')?.addEventListener('click', async () => {
+      await adminApi.destroySession().catch(() => {});
       setStoredAdminToken('');
       state.authed = false;
       state.overview = null;
       draw();
-      onNotify?.('已退出管理员登录');
+      onNotify?.('已退出管理员登录并销毁服务端会话');
     });
 
     root.querySelectorAll('[data-set-mod]').forEach((btn) => {
@@ -849,21 +1009,30 @@ export function renderAdminDashboard(root, { onNotify, onPresenceSettingChanged 
     root.querySelectorAll('[data-c-status]').forEach((btn) => {
       btn.addEventListener('click', async () => {
         state.cStatus = btn.dataset.cStatus;
+        state.cOffset = 0;
         await refreshActiveTab(true);
       });
     });
     root.querySelector('#adminCSubject')?.addEventListener('change', async (e) => {
       state.cSubject = e.target.value;
+      state.cOffset = 0;
       await refreshActiveTab(true);
     });
     root.querySelector('#btnSearchComments')?.addEventListener('click', async () => {
       state.cQuery = root.querySelector('#adminCSearch')?.value?.trim() || '';
+      state.cOffset = 0;
       await refreshActiveTab(true);
     });
     root.querySelectorAll('[data-c-act]').forEach((btn) => {
       btn.addEventListener('click', async () => {
         const id = btn.dataset.id;
         const act = btn.dataset.cAct;
+        if (act === 'delete') {
+          const ok = typeof confirm === 'function'
+            ? confirm('确定要永久删除这条评论（及其名下所有子回复）吗？此操作不可撤销。')
+            : true;
+          if (!ok) return;
+        }
         let r;
         if (act === 'approve') r = await adminApi.updateComment(id, { status: 'approved' });
         else if (act === 'hide') r = await adminApi.updateComment(id, { status: 'hidden' });
@@ -879,6 +1048,7 @@ export function renderAdminDashboard(root, { onNotify, onPresenceSettingChanged 
     root.querySelectorAll('[data-w-status]').forEach((btn) => {
       btn.addEventListener('click', async () => {
         state.wStatus = btn.dataset.wStatus;
+        state.wOffset = 0;
         await refreshActiveTab(true);
       });
     });
@@ -887,7 +1057,9 @@ export function renderAdminDashboard(root, { onNotify, onPresenceSettingChanged 
         const id = btn.dataset.id;
         const sid = btn.dataset.sid;
         const action = btn.dataset.wAct;
-        const r = await adminApi.reviewWikiSubmission(id, { action });
+        const noteEl = root.querySelector(`[data-w-note="${id}"]`);
+        const reviewNote = noteEl?.value?.trim() || '';
+        const r = await adminApi.reviewWikiSubmission(id, { action, reviewNote });
         if (!r.ok) return onNotify?.(r.error);
         if (action === 'approve') invalidateWikiOverrideCache(sid);
         onNotify?.(action === 'approve' ? '✓ 已审核通过并全站实时生效！' : '已驳回该条百科投稿');
@@ -911,16 +1083,22 @@ export function renderAdminDashboard(root, { onNotify, onPresenceSettingChanged 
     root.querySelectorAll('[data-r-status]').forEach((btn) => {
       btn.addEventListener('click', async () => {
         state.rStatus = btn.dataset.rStatus;
+        state.rOffset = 0;
         await refreshActiveTab(true);
       });
     });
     root.querySelector('#adminRSubject')?.addEventListener('change', async (e) => {
       state.rSubject = e.target.value;
+      state.rOffset = 0;
       await refreshActiveTab(true);
     });
     root.querySelectorAll('[data-r-act]').forEach((btn) => {
       btn.addEventListener('click', async () => {
-        const r = await adminApi.updateReport(btn.dataset.id, { status: btn.dataset.rAct });
+        const id = btn.dataset.id;
+        const noteEl = root.querySelector(`[data-r-note="${id}"]`);
+        const patch = { status: btn.dataset.rAct };
+        if (noteEl) patch.review_note = noteEl.value.trim();
+        const r = await adminApi.updateReport(id, patch);
         if (!r.ok) return onNotify?.(r.error);
         onNotify?.('✓ 勘误状态已更新');
         await refreshAll();
@@ -928,6 +1106,10 @@ export function renderAdminDashboard(root, { onNotify, onPresenceSettingChanged 
     });
     root.querySelectorAll('[data-r-del]').forEach((btn) => {
       btn.addEventListener('click', async () => {
+        const ok = typeof confirm === 'function'
+          ? confirm('确定要永久删除这条题库勘误记录吗？此操作不可撤销。')
+          : true;
+        if (!ok) return;
         const r = await adminApi.deleteReport(btn.dataset.rDel);
         if (!r.ok) return onNotify?.(r.error);
         onNotify?.('已删除该条勘误记录');
@@ -977,6 +1159,25 @@ export function renderAdminDashboard(root, { onNotify, onPresenceSettingChanged 
         });
         if (!r.ok) return onNotify?.(r.error || '操作失败');
         onNotify?.('✓ 已执行治理操作');
+        await refreshAll();
+      });
+    });
+    root.querySelectorAll('[data-mr-status]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        state.mrStatus = btn.dataset.mrStatus;
+        state.mrOffset = 0;
+        await refreshActiveTab(true);
+      });
+    });
+    root.querySelectorAll('[data-pager-key]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const key = btn.dataset.pagerKey;
+        const delta = btn.dataset.pagerDir === 'next' ? ADMIN_PAGE_SIZE : -ADMIN_PAGE_SIZE;
+        if (key === 'comments') state.cOffset = Math.max(0, state.cOffset + delta);
+        else if (key === 'wiki') state.wOffset = Math.max(0, state.wOffset + delta);
+        else if (key === 'reports') state.rOffset = Math.max(0, state.rOffset + delta);
+        else if (key === 'mot_reports') state.mrOffset = Math.max(0, state.mrOffset + delta);
+        else if (key === 'mot_board') state.mbOffset = Math.max(0, state.mbOffset + delta);
         await refreshActiveTab(true);
       });
     });

@@ -25,7 +25,7 @@ function renderTex(tex, displayMode) {
  * - Safe HTML escaping for all other text
  */
 export function renderRich(text, images = []) {
-  const raw = String(text ?? '');
+  const raw = String(text ?? '').replace(/\u0000/g, '');
   if (!raw) return '';
 
   const tokens = [];
@@ -89,7 +89,7 @@ export function renderRichHtml(html) {
  * snippets are never misinterpreted as KaTeX math delimiters.
  */
 export function renderGuideHtml(html) {
-  const raw = String(html ?? '');
+  const raw = String(html ?? '').replace(/\u0000/g, '');
   if (!raw) return '';
   const stash = [];
   const hold = (m) => {
@@ -123,6 +123,41 @@ export function renderImageGallery(images = [], text = '') {
         `<figure><img class="qImg" src="${esc(src)}" alt="题图 ${i + 1}" data-zoom="1" loading="lazy"><figcaption>图 ${i + 1}（点击放大 / 画通路标注）</figcaption></figure>`
     )
     .join('')}</div>`;
+}
+
+/**
+ * Truncate rich/LaTeX question preview cleanly without slicing right through an inline `$...$` span.
+ */
+export function truncateRichText(text, maxChars = 180) {
+  const clean = String(text ?? '')
+    .replace(/\u0000/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (clean.length <= maxChars) return clean;
+
+  let cut = maxChars;
+  // Count unescaped single `$` before `cut`; if odd, we are inside an inline math span
+  let dollarCount = 0;
+  let lastOpenIdx = -1;
+  for (let i = 0; i < cut; i++) {
+    if (clean[i] === '$' && clean[i - 1] !== '\\') {
+      if (clean[i + 1] === '$') {
+        i += 1;
+        continue;
+      }
+      dollarCount += 1;
+      if (dollarCount % 2 === 1) lastOpenIdx = i;
+    }
+  }
+  if (dollarCount % 2 === 1 && lastOpenIdx >= 0) {
+    const closeIdx = clean.indexOf('$', cut);
+    if (closeIdx > 0 && closeIdx - cut <= 36) {
+      cut = closeIdx + 1;
+    } else if (lastOpenIdx >= Math.floor(maxChars * 0.45)) {
+      cut = lastOpenIdx;
+    }
+  }
+  return `${clean.slice(0, cut).trim()}…`;
 }
 
 

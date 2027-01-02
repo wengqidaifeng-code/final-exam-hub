@@ -13,13 +13,29 @@ import { formatProfileShort, loadUserProfile } from './userProfile.js';
 
 export const GROUPS_STORAGE_KEY = 'feh-study-groups-v1';
 export const GROUPS_LEFT_STORAGE_KEY = 'feh-study-groups-left-v1';
+export const GROUP_FOCUS_LOCAL_KEY = 'feh-group-focus-v1';
 const NICK_STORAGE_KEY = 'feh-comment-nickname';
 const GROUP_ROOM_CACHE_PREFIX = 'feh-group-cache-v1:';
 const GROUP_ROOM_CACHE_INDEX_KEY = 'feh-group-cache-idx-v1';
 const MAX_CACHED_GROUPS = 6;
 const MAX_CACHED_MESSAGES = 60;
+const LOCAL_FOCUS_MAX_AGE_MS = 12 * 3600 * 1000;
 
 export const GROUP_REACTION_EMOJIS = ['👍', '🔥', '💡', '❓'];
+
+function notifyGroupsUnreadUpdated() {
+  if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function' && typeof CustomEvent !== 'undefined') {
+    try {
+      window.dispatchEvent(
+        new CustomEvent('feh:groups-unread-updated', {
+          detail: { totalUnread: getTotalUnreadGroupMessages() }
+        })
+      );
+    } catch {
+      // ignore
+    }
+  }
+}
 
 export function isGroupCloudReady() {
   return hasCloudApi();
@@ -104,12 +120,21 @@ export function loadJoinedGroups() {
         nickname: String(g.nickname || '匿名同学'),
         lastReadMsgId: Number(g.lastReadMsgId || 0) || 0,
         lastKnownMsgId: Number(g.lastKnownMsgId || 0) || 0,
+        unreadCount: Math.max(0, Number(g.unreadCount || 0) || 0),
+        lastMessagePreview: String(g.lastMessagePreview || ''),
+        lastMessageAt: Number(g.lastMessageAt || 0) || 0,
+        activeFocusCount: Math.max(0, Number(g.activeFocusCount || 0) || 0),
+        activePkCount: Math.max(0, Number(g.activePkCount || 0) || 0),
         joinedAt: Number(g.joinedAt || Date.now()) || Date.now(),
         updatedAt: Number(g.updatedAt || Date.now()) || Date.now()
       }));
   } catch {
     return [];
   }
+}
+
+export function getTotalUnreadGroupMessages() {
+  return loadJoinedGroups().reduce((sum, g) => sum + Math.max(0, Number(g.unreadCount || 0)), 0);
 }
 
 export function saveJoinedGroups(list, { notifySync = true } = {}) {
@@ -177,6 +202,8 @@ export function removeJoinedGroup(roomId) {
   saveJoinedGroups(next, { notifySync: true });
   recordLeftGroup(roomId);
   clearGroupRoomCache(roomId);
+  clearLocalGroupFocus(roomId);
+  notifyGroupsUnreadUpdated();
   return next;
 }
 
@@ -188,10 +215,68 @@ export function markGroupRead(roomId, msgId) {
   if (!item) return;
   const nextRead = Math.max(item.lastReadMsgId || 0, target);
   const nextKnown = Math.max(item.lastKnownMsgId || 0, target);
-  if (nextRead === item.lastReadMsgId && nextKnown === item.lastKnownMsgId) return;
+  const hadUnread = Number(item.unreadCount || 0) > 0;
+  if (nextRead === item.lastReadMsgId && nextKnown === item.lastKnownMsgId && !hadUnread) return;
   item.lastReadMsgId = nextRead;
   item.lastKnownMsgId = nextKnown;
+  if (nextRead >= nextKnown) {
+    item.unreadCount = 0;
+  }
   saveJoinedGroups(list, { notifySync: false });
+  if (hadUnread) notifyGroupsUnreadUpdated();
+}
+
+// ==================== Persistent Per-Room Local Focus Desk State ====================
+function loadAllLocalGroupFocusMap() {
+  const parsed = safeParseJson(safeGetItem(GROUP_FOCUS_LOCAL_KEY), null);
+  return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
+}
+
+export function loadLocalGroupFocus(roomId, now = Date.now()) {
+  if (!roomId) return null;
+  const map = loadAllLocalGroupFocusMap();
+  const rec = map[String(roomId)];
+  if (!rec || typeof rec !== 'object' || !rec.startedAt || !rec.endsAt) return null;
+  if (now - Number(rec.endsAt) > LOCAL_FOCUS_MAX_AGE_MS) {
+    clearLocalGroupFocus(roomId);
+    return null;
+  }
+  return rec;
+}
+
+export function saveLocalGroupFocus(roomId, session) {
+  if (!roomId || !session) return null;
+  const map = loadAllLocalGroupFocusMap();
+  const clean = {
+    roomId: String(roomId),
+    memberId: String(session.memberId || session.member_id || ''),
+    nickname: String(session.nickname || ''),
+    subjectId: String(session.subjectId || session.subject_id || ''),
+    subjectName: String(session.subjectName || session.subject_name || '自主复习'),
+    durationMin: Math.max(5, Number(session.durationMin || session.duration_min || 25)),
+    startedAt: Number(session.startedAt || session.started_at || Date.now()),
+    endsAt: Number(session.endsAt || session.ends_at || Date.now() + 25 * 60 * 1000),
+    baseline: session.baseline && typeof session.baseline === 'object' ? { ...session.baseline } : null
+  };
+  map[String(roomId)] = clean;
+  try {
+    localStorage.setItem(GROUP_FOCUS_LOCAL_KEY, JSON.stringify(map));
+  } catch {
+    // ignore
+  }
+  return clean;
+}
+
+export function clearLocalGroupFocus(roomId) {
+  if (!roomId) return;
+  const map = loadAllLocalGroupFocusMap();
+  if (!Object.prototype.hasOwnProperty.call(map, String(roomId))) return;
+  delete map[String(roomId)];
+  try {
+    localStorage.setItem(GROUP_FOCUS_LOCAL_KEY, JSON.stringify(map));
+  } catch {
+    // ignore
+  }
 }
 
 // ==================== Local SWR Cache for Instant Group Room Rendering ====================
@@ -434,7 +519,32 @@ export async function syncStudyGroup(roomId, { afterId = 0, limit = 80 } = {}) {
   );
   if (!res.ok) return res;
 
-  const { room, me, latest_id: latestId } = res.data;
+  const { room, me, latest_id: latestId, messages: syncedMsgs, active_focus: af, active_pks: apks } = res.data;
+  const lastMsg = Array.isArray(syncedMsgs) && syncedMsgs.length ? syncedMsgs[syncedMsgs.length - 1] : null;
+  let lastPreview = local.lastMessagePreview || '';
+  let lastAt = local.lastMessageAt || 0;
+  if (lastMsg && Number(lastMsg.created_at || 0) >= lastAt) {
+    lastAt = Number(lastMsg.created_at || 0);
+    if (lastMsg.deleted) {
+      lastPreview = `${lastMsg.author_name}：撤回了一条消息`;
+    } else if (lastMsg.msg_type === 'system') {
+      lastPreview = String(lastMsg.body || '').slice(0, 60);
+    } else {
+      const snippet =
+        lastMsg.msg_type === 'question'
+          ? `[错题] ${lastMsg.body || lastMsg.payload?.questionLabel || '分享了一道错题'}`
+          : lastMsg.msg_type === 'mistake_pack'
+            ? `[错题单] ${lastMsg.body || lastMsg.payload?.title || '分享了一套错题单'}`
+            : lastMsg.msg_type === 'image'
+              ? `[图片] ${lastMsg.body || '分享了一张图片'}`
+              : lastMsg.msg_type === 'pk'
+                ? `[限时PK] ${lastMsg.body || '发起了限时刷题 PK'}`
+                : lastMsg.msg_type === 'focus_report'
+                  ? `[自习战报] ${lastMsg.body || '完成了云端自习'}`
+                  : String(lastMsg.body || '');
+      lastPreview = `${lastMsg.author_name}：${snippet}`.slice(0, 64);
+    }
+  }
   upsertJoinedGroup({
     roomId: room.id,
     inviteCode: room.invite_code,
@@ -446,9 +556,81 @@ export async function syncStudyGroup(roomId, { afterId = 0, limit = 80 } = {}) {
     memberToken: local.memberToken,
     role: me.role,
     nickname: me.nickname,
-    lastKnownMsgId: Math.max(local.lastKnownMsgId || 0, Number(latestId || 0))
+    lastKnownMsgId: Math.max(local.lastKnownMsgId || 0, Number(latestId || 0)),
+    lastMessagePreview: lastPreview,
+    lastMessageAt: lastAt,
+    activeFocusCount: Array.isArray(af) ? af.length : 0,
+    activePkCount: Array.isArray(apks) ? apks.filter((p) => p.status === 'active').length : 0
   });
   return res;
+}
+
+export async function fetchJoinedGroupsSummaries({ activeRoomId = '' } = {}) {
+  const list = loadJoinedGroups();
+  if (!list.length || !isGroupCloudReady()) return { ok: false, groups: list };
+
+  const res = await groupFetch('/groups/summaries', {
+    method: 'POST',
+    body: {
+      rooms: list.map((g) => ({
+        room_id: g.roomId,
+        member_token: g.memberToken,
+        after_id: Number(g.lastReadMsgId || 0)
+      }))
+    }
+  });
+  if (!res.ok || !Array.isArray(res.data?.summaries)) {
+    return { ok: false, groups: list };
+  }
+
+  const byId = new Map(res.data.summaries.map((s) => [String(s.room_id), s]));
+  let materialChanged = false;
+  let unreadChanged = false;
+
+  const nextList = list.map((g) => {
+    const s = byId.get(g.roomId);
+    if (!s || s.valid === false) return g;
+    const isCurrentActive = activeRoomId && g.roomId === activeRoomId;
+    const nextUnread = isCurrentActive ? 0 : Math.max(0, Number(s.unread_count || 0));
+    if (nextUnread !== Number(g.unreadCount || 0)) unreadChanged = true;
+
+    const candidate = {
+      ...g,
+      name: s.name || g.name,
+      description: s.description !== undefined ? s.description : g.description,
+      inviteCode: s.invite_code || g.inviteCode,
+      subjectId: s.subject_id !== undefined ? s.subject_id : g.subjectId,
+      hasPasscode: s.has_passcode !== undefined ? Boolean(s.has_passcode) : g.hasPasscode,
+      role: s.role === 'owner' ? 'owner' : 'member',
+      nickname: s.nickname || g.nickname,
+      lastKnownMsgId: Math.max(Number(g.lastKnownMsgId || 0), Number(s.latest_id || 0)),
+      unreadCount: nextUnread,
+      lastMessagePreview: s.last_message_preview || g.lastMessagePreview || '',
+      lastMessageAt: Math.max(Number(g.lastMessageAt || 0), Number(s.last_message_at || 0)),
+      activeFocusCount: Math.max(0, Number(s.active_focus_count || 0)),
+      activePkCount: Math.max(0, Number(s.active_pk_count || 0))
+    };
+    if (hasMaterialGroupChange(g, candidate)) {
+      materialChanged = true;
+      candidate.updatedAt = Date.now();
+    }
+    return candidate;
+  });
+
+  saveJoinedGroups(nextList, { notifySync: materialChanged });
+  if (unreadChanged) notifyGroupsUnreadUpdated();
+  return { ok: true, groups: nextList, summaries: res.data.summaries };
+}
+
+export async function fetchOlderGroupMessages(roomId, { beforeId, limit = 50 } = {}) {
+  const local = getJoinedGroup(roomId);
+  if (!local) return { ok: false, status: 403, error: '你尚未加入该群聊' };
+  const safeBefore = Math.max(0, Math.floor(Number(beforeId) || 0));
+  if (!safeBefore) return { ok: false, status: 400, error: '缺少起始消息 ID' };
+  return groupFetch(
+    `/groups/${encodeURIComponent(roomId)}/messages?before_id=${safeBefore}&limit=${limit}`,
+    { token: local.memberToken }
+  );
 }
 
 export async function sendGroupMessage(roomId, { msgType = 'text', body = '', payload = null, replyToId = null }) {

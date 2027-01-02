@@ -60,15 +60,20 @@
    - `maogai.json` 体积较大（355 题），如仅勘误少量题目可直接修改并确保 JSON 合法。
 4. **合入前必须通过检查**：本地与 GitHub Actions CI 均需通过 `npm run validate`、`npm test` 和 `npm run build`。
 
-### 2.4 每次更新必须发布可操作公告并及时更新仓库信息（项目强制要求）
+### 2.4 按体量发版与可操作更新公告规范（避免频繁打扰用户）
 
-> **这是本仓库的必要硬性要求**，并已接入 `npm run validate` 与 GitHub Actions CI 自动校验：
+> **这是本仓库的必要协作规范**，版本号同步校验已接入 `npm run validate` 与 GitHub Actions CI：
 
-1. **每次更新必须写入可操作公告（`src/core/announcements.js`）**：
-   - 凡涉及新功能上线、重要体验修复、题库大幅扩充或版本迭代，必须在 `src/core/announcements.js` 的 `RELEASE_ANNOUNCEMENTS` 数组**最顶部（索引 0）**新增一条公告。
-   - 每条公告必须包含：唯一 `id`、语义化 `version`（`vX.Y.Z`）、发布日期 `date`（`YYYY-MM-DD`）、`title`、`summary`、`highlights`（要点列表），以及**至少 1 个用户可直接点击执行的操作按钮 `actions`**（如 `install_pwa` 一键安装到桌面、`navigate` 直达新功能页面、`open_scicalc` 打开计算器、`precache_offline` 更新离线包、`open_sync` 开启云同步、`reload_latest` 立即刷新等），确保同学不仅「知道更新了什么」，还能「点一下就能直接用」。
-2. **版本号必须同步（`package.json` ↔ `announcements.js`）**：
-   - 发布新公告时，必须同步更新 `package.json` 的 `version` 字段，使 `v${package.json.version}` 与 `RELEASE_ANNOUNCEMENTS[0].version` 严格一致（`npm run validate` 会强制拦截不一致的提交）。
+1. **达到一定改变量才发新版与公告（禁止频繁弹窗打扰）**：
+   - 日常零星 Bug 修复、文案/样式微调、少量错题勘误、后端代理/构建脚本热修复或文档规则修改，**不要**升级 `package.json` 版本号，也**不要**新增公告，避免频繁弹窗影响同学刷题体验。
+   - 仅当累积的用户可见改动达到明显体量时，才统一升版并发布一条汇总公告，例如满足以下任一条件：
+     - 上线重要新功能或客户端大升级；
+     - 新增科目，或题库/闪卡大幅扩充（如单次或累积新增 **≥ 20 道题/闪卡** 或整套真题/完整章节）；
+     - 累积了 **≥ 3–5 项** 值得告知同学的体验优化或重要修复；
+     - 仓库维护者明确要求发版/发公告。
+2. **发版时必须写入可操作公告（`src/core/announcements.js`）并同步版本号**：
+   - 满足发版门槛时（可先运行 `npm run release:check` 自动评估），在 `src/core/announcements.js` 的 `RELEASE_ANNOUNCEMENTS` 数组**最顶部（索引 0）**新增一条公告，包含唯一 `id`、语义化 `version`（`vX.Y.Z`）、发布日期 `date`（`YYYY-MM-DD`）、`title`、`summary`、`highlights`（要点列表），以及**至少 1 个用户可直接点击执行的操作按钮 `actions`**（确保同学「知道更新了什么」且「点一下就能直接用」）。
+   - 同时更新 `package.json` 与 `src-tauri/tauri.conf.json` 的 `version` 字段，使 `v${package.json.version}` 与 `RELEASE_ANNOUNCEMENTS[0].version` 严格一致（`npm run validate` 会强制校验）。未达发版门槛的小改动保持版本号与公告不变即可。
 3. **仓库信息必须及时更新**：
    - 新增/修改功能、增删科目/题量、升级缓存策略或调整部署地址时，必须同步更新 `README.md`、`CONTRIBUTING.md`、`.github/PULL_REQUEST_TEMPLATE.md` 等仓库文档，确保项目简介、功能清单、题量统计与线上实际状态保持一致。
 

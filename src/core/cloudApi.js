@@ -73,12 +73,15 @@ export function setStoredAdminToken(token) {
   }
 }
 
-async function apiJson(path, { method = 'GET', body = null, admin = false } = {}) {
+async function apiJson(path, { method = 'GET', body = null, admin = false, includeClientId = false } = {}) {
   const base = getApiBase();
   if (!base) {
     return { ok: false, status: 0, error: '当前未配置云端 API 服务地址' };
   }
   const headers = { 'Content-Type': 'application/json' };
+  if (includeClientId || admin) {
+    headers['X-Client-Id'] = getPresenceClientId();
+  }
   if (admin) {
     const token = getStoredAdminToken();
     if (!token) return { ok: false, status: 401, error: '请先输入管理员口令登录' };
@@ -101,8 +104,16 @@ async function apiJson(path, { method = 'GET', body = null, admin = false } = {}
 }
 
 // ==================== Presence Heartbeat ====================
-function isLocalDevHost() {
+export function isLocalBrowserDevHost() {
   try {
+    if (typeof window === 'undefined') return false;
+    if (window.__TAURI_INTERNALS__ || window.__TAURI__) return false;
+    if (typeof window.Capacitor?.isNativePlatform === 'function' && window.Capacitor.isNativePlatform()) {
+      return false;
+    }
+    if (window.Capacitor?.isNative) return false;
+    const proto = String(window.location?.protocol || '').toLowerCase();
+    if (proto === 'tauri:' || proto === 'capacitor:') return false;
     const h = String(window.location?.hostname || '').toLowerCase();
     return h === 'localhost' || h === '127.0.0.1' || h === '::1';
   } catch {
@@ -110,15 +121,34 @@ function isLocalDevHost() {
   }
 }
 
-export async function sendPresencePing({ subjectId = '', page = '' } = {}) {
-  if (!hasCloudApi() || isLocalDevHost()) return { ok: false, showPublicOnline: false, onlineCount: null };
+const PRESENCE_IDLE_THRESHOLD_MS = 3 * 60 * 1000; // 3 min without interaction & without active timer/audio = idle
+
+export async function sendPresencePing({
+  subjectId = '',
+  page = '',
+  segmentSubjectId = undefined,
+  segmentPage = undefined,
+  deltaActiveMs = undefined,
+  isIdle = false,
+  flushReason = ''
+} = {}) {
+  if (!hasCloudApi() || isLocalBrowserDevHost()) return { ok: false, showPublicOnline: false, onlineCount: null };
+  const body = {
+    client_id: getPresenceClientId(),
+    subject_id: subjectId || '',
+    page: page || ''
+  };
+  if (segmentSubjectId !== undefined) body.segment_subject_id = segmentSubjectId || '';
+  if (segmentPage !== undefined) body.segment_page = segmentPage || '';
+  if (typeof deltaActiveMs === 'number' && Number.isFinite(deltaActiveMs)) {
+    body.delta_active_ms = Math.max(0, Math.round(deltaActiveMs));
+  }
+  if (isIdle) body.is_idle = true;
+  if (flushReason) body.flush_reason = flushReason;
+
   const res = await apiJson('/presence/ping', {
     method: 'POST',
-    body: {
-      client_id: getPresenceClientId(),
-      subject_id: subjectId || '',
-      page: page || ''
-    }
+    body
   });
   if (!res.ok) return { ok: false, showPublicOnline: false, onlineCount: null };
   return {
@@ -128,10 +158,16 @@ export async function sendPresencePing({ subjectId = '', page = '' } = {}) {
   };
 }
 
-export function sendPresenceLeave() {
+export function sendPresenceLeave({ deltaActiveMs = undefined, segmentSubjectId = undefined, segmentPage = undefined } = {}) {
   const base = getApiBase();
-  if (!base || isLocalDevHost()) return;
-  const payload = JSON.stringify({ client_id: getPresenceClientId() });
+  if (!base || isLocalBrowserDevHost()) return;
+  const bodyObj = { client_id: getPresenceClientId() };
+  if (typeof deltaActiveMs === 'number' && Number.isFinite(deltaActiveMs) && deltaActiveMs > 0) {
+    bodyObj.delta_active_ms = Math.max(0, Math.round(deltaActiveMs));
+  }
+  if (segmentSubjectId !== undefined) bodyObj.segment_subject_id = segmentSubjectId || '';
+  if (segmentPage !== undefined) bodyObj.segment_page = segmentPage || '';
+  const payload = JSON.stringify(bodyObj);
   const url = `${base}/presence/leave`;
   try {
     if (typeof navigator !== 'undefined' && typeof navigator.sendBeacon === 'function') {
@@ -149,51 +185,180 @@ export function sendPresenceLeave() {
   }
 }
 
-export function startPresenceHeartbeat({ getContext, onUpdate, intervalMs = 60_000 }) {
+export function startPresenceHeartbeat({
+  getContext,
+  onUpdate,
+  isStudyTimerActive = () => false,
+  intervalMs = 60_000,
+  idleThresholdMs = PRESENCE_IDLE_THRESHOLD_MS
+}) {
   if (!hasCloudApi()) return { pingNow: () => {}, stop: () => {} };
   let lastSuccessAt = 0;
   let lastAttemptAt = 0;
-  let lastCtxKey = '';
+  let lastInteractionAt = Date.now();
+  let lastTickAt = Date.now();
+  let pendingActiveMs = 0;
+  let isCurrentlyIdle = false;
 
-  const pingNow = async (force = false) => {
-    if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+  const initCtx = getContext ? getContext() : {};
+  let activeSegSub = initCtx.subjectId || '';
+  let activeSegPage = initCtx.page || '';
+  let lastCtxKey = `${activeSegSub}:${activeSegPage}`;
+
+  const computeIdleNow = (now = Date.now()) => {
+    try {
+      if (typeof isStudyTimerActive === 'function' && isStudyTimerActive()) return false;
+    } catch {
+      // ignore
+    }
+    return now - lastInteractionAt >= idleThresholdMs;
+  };
+
+  const sampleElapsedIntoSegment = (now = Date.now()) => {
+    const isHidden = typeof document !== 'undefined' && document.visibilityState === 'hidden';
+    const idleNow = computeIdleNow(now);
+    if (!isHidden && !isCurrentlyIdle) {
+      const activeUntil = idleNow ? Math.min(now, lastInteractionAt + idleThresholdMs) : now;
+      const step = Math.max(0, Math.min(activeUntil - lastTickAt, 180_000));
+      pendingActiveMs = Math.min(180_000, pendingActiveMs + step);
+    }
+    isCurrentlyIdle = idleNow;
+    lastTickAt = now;
+    return idleNow;
+  };
+
+  const pingNow = async (force = false, reason = '') => {
+    if (typeof document !== 'undefined' && document.visibilityState === 'hidden' && reason !== 'hide') return;
     if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
     const now = Date.now();
+    const wasIdle = isCurrentlyIdle;
+    const idleNow = sampleElapsedIntoSegment(now);
+
     const ctx = getContext ? getContext() : {};
-    const ctxKey = `${ctx.subjectId || ''}:${ctx.page || ''}`;
-    const minGapMs = ctxKey !== lastCtxKey ? 5000 : 30_000;
-    if (!force && now - lastSuccessAt < minGapMs) return;
-    if (!force && now - lastAttemptAt < 5000) return;
+    const nextSub = ctx.subjectId || '';
+    const nextPage = ctx.page || '';
+    const ctxKey = `${nextSub}:${nextPage}`;
+    const switched = ctxKey !== lastCtxKey;
+    const idleTransition = wasIdle !== idleNow;
+    const flushReason = reason || (switched ? 'switch' : idleTransition ? (idleNow ? 'idle' : 'resume') : 'heartbeat');
+
+    const minGapMs = switched || idleTransition ? 1500 : 30_000;
+    if (!force && !switched && !idleTransition && now - lastSuccessAt < minGapMs) return;
+    if (!force && !switched && !idleTransition && now - lastAttemptAt < 4000) return;
+
     lastAttemptAt = now;
-    const status = await sendPresencePing(ctx);
+    const segSubToReport = activeSegSub;
+    const segPageToReport = activeSegPage;
+    const deltaToReport = pendingActiveMs;
+    pendingActiveMs = 0;
+    activeSegSub = nextSub;
+    activeSegPage = nextPage;
+    lastCtxKey = ctxKey;
+
+    const status = await sendPresencePing({
+      subjectId: nextSub,
+      page: nextPage,
+      segmentSubjectId: segSubToReport,
+      segmentPage: segPageToReport,
+      deltaActiveMs: deltaToReport,
+      isIdle: idleNow,
+      flushReason
+    });
     if (status.ok) {
       lastSuccessAt = Date.now();
-      lastCtxKey = ctxKey;
       if (onUpdate) onUpdate(status);
+    } else {
+      // Retain unconfirmed delta (capped) if network hiccuped
+      pendingActiveMs = Math.min(180_000, pendingActiveMs + deltaToReport);
     }
   };
 
-  const timer = setInterval(() => pingNow(true), intervalMs);
+  const onUserActivity = () => {
+    const now = Date.now();
+    const wasIdle = isCurrentlyIdle;
+    lastInteractionAt = now;
+    if (wasIdle) {
+      isCurrentlyIdle = false;
+      lastTickAt = now;
+      pingNow(true, 'resume');
+    }
+  };
+
+  const idleWatchTimer = setInterval(() => {
+    const now = Date.now();
+    if (!isCurrentlyIdle && computeIdleNow(now)) {
+      // Settle active duration immediately upon entering 3-min idle state
+      pingNow(true, 'idle');
+    }
+  }, 15_000);
+
+  const timer = setInterval(() => pingNow(true, 'heartbeat'), intervalMs);
   const onVis = () => {
-    if (document.visibilityState === 'visible') pingNow(false);
+    const now = Date.now();
+    if (document.visibilityState === 'hidden') {
+      sampleElapsedIntoSegment(now);
+      const ctx = getContext ? getContext() : {};
+      if (ctx.page !== 'admin' && pendingActiveMs >= 3000) {
+        const delta = pendingActiveMs;
+        pendingActiveMs = 0;
+        sendPresencePing({
+          subjectId: ctx.subjectId || '',
+          page: ctx.page || '',
+          segmentSubjectId: activeSegSub,
+          segmentPage: activeSegPage,
+          deltaActiveMs: delta,
+          isIdle: isCurrentlyIdle,
+          flushReason: 'switch'
+        }).catch(() => {});
+      }
+      return;
+    }
+    if (document.visibilityState === 'visible') {
+      lastInteractionAt = now;
+      isCurrentlyIdle = false;
+      lastTickAt = now;
+      pingNow(false, 'resume');
+    }
   };
   const onOnline = () => {
-    pingNow(true);
+    lastTickAt = Date.now();
+    pingNow(true, 'resume');
   };
   const onPageHide = () => {
+    const now = Date.now();
+    sampleElapsedIntoSegment(now);
     const ctx = getContext ? getContext() : {};
     if (ctx.page === 'admin') return;
-    sendPresenceLeave();
+    const delta = pendingActiveMs;
+    pendingActiveMs = 0;
+    sendPresenceLeave({
+      deltaActiveMs: delta,
+      segmentSubjectId: activeSegSub,
+      segmentPage: activeSegPage
+    });
   };
+
+  const activityEvents = ['pointerdown', 'keydown', 'scroll', 'touchstart'];
+  if (typeof window !== 'undefined') {
+    for (const ev of activityEvents) {
+      window.addEventListener(ev, onUserActivity, { passive: true });
+    }
+  }
   document.addEventListener('visibilitychange', onVis);
   window.addEventListener('online', onOnline);
   window.addEventListener('pagehide', onPageHide);
-  pingNow(true);
+  pingNow(true, 'boot');
 
   return {
-    pingNow,
+    pingNow: (force = false) => pingNow(force, 'switch'),
     stop() {
       clearInterval(timer);
+      clearInterval(idleWatchTimer);
+      if (typeof window !== 'undefined') {
+        for (const ev of activityEvents) {
+          window.removeEventListener(ev, onUserActivity);
+        }
+      }
       document.removeEventListener('visibilitychange', onVis);
       window.removeEventListener('online', onOnline);
       window.removeEventListener('pagehide', onPageHide);
@@ -269,29 +434,53 @@ export async function submitQuestionReport({
 
 // ==================== Admin Console API ====================
 export const adminApi = {
+  createSession: (token) =>
+    apiJson('/admin/session', { method: 'POST', body: { token }, includeClientId: true }),
+  destroySession: () => apiJson('/admin/session', { method: 'DELETE', admin: true }),
   getOverview: () => apiJson('/admin/overview', { admin: true }),
   updateSettings: (patch) => apiJson('/admin/settings', { method: 'PATCH', body: patch, admin: true }),
-  listComments: ({ status = 'all', subjectId = '', q = '' } = {}) => {
+  listComments: ({ status = 'all', subjectId = '', q = '', paged = true, limit = 30, offset = 0 } = {}) => {
     const qs = new URLSearchParams({ status });
     if (subjectId) qs.set('subject_id', subjectId);
     if (q) qs.set('q', q);
+    if (paged) {
+      qs.set('paged', '1');
+      qs.set('limit', String(limit));
+      qs.set('offset', String(offset));
+    }
     return apiJson(`/admin/comments?${qs.toString()}`, { admin: true });
   },
   updateComment: (id, patch) =>
     apiJson(`/admin/comments/${encodeURIComponent(id)}`, { method: 'PATCH', body: patch, admin: true }),
   deleteComment: (id) =>
     apiJson(`/admin/comments/${encodeURIComponent(id)}`, { method: 'DELETE', admin: true }),
-  listWikiSubmissions: (status = 'pending') =>
-    apiJson(`/admin/wiki-submissions?status=${encodeURIComponent(status)}`, { admin: true }),
+  listWikiSubmissions: (statusOrOpts = 'pending') => {
+    const opts =
+      typeof statusOrOpts === 'string'
+        ? { status: statusOrOpts, paged: false, limit: 30, offset: 0 }
+        : { status: 'pending', paged: true, limit: 30, offset: 0, ...(statusOrOpts || {}) };
+    const qs = new URLSearchParams({ status: opts.status });
+    if (opts.paged) {
+      qs.set('paged', '1');
+      qs.set('limit', String(opts.limit));
+      qs.set('offset', String(opts.offset));
+    }
+    return apiJson(`/admin/wiki-submissions?${qs.toString()}`, { admin: true });
+  },
   reviewWikiSubmission: (id, { action, reviewNote = '' }) =>
     apiJson(`/admin/wiki-submissions/${encodeURIComponent(id)}/review`, {
       method: 'POST',
       body: { action, review_note: reviewNote },
       admin: true
     }),
-  listReports: ({ status = 'open', subjectId = '' } = {}) => {
+  listReports: ({ status = 'open', subjectId = '', paged = true, limit = 30, offset = 0 } = {}) => {
     const qs = new URLSearchParams({ status });
     if (subjectId) qs.set('subject_id', subjectId);
+    if (paged) {
+      qs.set('paged', '1');
+      qs.set('limit', String(limit));
+      qs.set('offset', String(offset));
+    }
     return apiJson(`/admin/reports?${qs.toString()}`, { admin: true });
   },
   updateReport: (id, patch) =>

@@ -43,7 +43,10 @@ export function manifests(version, dir, repository) {
     const name = stem + suffix;
     const signature = read(join(dir, name + '.sig')).trim();
     if (!signature || !readFileSync(join(dir, name)).length) throw Error('Missing update or signature');
-    return { signature, url: `https://github.com/${repository}/releases/download/v${version}/${name}` };
+    return {
+      signature,
+      url: `https://api.20268686.xyz/downloads/release/v${version}/${name}`
+    };
   };
   const mac = entry('macos_universal.app.tar.gz');
   const apk = readFileSync(join(dir, stem + 'android.apk'));

@@ -107,6 +107,11 @@ import {
   shouldAutoOpenAnnouncementModal
 } from './core/announcements.js';
 import { openAnnouncementsModal } from './views/announcementsUI.js';
+import {
+  getTotalUnreadGroupMessages,
+  fetchJoinedGroupsSummaries,
+  loadJoinedGroups
+} from './core/studyGroups.js';
 
 // Clean one-time cache-bust query param after chunk recovery reload & guard Vite preload errors
 window.dispatchEvent(new Event('feh:boot'));
@@ -207,9 +212,20 @@ if (calcToggleBtn) calcToggleBtn.innerHTML = svgIcon('calculator');
 if (calcEdgeTab) {
   calcEdgeTab.innerHTML = `${svgIcon('calculator', false, 'ic-sm')}<span class="scEdgeLabel">计算器</span>`;
 }
-if (groupsNavBtn) {
-  groupsNavBtn.innerHTML = `${svgIcon('users', false, 'ic-sm')}<span class="headerPillLabel">学习群</span>`;
+function refreshGroupsNavBtn() {
+  if (!groupsNavBtn) return;
+  const unread = getTotalUnreadGroupMessages();
+  groupsNavBtn.innerHTML = `${svgIcon('users', false, 'ic-sm')}<span class="headerPillLabel">学习群</span>${
+    unread > 0 ? `<span class="sgUnreadDot" aria-label="${unread} 条未读消息">${unread > 99 ? '99+' : unread}</span>` : ''
+  }`;
 }
+refreshGroupsNavBtn();
+window.addEventListener('feh:groups-unread-updated', refreshGroupsNavBtn);
+setTimeout(() => {
+  if (loadJoinedGroups().length > 0 && parseRoute().view !== 'groups') {
+    fetchJoinedGroupsSummaries().then(refreshGroupsNavBtn).catch(() => {});
+  }
+}, 3500);
 applyReadFontSize(getReadFontSize());
 applyColorMode(getColorMode());
 applySkinToDocument();
@@ -389,7 +405,8 @@ refreshAnnouncementsBtn();
 function refreshSyncStatusBtn() {
   if (!syncStatusBtn) return;
   const st = getSyncStatusSnapshot();
-  if (!st.hasCloudApi) {
+  const route = parseRoute();
+  if (!st.hasCloudApi || route.view === 'admin') {
     syncStatusBtn.hidden = true;
     return;
   }
@@ -1322,6 +1339,7 @@ async function renderRoute() {
   const route = parseRoute();
   document.body.classList.toggle('isGroupsView', route.view === 'groups');
   if (groupsNavBtn) groupsNavBtn.hidden = route.view === 'groups';
+  refreshSyncStatusBtn();
   refreshDomainNoticeBanner(route.view);
   refreshBackupNudgeBanner();
 
@@ -1812,9 +1830,19 @@ const presenceHandle = startPresenceHeartbeat({
     const r = parseRoute();
     return {
       subjectId: r.view === 'subject' ? r.subjectId : '',
-      page: r.view === 'subject' ? r.tab : r.view
+      page:
+        r.view === 'subject'
+          ? r.tab
+          : r.view === 'college'
+            ? `college:${r.tab || 'today'}`
+            : r.view
     };
   },
+  isStudyTimerActive: () =>
+    Boolean(
+      getFocusManager(notify)?.getSnapshot()?.active ||
+        document.body?.classList?.contains?.('audio-recite-playing')
+    ),
   onUpdate: updateOnlineBadge
 });
 

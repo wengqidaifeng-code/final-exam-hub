@@ -7,6 +7,7 @@
  * - Inside the group chat itself (pick from any subject's wrong/starred/noted items)
  */
 import { esc } from '../core/escape.js';
+import { renderRich, truncateRichText } from '../core/render.js';
 import {
   isGroupCloudReady,
   loadJoinedGroups,
@@ -16,10 +17,7 @@ import {
 } from '../core/studyGroups.js';
 
 function cleanPreview(text, max = 180) {
-  return String(text || '')
-    .replace(/\s+/g, ' ')
-    .trim()
-    .slice(0, max);
+  return truncateRichText(text, max);
 }
 
 /**
@@ -145,7 +143,7 @@ export function openShareToGroupModal({
                           <span class="sgMistakeSubTag">${esc(subjectName)} · ${esc(question?.questionType || '题目')}</span>
                           <small class="muted">${esc(question?.questionLabel || question?.questionId || '')}</small>
                         </div>
-                        <div class="sgMistakePreview">${esc(cleanPreview(question?.questionPreview, 200))}</div>
+                        <div class="sgMistakePreview">${renderRich(cleanPreview(question?.questionPreview, 200))}</div>
                       </div>
                       <div class="sgField">
                         <label for="stgNoteInput">附带我的易错笔记（可选）</label>

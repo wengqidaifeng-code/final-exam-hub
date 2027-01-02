@@ -482,6 +482,119 @@ export async function handleGroupRoutes(request, env, url, path, helpers) {
     );
   }
 
+  // 2b. POST /groups/summaries -> Batch per-room unread counts & latest message preview for joined rooms
+  if (request.method === 'POST' && path === '/groups/summaries') {
+    const allowed = await checkRateLimit(env, request, 'group_summaries', 60);
+    if (!allowed) {
+      return jsonResponse(request, { error: '请求过于频繁，请稍后再试' }, 429);
+    }
+    const parsed = await readJsonLimited(request, 16 * 1024);
+    if (parsed.error) return jsonResponse(request, { error: parsed.error }, parsed.status);
+    const rawRooms = Array.isArray(parsed.data?.rooms) ? parsed.data.rooms.slice(0, 15) : [];
+    const now = Date.now();
+    const onlineCutoff = now - GROUP_ONLINE_WINDOW_MS;
+    const summaries = [];
+
+    for (const item of rawRooms) {
+      const rId = String(item?.room_id || '').trim();
+      const tok = String(item?.member_token || '').trim();
+      const afterId = Math.max(0, Math.floor(Number(item?.after_id) || 0));
+      if (!ROOM_ID_RE.test(rId) || tok.length < 16 || tok.length > 128) continue;
+
+      const tokenHash = await sha256Hex(tok);
+      const memberRow = await env.DB.prepare(
+        'SELECT id, nickname, role FROM room_members WHERE room_id = ? AND member_token_hash = ?'
+      )
+        .bind(rId, tokenHash)
+        .first();
+      const roomRow = memberRow
+        ? await env.DB.prepare('SELECT * FROM study_rooms WHERE id = ?').bind(rId).first()
+        : null;
+
+      if (!memberRow || !roomRow) {
+        summaries.push({ room_id: rId, valid: false });
+        continue;
+      }
+
+      const [unreadRow, latestRowsRes, membersRes, social] = await Promise.all([
+        env.DB.prepare(
+          'SELECT COUNT(*) AS cnt FROM room_messages WHERE room_id = ? AND id > ? AND deleted = 0 AND member_id != ?'
+        )
+          .bind(rId, afterId, memberRow.id)
+          .first()
+          .catch(() => ({ cnt: 0 })),
+        env.DB.prepare(
+          `SELECT * FROM (
+             SELECT * FROM room_messages
+             WHERE room_id = ?
+             ORDER BY id DESC
+             LIMIT ?
+           ) ORDER BY id ASC`
+        )
+          .bind(rId, 1)
+          .all()
+          .catch(() => ({ results: [] })),
+        env.DB.prepare(
+          'SELECT id, nickname, role, profile_tag, joined_at, last_seen_at FROM room_members WHERE room_id = ?'
+        )
+          .bind(rId)
+          .all()
+          .catch(() => ({ results: [] })),
+        fetchRoomSocialSummary(env, rId, now).catch(() => ({ activeFocus: [], activePks: [] }))
+      ]);
+
+      const lastRow = latestRowsRes?.results?.[0] || null;
+      let lastPreview = '';
+      if (lastRow) {
+        if (lastRow.deleted) {
+          lastPreview = `${lastRow.author_name}：撤回了一条消息`;
+        } else if (lastRow.msg_type === 'system') {
+          lastPreview = String(lastRow.body || '').slice(0, 60);
+        } else {
+          const snippet =
+            lastRow.msg_type === 'question'
+              ? `[错题] ${lastRow.body || '分享了一道错题'}`
+              : lastRow.msg_type === 'mistake_pack'
+                ? `[错题单] ${lastRow.body || '分享了一套错题单'}`
+                : lastRow.msg_type === 'image'
+                  ? `[图片] ${lastRow.body || '分享了一张图片'}`
+                  : lastRow.msg_type === 'pk'
+                    ? `[限时PK] ${lastRow.body || '发起了限时刷题 PK'}`
+                    : lastRow.msg_type === 'focus_report'
+                      ? `[自习战报] ${lastRow.body || '完成了云端自习'}`
+                      : String(lastRow.body || '');
+          lastPreview = `${lastRow.author_name}：${snippet}`.slice(0, 64);
+        }
+      }
+
+      const memberList = membersRes?.results || [];
+      const onlineCount = memberList.filter((m) => Number(m.last_seen_at || 0) >= onlineCutoff).length;
+      const activePkCount = (social.activePks || []).filter((p) => p.status === 'active').length;
+
+      summaries.push({
+        room_id: rId,
+        valid: true,
+        name: roomRow.name,
+        description: roomRow.description || '',
+        invite_code: roomRow.invite_code,
+        subject_id: roomRow.subject_id || '',
+        has_passcode: Boolean(roomRow.passcode_hash),
+        role: memberRow.role,
+        nickname: memberRow.nickname,
+        latest_id: lastRow ? Number(lastRow.id) : afterId,
+        unread_count: Math.max(0, Number(unreadRow?.cnt || 0)),
+        member_count: memberList.length,
+        online_count: onlineCount,
+        active_focus_count: (social.activeFocus || []).length,
+        active_pk_count: activePkCount,
+        last_message_preview: lastPreview,
+        last_message_at: lastRow ? Number(lastRow.created_at || 0) : 0
+      });
+    }
+
+    return jsonResponse(request, { ok: true, summaries, server_time: now });
+  }
+
   // Room-scoped routes: /groups/:roomId/...
   const roomRouteMatch = path.match(/^\/groups\/([a-zA-Z0-9-]+)(?:\/(.*))?$/);
   if (!roomRouteMatch) {
@@ -615,6 +728,7 @@ export async function handleGroupRoutes(request, env, url, path, helpers) {
     const messages = msgRows.map((r) => formatMessageRow(r, member.id));
     const pinnedMessages = (pinnedRows || []).map((r) => formatMessageRow(r, member.id));
     const latestId = messages.length ? messages[messages.length - 1].id : afterId;
+    const hasMoreHistory = afterId === 0 && messages.length >= limit;
 
     return jsonResponse(request, {
       ok: true,
@@ -633,7 +747,39 @@ export async function handleGroupRoutes(request, env, url, path, helpers) {
       active_focus: activeFocus,
       active_pks: activePks,
       latest_id: latestId,
+      has_more: hasMoreHistory,
       server_time: now
+    });
+  }
+
+  // 3b. GET /groups/:roomId/messages?before_id=123&limit=50 -> Load older message history
+  if (request.method === 'GET' && subPath === 'messages') {
+    const beforeId = Math.max(0, Math.floor(Number(url.searchParams.get('before_id') || 0) || 0));
+    const limit = Math.min(80, Math.max(10, Math.floor(Number(url.searchParams.get('limit') || 50) || 50)));
+    if (beforeId <= 0) {
+      return jsonResponse(request, { error: '缺少有效的 before_id 参数' }, 400);
+    }
+
+    const { results: olderRows } = await env.DB.prepare(
+      `SELECT * FROM (
+         SELECT * FROM room_messages
+         WHERE room_id = ? AND id < ?
+         ORDER BY id DESC
+         LIMIT ?
+       ) ORDER BY id ASC`
+    )
+      .bind(roomId, beforeId, limit + 1)
+      .all();
+
+    const rows = olderRows || [];
+    const hasMore = rows.length > limit;
+    const sliced = hasMore ? rows.slice(rows.length - limit) : rows;
+    const messages = sliced.map((r) => formatMessageRow(r, member.id));
+
+    return jsonResponse(request, {
+      ok: true,
+      messages,
+      has_more: hasMore
     });
   }
 
@@ -676,7 +822,13 @@ export async function handleGroupRoutes(request, env, url, path, helpers) {
             ? `[错题卡片] ${targetRow.body || '分享了一道错题'}`
             : targetRow.msg_type === 'mistake_pack'
               ? `[错题包] ${targetRow.body || '分享了一套错题单'}`
-              : String(targetRow.body || '');
+              : targetRow.msg_type === 'image'
+                ? `[图片] ${targetRow.body || '分享了一张图片'}`
+                : targetRow.msg_type === 'pk'
+                  ? `[限时PK] ${targetRow.body || '发起了限时刷题 PK'}`
+                  : targetRow.msg_type === 'focus_report'
+                    ? `[自习战报] ${targetRow.body || '完成了云端自习'}`
+                    : String(targetRow.body || '');
         replyPreview = `${targetRow.author_name}：${snippet}`.slice(0, 90);
       }
     }
@@ -844,6 +996,26 @@ export async function handleGroupRoutes(request, env, url, path, helpers) {
       .bind(nextNick, nextTag, member.id)
       .run();
 
+    if (nextNick !== member.nickname) {
+      try {
+        await env.DB.prepare('UPDATE room_focus_sessions SET nickname = ? WHERE room_id = ? AND member_id = ?')
+          .bind(nextNick, roomId, member.id)
+          .run();
+        await env.DB.prepare('UPDATE room_pk_submissions SET nickname = ? WHERE room_id = ? AND member_id = ?')
+          .bind(nextNick, roomId, member.id)
+          .run();
+      } catch {
+        // ignore if optional migration 0007 tables are absent
+      }
+      await broadcastToChannel(env, `group:${roomId}`, {
+        type: 'group:room_updated',
+        reason: 'member_updated',
+        room_id: roomId,
+        member_id: member.id,
+        nickname: nextNick
+      });
+    }
+
     return jsonResponse(request, {
       ok: true,
       member: { id: member.id, nickname: nextNick, role: member.role, profile_tag: nextTag }
@@ -898,6 +1070,12 @@ export async function handleGroupRoutes(request, env, url, path, helpers) {
     if (data.rotate_invite_code) {
       await insertSystemMessage(env, roomId, '群主重置了邀请码，旧邀请链接已失效', now);
     }
+
+    await broadcastToChannel(env, `group:${roomId}`, {
+      type: 'group:room_updated',
+      reason: 'settings_updated',
+      room_id: roomId
+    });
 
     return jsonResponse(request, {
       ok: true,

@@ -13,7 +13,13 @@ import {
   isNativeClient,
   formatBytes
 } from '../src/core/nativeApp.js';
-import { pickPlatformAssets } from '../workers/comments-api/src/downloads.js';
+import {
+  pickPlatformAssets,
+  parseExpandedAssetsHtml,
+  handleDownloadRoutes,
+  resetDownloadCacheForTest
+} from '../workers/comments-api/src/downloads.js';
+import { evaluateReleaseReadiness } from '../scripts/check_release_readiness.mjs';
 import {
   RELEASE_ANNOUNCEMENTS,
   VALID_ACTION_TYPES,
@@ -132,4 +138,167 @@ test('nativeApp runtime detection, download asset matching, and Tauri/Capacitor 
   assert.equal(tauriConf.version, pkg.version);
   assert.equal(capConf.webDir, 'dist');
   assert.ok(fs.existsSync(path.join(root, 'src-tauri', 'icons', 'icon.ico')));
+  assert.equal(tauriConf.plugins?.updater?.endpoints?.[0], 'https://api.20268686.xyz/downloads/manifest/latest.json');
+});
+
+test('download proxy falls back to GitHub web expanded_assets when GitHub API is rate-limited (403)', async () => {
+  const sampleHtml = `
+    <a href="/wengqidaifeng-code/final-exam-hub/releases/download/v4.8.1/Final-Exam-Hub_v4.8.1_windows_x64-setup.exe">win</a>
+    <a href="/wengqidaifeng-code/final-exam-hub/releases/download/v4.8.1/Final-Exam-Hub_v4.8.1_macos_universal.dmg">mac</a>
+    <a href="/wengqidaifeng-code/final-exam-hub/releases/download/v4.8.1/Final-Exam-Hub_v4.8.1_android.apk">apk</a>
+  `;
+  const parsedAssets = parseExpandedAssetsHtml(sampleHtml);
+  assert.equal(parsedAssets.length, 3);
+  const picked = pickPlatformAssets(parsedAssets);
+  assert.equal(picked.windows?.name, 'Final-Exam-Hub_v4.8.1_windows_x64-setup.exe');
+
+  resetDownloadCacheForTest();
+  const origFetch = globalThis.fetch;
+  try {
+    globalThis.fetch = async (input) => {
+      const target = String(input);
+      if (target.includes('api.github.com/repos/')) {
+        return new Response('rate limit exceeded', { status: 403 });
+      }
+      if (target.endsWith('/releases/latest')) {
+        return new Response(null, {
+          status: 302,
+          headers: { location: 'https://github.com/wengqidaifeng-code/final-exam-hub/releases/tag/v4.8.1' }
+        });
+      }
+      if (target.includes('/releases/expanded_assets/v4.8.1')) {
+        return new Response(sampleHtml, { status: 200 });
+      }
+      if (target.endsWith('Final-Exam-Hub_v4.8.1_windows_x64-setup.exe')) {
+        return new Response('EXE-BINARY', {
+          status: 200,
+          headers: { 'content-length': '10' }
+        });
+      }
+      throw new Error(`unexpected fetch: ${target}`);
+    };
+
+    const req = new Request('https://api.20268686.xyz/downloads/file/windows', { method: 'GET' });
+    const res = await handleDownloadRoutes(
+      req,
+      {},
+      new URL(req.url),
+      '/downloads/file/windows',
+      {
+        jsonResponse: (_r, body, status = 200) =>
+          new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } }),
+        corsHeaders: () => ({ 'Access-Control-Allow-Origin': '*' })
+      }
+    );
+    assert.equal(res.status, 200);
+    assert.match(res.headers.get('content-disposition') || '', /Final-Exam-Hub_v4\.8\.1_windows_x64-setup\.exe/);
+    assert.equal(await res.text(), 'EXE-BINARY');
+  } finally {
+    globalThis.fetch = origFetch;
+    resetDownloadCacheForTest();
+  }
+});
+
+test('download proxy serves updater manifests, versioned release binaries, and Range requests', async () => {
+  resetDownloadCacheForTest();
+  const origFetch = globalThis.fetch;
+  try {
+    globalThis.fetch = async (input, init = {}) => {
+      const target = String(input);
+      if (target.includes('api.github.com/repos/')) {
+        return new Response(
+          JSON.stringify({
+            tag_name: 'v4.8.1',
+            published_at: '2027-01-02T00:00:00Z',
+            html_url: 'https://github.com/wengqidaifeng-code/final-exam-hub/releases/tag/v4.8.1',
+            assets: [
+              {
+                name: 'Final-Exam-Hub_v4.8.1_windows_x64-setup.exe',
+                size: 100,
+                browser_download_url: 'https://github.com/downloads/win.exe'
+              }
+            ]
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
+      if (target.endsWith('/releases/download/v4.8.1/latest.json')) {
+        return new Response(JSON.stringify({ version: '4.8.1' }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' }
+        });
+      }
+      if (target.endsWith('/releases/download/v4.8.1/Final-Exam-Hub_v4.8.1_android.apk')) {
+        return new Response('APK-BYTES', { status: 200, headers: { 'Content-Length': '9' } });
+      }
+      if (target === 'https://github.com/downloads/win.exe' && init?.headers?.Range === 'bytes=9999-10000') {
+        return new Response(null, { status: 416, headers: { 'Content-Range': 'bytes */100' } });
+      }
+      return new Response('Not found', { status: 404 });
+    };
+
+    const jsonResponse = (_req, body, status = 200, extra = {}) =>
+      new Response(JSON.stringify(body), {
+        status,
+        headers: { 'Content-Type': 'application/json', ...extra }
+      });
+    const corsHeaders = () => ({ 'Access-Control-Allow-Origin': '*' });
+
+    const manifestUrl = new URL('https://api.20268686.xyz/downloads/manifest/latest.json');
+    const manifestRes = await handleDownloadRoutes(
+      new Request(manifestUrl),
+      {},
+      manifestUrl,
+      '/downloads/manifest/latest.json',
+      { jsonResponse, corsHeaders }
+    );
+    assert.equal(manifestRes.status, 200);
+    assert.deepEqual(await manifestRes.json(), { version: '4.8.1' });
+
+    const relAssetUrl = new URL('https://api.20268686.xyz/downloads/release/v4.8.1/Final-Exam-Hub_v4.8.1_android.apk');
+    const relAssetRes = await handleDownloadRoutes(
+      new Request(relAssetUrl),
+      {},
+      relAssetUrl,
+      '/downloads/release/v4.8.1/Final-Exam-Hub_v4.8.1_android.apk',
+      { jsonResponse, corsHeaders }
+    );
+    assert.equal(relAssetRes.status, 200);
+    assert.equal(await relAssetRes.text(), 'APK-BYTES');
+
+    const badRangeUrl = new URL('https://api.20268686.xyz/downloads/file/windows');
+    const badRangeRes = await handleDownloadRoutes(
+      new Request(badRangeUrl, { headers: { Range: 'bytes=9999-10000' } }),
+      {},
+      badRangeUrl,
+      '/downloads/file/windows',
+      { jsonResponse, corsHeaders }
+    );
+    assert.equal(badRangeRes.status, 416);
+    assert.equal(badRangeRes.headers.get('Content-Range'), 'bytes */100');
+  } finally {
+    globalThis.fetch = origFetch;
+    resetDownloadCacheForTest();
+  }
+});
+
+test('release readiness evaluator prevents noisy bumps on minor fixes and triggers on milestones', () => {
+  const minorOnly = evaluateReleaseReadiness({
+    currentVersion: '4.9.0',
+    commits: ['aaa111 fix(worker): harden download proxy', 'bbb222 docs(rules): update AGENTS.md']
+  });
+  assert.equal(minorOnly.shouldRelease, false);
+  assert.equal(minorOnly.suggestedBump, 'none');
+
+  const threeFixes = evaluateReleaseReadiness({
+    currentVersion: '4.9.0',
+    commits: [
+      'aaa111 fix(scicalc): fix root precision',
+      'bbb222 fix(pk): fix timer stop',
+      'ccc333 fix(practice): fix blank answer'
+    ]
+  });
+  assert.equal(threeFixes.shouldRelease, true);
+  assert.equal(threeFixes.suggestedBump, 'patch');
+  assert.equal(threeFixes.suggestedNextVersion, 'v4.9.1');
 });
